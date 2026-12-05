@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.0.85",
-    "build": 98,
-    "name": "风灵音乐 v1.0.85",
-    "date": "2026-12-02",
-    "notes": "- 音乐库的文件夹视图会保留已加载的列表和滚动位置，切到其他页面再回来时可继续浏览。\n- 修复从歌单 Cover Flow 切到「我的」时，封面短暂停留在新页面的问题。\n- 播放页的「缓冲中」提示略微上移，与播放按钮留出更多空隙。",
+    "version": "1.0.86",
+    "build": 99,
+    "name": "风灵音乐 v1.0.86",
+    "date": "2026-12-06",
+    "notes": "- 修复编辑 Emby 音乐源时临时更换设备标识、可能被服务器拒绝登录的问题。切换到同一服务器的局域网地址时会沿用原设备标识。\n- Emby 登录验证失败时保留原连接，编辑页也会保留已填写的地址，方便核对端口和密码后重试。",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.85%2B98/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.85%2B98/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.85%2B98/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.85%2B98/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.85%2B98/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.86%2B99/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.86%2B99/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.86%2B99/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.86%2B99/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.86%2B99/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.85+98"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.86+99"
   },
   "history": [
+    {
+      "version": "1.0.85",
+      "build": 98,
+      "name": "风灵音乐 v1.0.85",
+      "date": "2026-12-02",
+      "notes": "- 音乐库的文件夹视图会保留已加载的列表和滚动位置，切到其他页面再回来时可继续浏览。\n- 修复从歌单 Cover Flow 切到「我的」时，封面短暂停留在新页面的问题。\n- 播放页的「缓冲中」提示略微上移，与播放按钮留出更多空隙。",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.85%2B98/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.85%2B98/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.85%2B98/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.85%2B98/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.85%2B98/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.85+98"
+    },
     {
       "version": "1.0.84",
       "build": 97,
