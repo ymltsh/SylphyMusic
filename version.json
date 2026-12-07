@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.0.86",
-    "build": 99,
-    "name": "风灵音乐 v1.0.86",
-    "date": "2026-12-06",
-    "notes": "- 修复编辑 Emby 音乐源时临时更换设备标识、可能被服务器拒绝登录的问题。切换到同一服务器的局域网地址时会沿用原设备标识。\n- Emby 登录验证失败时保留原连接，编辑页也会保留已填写的地址，方便核对端口和密码后重试。",
+    "version": "1.0.87",
+    "build": 100,
+    "name": "风灵音乐 v1.0.87",
+    "date": "2026-12-08",
+    "notes": "- 新增听歌报告，可按日、周、月、年查看收听时长、趋势和歌曲、歌手排行，入口位于「我的 → 音乐管理」。\n- 听歌报告支持保存为图片并分享，可选择主题和清晰度，使用音乐笔友资料中的称呼生成个人报告。\n- 新增歌曲搜索历史，可点击关键词再次搜索，也可删除单条记录或清空历史。\n- 精简设置与「我的」页面的辅助文案，调整应用图标选择页的展示。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.86%2B99/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.86%2B99/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.86%2B99/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.86%2B99/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.86%2B99/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.87%2B100/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.87%2B100/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.87%2B100/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.87%2B100/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.87%2B100/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.86+99"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.87+100"
   },
   "history": [
+    {
+      "version": "1.0.86",
+      "build": 99,
+      "name": "风灵音乐 v1.0.86",
+      "date": "2026-12-06",
+      "notes": "- 修复编辑 Emby 音乐源时临时更换设备标识、可能被服务器拒绝登录的问题。切换到同一服务器的局域网地址时会沿用原设备标识。\n- Emby 登录验证失败时保留原连接，编辑页也会保留已填写的地址，方便核对端口和密码后重试。",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.86%2B99/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.86%2B99/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.86%2B99/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.86%2B99/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.86%2B99/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.86+99"
+    },
     {
       "version": "1.0.85",
       "build": 98,
