@@ -57,9 +57,6 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                     SwitchListTile(
                       key: const ValueKey('compact-wide-page-cards'),
                       title: const Text('横屏卡片比例优化'),
-                      subtitle: const Text(
-                        '优化各页面的功能卡片比例；'
-                      ),
                       value: prefs.compactPageCards,
                       onChanged: _busy
                           ? null
@@ -68,15 +65,8 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                     ),
                   ]),
                   _group('横屏迷你播放器', [
-                    const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text(
-                        '宽屏场景按需选择QwQ',
-                      ),
-                    ),
                     SwitchListTile(
                       title: const Text('显示应用内音量'),
-                      subtitle: const Text('直接调整播放器音量，不改变系统音量'),
                       value: prefs.showVolume,
                       onChanged: _busy
                           ? null
@@ -84,7 +74,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                     ),
                     SwitchListTile(
                       title: const Text('显示收藏快捷按钮'),
-                      subtitle: const Text('在宽屏歌曲信息旁显示；更多菜单中始终可用'),
+                      subtitle: const Text('显示在宽屏歌曲信息旁'),
                       value: prefs.showExtraControls,
                       onChanged: _busy
                           ? null
@@ -94,7 +84,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                   _group('键盘快捷键', [
                     SwitchListTile(
                       title: const Text('启用应用内快捷键'),
-                      subtitle: const Text('Windows 或横屏连接键盘时可用；输入文字和操作弹窗时不触发'),
+                      subtitle: const Text('连接键盘时可用；输入文字或弹窗内不触发'),
                       value: prefs.shortcutsEnabled,
                       onChanged: _busy
                           ? null
@@ -118,10 +108,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                     _group('Windows 字体', [
                       const Padding(
                         padding: EdgeInsets.all(16),
-                        child: Text(
-                          '可选官方字体：点击后从厂商官网下载并使用，首次下载需要联网。'
-                          '字体适用各自的独立许可，不属于本项目的 MIT 授权；选择下载即表示你已阅读并接受对应许可。',
-                        ),
+                        child: Text('首次使用需联网下载。字体适用厂商独立许可，下载前请阅读并接受。'),
                       ),
                       for (final font in DesktopFont.values)
                         ListTile(
@@ -191,9 +178,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                       ),
                       const Padding(
                         padding: EdgeInsets.symmetric(horizontal: 16),
-                        child: Text(
-                          '选择本机 TTF 或 OTF 字体，应用内立即生效并记住选择；建议选择包含中文的字体。',
-                        ),
+                        child: Text('支持 TTF / OTF，即时生效；建议使用含中文的字体。'),
                       ),
                       Padding(
                         padding: const EdgeInsets.all(16),

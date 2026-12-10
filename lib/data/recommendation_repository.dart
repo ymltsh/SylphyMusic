@@ -7,6 +7,7 @@ import '../core/models.dart';
 import '../core/recommendation_models.dart';
 import '../core/penpal_mailbox_models.dart';
 import 'app_db.dart';
+import 'listening_report_repository.dart';
 
 /// Only metadata and source-scoped identities are read here; no audio downloads.
 class RecommendationRepository {
@@ -50,7 +51,20 @@ class RecommendationRepository {
     required bool qualified,
     required bool completed,
     required bool skipped,
+    Map<String, int>? reportSlices,
+    String? reportCountDay,
   }) => database.db.transaction((tx) async {
+    if (reportSlices != null) {
+      await ListeningReportRepository.checkpoint(
+        tx,
+        sessionId: sessionId,
+        track: track,
+        updatedAt: updatedAt,
+        slices: reportSlices,
+        qualified: qualified,
+        countDay: reportCountDay ?? day,
+      );
+    }
     final prior = await tx.query(
       'listening_sessions',
       where: 'session_id=?',
@@ -110,6 +124,13 @@ class RecommendationRepository {
   });
 
   Future<void> pruneSessions(DateTime now) async {
+    await database.db.delete(
+      'listening_report_checkpoints',
+      where: 'updated_at_ms < ?',
+      whereArgs: [
+        now.subtract(const Duration(days: 90)).millisecondsSinceEpoch,
+      ],
+    );
     final before = now
         .subtract(const Duration(days: 90))
         .millisecondsSinceEpoch;
@@ -685,9 +706,13 @@ class RecommendationRepository {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
-  Future<void> clearAnalytics() async {
+  Future<void> clearAnalytics({String? preserveSessionId}) async {
     await database.db.transaction((tx) async {
-      await tx.delete('listening_sessions');
+      await tx.delete(
+        'listening_sessions',
+        where: preserveSessionId == null ? null : 'session_id<>?',
+        whereArgs: preserveSessionId == null ? null : [preserveSessionId],
+      );
       await tx.delete('track_listen_stats');
       await tx.delete('recommendation_items');
       await tx.delete('recommendation_snapshots');

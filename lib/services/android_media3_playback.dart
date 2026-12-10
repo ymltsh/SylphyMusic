@@ -64,7 +64,6 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
     final savedVolume =
         double.tryParse(await db.setting('volume') ?? '100') ?? 100;
     final savedGain = await db.setting('replaygain') ?? 'no';
-    final savedDeClick = await db.setting('declick_enabled') == 'true';
     _sources.setMethodCallHandler((call) async {
       if (call.method == 'diagnostics' && !_closing) {
         try {
@@ -127,7 +126,6 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
         'shuffle': savedQueue.shuffle,
       });
     }
-    await _command('declick', {'value': savedDeClick});
     await setNativeDiagnostics(diagnostics?.enabled == true);
     _initializing = false;
   }
@@ -182,7 +180,14 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
     speed = (data['rate'] as num).toDouble();
     volume = (data['volume'] as num).toDouble();
     replayGain = data['gain'] as String? ?? 'no';
-    deClickEnabled = data['declick'] == true;
+    mixWithOthers = data['mixWithOthers'] == true;
+    eqEnabled = data['eqEnabled'] == true;
+    eqCanUndo = data['eqCanUndo'] == true;
+    eqPreset = data['eqPreset'] as String? ?? 'flat';
+    eqGains = (data['eqGains'] as List? ?? List<int>.filled(10, 0))
+        .map((value) => (value as num).toInt())
+        .toList();
+    usbAudioConnected = data['usbAudioConnected'] == true;
     _loadedOutput = data['loaded'] == true;
     final changed =
         oldRef != currentRef ||
@@ -280,24 +285,30 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
     }
   }
 
-  Future<List<Map<String, dynamic>>> _metadata(
+  Future<List<Map<String, dynamic>>?> _metadata(
     List<TrackRef> refs,
     int epoch,
   ) async {
+    // Each reference uses two bind parameters. Keep below SQLite's legacy limit.
+    const batchSize = 400;
     final result = <Map<String, dynamic>>[];
-    for (final ref in refs) {
-      if (_closing || epoch != _queueEpoch)
-        throw StateError('Queue superseded');
-      final track = await db.track(ref);
-      result.add({
-        'entryId': const Uuid().v4(),
-        'key': ref.key,
-        'sourceId': ref.sourceId,
-        'title': track?.title ?? '歌曲不可用',
-        'artist': track?.artist ?? '',
-        'album': track?.album ?? '',
-        'duration': track?.durationMs ?? 0,
-      });
+    for (var offset = 0; offset < refs.length; offset += batchSize) {
+      if (_closing || epoch != _queueEpoch) return null;
+      final batch = refs.sublist(offset, min(offset + batchSize, refs.length));
+      final metadata = await db.playbackQueueMetadata(batch);
+      if (_closing || epoch != _queueEpoch) return null;
+      for (final ref in batch) {
+        final track = metadata[ref];
+        result.add({
+          'entryId': const Uuid().v4(),
+          'key': ref.key,
+          'sourceId': ref.sourceId,
+          'title': track?.title ?? '歌曲不可用',
+          'artist': track?.artist ?? '',
+          'album': track?.album ?? '',
+          'duration': track?.durationMs ?? 0,
+        });
+      }
     }
     return result;
   }
@@ -310,7 +321,7 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
   }) async {
     final epoch = ++_queueEpoch;
     final entries = await _metadata(refs, epoch);
-    if (_closing || epoch != _queueEpoch) return;
+    if (entries == null || _closing || epoch != _queueEpoch) return;
     await _command('queue', {
       'items': entries,
       'index': start,
@@ -358,10 +369,23 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
   @override
   Future<void> retry() => _command('retry');
   @override
-  Future<void> setDeClick(bool enabled) async {
-    await _command('declick', {'value': enabled});
-    await db.setSetting('declick_enabled', '$enabled');
-  }
+  Future<void> setMixWithOthers(bool enabled) =>
+      _command('mixWithOthers', {'value': enabled});
+
+  @override
+  Future<void> setEqEnabled(bool enabled) =>
+      _command('eqEnabled', {'value': enabled});
+
+  @override
+  Future<void> setEqPreset(String preset) =>
+      _command('eqPreset', {'value': preset});
+
+  @override
+  Future<void> setEqBand(int index, int gain) =>
+      _command('eqBand', {'index': index, 'gain': gain});
+
+  @override
+  Future<void> undoEq() => _command('eqUndo');
 
   @override
   Future<void> setNativeDiagnostics(bool enabled) =>
@@ -402,8 +426,11 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
   Future<void> _insert(List<TrackRef> refs, {required bool next}) =>
       _queueEdits.synchronized(() async {
         if (refs.isEmpty) return;
-        final additions = await _metadata(refs, ++_queueEpoch);
+        final epoch = ++_queueEpoch;
+        final additions = await _metadata(refs, epoch);
+        if (additions == null) return;
         await _command('snapshot');
+        if (_closing || epoch != _queueEpoch) return;
         final items = [..._entries];
         items.insertAll(
           next && items.isNotEmpty ? snapshot.index + 1 : items.length,

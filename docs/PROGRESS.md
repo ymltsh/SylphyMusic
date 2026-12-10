@@ -1,5 +1,75 @@
 # 实施与验证记录
 
+## 2026-12-08 听歌报告更新发布
+
+按用户“推送更新”授权，普通版 1.0.87+100 与 OpenList 1.0.87-openlist.67+100 已发布。更新说明面向用户，包含听歌报告、图片保存分享、复用笔友称呼、歌曲搜索历史及界面文案调整。普通版提供三 ABI Android APK、Windows 安装程序和便携 ZIP、对应应用源码及摘要，共 7 个附件；OpenList 提供 ARM64 APK、对应应用及 OpenList 后端 / 前端源码和摘要，共 3 个附件。OpenList 原生库与上一版相同，复用对应上游源码并替换本次应用源码。
+
+正式构建与签名校验完成，两版附件大小 / SHA-256、Release 状态、标题和正文核对通过；普通版保持 GitHub Latest，OpenList 为独立预发布。普通版清单的原始 / 加速入口，以及 OpenList 两分支三个清单文件的原始 / 加速入口，均完整核对通过。仅提交推送清单：main/version.json 为 751cdc4，feature/version.json 与 version-openlist.json 为 be92d39，main/version-openlist.json 为 82da635。源码保留在工作区并作为 Release 源码附件交付。
+
+普通版产物 `build/releases/1.0.87-100/`，日志 `build/release100-publish.log`；OpenList 产物 `build/releases/1.0.87-openlist.67-100/`，日志 `build/openlist-release100-build.log` 和 `build/openlist-release100-publish.log`。未运行 analyze、测试、应用或设备检查，未使用测试凭据；功能与设备效果由用户验收。发布前文件备份在各自 `.private/release100-before-20261208/`。
+
+## 2026-12-08 听歌报告分享文案
+
+按用户补充，导出 PNG 改为本人向朋友分享的第一人称表达，不再沿用页面对用户说“你”的文案。标题使用“称呼的年度 / 月度听歌报告”（日、周为听歌日报 / 周报），概览为“这一年 / 这个月 / 这一周 / 这一天，我听过 X 首歌曲”，时长前加“音乐陪伴了我”，次数显示“累计播放 X 次”，趋势为“我的听歌足迹 · 分钟”，排行为“我最常听的歌曲 / 歌手”。日期单独展示，仍复用笔友资料中的称呼，未填写时保留高亮空线，长标题按测量结果换行。保留本轮此前完成的入口“点击查看”描述。原文件备份各自 `.private/listening-report-share-copy-before-20261208/`。
+
+两版 `dart format`、`tool/build_review.ps1` 完成，Android 三 ABI Release、Windows Release 编译及内部打包成功，产物各自 `build/internal-review/`，日志 `build/test_logs/listening-report-share-copy-build.log`。未使用测试凭据，未运行 analyze、测试、应用或设备检查，实际分享图片显示由用户验收。保留既有修改、版本号及 OpenList 专属集成，未提交、推送或发布。
+
+## 2026-12-08 听歌报告入口描述
+
+按用户要求，两版「我的 → 音乐管理 → 听歌报告」入口新增“点击查看”描述。保留既有修改及各自专属代码，原文件备份各自 `.private/listening-report-entry-copy-before-20261208/`。
+
+两版 `dart format`、`tool/build_review.ps1` 完成，Android 三 ABI、Windows Release 编译打包成功，产物各自 `build/internal-review/`，日志 `build/test_logs/listening-report-entry-copy-build.log`。未运行 analyze、测试、应用或设备检查，未使用测试凭据，未提交、推送或发布。
+
+## 2026-12-08 听歌报告称呼与周期文案
+
+两版同步让报告页面和导出 PNG 使用音乐笔友「你的资料」中已有的 preferredName 称呼，不新增个人资料配置。概览统一为“称呼，你今年 / 本月 / 本周 / 今天听过 X 首歌曲”，历史年份、月份、日期使用对应具体时期，历史周使用“这一周”。未填写称呼时显示高亮空线，页面可点击进入原有「关于我的音乐笔友」设置，返回后重读资料；PNG 保留高亮空线。导出姓名随报告快照读取，不导出个人简介。移除日期栏右侧“今天”按钮，保留前后周期和刷新。长称呼按可用宽度换行，PNG 按测量后的内容高度生成。原文件备份各自 `.private/listening-report-name-before-20261208/`。
+
+两版 `dart format`、`tool/build_review.ps1` 完成，Android 三 ABI Release、Windows Release 编译及内部打包成功；产物各自 `build/internal-review/`，日志 `build/test_logs/listening-report-name-build.log`。未使用测试凭据，未运行 analyze、测试、应用或设备检查，实际文字布局和设置跳转由用户验收。保留既有修改、版本号及 OpenList 专属集成，未提交、推送或发布。
+
+## 2026-12-08 听歌报告文案精简
+
+按用户明确的产品文案原则，两版同步删除报告页面及导出图片中的长期报告起始日期、旧数据可能不完整等开发说明；移除设置里的推荐统计门槛、进度采样实现说明，统一保留在听歌报告文档。清除确认精简为删除范围、不可撤销及已导出图片保留，记录开关、状态、保存位置等影响用户操作的信息保留。删除不再展示的 coverageNote 模型字段及其查询，图片底部按实际内容收缩。更新 README 与架构文档，并将用户的 UI 文案原则写入两版 AGENTS.md。原文件备份各自 `.private/listening-report-copy-before-20261208/`。
+
+两版 `dart format`、`tool/build_review.ps1` 完成，Android 三 ABI Release、Windows Release 编译和内部打包成功；产物各自 `build/internal-review/`，日志 `build/test_logs/listening-report-copy-build.log`。未使用测试凭据，未运行 analyze、测试、应用或设备检查；实际显示效果由用户验收。保留既有修改、版本号和 OpenList 专属集成，未提交、推送或发布。
+
+## 2026-12-08 听歌报告入口与 Android 导出修正
+
+普通版与 OpenList 版同步将听歌报告移入「我的 → 音乐管理」卡片，与缓存及黑名单同组。修正 Android 报告图片导出失败：Dart 生成 `SylphyMusic-report-...png`，但原生 `LetterImageStore` 的文件名白名单只允许 `SylphyMusic-letter-...png`，在写入前返回 `invalid_image`。白名单现限定支持 letter / report 两种 PNG 前缀，继续使用既有相册保存与分享流程。更新使用文档，保留各自版本及专属代码；原文件备份在各自 `.private/listening-report-export-fix-before-20261208/`。
+
+两版 `dart format`、`tool/build_review.ps1` 完成，Android 三 ABI Release、Windows Release 编译与内部打包成功。产物各自 `build/internal-review/`，日志 `build/test_logs/listening-report-export-fix-build.log`。未使用测试凭据，未运行 analyze、测试、应用或设备检查；Android 实际导出效果由用户安装新版验收。未提交、推送或发布。
+
+## 2026-12-08 听歌报告与图片分享
+
+普通版与 OpenList 版同步新增「我的 → 听歌报告」：支持日 / 周 / 月 / 年、周期切换、刷新、听过歌曲数、有效播放次数、累计时长、时长趋势、歌曲前十名和歌手前五名，可播放排行中的可用歌曲。图片独立 Canvas 排版，支持 1080 / 1440 px、跟随应用 / 浅色 / 深色，保存后可调用系统分享。音乐信与报告共用抽出的 `ImageExport` 保存和分享流程。
+
+SQLite v25 → v26 新增长期每日每曲、每日各小时汇总及独立会话差额检查点，同事务写入并避免重复累计。迁移只导入尚存收听明细，页面与图片标明旧历史可能不完整；无数据清空迁移。收听记录与个性化推荐分别控制，并保留旧关闭采集选择。采样按本地小时、午夜分摊时长，倍速按实际时间估算，普通回退跳转不新建收听会话。清除推荐统计保留报告及当前会话基线；清除报告需确认且保留推荐统计、最近播放与已导出图片。来源删除与退出排空沿用现有生命周期。保留既有修改、各自版本号及 OpenList 专属集成，原文件备份在各自 `.private/listening-report-before-20261208/`。
+
+两版最终源码已完成 `dart format` 和 `tool/build_review.ps1`，Android 三 ABI Release、Windows Release 编译与内部打包成功；产物各自 `build/internal-review/`，日志 `build/test_logs/listening-report-build.log`。未使用测试凭据，未运行 analyze、测试、应用或设备检查；数据库实际升级、统计行为和分享效果由用户验收。未提交、推送或发布。实现说明见 [听歌报告](LISTENING_REPORT.md)。
+
+## 2026-12-08 歌曲搜索历史
+
+普通版与 OpenList 版同步新增本机搜索历史。搜索框为空时显示最近 20 条关键词，去除首尾空白、忽略大小写去重，最近使用的置顶；支持点击重搜、单条删除和清空全部历史。提交搜索、使用结果、点击清空输入或离开页面时保存最终关键词，避免记录每次防抖输入的中间文本。复用 SQLite settings 持久化，无 schema 迁移，不加入设备间手动配置迁移；写入串行执行，退出关闭数据库前等待写入结束。保留两个工作区已有修改、各自版本和 OpenList 专属集成，原文件备份在各自 `.private/search-history-before-20261208/`。
+
+两版已完成 dart format 和 `tool/build_review.ps1`，Android 三 ABI Release、Windows Release 编译及内部打包成功，产物在各自 `build/internal-review/`，日志 `build/test_logs/search-history-build.log`。未使用测试凭据，未运行 analyze、测试、应用或设备检查；功能与设备效果由用户验收。未提交、推送或发布。
+
+## 2026-12-08 我的页面四个入口去除描述
+
+按用户要求，两版同步删除「最近播放、我的收藏、全部音乐、本地下载」四张快捷卡片下方的描述文字，移除描述参数，保留图标、标题和点击行为。按同轮用户补充，保留原有描述行间距并以空白文字行垫高，恢复普通 / 紧凑卡片原高度及字体缩放逻辑；空白行不进入读屏语义。移除只用于播放记录数量说明的导入。保留既有工作区修改，原文件备份在各自 `.private/personal-shortcuts-before-20261208/`。
+
+两版 dart format、tool/build_review.ps1 已完成，Android 三 ABI 与 Windows Release 均编译及内部打包成功；产物分别在各自 `build/internal-review/`，日志 `build/test_logs/personal-spacing-icon-align-build.log`。未运行 analyze、测试、应用或设备检查，未使用测试凭据，未提交、推送或发布。
+
+## 2026-12-08 应用图标页进一步精简
+
+按用户要求，两版同步移除「N 款图标 · 点击预览」及内置角色卡复制 / 模型发送说明和对应留白。顶部当前图标区域保留左侧图标，右侧靠右显示「图标名称 + 选中勾」，移除桌面当前使用标题及正在使用标识；保留读屏语义。选择预览与实际桌面图标切换仍各自按原状态显示。原文件备份在各自 `.private/launcher-icon-copy-before-20261208/`。
+
+两版 dart format、tool/build_review.ps1 已完成，Android 三 ABI 与 Windows Release 均编译打包成功；产物分别位于各自 `build/internal-review/`，日志 `build/test_logs/personal-spacing-icon-align-build.log`。未运行 analyze、测试、应用或设备检查，未使用测试凭据，未提交、推送或发布。
+
+## 2026-12-08 界面辅助文案精简
+
+按用户要求，结合实际控件精简普通版与 OpenList 版的界面辅助文案。两版共用的 20 个 UI 文件中删除 17 处重复说明、完成 84 项文本替换（包含按钮及条件分支文案）；OpenList 专属连接 / 设置另精简 5 项。应用图标按钮改为「设为桌面图标」，移除底部重复解释及留白；设置页删除重复标题的副标题，缩短音乐源、角色记忆、首次引导及迁移排障说明。保留隐私发送范围、模型费用、协议与账号限制、数据保留范围、配对核对及网络权限等操作所需信息。保留两工作区既有修改与 OpenList 专属集成，原文件备份在各自 `.private/ui-copy-before-20261208/`。
+
+两工作区均完成 dart format 与 tool/build_review.ps1：Android 三 ABI Release、Windows Release 编译及内部打包成功，普通版产物 `build/internal-review/`，OpenList 产物 `../sylphy_music_feature/build/internal-review/`，两版日志均为各自 `build/test_logs/ui-copy-cleanup-build.log`。未使用测试凭据，未运行 analyze、测试、应用或设备检查；编译成功不代表界面或设备验收通过。未提交、推送或发布。
+
 ## 2026-11-18 日记优先记忆发布 1.0.71+84 核对完成
 
 前轮用户要求应用 v24 并推送更新已完成：普通版 1.0.71+84 和 OpenList 1.0.71-openlist.52+84 均已发布。普通版三 ABI Android / Windows 与特别版 arm64 编译、正式签名和源码附件核对完成，7 / 3 个远端附件的大小 / SHA-256、发布状态 / 标题 / 正文、普通版 Latest 与两分支全部原始 / 加速更新清单核对通过。特别版上轮清单核对中收到新任务，本轮通过原入口 --finish-verification 完成远端读取，publish-state 为 complete，未重复发布。产物 build/releases/1.0.71-84/ 与 OpenList 工作区 build/releases/1.0.71-openlist.52-84/，日志 build/release84-publish.log、OpenList 工作区 build/openlist-release84-build.log、openlist-release84-prepare.log、openlist-release84-publish.log、openlist-release84-finish.log。发布说明已提示一次性历史重置；未启动应用、调用真实模型或迁移用户数据库，仅提交推送版本清单。
@@ -320,7 +390,7 @@ LLM 开关、推荐参与方式、等待预算和 System / User 提示词迁入�
 
 ## 2026-11-12 每日精选播放按钮尺寸与对齐
 
-参考用户示意图，首页每日精选播放按钮圆形视觉尺寸由约 50 缩至 36，图标由 30 缩至 22，并保留 padded 点击区域。将“查看这轮推荐”及箭头从左侧正文移至卡片底部，与右侧播放按钮共用一行并垂直居中；左右间隔和换行适配保留。推荐信内部导出 / 播放全部 / 更多及手势动效不变。两个工作区同步，备份 .private/daily-play-alignment-before/，Dart 已格式化。
+参考用户示意图，首页每日精选播放按钮圆形视觉尺寸由约 50 缩至 36，图标由 30 缩至 22，并保留 padded 点击区域。将“查看推荐”及箭头从左侧正文移至卡片底部，与右侧播放按钮共用一行并垂直居中；左右间隔和换行适配保留。推荐信内部导出 / 播放全部 / 更多及手势动效不变。两个工作区同步，备份 .private/daily-play-alignment-before/，Dart 已格式化。
 
 普通版 Android 三 ABI / Windows 内部打包成功，OpenList Android arm64 Release 编译成功；各工作区日志 build/test_logs/daily-play-alignment-build.log。七个交付文件复制到 \\GENAS\share\sylphy_music_release，逐文件大小与 SHA-256 一致；摘要 SHA256SUMS-daily-play-alignment.txt，普通版复制记录 build/test_logs/daily-play-alignment-share-copy.json。未运行 analyze、测试、应用启动或设备验收，实际视觉效果由用户确认。本轮未更新版本号、提交、推送或发布。
 

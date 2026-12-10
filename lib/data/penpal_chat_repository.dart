@@ -1,4 +1,5 @@
 import '../core/penpal_chat_models.dart';
+import '../core/penpal_song_reference.dart';
 import 'app_db.dart';
 
 class PenpalChatRepository {
@@ -29,6 +30,7 @@ class PenpalChatRepository {
     required String user,
     required String assistant,
     required bool Function() stillValid,
+    List<PenpalSongReference> songReferences = const [],
   }) async {
     await database.db.transaction((tx) async {
       if (!stillValid()) throw StateError('聊天已停止，请重新发送');
@@ -45,6 +47,7 @@ class PenpalChatRepository {
         'letter_key': letter,
         'role': 'user',
         'content': user,
+        'song_references': PenpalSongReference.encode(songReferences),
         'created_at_ms': now,
       });
       await tx.insert('penpal_chat_messages', {
@@ -65,7 +68,13 @@ class PenpalChatRepository {
         limit: 1,
       );
       if (rpState.isEmpty || rpState.first['memory_enabled'] != 0) {
-        final userText = user.length > 1200 ? user.substring(0, 1200) : user;
+        final evidence = PenpalSongReference.journalEvidence(
+          user,
+          songReferences,
+        );
+        final userText = evidence.length > 1200
+            ? evidence.substring(0, 1200)
+            : evidence;
         final replyText = assistant.length > 1200
             ? assistant.substring(0, 1200)
             : assistant;

@@ -1,5 +1,7 @@
 # Android De-click 与输出诊断
 
+本文保留历史实现。Android 音频补丁 v2 已移除 De-click，当前音频链见[架构说明](ARCHITECTURE.md)。
+
 Android 的唯一播放器仍由 MediaLibraryService / Media3 Session 管理。2026-09-17 固定版本的上游 mpv 原生库替换旧精简库，以获得 afade / ashowinfo；完整来源与逐 ABI 校验记录见 NATIVE_DEPENDENCIES.md 及 tool/prepare_android_mpv.py。应用权限和 UI 不从上游 APK 导入，VM 通过 FFmpeg 公开接口注册。
 
 设置 → 播放器设置提供 De-click 平滑跳转（实验）开关，默认关闭，持久保存；开关对下一次开始 / 跳转生效。用户音量、ReplayGain、duck 音量不作为包络控制通道。

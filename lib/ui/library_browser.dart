@@ -58,6 +58,7 @@ class LibraryBrowser extends StatefulWidget {
     required this.app,
     required this.query,
     required this.onAction,
+    this.onResultUsed,
     this.songActions,
     this.viewControls,
     this.compactToolbar = false,
@@ -73,6 +74,7 @@ class LibraryBrowser extends StatefulWidget {
   final SylphyApp app;
   final CatalogQuery query;
   final Future<void> Function(String, Track) onAction;
+  final VoidCallback? onResultUsed;
   final Widget? songActions;
   final Widget? viewControls;
   final bool compactToolbar;
@@ -91,6 +93,17 @@ class LibraryBrowser extends StatefulWidget {
 }
 
 class _LibraryBrowserState extends State<LibraryBrowser> {
+  final BatchSelection _detailSelection = BatchSelection();
+
+  bool get _ownsSelection =>
+      widget.batchSelection == null &&
+      widget.query.groupKey != null &&
+      widget.selected == null &&
+      !widget.query.blocked;
+
+  BatchSelection? get _batchSelection =>
+      widget.batchSelection ?? (_ownsSelection ? _detailSelection : null);
+
   bool get _toolbarFolded =>
       widget.compactToolbar && widget.selected == null && !widget.query.blocked;
 
@@ -291,8 +304,10 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
       oldWidget.app.catalogListenable.removeListener(_changed);
       widget.app.catalogListenable.addListener(_changed);
       revision = widget.app.catalogRevision;
+      _detailSelection.clear();
       _reset();
     } else if (oldWidget.query.signature != widget.query.signature) {
+      _detailSelection.clear();
       _reset();
     }
   }
@@ -300,6 +315,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
   @override
   void dispose() {
     widget.app.catalogListenable.removeListener(_changed);
+    _detailSelection.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -372,6 +388,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
   }
 
   Future<void> _play([Track? track]) async {
+    widget.onResultUsed?.call();
     final refs = await widget.app.catalog.queue(widget.query.songs);
     final start = track == null ? 0 : refs.indexOf(track.ref);
     if (start < 0) throw StateError('音乐库已变更，请重新选择歌曲');
@@ -379,8 +396,12 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
   }
 
   void _group(CatalogRow row) {
+    widget.onResultUsed?.call();
     final album = widget.query.view == 1;
     final folder = widget.query.view == 3 && row.isFolder;
+    final query = folder
+        ? widget.query.folderIn(row.key)
+        : widget.query.songsIn(widget.query.groupType, row.key);
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -415,9 +436,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                 child: Builder(
                   builder: (context) => LibraryBrowser(
                     app: widget.app,
-                    query: folder
-                        ? widget.query.folderIn(row.key)
-                        : widget.query.songsIn(widget.query.groupType, row.key),
+                    query: query,
                     bottomPadding: folder ? 12 : 16,
                     bottomOverlayPadding: MediaQuery.paddingOf(context).bottom,
                     onAction: widget.onAction,
@@ -429,6 +448,50 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         ),
       ),
     );
+  }
+
+  // A folder detail can contain folders and songs in the same selection.
+  // TrackRef keys are JSON arrays, so this prefix distinguishes folder keys.
+  static const _selectedFolderPrefix = 'folder:';
+
+  Future<void> _showDetailBatchActions() async {
+    final app = widget.app;
+    final query = widget.query;
+    final all = _detailSelection.all;
+    final keys = all
+        ? _detailSelection.excludedKeys
+        : _detailSelection.selectedKeys;
+    final success = await showBatchTrackActions(
+      context,
+      app,
+      count: _detailSelection.count,
+      countUnit: query.countUnit,
+      resolve: () async {
+        final trackKeys = <String>{};
+        for (final key in keys) {
+          if (key.startsWith(_selectedFolderPrefix)) {
+            final folder = key.substring(_selectedFolderPrefix.length);
+            final tracks = await app.catalog.queue(
+              query.songsIn('folder', folder),
+            );
+            trackKeys.addAll(tracks.map((ref) => ref.key));
+          } else {
+            trackKeys.add(key);
+          }
+        }
+        final tracks = await app.catalog.queue(query.songs);
+        return [
+          for (final ref in tracks)
+            if (trackKeys.contains(ref.key) != all) ref,
+        ];
+      },
+    );
+    if (success &&
+        mounted &&
+        identical(widget.app, app) &&
+        widget.query.signature == query.signature) {
+      _detailSelection.clear();
+    }
   }
 
   Widget _row(CatalogRow row) {
@@ -445,8 +508,12 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
     final album = widget.query.view == 1;
     final artist = widget.query.view == 2;
     final grouped = album || artist || folder;
-    final batch = widget.batchSelection;
-    final batchKey = grouped ? row.key : track.ref.key;
+    final batch = _batchSelection;
+    final batchKey = folder && _ownsSelection
+        ? '$_selectedFolderPrefix${row.key}'
+        : grouped
+        ? row.key
+        : track.ref.key;
     final selecting = batch?.active == true;
     if (!grouped && !widget.query.blocked) {
       return PlayingSongTile(
@@ -456,7 +523,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         subtitle: '${track.artist} · ${track.album} · ${_source(track)}',
         contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 16),
         selectedInBatch: selecting && batch!.contains(batchKey),
-        onLongPress: batch == null ? null : () => batch.begin(batchKey),
+        onLongPress: batch == null ? null : () => batch.toggle(batchKey),
         onTap: selecting
             ? () => batch!.toggle(batchKey)
             : () => _act(() => _play(track)),
@@ -475,14 +542,27 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                       _act(() => widget.onAction(v, track));
                     }
                   },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'multi_select', child: Text('多选')),
-                    PopupMenuItem(value: 'favorite', child: Text('收藏 / 取消收藏')),
-                    PopupMenuItem(value: 'playlist', child: Text('添加到歌单')),
-                    PopupMenuItem(value: 'next', child: Text('下一首播放')),
-                    PopupMenuItem(value: 'enqueue', child: Text('添加到播放队列')),
-                    PopupMenuItem(value: 'cache', child: Text('缓存整首歌曲')),
-                    PopupMenuItem(value: 'block', child: Text('加入黑名单')),
+                  itemBuilder: (_) => [
+                    if (batch != null)
+                      const PopupMenuItem(
+                        value: 'multi_select',
+                        child: Text('多选'),
+                      ),
+                    const PopupMenuItem(
+                      value: 'favorite',
+                      child: Text('收藏 / 取消收藏'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'playlist',
+                      child: Text('添加到歌单'),
+                    ),
+                    const PopupMenuItem(value: 'next', child: Text('下一首播放')),
+                    const PopupMenuItem(
+                      value: 'enqueue',
+                      child: Text('添加到播放队列'),
+                    ),
+                    const PopupMenuItem(value: 'cache', child: Text('缓存整首歌曲')),
+                    const PopupMenuItem(value: 'block', child: Text('加入黑名单')),
                   ],
                 ),
         ),
@@ -492,7 +572,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
       selected: selecting && batch!.contains(batchKey),
       onLongPress: batch == null || widget.query.blocked
           ? null
-          : () => batch.begin(batchKey),
+          : () => batch.toggle(batchKey),
       leading: folder
           ? const Icon(Icons.folder_outlined)
           : artist
@@ -621,7 +701,21 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
   }
 
   @override
-  Widget build(BuildContext context) => SafeArea(
+  Widget build(BuildContext context) {
+    if (!_ownsSelection) return _buildBrowser();
+    return ListenableBuilder(
+      listenable: _detailSelection,
+      builder: (context, _) => PopScope(
+        canPop: !_detailSelection.active,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && _detailSelection.active) _detailSelection.clear();
+        },
+        child: _buildBrowser(),
+      ),
+    );
+  }
+
+  Widget _buildBrowser() => SafeArea(
     top: false,
     bottom: widget.bottomOverlayPadding == 0,
     child: FutureBuilder<CatalogPage>(
@@ -762,7 +856,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
     CatalogPage? result,
     bool listBehindHeader = false,
   }) {
-    final batch = widget.batchSelection;
+    final batch = _batchSelection;
     final canAct = result != null && result.total > 0;
     final foldedActions = LibraryCollapsedActions(
       total: result?.total,
@@ -810,14 +904,31 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
               icon: const Icon(Icons.close),
               onPressed: batch!.clear,
             ),
-            title: Text('已选 ${batch!.count} ${widget.query.countUnit}'),
-            trailing: TextButton(
-              onPressed: result == null
-                  ? null
-                  : batch!.all
-                  ? batch.deselectAll
-                  : () => batch.selectAll(result.total),
-              child: Text(batch!.all ? '取消全选' : '全选'),
+            title: Text(
+              '已选 ${batch!.count} ${widget.query.countUnit}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  onPressed: result == null
+                      ? null
+                      : batch.all
+                      ? batch.deselectAll
+                      : () => batch.selectAll(result.total),
+                  child: Text(batch.all ? '取消全选' : '全选'),
+                ),
+                if (_ownsSelection)
+                  IconButton(
+                    tooltip: '多选的更多操作',
+                    icon: const Icon(Icons.more_vert),
+                    onPressed: !canAct || batch.count == 0
+                        ? null
+                        : _showDetailBatchActions,
+                  ),
+              ],
             ),
           )
         else if (widget.selected == null && !widget.query.blocked)

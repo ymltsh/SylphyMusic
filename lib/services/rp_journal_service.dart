@@ -41,30 +41,23 @@ class RpJournalService extends ChangeNotifier {
   Future<RpJournalSnapshot> snapshot(String cardId) =>
       repository.snapshot(cardId);
 
-  /// Each tier is always present in the RP context (when memory is enabled).
-  /// Bounded per-tier excerpts prevent an unbounded token cost; full archived
-  /// units remain readable in the local journal UI.
+  /// Recall includes the complete text of each stored summary.
   Future<Map<String, Object?>> context(String cardId) async {
     if (!await repository.memoryEnabled(cardId)) return const {};
-    final daily = await repository.entries(cardId, level: 'day', limit: 7);
-    final weekly = await repository.entries(cardId, level: 'week', limit: 4);
-    final monthly = await repository.entries(cardId, level: 'month', limit: 12);
-    final pending = await repository.recentPending(cardId, limit: 4);
-    List<Map<String, String>> units(
-      List<RpJournalEntry> entries,
-      int maxChars,
-    ) => [
-      for (final entry in entries.reversed)
-        {'period': entry.periodKey, 'memory': _trim(entry.text, maxChars)},
+    final memory = await repository.recall(cardId);
+    List<Map<String, String>> units(String level) => [
+      for (final entry in memory.entries)
+        if (entry.level == level)
+          {'period': entry.periodKey, 'memory': entry.text},
     ];
     return {
       'layered_long_term_memory': {
-        'daily': units(daily, 360),
-        'weekly': units(weekly, 460),
-        'monthly': units(monthly, 480),
+        'daily': units('day'),
+        'weekly': units('week'),
+        'monthly': units('month'),
       },
       'recent_unfiled_interactions': [
-        for (final turn in pending)
+        for (final turn in memory.pending)
           {
             if (turn.user.trim().isNotEmpty) 'user': _trim(turn.user, 260),
             if (turn.assistant.trim().isNotEmpty)
@@ -192,27 +185,22 @@ class RpJournalService extends ChangeNotifier {
     return true;
   }
 
-  /// 7 full days after a diary's date, it may join its calendar-week summary.
-  /// Later eligible days from the same week merge into the same weekly unit.
+  /// Roll up complete weeks so a new weekly unit never covers live diaries.
   Future<bool?> _rollWeek(String cardId) async {
-    final days = await repository.entries(cardId, level: 'day', limit: 160);
-    final today = _dayDate(DateTime.now());
-    final eligible = days
-        .where(
-          (entry) =>
-              today.difference(DateTime.parse(entry.startDay)).inDays >= 7,
-        )
-        .toList();
-    if (eligible.isEmpty) return null;
-    eligible.sort((a, b) => a.startDay.compareTo(b.startDay));
-    final monday = _monday(DateTime.parse(eligible.first.startDay));
+    final oldest = await repository.oldestDay(cardId);
+    if (oldest == null) return null;
+    final date = DateTime.parse(oldest.startDay);
+    final monday = _shiftDay(date, DateTime.monday - date.weekday);
+    final sunday = _shiftDay(monday, 6);
+    final today = _shiftDay(DateTime.now(), 0);
+    if (!sunday.isBefore(today)) return null;
     final key = _dayKey(monday);
-    final sources = eligible
-        .where(
-          (entry) => _dayKey(_monday(DateTime.parse(entry.startDay))) == key,
-        )
-        .toList();
+    final endDay = _dayKey(sunday);
     final old = await repository.unit(cardId, 'week', key);
+    // Existing partial weeks can absorb their remaining diaries once closed.
+    if (old == null && sunday.isAfter(_shiftDay(today, -7))) return null;
+    final sources = await repository.daysInWeek(cardId, key, endDay);
+    if (sources.isEmpty) return null;
     final result = await _write(
       cardId,
       level: 'week',
@@ -228,7 +216,7 @@ class RpJournalService extends ChangeNotifier {
       level: 'week',
       periodKey: key,
       startDay: key,
-      endDay: _dayKey(monday.add(const Duration(days: 6))),
+      endDay: endDay,
       sources: sources,
       previous: old,
       content: result,
@@ -241,9 +229,9 @@ class RpJournalService extends ChangeNotifier {
   /// The seven-day grace after a week closes permits late diary merging.
   Future<bool?> _rollMonth(String cardId) async {
     final weeks = await repository.entries(cardId, level: 'week', limit: 100);
-    final today = _dayDate(DateTime.now());
+    final maturity = _dayKey(_shiftDay(DateTime.now(), -7));
     final eligible = weeks
-        .where((w) => today.difference(DateTime.parse(w.endDay)).inDays >= 7)
+        .where((w) => w.endDay.compareTo(maturity) <= 0)
         .toList();
     if (eligible.length < 4) return null;
     eligible.sort((a, b) => a.startDay.compareTo(b.startDay));
@@ -287,7 +275,7 @@ class RpJournalService extends ChangeNotifier {
     final token = (await vault.read('llm', 'token') ?? '').trim();
     final purpose = switch (level) {
       'day' => '把同一天确实发生的交流并入一篇第一人称日记。',
-      'week' => '把已经过去至少七天的日记压缩成一篇周记。',
+      'week' => '把已经结束的同一自然周内的日记压缩成一篇周记。',
       _ => '把四本周记进一步压缩为一篇月记（四周记忆）。',
     };
     final limit = level == 'day'
@@ -365,10 +353,8 @@ class RpJournalService extends ChangeNotifier {
     }
   }
 
-  static DateTime _dayDate(DateTime date) =>
-      DateTime(date.year, date.month, date.day);
-  static DateTime _monday(DateTime date) =>
-      _dayDate(date).subtract(Duration(days: date.weekday - 1));
+  static DateTime _shiftDay(DateTime date, int days) =>
+      DateTime(date.year, date.month, date.day + days);
   static String _dayKey(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-'
       '${date.month.toString().padLeft(2, '0')}-'

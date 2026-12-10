@@ -165,5 +165,9 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- Media3 1.11.1 needs package visibility to recognize authorized notification listeners. -->
+        <intent>
+            <action android:name="android.service.notification.NotificationListenerService"/>
+        </intent>
     </queries>
 </manifest>

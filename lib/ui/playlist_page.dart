@@ -331,6 +331,7 @@ List<PopupMenuEntry<String>> playlistMenuItems(
   return [
     const PopupMenuItem(value: 'enqueue', child: Text('添加到播放队列')),
     _cachePlaylistMenuItem,
+    const PopupMenuItem(value: 'export_json', child: Text('导出歌单（JSON）')),
     if (playlist.kind != PlaylistKind.favorites && editable)
       const PopupMenuItem(value: 'rename', child: Text('重命名歌单')),
     if (playlist.kind != PlaylistKind.local)

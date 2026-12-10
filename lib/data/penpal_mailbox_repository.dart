@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../core/penpal_mailbox_models.dart';
+import '../core/penpal_song_reference.dart';
 import 'app_db.dart';
 
 /// Private, card-scoped outbox. Saving a note never calls an LLM.
@@ -41,13 +42,14 @@ class PenpalMailboxRepository {
     String cardId,
     String text, {
     String relatedLetterKey = '',
+    List<PenpalSongReference> songReferences = const [],
   }) async {
     final normalized = text.trim();
     if (cardId.isEmpty ||
-        normalized.isEmpty ||
+        (normalized.isEmpty && songReferences.isEmpty) ||
         normalized.length > 500 ||
         RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F]').hasMatch(normalized)) {
-      throw const FormatException('留言需要 1–500 字，且不能包含控制字符');
+      throw const FormatException('请填写至多 500 字的留言或引用歌曲，留言不能包含控制字符');
     }
     await database.db.transaction((tx) async {
       final rows = await tx.query(
@@ -57,11 +59,13 @@ class PenpalMailboxRepository {
         limit: 1,
       );
       final now = DateTime.now().millisecondsSinceEpoch;
+      final songs = PenpalSongReference.encode(songReferences);
       late final int noteId;
       if (rows.isEmpty) {
         noteId = await tx.insert('penpal_outbox', {
           'card_id': cardId,
           'content': normalized,
+          'song_references': songs,
           'related_letter_key': relatedLetterKey,
           'status': 'pending',
           'revision': 1,
@@ -75,6 +79,7 @@ class PenpalMailboxRepository {
           'penpal_outbox',
           {
             'content': normalized,
+            'song_references': songs,
             'related_letter_key': relatedLetterKey.isEmpty
                 ? previous['related_letter_key']
                 : relatedLetterKey,
@@ -85,7 +90,13 @@ class PenpalMailboxRepository {
           whereArgs: [previous['id'], cardId],
         );
       }
-      await _replacePendingEvidence(tx, cardId, noteId, normalized, now);
+      await _replacePendingEvidence(
+        tx,
+        cardId,
+        noteId,
+        PenpalSongReference.journalEvidence(normalized, songReferences),
+        now,
+      );
     });
   }
 
@@ -131,7 +142,10 @@ class PenpalMailboxRepository {
       } else {
         final previous = rows.single;
         noteId = previous['id'] as int;
-        final combined = '${previous['content']}\n\n$message';
+        final previousText = previous['content'] as String;
+        final combined = previousText.isEmpty
+            ? message
+            : '$previousText\n\n$message';
         if (combined.length > 500) {
           throw const FormatException('待回留言已接近 500 字，请先到“给笔友留言”编辑后再点赞');
         }
@@ -148,7 +162,7 @@ class PenpalMailboxRepository {
       }
       final current = await tx.query(
         'penpal_outbox',
-        columns: ['content'],
+        columns: ['content', 'song_references'],
         where: 'id=?',
         whereArgs: [noteId],
         limit: 1,
@@ -157,7 +171,10 @@ class PenpalMailboxRepository {
         tx,
         cardId,
         noteId,
-        current.single['content'] as String,
+        PenpalSongReference.journalEvidence(
+          current.single['content'] as String,
+          PenpalSongReference.decode(current.single['song_references']),
+        ),
         now,
       );
       return true;

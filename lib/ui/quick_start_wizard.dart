@@ -477,7 +477,7 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
     children: [
       Text('选择歌曲来源', style: theme.textTheme.headlineSmall),
       const SizedBox(height: 6),
-      Text('选择一种来源连接，之后仍可添加多个音乐库。', style: theme.textTheme.bodyMedium),
+      Text('连接一个音乐库，之后可继续添加。', style: theme.textTheme.bodyMedium),
       if (widget.app.busy)
         const Padding(
           padding: EdgeInsets.only(top: 8),
@@ -554,10 +554,7 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
       const SizedBox(height: 16),
       RpUserProfileCard(app: widget.app),
       const SizedBox(height: 12),
-      const Text(
-        '先在“模型连接”填写兼容 Chat Completions 的接口、模型与密钥，'
-        '再选择角色并开启增强。连接测试由你手动发起；现在也可以稍后配置。',
-      ),
+      const Text('填写兼容 Chat Completions 的接口、模型和密钥，再选择笔友并开启增强。也可稍后配置。'),
       const SizedBox(height: 20),
       LlmRecommendationSettings(
         app: widget.app,
@@ -568,9 +565,9 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
       ),
       const SizedBox(height: 16),
       Text(
-        '开启后，候选音乐信息、角色提示词、已填写的用户资料及按设置引用的记忆会发送至你配置的服务；'
-        '聊天和留言回复还会发送相应内容。音频文件和音源登录凭据不会发送。'
-        '服务可能收费；不启用 LLM 也能完整使用私人音乐播放器。',
+        '模型增强会发送候选歌曲信息、角色设定、个人资料及按设置引用的记忆；'
+        '聊天和留言还会发送对应内容。不发送音频或音源登录凭据，服务可能收费。'
+        '不开启也可使用全部音乐播放功能。',
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
@@ -586,7 +583,7 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
       children: [
         Text('其他 API 配置', style: theme.textTheme.headlineSmall),
         const SizedBox(height: 6),
-        Text('可直接使用默认配置，稍后也能在设置中修改。', style: theme.textTheme.bodyMedium),
+        Text('可保留默认设置。', style: theme.textTheme.bodyMedium),
         const SizedBox(height: 24),
         TextFormField(
           controller: _quote,
@@ -624,8 +621,6 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
           ),
           validator: _validateMirror,
         ),
-        const SizedBox(height: 16),
-        Text('API 配置与音乐服务器的登录凭据相互独立。', style: theme.textTheme.bodySmall),
       ],
     ),
   );

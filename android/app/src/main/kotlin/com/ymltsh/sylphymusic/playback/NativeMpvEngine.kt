@@ -21,8 +21,6 @@ class NativeMpvEngine(private val observed: (Long, DoubleArray) -> Unit,
     private var handle = 0L
     private var epoch = 0L
     @Volatile private var closed = false
-    @Volatile private var pauseRequested = true
-    fun setPauseIntent(paused: Boolean) { pauseRequested = paused }
     private val polling: java.util.concurrent.ScheduledFuture<*>
     init {
         worker.execute {

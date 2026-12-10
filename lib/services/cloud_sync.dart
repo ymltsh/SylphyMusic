@@ -250,8 +250,7 @@ class PlaylistSyncService {
       name: name,
       kind: PlaylistKind.local,
     );
-    await db.putPlaylist(p);
-    await db.replacePlaylistKeys(p.id, keys);
+    await db.savePlaylistSnapshot(p, keys);
     return p;
   }
 

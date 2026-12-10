@@ -25,6 +25,31 @@ class RpJournalRepository {
     return rows.map(RpJournalEntry.fromRow).toList();
   }
 
+  Future<RpJournalEntry?> oldestDay(String cardId) async {
+    final rows = await db.db.query(
+      'rp_journal_entries',
+      where: "card_id=? AND level='day'",
+      whereArgs: [cardId],
+      orderBy: 'start_day ASC,id ASC',
+      limit: 1,
+    );
+    return rows.isEmpty ? null : RpJournalEntry.fromRow(rows.single);
+  }
+
+  Future<List<RpJournalEntry>> daysInWeek(
+    String cardId,
+    String startDay,
+    String endDay,
+  ) async {
+    final rows = await db.db.query(
+      'rp_journal_entries',
+      where: "card_id=? AND level='day' AND start_day BETWEEN ? AND ?",
+      whereArgs: [cardId, startDay, endDay],
+      orderBy: 'start_day ASC,id ASC',
+    );
+    return rows.map(RpJournalEntry.fromRow).toList();
+  }
+
   Future<RpJournalEntry?> unit(String cardId, String level, String key) async {
     final rows = await db.db.query(
       'rp_journal_entries',
@@ -46,11 +71,12 @@ class RpJournalRepository {
     return rows.map(RpJournalTurn.fromRow).toList();
   }
 
-  Future<List<RpJournalTurn>> recentPending(
+  Future<List<RpJournalTurn>> _recentPending(
+    DatabaseExecutor database,
     String cardId, {
-    int limit = 4,
+    required int limit,
   }) async {
-    final rows = await db.db.query(
+    final rows = await database.query(
       'rp_journal_queue',
       where: 'card_id=? AND digested_at_ms IS NULL',
       whereArgs: [cardId],
@@ -60,10 +86,26 @@ class RpJournalRepository {
     return rows.reversed.map(RpJournalTurn.fromRow).toList();
   }
 
+  Future<({List<RpJournalEntry> entries, List<RpJournalTurn> pending})> recall(
+    String cardId,
+  ) => db.db.transaction((tx) async {
+    // A concurrent rollup must be seen entirely before or after its commit.
+    final rows = await tx.query(
+      'rp_journal_entries',
+      where: 'card_id=?',
+      whereArgs: [cardId],
+      orderBy: 'start_day ASC,id ASC',
+    );
+    return (
+      entries: rows.map(RpJournalEntry.fromRow).toList(),
+      pending: await _recentPending(tx, cardId, limit: 4),
+    );
+  });
+
   Future<RpJournalSnapshot> snapshot(String cardId) async {
     final results = await Future.wait([
       entries(cardId, limit: 180),
-      recentPending(cardId, limit: 16),
+      _recentPending(db.db, cardId, limit: 16),
     ]);
     final count = await db.db.rawQuery(
       'SELECT COUNT(*) AS amount FROM rp_journal_queue '

@@ -136,9 +136,9 @@ const _settingsGroups = [
           _SettingEntry(
             _Destination.playback,
             Icons.graphic_eq_rounded,
-            '',
-            'de-click declick 淡入 淡出',
-            label: '平滑跳转',
+            '软件均衡器、USB DAC 检测与混音播放',
+            '均衡器 EQ 自定义音效 频段 小尾巴 DAC 混音 同时播放',
+            label: 'Android 音效与混音',
             availability: _Availability.android,
           ),
         ],

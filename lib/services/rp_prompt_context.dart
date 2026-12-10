@@ -7,7 +7,7 @@ import 'rp_runtime.dart';
 ///
 /// A fresh context is built per LLM operation: role changes and memory opt-out
 /// never reuse data captured for a different character. The journal returns
-/// bounded continuity, recent diary and pending evidence, not all transcripts.
+/// complete stored summaries and excerpts of recent pending evidence.
 class RpPromptContext {
   const RpPromptContext._();
 

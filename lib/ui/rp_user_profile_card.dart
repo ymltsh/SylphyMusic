@@ -59,7 +59,7 @@ class _RpUserProfileCardState extends State<RpUserProfileCard> {
             ListTile(
               leading: const Icon(Icons.badge_outlined),
               title: const Text('你的资料'),
-              subtitle: const Text('所有音乐笔友共用，由你编辑'),
+              subtitle: const Text('所有音乐笔友共用'),
               trailing: IconButton(
                 tooltip: '编辑个人资料',
                 onPressed: edit,
@@ -157,8 +157,8 @@ class _RpUserProfileDialogState extends State<_RpUserProfileDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                '开启模型增强后，聊天和新推荐会将已填写的资料发送给所配置的模型。'
-                '关闭记忆召回后依然如此。清空字段并保存后，后续请求会省略该字段。',
+                '模型增强开启时，资料会随聊天和新推荐发送给模型，不受记忆开关影响。'
+                '清空并保存后停止发送对应字段。',
               ),
               const SizedBox(height: 16),
               TextFormField(

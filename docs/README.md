@@ -4,6 +4,7 @@
 
 | 文档 | 用途 |
 |---|---|
+| [听歌报告](LISTENING_REPORT.md) | 日 / 周 / 月 / 年统计、长期汇总、旧数据范围与图片分享 |
 | [分层长期记忆 V25](RP_LAYERED_V25.md) | 日记 / 周记 / 月记、互动证据、摘要撤回与 v24 迁移 |
 | [日记优先记忆 V24](RP_JOURNAL_FIRST_V24.md) | 单一路径、四项连续认知、移除话题锁及一次性历史重置 |
 | [RP 日记生命周期 V23](RP_JOURNAL_LIFECYCLE_V23.md) | 新推荐前整理、原始经历草稿、统一笔友管理页 |
@@ -41,7 +42,7 @@
 | [Android 后台恢复 V3](ANDROID_BACKGROUND_RESUME_V3.md) | 完整缓存恢复、实际进度检查、同曲有界重开与前台状态重申 |
 | [Android 后台恢复 V2](ANDROID_BACKGROUND_RESUME_V2.md) | 媒体回调临时前台服务提升、拒绝重试与恢复进度诊断 |
 | [后台暂停恢复补丁](BACKGROUND_RESUME_PATCH.md) | 远程暂停恢复、票据刷新、原生命令入队超时与用户验证建议 |
-| [Android De-click 与诊断](ANDROID_DECLICK.md) | 样本包络、开关、原生日志及 A/B 边界 |
+| [Android De-click 与诊断](ANDROID_DECLICK.md) | 已移除的 De-click 实验功能历史记录 |
 | [Media3 通知实施](MEDIA3_NOTIFICATION_IMPLEMENTATION.md) | 原生 mpv、单一 MediaLibraryService、Controller、缓存租约与当前边界 |
 | [mpv + Media3 设计蓝图](ANDROID_MPV_MEDIA3_ARCHITECTURE.md) | 附件设计参考；实施范围以本轮实施说明为准 |
 | [媒体通知设计](MEDIA_NOTIFICATION_DESIGN.md) | 单一媒体会话、真实进度时钟、标准 MediaStyle 与状态发布边界 |

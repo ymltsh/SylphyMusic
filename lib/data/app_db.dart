@@ -8,6 +8,14 @@ import 'package:uuid/uuid.dart';
 
 import '../core/models.dart';
 import '../services/embedded_tags.dart';
+import 'listening_report_repository.dart';
+
+typedef PlaybackTrackMetadata = ({
+  String title,
+  String artist,
+  String album,
+  int durationMs,
+});
 
 class AppDb {
   /// Private, durable letters, independent of snapshot pruning and diagnostics.
@@ -21,6 +29,8 @@ class AppDb {
       created_at_ms INTEGER NOT NULL)""",
     'CREATE INDEX idx_penpal_chat_thread ON penpal_chat_messages(persona_key,letter_key,id)',
   ];
+  static const _penpalChatSongs =
+      "ALTER TABLE penpal_chat_messages ADD COLUMN song_references TEXT NOT NULL DEFAULT '[]'";
   static const _penpalMemorySchema = <String>[
     '''CREATE TABLE penpal_memory_state(
       id INTEGER PRIMARY KEY CHECK(id=1),
@@ -68,11 +78,14 @@ class AppDb {
     'CREATE INDEX idx_penpal_letters_card ON recommendation_letters(card_id,created_at_ms DESC)',
   ];
   // A single pending, explicitly submitted letter per character.
-  static const _penpalMailboxV20Schema = <String>[
-    """CREATE TABLE penpal_outbox(
+  static List<String> _penpalMailboxSchema({bool songReferences = false}) =>
+      <String>[
+        """CREATE TABLE penpal_outbox(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       card_id TEXT NOT NULL,
-      content TEXT NOT NULL CHECK(length(content)>0 AND length(content)<=500),
+      content TEXT NOT NULL CHECK(length(content)<=500 AND
+        (length(content)>0${songReferences ? " OR song_references<>'[]'" : ''})),
+      ${songReferences ? "song_references TEXT NOT NULL DEFAULT '[]'," : ''}
       related_letter_key TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL CHECK(status IN ('pending','answered','withdrawn')),
       revision INTEGER NOT NULL DEFAULT 1,
@@ -80,9 +93,9 @@ class AppDb {
       updated_at_ms INTEGER NOT NULL,
       answered_at_ms INTEGER,
       reply_letter_id INTEGER)""",
-    "CREATE UNIQUE INDEX idx_penpal_one_pending ON penpal_outbox(card_id) WHERE status='pending'",
-    'CREATE INDEX idx_penpal_outbox_card ON penpal_outbox(card_id,created_at_ms DESC)',
-  ];
+        "CREATE UNIQUE INDEX idx_penpal_one_pending ON penpal_outbox(card_id) WHERE status='pending'",
+        'CREATE INDEX idx_penpal_outbox_card ON penpal_outbox(card_id,created_at_ms DESC)',
+      ];
   // RP Core v21: per-card state, evidence-based memories and world events.
   // RP Core v25: three densities of the same long-term memory.
   // Raw interaction evidence is stored separately, never as a fourth tier.
@@ -313,7 +326,7 @@ class AppDb {
     await root.create(recursive: true);
     db = await openDatabase(
       p.join(root.path, 'sylphy.sqlite'),
-      version: 24,
+      version: 26,
       onUpgrade: (database, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await database.execute(
@@ -465,7 +478,7 @@ class AppDb {
           await database.delete('penpal_memory_events', where: "card_id=''");
         }
         if (oldVersion < 20) {
-          for (final sql in _penpalMailboxV20Schema) {
+          for (final sql in _penpalMailboxSchema()) {
             await database.execute(sql);
           }
         }
@@ -555,6 +568,39 @@ class AppDb {
             await database.execute(sql);
           }
         }
+        if (oldVersion < 25) {
+          await database.execute(_penpalChatSongs);
+          // SQLite cannot alter a CHECK constraint in place. Preserve note IDs,
+          // revisions, and the sequence used by the journal's mailbox keys.
+          await database.execute(
+            'ALTER TABLE penpal_outbox RENAME TO penpal_outbox_v24',
+          );
+          final schema = _penpalMailboxSchema(songReferences: true);
+          await database.execute(schema.first);
+          await database.execute(
+            '''INSERT INTO penpal_outbox(
+            id,card_id,content,related_letter_key,status,revision,created_at_ms,
+            updated_at_ms,answered_at_ms,reply_letter_id)
+            SELECT id,card_id,content,related_letter_key,status,revision,created_at_ms,
+            updated_at_ms,answered_at_ms,reply_letter_id FROM penpal_outbox_v24''',
+          );
+          await database.execute(
+            "DELETE FROM sqlite_sequence WHERE name='penpal_outbox'",
+          );
+          await database.execute(
+            "UPDATE sqlite_sequence SET name='penpal_outbox' WHERE name='penpal_outbox_v24'",
+          );
+          await database.execute('DROP TABLE penpal_outbox_v24');
+          for (final sql in schema.skip(1)) {
+            await database.execute(sql);
+          }
+        }
+        if (oldVersion < 26) {
+          await ListeningReportRepository.create(
+            database,
+            importSessions: true,
+          );
+        }
       },
       onCreate: (d, v) async {
         for (final sql in <String>[
@@ -602,10 +648,11 @@ class AppDb {
         for (final sql in _penpalChatSchema) {
           await d.execute(sql);
         }
+        await d.execute(_penpalChatSongs);
         for (final sql in _characterCardsV18Schema) {
           await d.execute(sql);
         }
-        for (final sql in _penpalMailboxV20Schema) {
+        for (final sql in _penpalMailboxSchema(songReferences: true)) {
           await d.execute(sql);
         }
         for (final sql in _rpV21Schema) {
@@ -614,6 +661,7 @@ class AppDb {
         for (final sql in _rpLayeredV24Schema) {
           await d.execute(sql);
         }
+        await ListeningReportRepository.create(d);
       },
     );
     // Additive, empty side tables; no schema-version bump or old-data scan.
@@ -946,6 +994,32 @@ class AppDb {
     return a.isEmpty ? null : Track.fromRow(a.first);
   }
 
+  /// Fetches the metadata needed to publish a batch of queue entries.
+  Future<Map<TrackRef, PlaybackTrackMetadata>> playbackQueueMetadata(
+    List<TrackRef> refs,
+  ) async {
+    if (refs.isEmpty) return {};
+    final uniqueRefs = refs.toSet();
+    final pairs = List.filled(uniqueRefs.length, '(?, ?)').join(', ');
+    final rows = await db.rawQuery(
+      'WITH requested(source_id, id) AS (VALUES $pairs) '
+      'SELECT t.source_id, t.id, t.title, t.artist, t.album, t.duration_ms '
+      'FROM requested r JOIN tracks t ON t.source_id = r.source_id AND t.id = r.id',
+      [
+        for (final ref in uniqueRefs) ...[ref.sourceId, ref.id],
+      ],
+    );
+    return {
+      for (final row in rows)
+        TrackRef(row['source_id'] as String, row['id'] as String): (
+          title: row['title'] as String? ?? '',
+          artist: row['artist'] as String? ?? '',
+          album: row['album'] as String? ?? '',
+          durationMs: row['duration_ms'] as int? ?? 0,
+        ),
+    };
+  }
+
   Future<List<PlaylistModel>> playlists() => _orderedPlaylists(db);
 
   Future<List<PlaylistModel>> _orderedPlaylists(
@@ -1028,6 +1102,23 @@ class AppDb {
     whereArgs: [id],
     orderBy: 'position',
   )).map((r) => r['track_key'] as String).toList();
+
+  Future<({String name, List<String> keys})?> playlistExportSnapshot(
+    String id,
+  ) async {
+    final rows = await db.rawQuery(
+      'SELECT p.name, i.track_key FROM playlists p '
+      'LEFT JOIN playlist_items i ON i.playlist_id = p.id '
+      'WHERE p.id = ? ORDER BY i.position',
+      [id],
+    );
+    if (rows.isEmpty) return null;
+    return (
+      name: rows.first['name'] as String,
+      keys: rows.map((row) => row['track_key']).whereType<String>().toList(),
+    );
+  }
+
   Future<void> replacePlaylistKeys(String id, List<String> keys) async {
     await db.transaction((tx) => _replacePlaylistKeys(tx, id, keys));
   }
@@ -1190,6 +1281,9 @@ class AppDb {
     await db.transaction((tx) async {
       for (final table in [
         'listening_sessions',
+        'listening_daily_tracks',
+        'listening_hourly',
+        'listening_report_checkpoints',
         'track_listen_stats',
         'recommendation_feedback',
         'recommendation_items',

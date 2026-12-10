@@ -21,6 +21,7 @@ import '../services/diagnostic_logs.dart';
 import '../services/media_proxy.dart';
 import '../services/playback.dart';
 import '../services/android_media3_playback.dart';
+import '../services/playlist_json.dart';
 import '../services/playback_sleep_timer.dart';
 import '../services/sources.dart';
 import '../services/desktop.dart';
@@ -30,6 +31,7 @@ import '../services/artwork.dart';
 import '../services/media_assets.dart';
 import '../services/lrc_api.dart';
 import '../services/lyrics_store.dart';
+import '../services/lyrics.dart';
 import '../services/desktop_lyrics.dart';
 import '../services/webdav_tags.dart';
 import '../services/sync_foreground.dart';
@@ -37,10 +39,13 @@ import '../services/webdav_metadata_enricher.dart';
 import '../services/library_sync.dart';
 import '../services/source_connections.dart';
 import 'models.dart';
+import 'penpal_song_reference.dart';
 import 'appearance.dart';
 import 'desktop_preferences.dart';
 import 'listening_history.dart';
+import 'search_history.dart';
 import '../data/recommendation_repository.dart';
+import '../data/listening_report_repository.dart';
 import '../data/penpal_memory_repository.dart';
 import '../data/penpal_chat_repository.dart';
 import '../data/rp_repository.dart';
@@ -98,6 +103,7 @@ class SylphyApp extends ChangeNotifier {
   late final lrcApi = LrcApiClient(apiSettings, vault);
   late final playerLayouts = PlayerLayoutStore(db);
   late final history = ListeningHistory(db, playback);
+  late final searchHistory = SearchHistory(db);
   late final rpRuntime = RpRuntime(RpRepository(db));
   late final rpJournal = RpJournalService(
     RpJournalRepository(db),
@@ -106,6 +112,7 @@ class SylphyApp extends ChangeNotifier {
     diagnostics: diagnostics,
   );
   late final recommendationRepository = RecommendationRepository(db);
+  late final listeningReports = ListeningReportRepository(db);
   late final penpalMailbox = PenpalMailboxRepository(db);
   late final penpalMemory = PenpalMemory(
     PenpalMemoryRepository(db),
@@ -273,6 +280,7 @@ class SylphyApp extends ChangeNotifier {
     await app.apiSettings.initialize();
     await app.playerLayouts.initialize();
     await app.history.initialize();
+    await app.searchHistory.initialize();
     await app.listeningAnalytics.initialize();
     app.history.addListener(app._indexChanged);
     // Session checkpoints are pruned on startup; cumulative stats are retained.
@@ -753,7 +761,10 @@ class SylphyApp extends ChangeNotifier {
       webdavBasePath: basePath,
       webdavMaxDepth: maxDepth,
     );
-    final adapter = factory.create(candidate);
+    // Emby can restrict logins to devices it already recognizes.
+    final adapter = source.kind == SourceKind.emby
+        ? EmbyAdapter(candidate, vault, deviceId: source.id)
+        : factory.create(candidate);
     try {
       if (source.kind == SourceKind.plex &&
           password.trim().isNotEmpty &&
@@ -770,7 +781,14 @@ class SylphyApp extends ChangeNotifier {
                 ) ??
                 '')
           : password;
-      await adapter.login(secret);
+      try {
+        await adapter.login(secret);
+      } on HttpFailure catch (error) {
+        if (source.kind == SourceKind.emby && error.status == 401) {
+          throw const HttpFailure(401, 'Emby 登录验证失败，请核对地址、端口和原账号密码');
+        }
+        rethrow;
+      }
       if (source.kind == SourceKind.emby ||
           source.kind == SourceKind.jellyfin ||
           source.kind == SourceKind.plex ||
@@ -966,6 +984,27 @@ class SylphyApp extends ChangeNotifier {
     await reload();
   }
 
+  Future<int> importPlaylistJson(Stream<List<int>> bytes) async {
+    final playlist = await PlaylistJson.read(bytes);
+    if (_disposed) throw StateError('应用正在关闭');
+    await cloud.newLocal(
+      playlist.name,
+      keys: [for (final track in playlist.tracks) track.key],
+    );
+    await reload();
+    return playlist.tracks.length;
+  }
+
+  Future<PlaylistJson> exportPlaylistJson(String id) async {
+    final snapshot = await db.playlistExportSnapshot(id);
+    if (snapshot == null) throw StateError('歌单已移除');
+    final name = snapshot.name.trim();
+    return PlaylistJson(
+      name.isEmpty ? '未命名歌单' : name,
+      snapshot.keys.map(TrackRef.parse).toList(),
+    );
+  }
+
   Future<void> setPlaylistKeys(
     PlaylistModel playlist,
     List<String> keys,
@@ -1057,6 +1096,25 @@ class SylphyApp extends ChangeNotifier {
 
   Future<String?> loadLyrics(Track track, {bool forceRefresh = false}) =>
       lyrics.load(track, forceRefresh: forceRefresh);
+
+  Future<PenpalSongReference> referencePenpalSong(Track track) async {
+    var text = '';
+    try {
+      final source = await loadLyrics(track);
+      if (source != null) text = lyricsForSongReference(source);
+    } catch (_) {
+      // A song can still be shared when its source cannot provide lyrics.
+    }
+    return PenpalSongReference(
+      ref: track.ref,
+      title: track.title.trim().isEmpty ? '未命名歌曲' : track.title,
+      artist: track.artist,
+      album: track.album,
+      durationMs: track.durationMs,
+      lyrics: text,
+    );
+  }
+
   Future<void> attachLyrics(Track track) async {
     final picked = await FilePicker.pickFile(
       type: FileType.custom,
@@ -1379,6 +1437,7 @@ class SylphyApp extends ChangeNotifier {
     await recommendations.shutdown();
     await penpalMemory.shutdown();
     await history.shutdown();
+    await searchHistory.shutdown();
     index.removeListener(_indexChanged);
     await index.shutdown();
     for (final id in _sourceSyncs.keys.toList()) {

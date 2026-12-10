@@ -82,7 +82,7 @@ class _RecommendationSettingsPageState
       builder: (context) => AlertDialog(
         title: const Text('清除推荐统计？'),
         content: const Text(
-          '将删除累计收听统计和推荐快照。收藏、歌单、笔友记忆及已存来信保留。清除后下次换新会重新生成推荐，此操作无法撤销。',
+          '将删除推荐使用的累计统计和推荐快照。听歌报告、收藏、歌单、笔友记忆及已存来信保留。清除后下次换新会重新生成推荐，此操作无法撤销。',
         ),
         actions: [
           TextButton(
@@ -123,7 +123,7 @@ class _RecommendationSettingsPageState
           children: [
             const Text('每日自动换新'),
             const SizedBox(height: 6),
-            const Text('每日精选按本地时间分段，打开或返回应用时更新；错过的时段不补发。'),
+            const Text('按本地时间分段，打开或返回应用时换新；错过不补发。'),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -150,7 +150,7 @@ class _RecommendationSettingsPageState
             if (count != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text('每 ${24 ~/ count} 小时一个时段 · 仅影响每日精选'),
+                child: Text('每日精选每 ${24 ~/ count} 小时一个时段'),
               ),
           ],
         ),
@@ -187,12 +187,12 @@ class _RecommendationSettingsPageState
                       Icons.favorite_border_rounded,
                     ),
                     title: const Text('根据我的喜好选曲'),
-                    subtitle: const Text('参考收藏和收听习惯；关闭后随机探索，并停止新增收听统计。'),
-                    value: app.listeningAnalytics.enabled,
+                    subtitle: const Text('关闭后随机选曲；收听记录由听歌报告中的设置管理。'),
+                    value: app.listeningAnalytics.personalized,
                     onChanged: _locked
                         ? null
                         : (value) => _save(
-                            () => app.listeningAnalytics.setEnabled(value),
+                            () => app.listeningAnalytics.setPersonalized(value),
                           ),
                   ),
                   const Divider(height: 1, indent: 16, endIndent: 16),
@@ -217,7 +217,7 @@ class _RecommendationSettingsPageState
                           Icons.trending_up_rounded,
                         ),
                         title: const Text('参考公开热度'),
-                        subtitle: const Text('联网获取公开榜单辅助选曲，不上传个人曲库或收听记录。'),
+                        subtitle: const Text('参考公开榜单，不上传曲库或收听记录。'),
                         value: snapshot.data ?? false,
                         onChanged: _locked || !snapshot.hasData
                             ? null
@@ -240,7 +240,7 @@ class _RecommendationSettingsPageState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('更新每日精选和专辑推荐。开启模型增强时可能产生费用。'),
+                        const Text('更新每日精选和专辑推荐；模型增强可能收费。'),
                         if (_needsRefresh)
                           const Padding(
                             padding: EdgeInsets.only(top: 8),
@@ -285,7 +285,7 @@ class _RecommendationSettingsPageState
                   ListTile(
                     leading: const SettingsIcon(Icons.delete_outline),
                     title: const Text('清除推荐统计'),
-                    subtitle: const Text('删除收听统计和推荐快照，保留收藏、歌单与笔友内容'),
+                    subtitle: const Text('保留听歌报告、收藏、歌单和笔友内容'),
                     trailing: const SettingsIcon(Icons.chevron_right),
                     onTap: _locked ? null : _clear,
                   ),

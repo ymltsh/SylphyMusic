@@ -20,6 +20,7 @@ import 'design_system/miuix_adaptive.dart';
 import 'design_system/ui_style_availability.dart';
 import 'desktop_settings_page.dart';
 import 'device_transfer_page.dart';
+import 'eq_settings_page.dart';
 import 'launcher_icon_picker.dart';
 import 'player_layout/layout_editor.dart';
 import 'recommendation_letters_page.dart';
@@ -188,13 +189,8 @@ class _SettingsPageState extends State<SettingsPage> {
           trailing: const SettingsIcon(Icons.chevron_right),
           onTap: () => _open(_Destination.playerEditor),
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: Text('在编辑器中逐个调整组件，包括圆角、黑胶、沉浸封面，以及渐隐和羽化。'),
-        ),
         SwitchListTile(
           title: const Text('封面模糊背景'),
-          subtitle: const Text('用当前专辑封面营造全屏播放页的背景'),
           value: app.appearance.ambient,
           onChanged: (v) => _act(() => app.appearance.update(background: v)),
         ),
@@ -212,14 +208,12 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         SwitchListTile(
           title: const Text('磨砂迷你播放器'),
-          subtitle: const Text('为播放控件添加模糊质感'),
           value: app.appearance.glass,
           onChanged: (v) => _act(() => app.appearance.update(frost: v)),
         ),
         SettingsSelect<MiniPlayerBarStyle>(
           key: const ValueKey('mini-player-bar-style'),
           title: '横条样式',
-          description: '调整底部播放器在不同屏幕下的外观',
           value: app.appearance.miniPlayerBarStyle,
           labels: const {
             MiniPlayerBarStyle.automatic: '自动',
@@ -432,7 +426,7 @@ class _SettingsPageState extends State<SettingsPage> {
       key: const ValueKey('api-llm-token'),
       leading: const SettingsIcon(Icons.key_outlined),
       title: const Text('LLM API Key'),
-      subtitle: const Text('保存在系统安全存储；留空清除'),
+      subtitle: const Text('安全存储；留空清除'),
       trailing: const SettingsIcon(Icons.edit_outlined),
       onTap: _editLlmToken,
     ),
@@ -440,7 +434,7 @@ class _SettingsPageState extends State<SettingsPage> {
       key: const ValueKey('api-llm-test'),
       leading: const SettingsIcon(Icons.network_check_outlined),
       title: Text(_llmTestRunning ? '正在测试 LLM 连接…' : '测试 LLM 连接'),
-      subtitle: const Text('仅发送合成歌曲元数据，不会开启增强推荐；可能产生少量 API 用量'),
+      subtitle: const Text('使用模拟歌曲测试，不开启增强推荐；可能产生 API 费用'),
       trailing: const SettingsIcon(Icons.chevron_right),
       onTap: _llmTestRunning ? null : _testLlmConnection,
     ),
@@ -456,7 +450,6 @@ class _SettingsPageState extends State<SettingsPage> {
       SettingsSelect<LyricColorMode>(
         icon: Icons.palette_outlined,
         title: '歌词取色',
-        description: '决定当前歌词行的高亮颜色',
         value: app.appearance.lyricPageColorMode,
         labels: const {
           LyricColorMode.album: '专辑取色',
@@ -492,9 +485,7 @@ class _SettingsPageState extends State<SettingsPage> {
         SwitchListTile(
           secondary: const SettingsIcon(Icons.picture_in_picture_alt_outlined),
           title: const Text('显示桌面歌词'),
-          subtitle: Text(
-            Platform.isWindows ? '置顶显示歌词，可拖动调整位置，点击右侧 × 关闭' : '在其他应用上方显示歌词',
-          ),
+          subtitle: Text(Platform.isWindows ? '可拖动位置，点击 × 关闭' : '在其他应用上方显示歌词'),
           value: app.appearance.desktopLyricsEnabled,
           onChanged: (value) => _act(() async {
             final enabled = await app.desktopLyrics.setEnabled(value);
@@ -640,7 +631,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _group('音乐库显示', [
       const Padding(
         padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-        child: Text('选择音乐库显示的分类，至少保留一项。隐藏分类不会删除音乐。'),
+        child: Text('至少保留一项；隐藏分类不删除音乐。'),
       ),
       for (var category = 0; category < 4; category++)
         SwitchListTile(
@@ -659,7 +650,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _group('自动同步', [
       SettingsSelect<int>(
         title: '自动同步间隔',
-        description: '在前台自动更新音乐库',
+        description: '仅在前台更新',
         value: app.autoSyncMinutes,
         labels: const {
           0: '关闭',
@@ -684,7 +675,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _group('收藏偏好', [
       SettingsSelect<bool>(
         title: '默认收藏位置',
-        description: '云端收藏会保存到歌曲所属的服务器',
+        description: '云端收藏保存到歌曲所属服务器',
         value: app.cloudFavoritesByDefault,
         labels: const {false: '本地', true: '云端'},
         onChanged: (value) => _act(() async {
@@ -699,6 +690,12 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     ]),
   ];
+
+  Future<void> _openEqSettings() async {
+    await Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => EqSettingsPage(app: app)));
+  }
 
   List<Widget> _playbackCards() => [
     _group('音量与速度', [
@@ -728,14 +725,49 @@ class _SettingsPageState extends State<SettingsPage> {
         labels: const {'no': '关闭', 'track': '按曲目', 'album': '按专辑'},
         onChanged: (value) => _act(() => app.playback.setReplayGain(value)),
       ),
-      if (_isAndroid)
-        SwitchListTile(
-          title: const Text('De-click 平滑跳转（实验）'),
-          subtitle: const Text('减少播放开始和跳转时的突兀声音；跳转可能稍有延迟'),
-          value: app.playback.deClickEnabled,
-          onChanged: (enabled) => _act(() => app.playback.setDeClick(enabled)),
-        ),
     ]),
+    if (_isAndroid)
+      _group('与其他应用同时播放', [
+        SwitchListTile(
+          title: const Text('允许与其他应用同时播放'),
+          subtitle: const Text('按需启用'),
+          value: app.playback.mixWithOthers,
+          onChanged: (value) =>
+              _act(() => app.playback.setMixWithOthers(value)),
+        ),
+      ]),
+    if (_isAndroid)
+      _group('USB 音频输出', [
+        ListTile(
+          title: const Text('USB DAC / 小尾巴兼容'),
+          subtitle: Text(
+            app.playback.usbAudioConnected
+                ? '已检测到 USB 音频输出设备。'
+                : '未检测到 USB 音频输出设备。',
+          ),
+        ),
+      ]),
+    if (_isAndroid)
+      _group('EQ 均衡器', [
+        SwitchListTile(
+          title: const Text('启用 EQ'),
+          subtitle: const Text('默认关闭'),
+          value: app.playback.eqEnabled,
+          onChanged: (enabled) async {
+            await _act(() => app.playback.setEqEnabled(enabled));
+            if (enabled && mounted && app.playback.eqEnabled) {
+              await _openEqSettings();
+            }
+          },
+        ),
+        if (app.playback.eqEnabled)
+          ListTile(
+            title: const Text('调整 EQ'),
+            subtitle: const Text('预设与 10 段均衡器'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _openEqSettings,
+          ),
+      ]),
   ];
 
   List<Widget> _cacheCards() => [
@@ -759,7 +791,7 @@ class _SettingsPageState extends State<SettingsPage> {
           key: const ValueKey('diagnostics-toggle'),
           secondary: const SettingsIcon(Icons.bug_report_outlined),
           title: const Text('记录诊断日志'),
-          subtitle: const Text('记录播放问题，便于排查'),
+          subtitle: const Text('记录播放问题'),
           value: app.diagnostics.enabled,
           onChanged: (v) => _act(() => app.setDiagnosticLogging(v)),
         ),
@@ -823,8 +855,7 @@ class _SettingsPageState extends State<SettingsPage> {
         title: 'LrcApi 接口地址',
         initial: app.apiSettings.lrcApiUrl,
         label: 'HTTP(S) URL',
-        helper:
-            '公开接口默认 https://api.lrc.cx/lyrics；自部署可填写服务根地址、/lyrics 或 /jsonapi',
+        helper: '默认 https://api.lrc.cx/lyrics；自部署可填根地址、/lyrics 或 /jsonapi',
       ),
     );
     if (value != null && mounted) {
@@ -838,7 +869,7 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (_) => const _ApiValueDialog(
         title: 'LrcApi 鉴权密钥',
         label: '鉴权密钥（可选）',
-        helper: '保存空值会清除已保存的密钥',
+        helper: '留空清除密钥',
         secret: true,
       ),
     );
@@ -873,7 +904,7 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (_) => _ApiValueDialog(
         title: 'LLM 模型名称',
         label: '模型 ID',
-        helper: '填服务提供商支持的模型名称',
+        helper: '填写服务商支持的模型名',
         initial: app.apiSettings.llmModel,
       ),
     );
@@ -888,7 +919,7 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (_) => const _ApiValueDialog(
         title: 'LLM API Key',
         label: '密钥（可选，本地模型可留空）',
-        helper: '保存空值会清除旧密钥，界面不回显已保存的密钥',
+        helper: '密钥不回显；留空清除',
         secret: true,
       ),
     );

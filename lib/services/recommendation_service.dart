@@ -255,6 +255,10 @@ class RecommendationService {
               mainLetter: mainLetter,
               penpalMemory: memoryContext,
               pendingLetter: pendingNote?.content ?? '',
+              pendingSongReferences: [
+                for (final song in pendingNote?.songReferences ?? [])
+                  song.asContext(),
+              ],
               onWriting: () => dailyStage.value = DailyLetterStage.writing,
               playCounts: {
                 for (final candidate in candidates)

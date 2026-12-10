@@ -268,7 +268,6 @@ class _SettingsCacheOverviewState extends State<SettingsCacheOverview> {
             key: const ValueKey('cache-manage'),
             leading: const SettingsIcon(Icons.library_music_outlined),
             title: const Text('管理音乐缓存'),
-            subtitle: const Text('按歌曲、来源查看和清理缓存'),
             trailing: const SettingsIcon(Icons.chevron_right),
             onTap: _busy ? null : () => _run(widget.onManage),
           ),

@@ -447,7 +447,7 @@ class _RecommendationShowcaseState extends State<RecommendationShowcase> {
                                         WrapCrossAlignment.center,
                                     children: [
                                       Text(
-                                        '查看这轮推荐',
+                                        '查看推荐',
                                         style: theme.textTheme.labelLarge,
                                       ),
                                       const Icon(

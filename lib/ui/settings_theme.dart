@@ -79,7 +79,7 @@ extension _ThemeSettings on _SettingsPageState {
             ),
             MiuixSwitchPreference(
               title: '液态玻璃',
-              summary: '为竖屏悬浮 Dock 切换液态玻璃材质',
+              summary: '用于竖屏悬浮 Dock',
               startAction: const SettingsIcon(Icons.blur_on_rounded),
               value: appearance.miuixLiquidGlass,
               onChanged: (enabled) =>
@@ -123,7 +123,7 @@ extension _ThemeSettings on _SettingsPageState {
 
   Widget _toolbarFoldSetting() {
     const title = '工具栏折叠';
-    const summary = '适用于窄屏的音乐库和歌单，自动模式随滚动展开或折叠';
+    const summary = '用于窄屏曲库和歌单；自动模式随滚动折叠';
     const icon = Icons.unfold_less_rounded;
     const labels = {
       ToolbarFoldMode.always: '始终折叠（默认）',
@@ -158,7 +158,6 @@ extension _ThemeSettings on _SettingsPageState {
     SwitchListTile(
       secondary: const SettingsIcon(Icons.format_color_fill_outlined),
       title: const Text('纯色底色'),
-      subtitle: const Text('使用黑白纯色背景'),
       value: app.appearance.solidBackground,
       onChanged: (value) => _act(() => app.appearance.update(solid: value)),
     ),

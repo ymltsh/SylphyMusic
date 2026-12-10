@@ -1042,7 +1042,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                     () => widget.app.appearance.update(background: value),
                   ),
           ),
-        const Text('拖动组件移动，拖动右下角缩放。', style: TextStyle(fontSize: 12)),
+        const Text('拖动移动，右下角缩放。', style: TextStyle(fontSize: 12)),
       ],
     );
   }

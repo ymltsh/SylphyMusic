@@ -252,7 +252,13 @@ class _PlayerProgressState extends State<PlayerProgress> {
                 style: const TextStyle(fontSize: 12, height: 1.2),
               ),
               if (!preview && p.buffering)
-                const Text('缓冲中', style: TextStyle(fontSize: 12, height: 1.2)),
+                Transform.translate(
+                  offset: const Offset(0, -6),
+                  child: const Text(
+                    '缓冲中',
+                    style: TextStyle(fontSize: 12, height: 1.2),
+                  ),
+                ),
               Text(
                 preview && !hasDuration ? '4:00' : formatTime(p.duration),
                 style: const TextStyle(fontSize: 12, height: 1.2),

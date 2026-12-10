@@ -200,9 +200,7 @@ class _RpManagementPageState extends State<RpManagementPage> {
                 children: [
                   const Padding(
                     padding: EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      '通过世界书，你可以影响笔友的故事',
-                    ),
+                    child: Text('通过世界书，你可以影响笔友的故事'),
                   ),
                   _section('角色当前状态', [
                     ListTile(
@@ -272,7 +270,7 @@ class _RpManagementPageState extends State<RpManagementPage> {
                     ),
                     SwitchListTile(
                       title: const Text('使用 RP 记忆'),
-                      subtitle: const Text('关闭时不记录或召回 RP 记忆；单独保存的聊天记录仍由聊天页面管理'),
+                      subtitle: const Text('关闭后不记录或引用记忆；聊天记录单独管理'),
                       value: state.memoryEnabled,
                       onChanged: _busy
                           ? null
@@ -285,7 +283,7 @@ class _RpManagementPageState extends State<RpManagementPage> {
                     ),
                     SwitchListTile(
                       title: const Text('随机世界事件'),
-                      subtitle: const Text('仅前台交互触发，每个本地自然日最多抽取一次'),
+                      subtitle: const Text('前台交互时触发，每天最多一次'),
                       value: state.eventsEnabled,
                       onChanged: _busy
                           ? null
@@ -374,9 +372,7 @@ class _RpManagementPageState extends State<RpManagementPage> {
                   ]),
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      'For you，with you.',
-                    ),
+                    child: Text('For you，with you.'),
                   ),
                   OutlinedButton.icon(
                     onPressed: _busy ? null : _clearAllMemory,

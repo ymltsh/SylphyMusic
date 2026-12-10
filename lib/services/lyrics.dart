@@ -90,6 +90,27 @@ int activeLrcIndex(List<LrcLine> lines, Duration position) {
   return result;
 }
 
+/// Text for a song reference, without timing or LRC header tags.
+String lyricsForSongReference(String source) {
+  final normalized = normalizeSubtitleLyrics(source);
+  final timed = parseLrc(normalized);
+  if (timed.isNotEmpty) {
+    return timed
+        .map((line) => line.text)
+        .where((text) => text.isNotEmpty)
+        .join('\n');
+  }
+  final header = RegExp(
+    r'^\s*\[(?:ti|ar|al|au|by|offset|length|re|ve):[^\]]*\]\s*$',
+    caseSensitive: false,
+  );
+  return normalized
+      .split('\n')
+      .where((line) => !header.hasMatch(line))
+      .join('\n')
+      .trim();
+}
+
 /// Convert Emby's timed subtitle response to the same LRC representation used
 /// by local / imported lyrics. Plain text remains readable when no cue exists.
 String normalizeSubtitleLyrics(String source) {

@@ -1,11 +1,11 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 
 import '../core/app_controller.dart';
 import '../core/appearance.dart';
-import '../core/listening_history.dart';
 import '../core/models.dart';
 import '../core/player_layout.dart';
 import 'cache_tasks.dart';
@@ -29,6 +29,7 @@ import 'player_cover.dart';
 import 'settings_page.dart';
 import 'music_sources_panel.dart';
 import 'music_space_card.dart';
+import 'listening_report_page.dart';
 import 'wide_card_ratio.dart';
 import 'landscape_navigation_rail.dart';
 import 'music_source_connection_page.dart';
@@ -362,6 +363,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     final tabPage = _TabPageSlide(
       tab: tab,
       reduceMotion: MediaQuery.disableAnimationsOf(context),
+      retainedTab: libraryView == 3 ? 1 : null,
       child: _scrollAwarePage(dockReserve, !wide),
     );
     final main = Column(
@@ -939,12 +941,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     onFinish: _finishWelcome,
   );
 
-  Widget _personalShortcut(
-    IconData icon,
-    String title,
-    String subtitle,
-    VoidCallback onTap,
-  ) {
+  Widget _personalShortcut(IconData icon, String title, VoidCallback onTap) {
     final scheme = Theme.of(context).colorScheme;
     final miuix = SylphyMiuixStyle.enabled(context);
     final compact = useWideCardRatio(
@@ -987,14 +984,6 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                 title,
                 style: Theme.of(context).textTheme.titleSmall
                     ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              SizedBox(height: compact ? 3 : 5),
-              Text(
-                subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],
           ),
@@ -1058,35 +1047,31 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
                   mainAxisExtent: dense
-                      ? 116.0 + (textScale - 1).clamp(0.0, 3.0).toDouble() * 64
+                      ? 92.0 + (textScale - 1).clamp(0.0, 3.0).toDouble() * 64
                       : null,
                   childAspectRatio:
                       size.maxWidth /
                       columns /
-                      (158 + (textScale - 1).clamp(0.0, 3.0) * 65),
+                      (126 + (textScale - 1).clamp(0.0, 3.0) * 65),
                   children: [
                     _personalShortcut(
                       Icons.history_rounded,
                       '最近播放',
-                      '最多 ${ListeningHistory.maxEntries} 首播放记录',
                       () => _open('最近播放', () => ListeningHistoryPage(app: app)),
                     ),
                     _personalShortcut(
                       Icons.favorite_outline,
                       '我的收藏',
-                      '喜欢的歌曲集中收藏',
                       _favorites,
                     ),
                     _personalShortcut(
                       Icons.library_music_outlined,
                       '全部音乐',
-                      '浏览曲库中的所有歌曲',
                       () => _library(0),
                     ),
                     _personalShortcut(
                       Icons.download_outlined,
                       '本地下载',
-                      '查看下载与缓存任务',
                       _downloads,
                     ),
                   ],
@@ -1099,6 +1084,23 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
               materialOutlined: true,
               child: Column(
                 children: [
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 6,
+                    ),
+                    leading: const Icon(Icons.insights_rounded),
+                    title: const Text('听歌报告'),
+                    subtitle: const Text('点击查看'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ListeningReportPage(app: app),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 62, endIndent: 18),
                   ListTile(
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 18,
@@ -1306,10 +1308,24 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     if (success) selection.clear();
   }
 
-  List<Widget> _playlistMenuItems() => [
+  List<Widget> _newPlaylistMenuItems() => [
     MenuItemButton(
       leadingIcon: const Icon(Icons.add_rounded),
       onPressed: _newPlaylist,
+      child: const Text('创建歌单'),
+    ),
+    MenuItemButton(
+      leadingIcon: const Icon(Icons.file_open_outlined),
+      onPressed: _importPlaylist,
+      child: const Text('导入歌单（JSON）'),
+    ),
+  ];
+
+  List<Widget> _playlistMenuItems() => [
+    SubmenuButton(
+      animated: !MediaQuery.disableAnimationsOf(context),
+      leadingIcon: const Icon(Icons.add_rounded),
+      menuChildren: _newPlaylistMenuItems(),
       child: const Text('新建歌单'),
     ),
     MenuItemButton(
@@ -1352,16 +1368,28 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Row(
             children: [
-              FilledButton.icon(
-                key: const ValueKey('new-playlist'),
-                style: FilledButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+              MenuAnchor(
+                animated: !MediaQuery.disableAnimationsOf(context),
+                menuChildren: _newPlaylistMenuItems(),
+                builder: (context, controller, _) => FilledButton.icon(
+                  key: const ValueKey('new-playlist'),
+                  style: FilledButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: () => controller.isOpen
+                      ? controller.close()
+                      : controller.open(),
+                  icon: const Icon(Icons.add),
+                  label: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('新建歌单'),
+                      Icon(Icons.arrow_drop_down_rounded),
+                    ],
                   ),
                 ),
-                onPressed: _newPlaylist,
-                icon: const Icon(Icons.add),
-                label: const Text('新建歌单'),
               ),
               const Spacer(),
               IconButton(
@@ -1449,7 +1477,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     ],
   );
   Future<void> _newPlaylist() async {
-    final name = TextEditingController();
+    var name = '';
     String id = 'local';
     final result = await showDialog<bool>(
       context: context,
@@ -1460,7 +1488,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
-                controller: name,
+                onChanged: (value) => name = value,
                 decoration: const InputDecoration(labelText: '歌单名称'),
               ),
               const SizedBox(height: 12),
@@ -1495,13 +1523,25 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         ),
       ),
     );
-    if (result != true || name.text.trim().isEmpty) return;
+    final title = name.trim();
+    if (!mounted || result != true || title.isEmpty) return;
     final source = id == 'local'
         ? null
         : app.sources.where((s) => s.id == id).firstOrNull;
-    await _act(() => app.addPlaylist(name.text.trim(), cloudSource: source));
-    name.dispose();
+    await _act(() => app.addPlaylist(title, cloudSource: source));
   }
+
+  Future<void> _importPlaylist() => _act(() async {
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+    );
+    if (file == null || !mounted) return;
+    final count = await app.importPlaylistJson(file.readAsByteStream());
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('已导入歌单，共 $count 个条目')));
+  });
 
   Future<void> _playlistDetails(PlaylistModel playlist) async {
     PlaylistModel latest() =>
@@ -1533,6 +1573,23 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   }
 
   Future<void> _playlistAction(String action, PlaylistModel p) async {
+    if (action == 'export_json') {
+      await _act(() async {
+        final playlist = await app.exportPlaylistJson(p.id);
+        if (!mounted) return;
+        final saved = await FilePicker.saveFile(
+          dialogTitle: '导出歌单',
+          fileName: playlist.fileName,
+          bytes: playlist.encode(),
+          mimeType: 'application/json',
+        );
+        if (saved != null && mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('歌单已导出')));
+        }
+      });
+      return;
+    }
     if (action == 'enqueue') {
       await _act(() async {
         final count = await app.enqueuePlaylist(p);
@@ -1718,25 +1775,26 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   }
 
   Future<void> _editSource(SourceProfile source) async {
+    Future<void> save(MusicSourceConnectionDraft draft) => app.updateConnection(
+      source,
+      name: draft.name,
+      url: draft.url,
+      password: draft.password,
+      webdavBasePath: draft.webdavBasePath,
+      webdavMaxDepth: draft.webdavMaxDepth,
+    );
+
     final draft = await Navigator.of(context).push<MusicSourceConnectionDraft>(
       MaterialPageRoute(
         builder: (_) => MusicSourceConnectionPage(
           source: source,
           browseWebDavDirectories: app.browseWebDavDirectories,
+          onSave: source.kind == SourceKind.emby ? save : null,
         ),
       ),
     );
     if (!mounted || draft == null) return;
-    await _act(
-      () => app.updateConnection(
-        source,
-        name: draft.name,
-        url: draft.url,
-        password: draft.password,
-        webdavBasePath: draft.webdavBasePath,
-        webdavMaxDepth: draft.webdavMaxDepth,
-      ),
-    );
+    await _act(() => save(draft));
   }
 
   Future<bool> _confirm(String message) async =>
@@ -1830,11 +1888,13 @@ class _TabPageSlide extends StatefulWidget {
   const _TabPageSlide({
     required this.tab,
     required this.reduceMotion,
+    required this.retainedTab,
     required this.child,
   });
 
   final int tab;
   final bool reduceMotion;
+  final int? retainedTab;
   final Widget child;
 
   @override
@@ -1847,6 +1907,7 @@ class _TabPageSlideState extends State<_TabPageSlide>
   late final Animation<double> _progress;
   Widget? _departingPage;
   int? _departingTab;
+  Widget? _retainedPage;
   double _direction = 1;
   double _incomingStart = 1;
 
@@ -1874,6 +1935,14 @@ class _TabPageSlideState extends State<_TabPageSlide>
   @override
   void didUpdateWidget(covariant _TabPageSlide oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Keep the folder browser's bounded SQL pages and scroll controller alive.
+    if (oldWidget.retainedTab != widget.retainedTab ||
+        widget.tab == widget.retainedTab) {
+      _retainedPage = null;
+    } else if (oldWidget.tab == widget.retainedTab) {
+      _retainedPage = oldWidget.child;
+    }
+
     if (widget.reduceMotion) {
       _clearDepartingPage();
       _motion.value = 1;
@@ -1896,20 +1965,35 @@ class _TabPageSlideState extends State<_TabPageSlide>
     super.dispose();
   }
 
-  Widget _panel(int tab, Widget page, {required bool active}) {
+  Widget _panel(
+    int tab,
+    Widget page, {
+    required bool active,
+    bool hidden = false,
+  }) {
     final direction = active ? 0.0 : _direction;
-    return SlideTransition(
+    return Offstage(
       key: ValueKey(tab),
-      textDirection: Directionality.of(context),
-      position: Tween<Offset>(
-        begin: Offset(_incomingStart - direction, 0),
-        end: Offset(-direction, 0),
-      ).animate(_progress),
-      child: IgnorePointer(
-        ignoring: !active,
-        child: ExcludeFocus(
-          excluding: !active,
-          child: ExcludeSemantics(excluding: !active, child: page),
+      offstage: hidden,
+      child: TickerMode(
+        enabled: !hidden,
+        child: SlideTransition(
+          textDirection: Directionality.of(context),
+          position: Tween<Offset>(
+            begin: Offset(_incomingStart - direction, 0),
+            end: Offset(-direction, 0),
+          ).animate(_progress),
+          // Clip with the moving panel so transformed covers cannot paint
+          // into the neighboring tab during the slide.
+          child: ClipRect(
+            child: IgnorePointer(
+              ignoring: !active,
+              child: ExcludeFocus(
+                excluding: !active,
+                child: ExcludeSemantics(excluding: !active, child: page),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -1920,6 +2004,9 @@ class _TabPageSlideState extends State<_TabPageSlide>
     child: Stack(
       fit: StackFit.expand,
       children: [
+        if (_retainedPage case final page?
+            when _departingTab != widget.retainedTab)
+          _panel(widget.retainedTab!, page, active: false, hidden: true),
         if (_departingPage case final page?)
           _panel(_departingTab!, page, active: false),
         _panel(widget.tab, widget.child, active: true),

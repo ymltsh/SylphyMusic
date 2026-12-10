@@ -52,9 +52,9 @@ class _LlmRecommendationSettingsState extends State<LlmRecommendationSettings> {
         builder: (context) => AlertDialog(
           title: const Text('开启 LLM 增强推荐？'),
           content: const Text(
-            '候选歌曲的名称、歌手、专辑及有限的听歌统计会发送到你配置的模型服务。'
-            '你填写的个人资料会随聊天和新推荐请求发送。开启记忆时还可能发送精简的角色记忆与已保存观点。'
-            '聊天会发送输入内容。应用不会自动发送音源地址、账号或音频文件。第三方接口可能收费。',
+            '候选歌曲信息、有限的收听统计和个人资料会发送给所配置的模型；'
+            '按设置还会发送角色记忆与已保存观点，聊天会发送输入内容。'
+            '不自动发送音源地址、账号或音频文件。服务可能收费。',
           ),
           actions: [
             TextButton(
@@ -87,9 +87,7 @@ class _LlmRecommendationSettingsState extends State<LlmRecommendationSettings> {
               SwitchListTile(
                 key: const ValueKey('recommendation-llm-enabled'),
                 title: const Text('启用增强推荐'),
-                subtitle: Text(
-                  enabled ? '当前由模型参与推荐；请求失败时使用基础推荐。' : '可先配置模型和笔友，开启后参与推荐。',
-                ),
+                subtitle: Text(enabled ? '模型参与推荐；失败时回退基础推荐' : '开启后使用所配置的模型与笔友'),
                 value: enabled,
                 onChanged: _locked ? null : _toggle,
               ),
@@ -116,8 +114,8 @@ class _LlmRecommendationSettingsState extends State<LlmRecommendationSettings> {
                 key: const ValueKey('recommendation-llm-mode'),
                 title: '参与方式',
                 description: app.apiSettings.llmMode == 'lead'
-                    ? '从更大的曲库候选中挑选，再组织推荐和来信。'
-                    : '在基础推荐的候选中重排，并撰写推荐词。',
+                    ? '扩大候选范围，由模型选曲并写信'
+                    : '重排基础候选并撰写推荐词',
                 value: app.apiSettings.llmMode,
                 labels: const {'assist': '辅助选曲', 'lead': '主导选曲'},
                 onChanged: !enabled || _locked
@@ -132,7 +130,7 @@ class _LlmRecommendationSettingsState extends State<LlmRecommendationSettings> {
                 key: const ValueKey('recommendation-llm-timeout'),
                 icon: Icons.timer_outlined,
                 title: '等待时间',
-                description: '选曲与写信共用；模型较慢时可适当增加',
+                description: '选曲与写信共用',
                 value: app.apiSettings.llmTimeoutSeconds,
                 labels: const {60: '60 秒', 90: '90 秒', 120: '120 秒'},
                 onChanged: !enabled || _locked
@@ -167,7 +165,6 @@ class _LlmRecommendationSettingsState extends State<LlmRecommendationSettings> {
               ListTile(
                 leading: const SettingsIcon(Icons.auto_stories_outlined),
                 title: const Text('记忆与相处'),
-                subtitle: const Text('管理当前角色的记忆、补充设定与隐私'),
                 trailing: const SettingsIcon(Icons.chevron_right),
                 onTap: _locked
                     ? null

@@ -33,10 +33,12 @@ class MusicSourceConnectionPage extends StatefulWidget {
     this.initialKind = SourceKind.emby,
     this.source,
     this.browseWebDavDirectories,
+    this.onSave,
   });
 
   final SourceKind initialKind;
   final SourceProfile? source;
+  final Future<void> Function(MusicSourceConnectionDraft draft)? onSave;
   final Future<List<WebDavDirectory>> Function(
     String url,
     String username,
@@ -62,6 +64,7 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
   late String _webdavBasePath;
   late SourceKind _kind;
   bool _obscurePassword = true;
+  bool _saving = false;
 
   bool get _editing => widget.source != null;
 
@@ -145,8 +148,8 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
     }
   }
 
-  void _save() {
-    if (!_form.currentState!.validate()) return;
+  Future<void> _save() async {
+    if (_saving || !_form.currentState!.validate()) return;
     final url = _connectionUrl();
     if (_kind == SourceKind.fnMusic &&
         !Uri.parse(url).path
@@ -156,19 +159,37 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
           .showSnackBar(const SnackBar(content: Text('飞牛音乐地址需要以 /music 结尾')));
       return;
     }
-    Navigator.of(context).pop(
-      MusicSourceConnectionDraft(
-        kind: _kind,
-        name: _name.text.trim(),
-        url: url,
-        username: _user.text.trim(),
-        password: _password.text,
-        webdavBasePath: _kind == SourceKind.webdav ? _webdavBasePath : '',
-        webdavMaxDepth: _kind == SourceKind.webdav
-            ? int.parse(_webdavDepth.text.trim())
-            : -1,
-      ),
+    final draft = MusicSourceConnectionDraft(
+      kind: _kind,
+      name: _name.text.trim(),
+      url: url,
+      username: _user.text.trim(),
+      password: _password.text,
+      webdavBasePath: _kind == SourceKind.webdav ? _webdavBasePath : '',
+      webdavMaxDepth: _kind == SourceKind.webdav
+          ? int.parse(_webdavDepth.text.trim())
+          : -1,
     );
+    final save = widget.onSave;
+    if (save == null) {
+      Navigator.of(context).pop(draft);
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    setState(() => _saving = true);
+    try {
+      await save(draft);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$error')));
+      }
+      return;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -183,6 +204,7 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
             constraints: const BoxConstraints(maxWidth: 620),
             child: Form(
               key: _form,
+              canPop: !_saving,
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                 children: [
@@ -196,7 +218,7 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                           source: widget.source,
                         ),
                         title: Text(sourceOptionFor(_kind).title),
-                        subtitle: const Text('现有连接的类型不可修改'),
+                        subtitle: const Text('连接类型不可修改'),
                       ),
                     )
                   else
@@ -225,6 +247,7 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                   const SizedBox(height: 12),
                   TextFormField(
                     key: const ValueKey('source-name'),
+                    enabled: !_saving,
                     controller: _name,
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
@@ -237,6 +260,7 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                   const SizedBox(height: 12),
                   TextFormField(
                     key: const ValueKey('source-host'),
+                    enabled: !_saving,
                     controller: _host,
                     keyboardType: TextInputType.url,
                     textInputAction: TextInputAction.next,
@@ -247,21 +271,22 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                           ? 'https://nas.example.com:5001/music'
                           : 'https://music.example.com/path',
                       helperText: _kind == SourceKind.fnMusic
-                          ? '填写飞牛音乐入口，地址以 /music 结尾'
-                          : '可包含反向代理路径；请尽量使用 HTTPS',
+                          ? '地址须以 /music 结尾'
+                          : '支持反向代理路径；建议 HTTPS',
                     ),
                     validator: _validHost,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     key: const ValueKey('source-port'),
+                    enabled: !_saving,
                     controller: _port,
                     keyboardType: TextInputType.number,
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
                       labelText: '端口（可选）',
                       prefixIcon: Icon(Icons.numbers),
-                      hintText: '不填写则使用地址中的端口',
+                      hintText: '留空使用地址中的端口',
                     ),
                     validator: _validPort,
                   ),
@@ -277,15 +302,16 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                       labelText: _kind == SourceKind.plex ? '账号备注（可选）' : '用户名',
                       prefixIcon: const Icon(Icons.person_outline),
                       helperText: _kind == SourceKind.plex
-                          ? '仅用于本机标记，不会作为 Plex 登录凭据'
+                          ? '仅作本机名称；登录使用令牌'
                           : _editing
-                          ? '为保护原有曲库身份，账号不可修改'
+                          ? '账号不可修改；换账号请新增来源'
                           : null,
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     key: const ValueKey('source-password'),
+                    enabled: !_saving,
                     controller: _password,
                     obscureText: _obscurePassword,
                     onFieldSubmitted: (_) => _save(),
@@ -295,6 +321,10 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                           : _editing
                           ? '密码（重新验证）'
                           : '密码',
+                      helperText: _editing && _kind == SourceKind.emby
+                          ? '重新输入原账号密码；无密码可留空'
+                          : null,
+                      helperMaxLines: 2,
                       prefixIcon: const Icon(Icons.lock_outline),
                       suffixIcon: IconButton(
                         tooltip: _obscurePassword ? '显示密码' : '隐藏密码',
@@ -316,7 +346,7 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                       leading: Icon(Icons.info_outline),
                       title: Text('Plex 基础连接'),
                       subtitle: Text(
-                        '需要已有 Plex 服务器访问令牌；本版本不提供 Plex 账户 PIN 授权、转码和云歌单写入。请优先使用 HTTPS。',
+                        '使用 Plex 访问令牌连接，建议 HTTPS。不支持 PIN 登录、转码或云歌单写入。',
                       ),
                     ),
                   if (_kind == SourceKind.fnMusic)
@@ -324,9 +354,7 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.info_outline),
                       title: Text('飞牛音乐账号'),
-                      subtitle: Text(
-                        '使用飞牛「音乐」里创建的独立账号；首期支持曲库、播放、封面和歌词，暂不支持云歌单写入与 FN Connect 自动寻址。',
-                      ),
+                      subtitle: Text('使用飞牛「音乐」独立账号；不支持云歌单写入或 FN Connect 寻址。'),
                     ),
                   if (_kind == SourceKind.webdav) ...[
                     Text('扫描范围', style: theme.textTheme.titleMedium),
@@ -358,7 +386,7 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                       decoration: const InputDecoration(
                         labelText: '扫描子目录层级',
                         prefixIcon: Icon(Icons.account_tree_outlined),
-                        helperText: '-1 = 不限制，0 = 仅基础目录，1 = 包含一级子目录，以此类推',
+                        helperText: '-1 不限；0 当前目录；1 含一级子目录，以此类推',
                       ),
                       validator: (value) {
                         final depth = int.tryParse(value?.trim() ?? '');
@@ -372,7 +400,7 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.info_outline),
                       title: Text('WebDAV 说明'),
-                      subtitle: Text('仅扫描所选目录及指定层级，支持同名歌词与文件夹封面；云歌单为只读。'),
+                      subtitle: Text('支持同名歌词和文件夹封面；云歌单只读。'),
                     ),
                   ],
                   if (_editing &&
@@ -381,7 +409,7 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                     const ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.shield_outlined),
-                      subtitle: Text('该协议无法验证服务器稳定身份。需要更换服务器地址时，请新增来源。'),
+                      subtitle: Text('此来源不支持更换服务器地址，请新增来源。'),
                     ),
                 ],
               ),
@@ -400,9 +428,15 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: _save,
+                  onPressed: _saving ? null : _save,
                   icon: Icon(_editing ? Icons.check : Icons.add_link),
-                  label: Text(_editing ? '验证并保存' : '连接并同步'),
+                  label: Text(
+                    _saving
+                        ? '正在验证…'
+                        : _editing
+                        ? '验证并保存'
+                        : '连接并同步',
+                  ),
                 ),
               ),
             ),

@@ -1,3 +1,5 @@
+import 'penpal_song_reference.dart';
+
 /// A short note the user deliberately sends to one penpal. This is not an
 /// inferred preference and never becomes long-term memory automatically.
 class PenpalMailboxNote {
@@ -13,6 +15,7 @@ class PenpalMailboxNote {
     this.replyLetterId,
     this.replyTitle = '',
     this.replyContent = '',
+    this.songReferences = const [],
   });
 
   final int id;
@@ -26,6 +29,7 @@ class PenpalMailboxNote {
   final int? replyLetterId;
   final String replyTitle;
   final String replyContent;
+  final List<PenpalSongReference> songReferences;
 
   bool get isPending => status == 'pending';
 
@@ -42,5 +46,6 @@ class PenpalMailboxNote {
         replyLetterId: row['reply_letter_id'] as int?,
         replyTitle: row['reply_title'] as String? ?? '',
         replyContent: row['reply_content'] as String? ?? '',
+        songReferences: PenpalSongReference.decode(row['song_references']),
       );
 }

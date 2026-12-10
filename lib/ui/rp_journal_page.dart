@@ -171,7 +171,7 @@ class _RpJournalPageState extends State<RpJournalPage> {
       'working' => '正在整理经历与历史记忆…',
       'failed' => '上轮整理未完成，原始互动仍已保存',
       'done' => '本轮完成 ${progress.processed} 次记忆整理',
-      _ => '下一轮新推荐前，按实际需要自动整理',
+      _ => '新推荐前按需整理',
     };
     return [
       const Text('笔友会每天记录与你的点点滴滴~'),
@@ -189,19 +189,16 @@ class _RpJournalPageState extends State<RpJournalPage> {
         ),
       ),
       const SizedBox(height: 8),
-      _tier('日记', '同一天合并为一篇，保留最近交流的细节', 'day', state),
+      _tier('日记', '按天合并，保留交流细节', 'day', state),
       const SizedBox(height: 8),
-      _tier('周记', '日记经过七天后归纳，保留主要变化', 'week', state),
+      _tier('周记', '自然周结束满 7 天后归纳', 'week', state),
       const SizedBox(height: 8),
-      _tier('月记', '四本周记归纳，保留更加稳定的认知', 'month', state),
+      _tier('月记', '每 4 本周记归纳一次', 'month', state),
       const SizedBox(height: 8),
       Card(
         child: Column(
           children: [
-            const ListTile(
-              title: Text('尚未整理的记忆'),
-              subtitle: Text('记录：'),
-            ),
+            const ListTile(title: Text('尚未整理的记忆'), subtitle: Text('记录：')),
             for (final turn in state.drafts.reversed)
               ExpansionTile(
                 title: Text(turn.day),
