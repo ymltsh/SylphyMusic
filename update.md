@@ -1,6 +1,6 @@
 # 更新发布流程
 
-默认构建 Android APK、Windows 安装程序和便携包，创建 GitHub Release，更新并只提交推送对应的版本清单。源码提交单独处理。
+普通正式版可从本地或 GitHub Actions 发布。默认构建 Android APK、Windows 安装程序和便携包，创建 GitHub Release，再推送对应的版本清单。源码提交单独处理。
 
 ## 一、检查更新接口
 
@@ -18,6 +18,21 @@ App 启动不主动检查；用户在“设置 → 关于风灵音乐 → 检查
 清单包含 `latest` 和 `history`。`latest` 使用 `version`、`build`、`name`、`date`、`notes`、`urls`、`page`；下载字段为 `android_arm64`、`android_armv7`、`android_x64`、`windows`、`windows_portable`。旧版 latest 自动进入 history。
 
 ## 二、版本发布流程
+
+### 选择发布方式（普通版）
+
+- **本地**：在具备现有 Android 正式签名、Flutter、Android SDK / JDK、Visual Studio C++ 和 Inno Setup 6 的 Windows 工作区运行 `release.py`。不想将正式签名材料交给 CI 时，选这个方式。
+- **GitHub Actions**：将新版本号写入并提交到 `main` 的 `pubspec.yaml`，并提交 `docs/releases/<版本>.md` 用户更新说明。到仓库 **Actions → Publish standard release → Run workflow**，选择 `main`。默认 `build_only` 只生成已验签的安装包；选 `publish` 才会发布正式 Release 并推送 `version.json`。可选 `include_linux_deb` 附带实验性 Linux amd64 `.deb`，不写入 Linux 应用内更新入口。macOS 实验包不属于正式发布流程。本地方式仍支持 OpenList 及测试频道，Actions 入口仅支持普通正式频道。
+
+Actions 签名由维护者在 GitHub **Settings → Environments** 创建 `android-release`，限制部署分支为 `main`，建议启用环境审核。在该环境添加以下加密 Secrets：
+
+| Secret | 内容 |
+| --- | --- |
+| `ANDROID_RELEASE_KEYSTORE_B64` | 现有正式签名 `.p12` 文件的 Base64，必须是同一把已发布的密钥，不是新建或调试密钥 |
+| `ANDROID_RELEASE_STORE_PASSWORD` | 该签名库密码 |
+| `ANDROID_RELEASE_KEY_PASSWORD` | `sylphy-release` 密钥密码 |
+
+签名资料不写进仓库、聊天或构建产物。构建和发布两处都核对 APK 的正式证书指纹。发布步骤要求工作流构建的提交仍是 `main` 当前提交，并复用 `release.py --skip-build` 的附件完整性、Release 状态及更新清单检查。若分支保护不允许 GitHub Actions 推送清单，先用 `build_only`，再由有权推送的维护者执行已验签产物的 `release.py --skip-build`；不要为此关闭分支保护。正式附件发布并核对成功之后才推送清单。
 
 前提：Git 能推送 main；Flutter、Android SDK / JDK、Visual Studio C++ 和 Inno Setup 6 已安装；Android 正式签名已配置。签名文件按 [ANDROID_SIGNING](docs/ANDROID_SIGNING.md) 保留在本机。
 

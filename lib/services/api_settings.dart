@@ -1,11 +1,49 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../data/app_db.dart';
 import 'penpal_card_store.dart';
+import 'sources.dart' show AuthVault;
+
+enum LlmTier { heavy, light }
+
+class LlmEndpoint {
+  const LlmEndpoint(this.url, this.model, {this.keyId});
+  final String url;
+  final String model;
+  final String? keyId;
+
+  Map<String, Object?> toJson() => {
+    'url': url,
+    'model': model,
+    if (keyId != null) 'key': keyId,
+  };
+
+  static LlmEndpoint? fromJson(Object? value) {
+    if (value is! Map || value['url'] is! String || value['model'] is! String) {
+      return null;
+    }
+    final key = value['key'];
+    return LlmEndpoint(
+      ApiSettings.validateLlmUrl(value['url'] as String),
+      ApiSettings.validateLlmModel(value['model'] as String),
+      keyId: key is String && RegExp(r'^llm-route-[a-f0-9]{32}$').hasMatch(key)
+          ? key
+          : null,
+    );
+  }
+}
+
+class LlmRoute {
+  const LlmRoute({this.primary, this.backup, this.retries = 0});
+  final LlmEndpoint? primary;
+  final LlmEndpoint? backup;
+  final int retries;
+}
 
 /// User-configurable public endpoints. These URLs never carry music credentials.
 class ApiSettings extends ChangeNotifier {
@@ -52,6 +90,117 @@ class ApiSettings extends ChangeNotifier {
   String activeCardId = PenpalCardStore.primaryId;
   late final cards = PenpalCardStore(db, this);
   int llmRevision = 0;
+  final _llmRoutes = <LlmTier, LlmRoute>{};
+  LlmRoute llmRoute(LlmTier tier) => _llmRoutes[tier] ?? const LlmRoute();
+  LlmEndpoint llmPrimary(LlmTier tier) =>
+      llmRoute(tier).primary ?? LlmEndpoint(llmUrl, llmModel, keyId: 'llm');
+
+  static String _routeSetting(LlmTier tier) => 'api_llm_route_${tier.name}';
+
+  /// Writes only the endpoint/model and an opaque vault reference to SQLite.
+  /// A changed URL never inherits the old credential.
+  Future<void> setLlmEndpoint({
+    required LlmTier tier,
+    required bool backup,
+    required AuthVault vault,
+    String? url,
+    String? model,
+    String? token,
+    bool clearToken = false,
+  }) async {
+    final current = llmRoute(tier);
+    final old = backup ? current.backup : current.primary;
+    String? newKey;
+    LlmEndpoint? next;
+    if (url != null) {
+      if (url.trim().isEmpty) throw const FormatException('请填写完整的模型接口地址');
+      final endpoint = validateLlmUrl(url);
+      final modelId = validateLlmModel(model ?? '');
+      var key = !clearToken && old?.url == endpoint ? old?.keyId : null;
+      final secret = token?.trim() ?? '';
+      if (secret.isNotEmpty && !clearToken) {
+        final random = Random.secure();
+        newKey =
+            'llm-route-${List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
+        await vault.write(newKey, 'token', secret);
+        key = newKey;
+      }
+      next = LlmEndpoint(endpoint, modelId, keyId: key);
+    }
+    try {
+      await _saveLlmRoute(
+        tier,
+        LlmRoute(
+          primary: backup ? current.primary : next,
+          backup: backup ? next : current.backup,
+          retries: current.retries,
+        ),
+      );
+    } catch (_) {
+      if (newKey != null) await vault.delete(newKey);
+      rethrow;
+    }
+    final oldKey = old?.keyId;
+    if (oldKey != null && oldKey != next?.keyId) {
+      // The new route is already committed; stale secure-store cleanup cannot
+      // make the save appear to fail.
+      try {
+        await vault.delete(oldKey);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> setLlmRetries(LlmTier tier, int retries) {
+    if (retries < 0 || retries > 3) throw RangeError.range(retries, 0, 3);
+    final route = llmRoute(tier);
+    return _saveLlmRoute(
+      tier,
+      LlmRoute(primary: route.primary, backup: route.backup, retries: retries),
+    );
+  }
+
+  Future<void> _saveLlmRoute(LlmTier tier, LlmRoute route) async {
+    final revision = llmRevision + 1;
+    await db.db.transaction((tx) async {
+      for (final entry in {
+        _routeSetting(tier): jsonEncode({
+          'primary': route.primary?.toJson(),
+          'backup': route.backup?.toJson(),
+          'retries': route.retries,
+        }),
+        'api_llm_revision': revision.toString(),
+      }.entries) {
+        await tx.rawInsert(
+          'INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)',
+          [entry.key, entry.value],
+        );
+      }
+    });
+    _llmRoutes[tier] = route;
+    llmRevision = revision;
+    notifyListeners();
+  }
+
+  Future<void> _loadLlmRoutes() async {
+    _llmRoutes.clear();
+    for (final tier in LlmTier.values) {
+      try {
+        final json = jsonDecode(
+          await db.setting(_routeSetting(tier)) ?? 'null',
+        );
+        if (json is! Map) continue;
+        final retries = json['retries'];
+        _llmRoutes[tier] = LlmRoute(
+          primary: LlmEndpoint.fromJson(json['primary']),
+          backup: LlmEndpoint.fromJson(json['backup']),
+          retries: retries is int ? retries.clamp(0, 3).toInt() : 0,
+        );
+      } on FormatException {
+        // Malformed settings fall back to the original single connection.
+      }
+    }
+  }
+
   String quote = fallbackQuote;
   bool _quoteAttempted = false;
   int _requestId = 0;
@@ -318,6 +467,7 @@ class ApiSettings extends ChangeNotifier {
     } on FormatException {
       llmModel = defaultLlmModel;
     }
+    await _loadLlmRoutes();
     final storedMode = await db.setting('api_llm_mode');
     llmMode = storedMode == 'lead' ? 'lead' : 'assist';
     llmEnabled = await db.setting('api_llm_enabled') == 'true';

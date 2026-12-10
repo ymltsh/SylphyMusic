@@ -33,6 +33,10 @@ python tool/verify_android_signing.py build/app/outputs/flutter-apk/app-arm64-v8
 
 本轮产物仍为 `0.2.8-beta+11`，只证明正式签名链路可用。版本、发布清单和远端资产均未调整；不可与此前公开的同版本测试签名 APK 混用。构建日志为 `build/test_logs/android-production-signing-build.log`；未执行设备安装。
 
+## 可选：在 GitHub Actions 签名
+
+默认保留本地签名方式。如果维护者选择 GitHub Actions，可将同一把正式密钥和密码配置为受保护环境的加密 Secrets。只让 `main` 访问该环境，并建议设置审核。配置入口和键名见 [更新发布流程](../update.md#选择发布方式普通版)。不得提交签名文件，也不得把它们当作普通附件上传。
+
 ## 从测试版迁移
 
 此前公开的 Android 包使用另一张调试证书。本轮没有配置证书轮换谱系，因此这些测试版不能直接覆盖安装当前正式密钥签名的 APK。不要在更新提示中宣称可以无损直接升级，也不要为绕过证书冲突自行卸载用户应用。

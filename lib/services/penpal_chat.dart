@@ -8,6 +8,7 @@ import '../core/penpal_song_reference.dart';
 import '../data/penpal_chat_repository.dart';
 import '../data/rp_user_profile_repository.dart';
 import 'api_settings.dart';
+import 'llm_transport.dart';
 import 'penpal_memory.dart';
 import 'rp_runtime.dart';
 import 'rp_journal_service.dart';
@@ -140,11 +141,8 @@ class PenpalChatService {
       ),
       checkEvents: true,
     );
-    final endpoint = Uri.parse(ApiSettings.validateLlmUrl(settings.llmUrl));
     final system = settings.llmSystemPrompt;
     final preference = settings.llmUserPrompt;
-    final model = settings.llmModel;
-    final token = (await vault.read('llm', 'token') ?? '').trim();
     final profile = (await userProfile.read()).asContext();
     check();
     final client = http.Client();
@@ -173,12 +171,6 @@ class PenpalChatService {
       }
       if (recent.isEmpty || recent.first['role'] != 'user')
         throw StateError('请输入想说的话');
-      final body = http.Request('POST', endpoint)..followRedirects = false;
-      body.headers.addAll({
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        if (token.isNotEmpty) 'Authorization': 'Bearer $token',
-      });
       final reference = jsonEncode({
         'letter': letterContext.length > 8000
             ? letterContext.substring(0, 8000)
@@ -187,8 +179,7 @@ class PenpalChatService {
         ...profile,
         'recommendation_preferences': preference,
       });
-      body.body = jsonEncode({
-        'model': model,
+      final payload = <String, Object?>{
         'stream': false,
         'max_tokens': 2200,
         'messages': [
@@ -209,10 +200,19 @@ class PenpalChatService {
           },
           ...recent.reversed,
         ],
-      });
-      // The whole send/read operation shares one deadline. No write retries.
+      };
+      // Retry only an explicit service rejection; never resend after timeout.
+      final timeout = Duration(seconds: settings.llmTimeoutSeconds);
       final answer = await (() async {
-        final response = await client.send(body);
+        final response = await sendLlmRequest(
+          client: client,
+          settings: settings,
+          vault: vault,
+          tier: LlmTier.heavy,
+          payload: payload,
+          timeout: timeout,
+          isCurrent: valid,
+        );
         if (response.statusCode != 200)
           throw StateError('模型服务返回 ${response.statusCode}，请检查 API 设置后重试');
         if ((response.contentLength ?? 0) > 131072)
@@ -237,7 +237,7 @@ class PenpalChatService {
           throw StateError('模型没有返回有效回复，请重试');
         }
         return content.trim();
-      })().timeout(Duration(seconds: settings.llmTimeoutSeconds));
+      })().timeout(timeout);
       check();
       if (remember && state.enabled) {
         await repository.saveTurn(
