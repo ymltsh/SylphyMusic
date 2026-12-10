@@ -1,5 +1,46 @@
 part of 'sources.dart';
 
+typedef _FnMusicPage = ({int? total, List<Map<String, dynamic>> entries});
+const _fnCompatibilityPageSize = 200;
+const _fnMinLargeLibrary = 5000;
+
+class _FnMusicPageCheck {
+  _FnMusicPageCheck(this.scope, this.size, this.maxPages);
+
+  final String scope;
+  final int size;
+  final int maxPages;
+  int received = 0;
+  int? expectedTotal;
+
+  /// A short (or empty first) page only completes a known total. For older
+  /// servers without a total, accept an empty terminal page after full pages.
+  bool accept(_FnMusicPage page) {
+    final (:total, :entries) = page;
+    if (total != null && expectedTotal != null && total != expectedTotal) {
+      throw StateError('飞牛音乐${scope}总数在读取中变化');
+    }
+    expectedTotal ??= total;
+    if (total != null && total > size * maxPages) {
+      throw StateError('飞牛音乐${scope}总数超出安全上限');
+    }
+    if (entries.isEmpty) {
+      if (expectedTotal == received ||
+          (expectedTotal == null && received > 0)) {
+        return true;
+      }
+      throw StateError('飞牛音乐${scope}分页意外提前结束');
+    }
+    received += entries.length;
+    if (expectedTotal == received) return true;
+    if ((expectedTotal != null && received > expectedTotal!) ||
+        entries.length < size) {
+      throw StateError('飞牛音乐${scope}不完整');
+    }
+    return false;
+  }
+}
+
 /// Read-only fnOS Music integration (the built-in /music application).
 ///
 /// Accounts belong to the Music application, not necessarily to the NAS OS.
@@ -28,11 +69,14 @@ class FnMusicAdapter extends MusicAdapter {
     Map<String, String>? query,
     Object? body,
     bool public = false,
+    Map<String, String>? operationHeaders,
   }) async {
     final response = await transport.request(
       method,
       _url(path, query),
-      headers: public ? const {'Accept': 'application/json'} : await _headers(),
+      headers: public
+          ? const {'Accept': 'application/json'}
+          : operationHeaders ?? await _headers(),
       body: body,
       retrySafe: method == 'GET',
     );
@@ -147,56 +191,146 @@ class FnMusicAdapter extends MusicAdapter {
     );
   }
 
-  Future<({int? total, List<Map<String, dynamic>> entries})> _libraryPage(
+  Future<_FnMusicPage> _page(
+    String path,
     int page,
     int size,
-  ) async {
+    Map<String, String> headers, {
+    String? playlistId,
+  }) async {
     final data = await _api(
       'GET',
-      'track/list',
-      query: {'page': '$page', 'size': '$size'},
+      path,
+      query: {
+        'page': '$page',
+        'size': '$size',
+        if (playlistId != null) 'playlistGUID': playlistId,
+      },
+      operationHeaders: headers,
     );
     if (data is! Map<String, dynamic> || data['list'] is! List) {
-      throw StateError('飞牛音乐曲目列表无效，旧索引已保留');
+      throw StateError('飞牛音乐分页响应无效');
     }
-    final entries = <Map<String, dynamic>>[];
-    for (final item in data['list'] as List) {
-      if (item is! Map<String, dynamic>) {
-        throw StateError('飞牛音乐曲目数据无效，旧索引已保留');
-      }
-      entries.add(item);
-    }
+    final rawEntries = data['list'] as List;
     final rawTotal = data['total'];
     final total = rawTotal == null ? null : int.tryParse(rawTotal.toString());
+    // Some implementations expose playlist headers as one complete list.
+    // Accept it only with an exact total; detail and track pages stay bounded.
+    final completePlaylistList =
+        path == 'playlist/list' && page == 1 && total == rawEntries.length;
     if ((rawTotal != null && (total == null || total < 0)) ||
-        entries.length > size) {
-      throw StateError('飞牛音乐分页信息无效，旧索引已保留');
+        (rawEntries.length > size && !completePlaylistList) ||
+        rawEntries.any((item) => item is! Map<String, dynamic>)) {
+      throw StateError('飞牛音乐分页数据无效');
     }
-    return (total: total, entries: entries);
+    return (total: total, entries: rawEntries.cast<Map<String, dynamic>>());
+  }
+
+  Future<_FnMusicPage> _libraryPage(
+    int page,
+    int size,
+    Map<String, String> headers,
+  ) => _page('track/list', page, size, headers);
+
+  bool _sameTrackIds(
+    List<Map<String, dynamic>> actual,
+    int offset,
+    List<Map<String, dynamic>> reference,
+  ) {
+    if (reference.length != _fnCompatibilityPageSize ||
+        actual.length < offset + reference.length) {
+      return false;
+    }
+    for (var i = 0; i < reference.length; i++) {
+      final guid = reference[i]['guid'];
+      if (guid is! String ||
+          guid.trim().isEmpty ||
+          actual[offset + i]['guid'] != guid) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// A server may cap returned rows but still calculate the offset using the
+  /// requested size (or change the sorting). Check both sides of the first
+  /// large-page boundary against the established 200-row path before staging.
+  /// This is evidence for this scan, not a persistent capability flag.
+  Future<({int size, _FnMusicPage first, _FnMusicPage? second})>
+  _chooseLibraryPageSize(
+    _FnMusicPage baseline,
+    Future<_FnMusicPage> Function(int page, int size) read,
+  ) async {
+    const small = _fnCompatibilityPageSize;
+    final total = baseline.total;
+    if (total != null &&
+        total >= _fnMinLargeLibrary &&
+        baseline.entries.length == small) {
+      for (final size in [1000, 600]) {
+        _FnMusicPage first;
+        _FnMusicPage second;
+        try {
+          first = await read(1, size);
+          if (first.total != total ||
+              first.entries.length != size ||
+              !_sameTrackIds(first.entries, 0, baseline.entries)) {
+            continue;
+          }
+          second = await read(2, size);
+          if (second.total != total || second.entries.length != size) continue;
+        } on HttpFailure catch (error) {
+          // A speculative GET with unsupported parameters may be rejected.
+          // Never hide authentication, rate-limit, or transport failures.
+          if (error.status == 400 || error.status == 422) continue;
+          rethrow;
+        }
+        final boundary = size ~/ small;
+        final before = await read(boundary, small);
+        final after = await read(boundary + 1, small);
+        if (before.total == total &&
+            after.total == total &&
+            _sameTrackIds(first.entries, size - small, before.entries) &&
+            _sameTrackIds(second.entries, 0, after.entries)) {
+          return (size: size, first: first, second: second);
+        }
+      }
+    }
+    // The untouched compatibility first page is the beginning of a fresh
+    // fixed-size walk; no speculative large page has been staged.
+    return (size: small, first: baseline, second: null);
   }
 
   @override
-  Stream<List<Track>> libraryPages() async* {
-    const size = 200;
-    const maxPages = 100000;
-    var received = 0;
-    int? expectedTotal;
-    var previousIds = <String>{};
-    var pending = _libraryPage(1, size);
-    for (var page = 1; page <= maxPages; page++) {
-      final (:total, :entries) = await pending;
-      if (total != null && expectedTotal != null && total != expectedTotal) {
-        throw StateError('飞牛音乐曲目总数在扫描中变化，旧索引已保留');
-      }
-      expectedTotal ??= total;
-      if (entries.isEmpty) {
-        if (expectedTotal == received ||
-            (expectedTotal == null && received > 0)) {
-          return;
-        }
-        throw StateError('飞牛音乐分页意外提前结束，旧索引已保留');
-      }
+  Stream<List<Track>> libraryPages({
+    Future<void> Function()? beforeRequest,
+  }) async* {
+    // Scoped to this scan; reauthentication or another source never shares it.
+    final headers = await _headers();
+    Future<_FnMusicPage> read(int page, int size) async {
+      if (beforeRequest != null) await beforeRequest();
+      return _libraryPage(page, size, headers);
+    }
 
+    var size = _fnCompatibilityPageSize;
+    _FnMusicPage? verifiedSecond;
+    Future<_FnMusicPage> prepare() async {
+      final baseline = await read(1, _fnCompatibilityPageSize);
+      final result = await _chooseLibraryPageSize(baseline, read);
+      size = result.size;
+      verifiedSecond = result.second;
+      return result.first;
+    }
+
+    var pending = prepare();
+    await pending; // Resolve the fixed stride before validating/staging pages.
+    const maxPages = 100000;
+    final check = _FnMusicPageCheck('曲目索引', size, maxPages);
+    var previousIds = <String>{};
+    for (var page = 1; page <= maxPages; page++) {
+      final data = await pending;
+      final done = check.accept(data);
+      final entries = data.entries;
+      if (entries.isEmpty) return;
       final ids = <String>{};
       for (final entry in entries) {
         final id = entry['guid'];
@@ -207,26 +341,26 @@ class FnMusicAdapter extends MusicAdapter {
           throw StateError('飞牛音乐返回重复或无身份曲目，旧索引已保留');
         }
       }
-      // The staging table also rejects duplicate identities across non-adjacent
-      // pages; do not retain an unbounded set of all identities in memory.
+      // The staging unique index catches non-adjacent duplicates without
+      // retaining every song identity in Dart.
       previousIds = ids;
-      final tracks = entries.map(_track).toList();
-      received += tracks.length;
-      final done = expectedTotal == received;
-      if ((expectedTotal != null && received > expectedTotal) ||
-          (!done && entries.length < size)) {
-        throw StateError('飞牛音乐索引不完整，旧索引已保留');
-      }
-      if (!done && page == maxPages) {
-        throw StateError('飞牛音乐索引页数超出安全上限');
-      }
       if (!done) {
-        // Overlap one request with staging. A cancelled stream may never await
-        // it, so observe its error without swallowing it from the next await.
-        pending = _libraryPage(page + 1, size);
+        if (page == maxPages) {
+          throw StateError('飞牛音乐索引页数超出安全上限');
+        }
+        // One network lookahead, while retaining the old 200-song SQLite
+        // staging batch so an enlarged response never enlarges write bursts.
+        pending = verifiedSecond == null
+            ? read(page + 1, size)
+            : Future.value(verifiedSecond);
+        verifiedSecond = null;
         pending.ignore();
       }
-      yield tracks;
+      const stagingBatch = _fnCompatibilityPageSize;
+      for (var start = 0; start < entries.length; start += stagingBatch) {
+        final end = min(start + stagingBatch, entries.length);
+        yield [for (var i = start; i < end; i++) _track(entries[i])];
+      }
       if (done) return;
     }
   }
@@ -244,27 +378,18 @@ class FnMusicAdapter extends MusicAdapter {
   /// disabled: the remote mutation API does not guarantee duplicate ordering.
   @override
   Future<List<RemotePlaylist>> fetchPlaylists() async {
-    const size = 200;
+    const size = _fnCompatibilityPageSize;
+    final headers = await _headers();
     final result = <RemotePlaylist>[];
-    for (var page = 1; page <= 10000; page++) {
-      final data = _map(
-        await _api(
-          'GET',
-          'playlist/list',
-          query: {'page': '$page', 'size': '$size'},
-        ),
-      );
-      final entries = (data['list'] as List? ?? [])
-          .whereType<Map<String, dynamic>>()
-          .toList();
-      final total = _int(data['total']);
-      if (entries.isEmpty) {
-        if (page == 1 && total == 0) return result;
-        throw StateError('飞牛音乐歌单分页意外结束');
-      }
-      for (final entry in entries) {
-        final guid = entry['guid']?.toString() ?? '';
-        if (guid.isEmpty || result.any((r) => r.id == guid)) {
+    final ids = <String>{};
+    const maxPages = 10000;
+    final check = _FnMusicPageCheck('歌单列表', size, maxPages);
+    for (var page = 1; page <= maxPages; page++) {
+      final data = await _page('playlist/list', page, size, headers);
+      final done = check.accept(data);
+      for (final entry in data.entries) {
+        final guid = entry['guid'];
+        if (guid is! String || guid.trim().isEmpty || !ids.add(guid)) {
           throw StateError('飞牛音乐歌单身份重复或丢失');
         }
         result.add(
@@ -276,58 +401,41 @@ class FnMusicAdapter extends MusicAdapter {
           ),
         );
       }
-      if (total > 0 && result.length >= total) return result;
-      if (entries.length < size) {
-        if (total > 0 && result.length < total) {
-          throw StateError('飞牛音乐歌单列表不完整');
-        }
-        return result;
-      }
+      if (done) return result;
     }
     throw StateError('飞牛音乐歌单页数超出安全上限');
   }
 
   @override
   Future<RemotePlaylist> fetchPlaylist(String id) async {
-    const size = 200;
+    const size = _fnCompatibilityPageSize;
+    final headers = await _headers();
     final tracks = <String>[];
-    for (var page = 1; page <= 10000; page++) {
-      final data = _map(
-        await _api(
-          'GET',
-          'track/playlist-detail/list',
-          query: {'playlistGUID': id, 'page': '$page', 'size': '$size'},
-        ),
+    const maxPages = 10000;
+    final check = _FnMusicPageCheck('歌单曲目', size, maxPages);
+    for (var page = 1; page <= maxPages; page++) {
+      final data = await _page(
+        'track/playlist-detail/list',
+        page,
+        size,
+        headers,
+        playlistId: id,
       );
-      final entries = (data['list'] as List? ?? [])
-          .whereType<Map<String, dynamic>>()
-          .toList();
-      final total = _int(data['total']);
-      if (entries.isEmpty) {
-        if (page == 1 && total == 0) {
-          return RemotePlaylist(
-            id: id,
-            name: '',
-            tracks: tracks,
-            readonly: true,
-          );
+      final done = check.accept(data);
+      for (final entry in data.entries) {
+        final guid = entry['guid'];
+        if (guid is! String || guid.trim().isEmpty) {
+          throw StateError('飞牛音乐歌单存在无身份曲目');
         }
-        throw StateError('飞牛音乐歌单曲目分页意外结束');
-      }
-      for (final entry in entries) {
-        final guid = entry['guid']?.toString() ?? '';
-        if (guid.isEmpty) throw StateError('飞牛音乐歌单存在无身份曲目');
+        // Repeated songs are legal even across pages. A track GUID is not a
+        // playlist entry ID, so never deduplicate the detail sequence by GUID.
         tracks.add(TrackRef(profile.id, guid).key);
       }
-      if (total > 0 && tracks.length >= total) break;
-      if (entries.length < size) {
-        if (total > 0 && tracks.length < total) {
-          throw StateError('飞牛音乐歌单曲目不完整');
-        }
-        break;
+      if (done) {
+        return RemotePlaylist(id: id, name: '', tracks: tracks, readonly: true);
       }
     }
-    return RemotePlaylist(id: id, name: '', tracks: tracks, readonly: true);
+    throw StateError('飞牛音乐歌单曲目页数超出安全上限');
   }
 
   @override

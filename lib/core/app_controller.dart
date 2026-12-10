@@ -201,7 +201,11 @@ class SylphyApp extends ChangeNotifier {
     lrcApi: lrcApi,
     tags: webDavTags,
   );
-  late final index = LibrarySync(db, factory);
+  late final index = LibrarySync(
+    db,
+    factory,
+    deferFnMusicWork: () => playback.buffering,
+  );
   late final connections = SourceConnections(
     db,
     factory,
@@ -804,10 +808,12 @@ class SylphyApp extends ChangeNotifier {
           throw StateError('无法确认是原服务器和原账号，已保留原连接；请添加独立来源');
         }
       }
-      if (scopeChanged) {
+      if (scopeChanged || source.kind == SourceKind.fnMusic) {
+        // fnOS scans hold a token snapshot. Drain the old scan before replacing
+        // credentials or endpoint, not just when the source is disabled.
         await index.cancelAndWait(source.id);
-        await metadataEnricher.cancelAndWait(source.id);
       }
+      if (scopeChanged) await metadataEnricher.cancelAndWait(source.id);
       if (playback.currentRef?.sourceId == source.id) await playback.pause();
       playback.invalidateSource(source.id);
       for (final key in ['token', 'password', 'userId', 'serverId']) {
