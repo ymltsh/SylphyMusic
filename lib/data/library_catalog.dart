@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../core/models.dart';
 import 'app_db.dart';
+import 'catalog_sql.dart';
 
 class CatalogQuery {
   const CatalogQuery({
@@ -136,9 +137,8 @@ class CatalogPage {
 class LibraryCatalog {
   LibraryCatalog(this.db);
   final AppDb db;
-  static const _artist = 'lower(trim(t.artist))';
-  static const _album =
-      "lower(trim(CASE WHEN t.album_artist='' THEN t.artist ELSE t.album_artist END)) || '|' || lower(trim(t.album))";
+  static final _artist = catalogArtistKey('t.');
+  static final _album = catalogAlbumKey('t.');
 
   // SQLite JSON1-free catalog compatibility (Android 13).
   // Folder entries are grouped by separate columns, not JSON array IDs.

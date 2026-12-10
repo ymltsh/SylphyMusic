@@ -40,6 +40,81 @@ void main() {
   });
 
   test(
+    'v27 upgrade adds catalog indexes without changing saved results',
+    () async {
+      const indexNames = [
+        'idx_catalog_visible_title',
+        'idx_catalog_visible_artist',
+        'idx_catalog_visible_album',
+      ];
+      await db.replaceSourceTracks('a', [
+        track('a', 'one', title: 'same'),
+        track('a', 'two', title: 'SAME'),
+        track('a', 'hidden'),
+        track('a', 'blocked'),
+      ]);
+      await db.replaceSourceTracks('b', [track('b', 'remote')]);
+      await db.putSource(source('b', enabled: false));
+      await db.db.update(
+        'tracks',
+        {'missing': 1},
+        where: 'source_id=? AND id=?',
+        whereArgs: ['a', 'hidden'],
+      );
+      await db.setBlocked(const TrackRef('a', 'blocked'), true);
+      await db.db.insert('settings', {
+        'key': 'migration-fixture',
+        'value': 'keep',
+      });
+
+      Future<Set<String>> currentIndexes() async => {
+        for (final row in await db.db.rawQuery("PRAGMA index_list('tracks')"))
+          row['name'] as String,
+      };
+      expect(await currentIndexes(), containsAll(indexNames));
+      for (final name in indexNames) {
+        await db.db.execute('DROP INDEX $name');
+      }
+      await db.db.execute('PRAGMA user_version=27');
+      final before = await catalog.queue(const CatalogQuery());
+      expect(before, [const TrackRef('a', 'one'), const TrackRef('a', 'two')]);
+
+      await db.close();
+      db = AppDb(root);
+      await db.open();
+      catalog = LibraryCatalog(db);
+      expect(
+        (await db.db.rawQuery('PRAGMA user_version')).single.values.single,
+        28,
+      );
+      expect(await currentIndexes(), containsAll(indexNames));
+      expect(await catalog.queue(const CatalogQuery()), before);
+      expect((await db.db.query('tracks')).length, 5);
+      expect((await db.db.query('blacklist')).length, 1);
+      expect(
+        (await db.db.query(
+          'settings',
+          where: 'key=?',
+          whereArgs: ['migration-fixture'],
+        )).single['value'],
+        'keep',
+      );
+      for (final view in [1, 2]) {
+        final query = CatalogQuery(view: view);
+        final page = await catalog.page(query);
+        expect(page.total, 1);
+        expect(page.rows.single.count, 2);
+        expect(
+          await catalog.queue(
+            query.songsIn(view == 1 ? 'album' : 'artist', page.rows.single.key),
+          ),
+          before,
+        );
+      }
+    },
+  );
+
+  test(
     'paging and queue identities preserve the same deterministic order',
     () async {
       await db.replaceSourceTracks(

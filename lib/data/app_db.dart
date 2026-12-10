@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../core/models.dart';
 import '../services/embedded_tags.dart';
+import 'catalog_sql.dart';
 import 'listening_report_repository.dart';
 
 typedef PlaybackTrackMetadata = ({
@@ -274,6 +275,26 @@ class AppDb {
     await d.execute('CREATE INDEX idx_tracks_visible ON tracks(missing,title)');
   }
 
+  static Future<void> _catalogPerformanceIndexes(DatabaseExecutor d) async {
+    // Match the visible-row filter and the stable case-insensitive title order.
+    // Putting missing first also lets SQLite select these over the older
+    // (missing, title) index without requiring ANALYZE on existing libraries.
+    await d.execute(
+      'CREATE INDEX IF NOT EXISTS idx_catalog_visible_title '
+      'ON tracks(missing,title COLLATE NOCASE,source_id,id)',
+    );
+    for (final (name, expression) in [
+      ('idx_catalog_visible_artist', catalogArtistKey()),
+      ('idx_catalog_visible_album', catalogAlbumKey()),
+    ]) {
+      // The grouping key can also be constrained when opening a group.
+      await d.execute(
+        'CREATE INDEX IF NOT EXISTS $name '
+        'ON tracks(missing,($expression),title COLLATE NOCASE,source_id,id)',
+      );
+    }
+  }
+
   static const _trackColumns =
       'source_id,id,title,artist,album,album_artist,duration_ms,cover_id,year,disc,number,remote_json,missing';
   static const _stageTable = '''CREATE TABLE index_tracks AS
@@ -328,7 +349,7 @@ class AppDb {
     await root.create(recursive: true);
     db = await openDatabase(
       p.join(root.path, 'sylphy.sqlite'),
-      version: 27,
+      version: 28,
       onUpgrade: (database, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await database.execute(
@@ -606,6 +627,9 @@ class AppDb {
         if (oldVersion < 27) {
           await database.execute(_dailyModelRecordColumn);
         }
+        if (oldVersion < 28) {
+          await _catalogPerformanceIndexes(database);
+        }
       },
       onCreate: (d, v) async {
         for (final sql in <String>[
@@ -636,6 +660,7 @@ class AppDb {
           await d.execute(sql);
         }
         await _catalogSchema(d);
+        await _catalogPerformanceIndexes(d);
         for (final sql in _recommendationSchema) {
           await d.execute(sql);
         }
