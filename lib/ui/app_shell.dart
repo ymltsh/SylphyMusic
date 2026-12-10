@@ -1145,6 +1145,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     bool favorites = false,
     List<String>? entryIds,
     BatchSelection? batchSelection,
+    double? itemExtent,
   }) {
     if (tracks.isEmpty) {
       return const Center(
@@ -1152,6 +1153,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       );
     }
     return ListView.builder(
+      itemExtent: itemExtent,
       itemCount: tracks.length + (showPlayAll ? 1 : 0),
       itemBuilder: (ctx, i) {
         if (showPlayAll && i == 0) {
@@ -1553,9 +1555,10 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           app: app,
           id: playlist.id,
           buildTracks: (tracks) => _tracks(tracks, showPlayAll: false),
-          buildEntryTracks: (tracks, entryIds, selection) => _tracks(
+          buildEntryTracks: (tracks, entryIds, selection, extent) => _tracks(
             tracks,
             showPlayAll: false,
+            itemExtent: extent,
             entryIds: entryIds,
             batchSelection: selection,
             favorites: latest().kind == PlaylistKind.favorites,

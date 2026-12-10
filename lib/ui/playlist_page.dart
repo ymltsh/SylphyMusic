@@ -364,7 +364,7 @@ class PlaylistPage extends StatefulWidget {
   final SylphyApp app;
   final String id;
   final Widget Function(List<Track>) buildTracks;
-  final Widget Function(List<Track>, List<String>, BatchSelection)?
+  final Widget Function(List<Track>, List<String>, BatchSelection, double)?
   buildEntryTracks;
   final ValueChanged<String>? onAction;
   final VoidCallback onCache;
@@ -377,6 +377,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
   late Future<({List<Track> tracks, List<String> entryIds})> tracks = _load();
   bool starting = false;
   final BatchSelection _selection = BatchSelection();
+  final _scrollView = GlobalKey<NestedScrollViewState>();
 
   void _selectionChanged() {
     if (mounted) setState(() {});
@@ -432,6 +433,89 @@ class _PlaylistPageState extends State<PlaylistPage> {
     _selection.removeListener(_selectionChanged);
     _selection.dispose();
     super.dispose();
+  }
+
+  double _rowExtent(BuildContext context) =>
+      76 * max(1.0, MediaQuery.textScalerOf(context).scale(20) / 20);
+
+  Future<void> _locateCurrentTrack() async {
+    final app = widget.app;
+    final playlistId = widget.id;
+    if (app.playback.currentRef == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('当前没有播放歌曲')));
+      return;
+    }
+    try {
+      final pending = tracks;
+      final items = (await pending).tracks;
+      if (mounted && _scrollView.currentState == null && items.isNotEmpty) {
+        // The menu can be used while the song list is still loading.
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      if (!mounted ||
+          widget.app != app ||
+          widget.id != playlistId ||
+          !identical(pending, tracks) ||
+          _selection.active) {
+        return;
+      }
+      final ref = app.playback.currentRef;
+      if (ref == null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('当前没有播放歌曲')));
+        return;
+      }
+      var index = items.indexWhere((track) => track.ref == ref);
+      if (index < 0) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('当前播放的歌曲不在这个歌单里')));
+        return;
+      }
+      final queue = app.playback.snapshot;
+      // When playing this exact playlist order, prefer the active occurrence.
+      // Otherwise find by track identity, never by the unrelated queue index.
+      if (queue.index != index &&
+          queue.tracks.length == items.length &&
+          queue.index >= 0 &&
+          queue.index < items.length &&
+          items[queue.index].ref == ref) {
+        var sameOrder = true;
+        for (var i = 0; i < items.length; i++) {
+          if (queue.tracks[i] != items[i].ref.key) {
+            sameOrder = false;
+            break;
+          }
+        }
+        if (sameOrder) index = queue.index;
+      }
+
+      final controller = _scrollView.currentState?.innerController;
+      if (controller == null || !controller.hasClients) return;
+      final position = controller.position;
+      if (!position.hasContentDimensions) return;
+      final extent = _rowExtent(context);
+      final offset =
+          (index * extent - (position.viewportDimension - extent) / 2)
+              .clamp(0.0, position.maxScrollExtent)
+              .toDouble();
+      // Avoid building intermediate rows and loading their covers on long jumps.
+      if (MediaQuery.disableAnimationsOf(context) ||
+          (offset - position.pixels).abs() > position.viewportDimension * 3) {
+        controller.jumpTo(offset);
+      } else {
+        await controller.animateTo(
+          offset,
+          duration: const Duration(milliseconds: 360),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('无法定位歌曲，请重试')));
+      }
+    }
   }
 
   Future<void> _startPlayback(List<Track> items, {bool shuffle = false}) async {
@@ -535,13 +619,25 @@ class _PlaylistPageState extends State<PlaylistPage> {
               PopupMenuButton<String>(
                 tooltip: '歌单操作',
                 onSelected: (action) {
-                  if (action == 'cache') {
+                  if (action == 'locate_current') {
+                    _locateCurrentTrack();
+                  } else if (action == 'cache') {
                     widget.onCache();
                   } else {
                     widget.onAction?.call(action);
                   }
                 },
                 itemBuilder: (_) => [
+                  if (widget.buildEntryTracks != null)
+                    const PopupMenuItem(
+                      value: 'locate_current',
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Icons.gps_fixed_rounded),
+                        title: Text('定位当前播放歌曲'),
+                        dense: true,
+                      ),
+                    ),
                   if (widget.onAction != null)
                     ...playlistMenuItems(widget.app, playlist)
                   else
@@ -570,6 +666,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
               }
               final items = snapshot.data!.tracks;
               return NestedScrollView(
+                key: _scrollView,
                 headerSliverBuilder: (context, innerScrolled) => [
                   SliverToBoxAdapter(
                     child: Padding(
@@ -711,6 +808,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                             items,
                             snapshot.data!.entryIds,
                             _selection,
+                            _rowExtent(context),
                           ) ??
                           widget.buildTracks(items),
               );
