@@ -8,6 +8,7 @@ import '../core/app_controller.dart';
 import '../core/penpal_card.dart';
 import '../services/api_settings.dart';
 import 'penpal_avatar.dart';
+import 'design_system/adaptive_collapsing_chrome.dart';
 
 class PenpalCardsPage extends StatefulWidget {
   const PenpalCardsPage({super.key, required this.app});
@@ -174,7 +175,7 @@ class _PenpalCardsPageState extends State<PenpalCardsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('我的音乐笔友')),
+    appBar: sylphyGradientAppBar(title: const Text('我的音乐笔友')),
     body: SafeArea(
       top: false,
       child: FutureBuilder<List<PenpalCard>>(
@@ -196,7 +197,7 @@ class _PenpalCardsPageState extends State<PenpalCardsPage> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  const Text('每位笔友有独立的头像、设定、聊天和记忆。点击头像可更换，角色名称与提示词均可编辑。'),
+                  const Text('与君初相识，犹如故人归'),
                   const SizedBox(height: 12),
                   for (final card in snapshot.data!) _card(card),
                   const SizedBox(height: 12),
@@ -340,7 +341,7 @@ class _CardEditorState extends State<_CardEditor> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('保存后保留原有聊天和记忆；修改当前笔友会同步更新推荐使用的设定。'),
+            const Text('保留聊天和记忆；当前笔友的新设定也用于后续推荐。'),
             const SizedBox(height: 16),
             TextField(
               controller: _name,
@@ -358,7 +359,7 @@ class _CardEditorState extends State<_CardEditor> {
               maxLength: ApiSettings.maxLlmSystemPromptLength,
               decoration: const InputDecoration(
                 labelText: '角色设定 · System',
-                helperText: '身份、性格与表达方式；留空恢复默认',
+                helperText: '身份、性格、表达方式；留空恢复默认',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -370,7 +371,7 @@ class _CardEditorState extends State<_CardEditor> {
               maxLength: ApiSettings.maxLlmUserPromptLength,
               decoration: const InputDecoration(
                 labelText: '个人偏好 · User',
-                helperText: '选曲侧重与来信偏好；留空恢复默认',
+                helperText: '选曲与来信偏好；留空恢复默认',
                 border: OutlineInputBorder(),
               ),
             ),

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/openlist_lite.dart';
+import 'settings_controls.dart';
+import 'design_system/adaptive_collapsing_chrome.dart';
 
 class OpenListLiteSettingsPage extends StatefulWidget {
   const OpenListLiteSettingsPage({super.key, required this.setEnabled});
@@ -65,7 +67,10 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('OpenList Lite · 网盘管理')),
+    appBar: sylphyGradientAppBar(
+      leading: settingsBackButton(context),
+      title: const Text('OpenList Lite · 网盘管理'),
+    ),
     body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -73,20 +78,20 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
           child: Column(
             children: [
               ListTile(
-                leading: const Icon(Icons.hub_outlined),
+                leading: const SettingsIcon(Icons.hub_outlined),
                 title: const Text('内置 OpenList'),
                 subtitle: Text(
                   _busy ? '检测中…' : (_running ? '正在运行 · 仅本机访问' : '已停止'),
                 ),
                 trailing: IconButton(
                   onPressed: _busy ? null : _refresh,
-                  icon: const Icon(Icons.refresh),
+                  icon: const SettingsIcon(Icons.refresh),
                   tooltip: '刷新状态',
                 ),
               ),
               SwitchListTile(
                 title: const Text('启用 OpenList 服务'),
-                subtitle: const Text('关闭后立即停止服务，扫描、播放和后台任务均不会自动启动'),
+                subtitle: const Text('关闭即停用，扫描、播放和后台任务不再自动启动'),
                 value: _enabled,
                 onChanged: _busy
                     ? null
@@ -104,13 +109,13 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
                   children: [
                     RadioListTile<String>(
                       title: const Text('智能运行（推荐）'),
-                      subtitle: const Text('需要时启动，空闲约 3 分钟后自动停止'),
+                      subtitle: const Text('按需启动，空闲约 3 分钟后停止'),
                       value: 'smart',
                       enabled: !_busy && _enabled,
                     ),
                     RadioListTile<String>(
                       title: const Text('持续运行'),
-                      subtitle: const Text('用户主动保持本地服务；受 Android 后台限制，不保证永久存活'),
+                      subtitle: const Text('保持运行；仍受 Android 后台限制'),
                       value: 'continuous',
                       enabled: !_busy && _enabled,
                     ),
@@ -125,7 +130,7 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
           onPressed: _busy || !_enabled
               ? null
               : () => _run(OpenListLite.openUi),
-          icon: const Icon(Icons.open_in_browser),
+          icon: const SettingsIcon(Icons.open_in_browser),
           label: const Text('打开 OpenList 原生 Web UI'),
         ),
         const SizedBox(height: 12),
@@ -133,7 +138,7 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
           title: const Text('内置 WebDAV 地址'),
           subtitle: const Text(OpenListLite.webDavUrl),
           trailing: IconButton(
-            icon: const Icon(Icons.copy),
+            icon: const SettingsIcon(Icons.copy),
             tooltip: '复制地址',
             onPressed: () => Clipboard.setData(
               const ClipboardData(text: OpenListLite.webDavUrl),
@@ -143,7 +148,7 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
         ListTile(
           title: const Text('查看初始管理员密码'),
           subtitle: const Text('使用 admin 管理网盘；若已修改密码，请使用修改后的密码'),
-          trailing: const Icon(Icons.lock_outline),
+          trailing: const SettingsIcon(Icons.lock_outline),
           onTap: _busy
               ? null
               : () => _run(() async {
@@ -184,14 +189,14 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
             children: [
               IconButton(
                 tooltip: '复制账号',
-                icon: const Icon(Icons.person_outline),
+                icon: const SettingsIcon(Icons.person_outline),
                 onPressed: () => Clipboard.setData(
                   const ClipboardData(text: OpenListLite.webDavUsername),
                 ),
               ),
               IconButton(
                 tooltip: '复制初始密码',
-                icon: const Icon(Icons.copy),
+                icon: const SettingsIcon(Icons.copy),
                 onPressed: () => Clipboard.setData(
                   const ClipboardData(text: OpenListLite.webDavPassword),
                 ),
@@ -202,8 +207,8 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
         const Padding(
           padding: EdgeInsets.all(12),
           child: Text(
-            '使用 admin 在 Web UI 中添加网盘后，返回“音乐源管理”，选择 OpenList 并选择音乐目录即可。预置账号只在缺失时创建，已修改的密码或权限不会重置。'
-            '完整 Web UI 和驱动由内置 OpenList 提供。此模式只监听 127.0.0.1，不开放局域网访问。',
+            '在 Web UI 添加网盘后，到「音乐源管理」选择 OpenList 和音乐目录。'
+            '仅本机访问；已有账号的密码和权限不会重置。',
           ),
         ),
         if (_error != null)

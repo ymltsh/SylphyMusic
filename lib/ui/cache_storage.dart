@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/app_controller.dart';
 import '../data/cache_catalog.dart';
 import '../services/unified_cache_quota.dart';
+import 'design_system/adaptive_collapsing_chrome.dart';
 
 class _CacheListResult {
   const _CacheListResult(this.catalog, this.usage);
@@ -86,7 +87,7 @@ class _CacheStoragePageState extends State<CacheStoragePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
+    appBar: sylphyGradientAppBar(
       title: const Text('管理音乐缓存'),
       actions: [
         IconButton(
@@ -340,7 +341,7 @@ class _CacheStoragePageState extends State<CacheStoragePage> {
           ),
           const SizedBox(height: 14),
           Text(
-            '到达容量限制后将自动释放旧缓存',
+            '达到容量上限时自动清理旧缓存',
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),
@@ -520,21 +521,13 @@ class _CacheStoragePageState extends State<CacheStoragePage> {
               Icons.image_outlined,
               '专辑封面',
               cover,
-              note: row['cover_shared'] == 1 ? '共享文件，全局占用只计算一次' : null,
+              note: row['cover_shared'] == 1 ? '共享封面仅计一份占用' : null,
             ),
             _resourceDetail(
               Icons.lyrics_outlined,
               '歌词',
               lyrics,
               note: manual > 0 ? '包含受保护的手动歌词 ${_size(manual)}' : null,
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-              child: Text(
-                '上方大小为资源引用合计，可能包含共享封面与受保护歌词。',
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: colors.onSurfaceVariant),
-              ),
             ),
           ],
         ),

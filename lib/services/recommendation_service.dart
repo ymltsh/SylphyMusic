@@ -12,6 +12,9 @@ import 'public_music_trends.dart';
 import 'recommendation_engine.dart';
 import 'llm_recommendations.dart';
 import 'penpal_memory.dart';
+import 'rp_runtime.dart';
+import 'rp_journal_service.dart';
+import 'rp_prompt_context.dart';
 import 'diagnostic_logs.dart';
 
 enum DailyLetterStage { inviting, selecting, writing, sealing }
@@ -24,6 +27,8 @@ class RecommendationService {
     LlmRecommendationClient? llm,
     this.diagnostics,
     this.memory,
+    this.rpRuntime,
+    this.journal,
     this.mailbox,
   }) : llm = llm,
        _trends = PublicMusicTrends(db);
@@ -40,6 +45,27 @@ class RecommendationService {
   final RecommendationRepository repository;
   final LlmRecommendationClient? llm;
   final PenpalMemory? memory;
+  final RpRuntime? rpRuntime;
+  final RpJournalService? journal;
+
+  /// Called only after a cached snapshot has been ruled out.
+  Future<void> _prepareJournalForRecommendation(String cardId) async {
+    if (_closed ||
+        llm?.enabled != true ||
+        journal == null ||
+        memory == null ||
+        memory!.personaKey != cardId)
+      return;
+    try {
+      final state = await memory!.snapshot();
+      if (!state.enabled || !state.recallEnabled) return;
+      await journal!.prepareForRecommendation(cardId);
+    } catch (_) {
+      // Never block a recommendation because diary processing failed.
+      // Pending evidence remains available to the shared RP context.
+    }
+  }
+
   final PenpalMailboxRepository? mailbox;
   final PublicMusicTrends _trends;
   final RecommendationEngine _engine = const RecommendationEngine();
@@ -122,6 +148,7 @@ class RecommendationService {
         );
       }
     }
+    await _prepareJournalForRecommendation(activeCardId);
     dailyStage.value = DailyLetterStage.selecting;
     final generation = await repository.nextDailyGeneration(
       day,
@@ -201,31 +228,46 @@ class RecommendationService {
           options.add(RecommendedTrack(full, '曲库中的更多发现', .18));
         }
       }
+      // Legacy chat memories were purged in v21. Use the unified RP runtime
+      // for state, conditional world lore, episodic recall and topic cooldown.
       Map<String, Object?> memoryContext = const {};
-      List<String> explicitPreferences = const [];
-      if (memory != null) {
+      var rpReady = rpRuntime != null && journal != null && memory != null;
+      if (rpReady) {
         try {
-          memoryContext = await memory!.writeContext();
-          explicitPreferences = await memory!.explicitPreferences();
+          memoryContext = await RpPromptContext.build(
+            cardId: activeCardId,
+            memory: memory!,
+            runtime: rpRuntime!,
+            journal: journal!,
+            currentMessage: pendingNote?.content ?? '',
+            checkEvents: true,
+          );
         } catch (_) {
-          // Memory is optional: it must never interrupt music recommendations.
+          // An unavailable RP context produces a local recommendation,
+          // never a memoryless AI letter marked as a successful RP result.
+          rpReady = false;
         }
       }
-      final selection = await llm!.daily(
-        options,
-        now: now,
-        mainLetter: mainLetter,
-        penpalMemory: memoryContext,
-        explicitPreferences: explicitPreferences,
-        pendingLetter: pendingNote?.content ?? '',
-        onWriting: () => dailyStage.value = DailyLetterStage.writing,
-        playCounts: {
-          for (final candidate in candidates)
-            candidate.track.ref.key: candidate.plays,
-        },
-        favorites: favorites,
-        publicTrends: trends,
-      );
+      final selection = rpReady
+          ? await llm!.daily(
+              options,
+              now: now,
+              mainLetter: mainLetter,
+              penpalMemory: memoryContext,
+              pendingLetter: pendingNote?.content ?? '',
+              pendingSongReferences: [
+                for (final song in pendingNote?.songReferences ?? [])
+                  song.asContext(),
+              ],
+              onWriting: () => dailyStage.value = DailyLetterStage.writing,
+              playCounts: {
+                for (final candidate in candidates)
+                  candidate.track.ref.key: candidate.plays,
+              },
+              favorites: favorites,
+              publicTrends: trends,
+            )
+          : null;
       if (selection != null) {
         finalTracks = _mergeDailySelection(hydrated, options, selection);
         if (selection.title.trim().isNotEmpty) title = selection.title.trim();
@@ -296,21 +338,8 @@ class RecommendationService {
       llmSucceeded: letterFromLlm,
       answeredNote: letterFromLlm ? pendingNote : null,
     );
-    if (memory != null) {
-      try {
-        await memory!.recordGeneratedLetter(
-          day: day,
-          generation: generation,
-          title: title,
-          mainLetter: mainLetter,
-          expectedPersonaKey: activeCardId,
-          reflection: letterFromLlm ? selfReflection : '',
-          topic: letterFromLlm ? letterTopic : '',
-        );
-      } catch (_) {
-        // The letter has already been committed. Never fail it for memory.
-      }
-    }
+    // Only actual user interaction is RP memory evidence. Generated letters
+    // without a reply must not recursively teach the character its own words.
     _record('generation_completed', 'daily', count: finalTracks.length);
     return DailyMix(
       day,
@@ -377,6 +406,7 @@ class RecommendationService {
         return ready;
       }
     }
+    await _prepareJournalForRecommendation(memory?.personaKey ?? 'primary');
     final generation = (previous?.generation ?? -1) + 1;
     final seed = stableSeed('albums:$day:$generation:v1');
     final candidates = await repository.albumCandidates();
@@ -451,7 +481,28 @@ class RecommendationService {
           );
         }
       }
-      final selection = await llm!.albums(options, now: DateTime.now());
+      Map<String, Object?> albumRpContext = const {};
+      var rpReady = rpRuntime != null && journal != null && memory != null;
+      if (rpReady) {
+        try {
+          albumRpContext = await RpPromptContext.build(
+            cardId: memory!.personaKey,
+            memory: memory!,
+            runtime: rpRuntime!,
+            journal: journal!,
+            checkEvents: false,
+          );
+        } catch (_) {
+          rpReady = false;
+        }
+      }
+      final selection = rpReady
+          ? await llm!.albums(
+              options,
+              now: DateTime.now(),
+              rpContext: albumRpContext,
+            )
+          : null;
       if (selection != null) {
         finalAlbums = _mergeAlbumSelection(hydrated, options, selection);
         _record('llm_applied', 'albums', count: finalAlbums.length);

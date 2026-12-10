@@ -138,7 +138,9 @@ Future<bool> showBatchTrackActions(
         content: Text(
           action == 'remove'
               ? '确定从当前歌单移除选中的 $count 条记录？不会删除音乐文件。'
-              : '确定屏蔽选中的 $count 首歌曲？不会删除音乐文件。',
+              : countUnit == '首'
+              ? '确定屏蔽选中的 $count 首歌曲？不会删除音乐文件。'
+              : '确定屏蔽选中项目中的歌曲？不会删除音乐文件。',
         ),
         actions: [
           TextButton(

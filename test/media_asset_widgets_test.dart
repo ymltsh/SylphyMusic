@@ -6,9 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart' hide Track;
 import 'package:sylphy_music/core/app_controller.dart';
 import 'package:sylphy_music/core/models.dart';
+import 'package:sylphy_music/core/player_layout.dart';
 import 'package:sylphy_music/ui/cover_art.dart';
 import 'package:sylphy_music/ui/cache_storage.dart';
 import 'package:sylphy_music/ui/lyrics_page.dart';
+import 'package:sylphy_music/ui/player_cover.dart';
+import 'package:sylphy_music/ui/rotating_cover.dart';
 
 import 'live_emby_test.dart' show MemoryVault;
 
@@ -75,6 +78,97 @@ void main() {
         .file
         .path;
   }
+
+  testWidgets(
+    'vinyl and artwork rotate together and reset when track changes',
+    (tester) async {
+      Widget view(Track current) => MaterialApp(
+        home: Center(
+          child: PlayerCover(
+            app: app,
+            track: current,
+            size: 200,
+            style: PlayerCoverStyle.vinyl,
+            rotate: true,
+            playing: true,
+          ),
+        ),
+      );
+      double angle() => tester
+          .widget<RotationTransition>(find.byType(RotationTransition))
+          .turns
+          .value;
+      await tester.pumpWidget(view(track));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      expect(angle(), closeTo(.15, .001));
+      expect(find.byType(RotatingCover), findsOneWidget);
+      final rotation = tester.widget<RotationTransition>(
+        find.byType(RotationTransition),
+      );
+      expect(rotation.child, isA<Stack>());
+      final disc = rotation.child! as Stack;
+      // Only the base, two grooves and clipped artwork share the turn.
+      expect(disc.children, hasLength(4));
+      expect(disc.children[3], isA<ClipOval>());
+      expect(
+        find.descendant(
+          of: find.byType(RotationTransition),
+          matching: find.byType(Positioned),
+        ),
+        findsNothing,
+      );
+      final pointer = find.descendant(
+        of: find.byType(PlayerCover),
+        matching: find.byType(Positioned),
+      );
+      expect(pointer, findsOneWidget);
+      final pointerBounds = tester.getRect(pointer);
+      final shadows = find.byWidgetPredicate(
+        (widget) =>
+            widget is Container &&
+            widget.decoration is BoxDecoration &&
+            ((widget.decoration! as BoxDecoration).boxShadow?.isNotEmpty ??
+                false),
+      );
+      expect(
+        find.ancestor(of: find.byType(RotatingCover), matching: shadows),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: find.byType(RotationTransition), matching: shadows),
+        findsNothing,
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(angle(), closeTo(.2, .001));
+      expect(tester.getRect(pointer), pointerBounds);
+      expect(
+        find.descendant(
+          of: find.byType(RotationTransition),
+          matching: find.byType(CoverArt),
+        ),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(
+        view(
+          const Track(
+            ref: TrackRef('s', 'next-song'),
+            title: 'next fixture',
+            artist: 'fixture',
+            album: 'fixture',
+          ),
+        ),
+      );
+      expect(angle(), 0);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(angle(), closeTo(.05, .001));
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(() => app.assets.waitForIdle());
+      expect(tester.takeException(), isNull);
+    },
+    skip: !available,
+  );
 
   testWidgets(
     'visible cover switches to a refreshed immutable file without remounting',

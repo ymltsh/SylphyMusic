@@ -8,6 +8,7 @@ import '../core/app_controller.dart';
 import '../services/device_transfer_config.dart';
 import '../services/device_transfer_transport.dart';
 import 'device_transfer_troubleshooting_page.dart';
+import 'design_system/adaptive_collapsing_chrome.dart';
 
 /// Entry from Settings. The receiver is also offered on the *second* welcome
 /// page, so users do not need to configure a music source before transferring.
@@ -17,7 +18,7 @@ class DeviceTransferPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('设备间快速迁移')),
+    appBar: sylphyGradientAppBar(title: const Text('设备间快速迁移')),
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 580),
@@ -36,17 +37,13 @@ class DeviceTransferPage extends StatelessWidget {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
-            const Text(
-              '两台设备连接同一个可互通的局域网，不经过云端。'
-              '仅迁移你手动填写的配置，不传歌曲、缓存或播放记录。',
-              textAlign: TextAlign.center,
-            ),
+            const Text('请将两台设备连接同一局域网', textAlign: TextAlign.center),
             const SizedBox(height: 28),
             Card.filled(
               child: ListTile(
                 leading: const Icon(Icons.radar_rounded),
                 title: const Text('发送本机配置'),
-                subtitle: const Text('扫描正在等待接收的另一台设备'),
+                subtitle: const Text('查找等待接收的设备'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -60,7 +57,7 @@ class DeviceTransferPage extends StatelessWidget {
               child: ListTile(
                 leading: const Icon(Icons.download_for_offline_outlined),
                 title: const Text('接收其他设备的配置'),
-                subtitle: const Text('开启临时接收服务，让旧设备发现本机'),
+                subtitle: const Text('等待旧设备连接'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<TransferScope>(
@@ -71,8 +68,7 @@ class DeviceTransferPage extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              '配对时，请确认两台设备显示的 6 位数字完全一致。'
-              '迁移成功后，可能需要重新授权部分服务器账号或重启应用。',
+              '核对两端的 6 位配对码。迁移后可能需重新登录部分账号或重启应用。',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
@@ -212,7 +208,7 @@ class _SendState extends State<DeviceTransferSendPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('发送配置')),
+    appBar: sylphyGradientAppBar(title: const Text('发送配置')),
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 620),
@@ -222,10 +218,7 @@ class _SendState extends State<DeviceTransferSendPage> {
             if (_stage == 'scanning') ...[
               Text('搜索接收设备', style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 8),
-              const Text(
-                '请在新设备上选择「接收其他设备的配置」。'
-                '扫描只在本页面开启期间进行。',
-              ),
+              const Text('在新设备上选择接收，并保持本页打开。'),
               const SizedBox(height: 12),
               SegmentedButton<TransferScope>(
                 segments: const [
@@ -245,8 +238,7 @@ class _SendState extends State<DeviceTransferSendPage> {
               RadarDisplay(devices: _found, onChoose: _select),
               if (_found.isEmpty)
                 const Text(
-                  '正在搜索… 请确保两台设备连接同一 Wi-Fi 或局域网，'
-                  '并允许系统防火墙中的本地设备通信。',
+                  '搜索中…请连接同一局域网，并允许防火墙中的本地通信。',
                   textAlign: TextAlign.center,
                 )
               else
@@ -497,7 +489,7 @@ class _ReceiveState extends State<DeviceTransferReceivePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
+    appBar: sylphyGradientAppBar(
       title: const Text('接收配置'),
       actions: [
         IconButton(
@@ -516,10 +508,7 @@ class _ReceiveState extends State<DeviceTransferReceivePage> {
             if (_stage == 'waiting') ...[
               Text('等待旧设备连接', style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 8),
-              const Text(
-                '请在旧设备的「设置 → 设备间快速迁移」选择发送，'
-                '再从扫描结果中找到本机。',
-              ),
+              const Text('在旧设备的「设置 → 设备间快速迁移」中发送，选择本机。'),
               const RadarDisplay(),
               Text(_message, textAlign: TextAlign.center),
               const SizedBox(height: 20),
@@ -570,10 +559,7 @@ class _ReceiveState extends State<DeviceTransferReceivePage> {
                   ],
                 ),
               ),
-              const Text(
-                '已有音乐源不会被覆盖；本地音乐、播放历史、缓存及开关不迁移。'
-                '导入的新服务器连接可能需要在新设备重新验证。',
-              ),
+              const Text('跳过已有音乐源；不迁移本地音乐、播放历史、缓存及开关。新来源可能需重新验证。'),
               const SizedBox(height: 24),
               FilledButton.icon(
                 onPressed: () {
@@ -651,7 +637,7 @@ Widget _pairCode(BuildContext context, String code, String hint) => Column(
     const SizedBox(height: 12),
     Text(hint, textAlign: TextAlign.center),
     const SizedBox(height: 12),
-    const Text('只有两端都确认后才会传输配置和密钥。', textAlign: TextAlign.center),
+    const Text('两端确认后才传输配置和密钥。', textAlign: TextAlign.center),
   ],
 );
 

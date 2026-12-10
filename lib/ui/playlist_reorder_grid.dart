@@ -8,8 +8,14 @@ class PlaylistReorderGrid extends StatefulWidget {
     required this.playlists,
     required this.cardBuilder,
     required this.onMove,
+    this.compact = false,
+    this.topOverlayPadding = 0,
+    this.bottomOverlayPadding = 0,
   });
 
+  final bool compact;
+  final double topOverlayPadding;
+  final double bottomOverlayPadding;
   final List<PlaylistModel> playlists;
   final Widget Function(BuildContext, PlaylistModel) cardBuilder;
   final Future<void> Function(String id, String targetId) onMove;
@@ -54,7 +60,9 @@ class _PlaylistReorderGridState extends State<PlaylistReorderGrid> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final columns = constraints.maxWidth >= 1200
+      final columns = widget.compact && constraints.maxWidth >= 620
+          ? ((constraints.maxWidth - 32) / 148).floor().clamp(3, 8).toInt()
+          : constraints.maxWidth >= 1200
           ? 5
           : constraints.maxWidth >= 900
           ? 4
@@ -69,7 +77,12 @@ class _PlaylistReorderGridState extends State<PlaylistReorderGrid> {
           16;
       return GridView.builder(
         key: const PageStorageKey('playlist-reorder-grid'),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          4 + widget.topOverlayPadding,
+          16,
+          120 + widget.bottomOverlayPadding,
+        ),
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: columns,
           crossAxisSpacing: 14,

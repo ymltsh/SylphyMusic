@@ -7,9 +7,11 @@ import '../../core/app_controller.dart';
 import '../../core/appearance.dart';
 import '../../core/models.dart';
 import '../../core/player_layout.dart';
+import '../settings_controls.dart';
 import '../system_bars.dart';
 import 'layout_editing.dart';
 import 'layout_renderer.dart';
+import '../design_system/adaptive_collapsing_chrome.dart';
 
 class PlayerLayoutEditor extends StatefulWidget {
   const PlayerLayoutEditor({
@@ -104,8 +106,8 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
     }
   }
 
-  /// Matches the area used by the real player at this window size: safe area,
-  /// and the 1200 dp content cap. Playback has no top bar.
+  /// Matches playback: the canvas reaches behind the status bar, retaining
+  /// side/bottom safe insets and the 1200 dp content cap.
   Size _playerCanvas(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
     final padding = MediaQuery.paddingOf(context);
@@ -114,7 +116,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
         1200,
         math.max(280, screen.width - padding.left - padding.right),
       ),
-      math.max(320, screen.height - padding.top - padding.bottom),
+      math.max(320, screen.height - padding.bottom),
     );
   }
 
@@ -240,7 +242,9 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
     final before = gestureFrame;
     if (e.locked || before == null) return;
     gestureDelta += delta / scale;
-    final square = e.type == PlayerPart.cover;
+    final square =
+        e.type == PlayerPart.cover &&
+        e.coverStyle != PlayerCoverStyle.immersive;
     final proposed = resize
         ? Rect.fromLTWH(
             before.left,
@@ -343,12 +347,12 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                           decoration: BoxDecoration(
                             shape:
                                 e.type == PlayerPart.cover &&
-                                    widget.app.appearance.disc
+                                    e.coverStyle == PlayerCoverStyle.vinyl
                                 ? BoxShape.circle
                                 : BoxShape.rectangle,
                             borderRadius:
                                 e.type == PlayerPart.cover &&
-                                    !widget.app.appearance.disc
+                                    e.coverStyle == PlayerCoverStyle.rounded
                                 ? BorderRadius.circular(e.radius)
                                 : null,
                             border: Border.all(
@@ -459,6 +463,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
     double max,
     ValueChanged<double> update, {
     String? valueLabel,
+    String Function(double)? semanticLabel,
     int? steps,
     Key? sliderKey,
   }) => Row(
@@ -475,6 +480,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
           max: max,
           divisions: steps,
           label: valueLabel,
+          semanticFormatterCallback: semanticLabel,
           onChangeStart: (_) => draft.begin(),
           onChangeEnd: (_) => draft.commit(),
           onChanged: update,
@@ -492,8 +498,9 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
     required bool selected,
     required ValueChanged<bool>? onSelected,
     Key? key,
+    double width = 96,
   }) => SizedBox(
-    width: 96,
+    width: width,
     height: 40,
     child: ChoiceChip(
       key: key,
@@ -510,6 +517,78 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
   );
+
+  Widget _lyricStyleControls(PlayerElement element) {
+    final labelStyle = Theme.of(context).textTheme.labelMedium;
+    final selectedWeight = element.lyricFontWeight;
+    const weights = LyricPageWeight.values;
+    const defaultWeight = FontWeight.w600;
+    final currentWeight = selectedWeight ?? defaultWeight;
+    int distance(LyricPageWeight weight) =>
+        (currentWeight.value - (weight.fontWeight ?? defaultWeight).value)
+            .abs();
+    final nearestWeight = weights.reduce(
+      (a, b) => distance(a) <= distance(b) ? a : b,
+    );
+    final weightLabel = nearestWeight.fontWeight == selectedWeight
+        ? nearestWeight.label
+        : '${currentWeight.value}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('歌词字号', style: labelStyle),
+        LyricFontSizeSlider(appearance: widget.app.appearance, preview: true),
+        const SizedBox(height: 8),
+        _slider(
+          '字重',
+          nearestWeight.index.toDouble(),
+          0,
+          (weights.length - 1).toDouble(),
+          (step) {
+            final weight = weights[step.round()].fontWeight;
+            draft.update(
+              element.copyWith(
+                lyricFontWeight: weight,
+                clearLyricFontWeight: weight == null,
+              ),
+            );
+          },
+          steps: weights.length - 1,
+          valueLabel: weightLabel,
+          semanticLabel: (step) => weights[step.round()].label,
+          sliderKey: const ValueKey('editor-lyric-weight'),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final option in const {
+              'left': '靠左',
+              'center': '居中',
+              'right': '靠右',
+            }.entries)
+              _pill(
+                width: 76,
+                label: Text(option.value),
+                selected: element.align == option.key,
+                onSelected: (_) =>
+                    draft.update(element.copyWith(align: option.key)),
+              ),
+          ],
+        ),
+        _slider(
+          '歌词行距',
+          element.lyricLineHeight,
+          1,
+          2.5,
+          (value) => draft.update(element.copyWith(lyricLineHeight: value)),
+          steps: 30,
+          sliderKey: const ValueKey('editor-lyric-line-height'),
+          valueLabel: '${element.lyricLineHeight.toStringAsFixed(2)}×',
+        ),
+      ],
+    );
+  }
 
   Widget _inspector(Size canvas, {bool wide = false}) {
     final e = draft.selected;
@@ -591,7 +670,50 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
               opacity: e.locked ? .4 : 1,
               child: Column(
                 children: [
+                  if (e.type == PlayerPart.lyrics) _lyricStyleControls(e),
                   if (e.type == PlayerPart.cover) ...[
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final style in const {
+                          PlayerCoverStyle.rounded: '圆角封面',
+                          PlayerCoverStyle.vinyl: '黑胶唱片',
+                          PlayerCoverStyle.immersive: '沉浸封面',
+                        }.entries)
+                          _pill(
+                            key: ValueKey('editor-cover-${style.key.name}'),
+                            label: Text(style.value),
+                            selected: e.coverStyle == style.key,
+                            onSelected: (_) {
+                              if (e.coverStyle == style.key) return;
+                              const initial = Rect.fromLTWH(0, 0, 1, .5);
+                              // Immersive is still a normal movable element;
+                              // the top half is only its initial frame.
+                              draft.update(
+                                e.copyWith(
+                                  coverStyle: style.key,
+                                  frame: style.key == PlayerCoverStyle.immersive
+                                      ? initial
+                                      : null,
+                                  wideFrame:
+                                      style.key == PlayerCoverStyle.immersive
+                                      ? initial
+                                      : null,
+                                  coverFadeDirection:
+                                      style.key == PlayerCoverStyle.immersive
+                                      ? CoverFadeDirection.bottom
+                                      : null,
+                                ),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (e.type == PlayerPart.cover &&
+                      e.coverStyle != PlayerCoverStyle.immersive) ...[
                     _slider(
                       '大小',
                       draft.value.bounds(e, canvas).width,
@@ -614,35 +736,15 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                         );
                       },
                     ),
-                    SwitchListTile(
-                      key: const ValueKey('editor-disc'),
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('唱片样式'),
-                      subtitle: const Text('关闭时显示专辑封面'),
-                      value: widget.app.appearance.disc,
-                      onChanged: saving
-                          ? null
-                          : (value) => _run(
-                              () => widget.app.appearance.update(record: value),
-                            ),
-                    ),
-                    SwitchListTile(
-                      key: const ValueKey('editor-disc-rotation'),
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('唱片旋转'),
-                      value: widget.app.appearance.discRotation,
-                      onChanged: saving || !widget.app.appearance.disc
-                          ? null
-                          : (value) => _run(
-                              () => widget.app.appearance.update(
-                                rotateDisc: value,
-                              ),
-                            ),
-                    ),
-                    const Text(
-                      '封面样式与旋转自动保存，同步用于播放页、歌词页和迷你播放器。',
-                      style: TextStyle(fontSize: 12),
-                    ),
+                    if (e.coverStyle == PlayerCoverStyle.vinyl)
+                      SwitchListTile(
+                        key: const ValueKey('editor-cover-rotation'),
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('唱片旋转'),
+                        value: e.coverRotation,
+                        onChanged: (v) =>
+                            draft.update(e.copyWith(coverRotation: v)),
+                      ),
                   ] else ...[
                     _slider(
                       '宽度',
@@ -679,6 +781,41 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                       ),
                     ),
                   ],
+                  if (e.type == PlayerPart.cover &&
+                      e.coverStyle == PlayerCoverStyle.immersive) ...[
+                    _slider(
+                      e.coverFadeDirection == CoverFadeDirection.all
+                          ? '中心清晰范围'
+                          : '渐隐起点',
+                      e.coverFadeStart,
+                      0,
+                      .95,
+                      (v) => draft.update(e.copyWith(coverFadeStart: v)),
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final direction in const {
+                          CoverFadeDirection.right: '向右渐隐',
+                          CoverFadeDirection.left: '向左渐隐',
+                          CoverFadeDirection.bottom: '向下渐隐',
+                          CoverFadeDirection.top: '向上渐隐',
+                          CoverFadeDirection.all: '四周羽化',
+                        }.entries)
+                          _pill(
+                            key: ValueKey(
+                              'editor-cover-fade-${direction.key.name}',
+                            ),
+                            label: Text(direction.value),
+                            selected: e.coverFadeDirection == direction.key,
+                            onSelected: (_) => draft.update(
+                              e.copyWith(coverFadeDirection: direction.key),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                   if ([PlayerPart.title, PlayerPart.artist].contains(e.type))
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -708,50 +845,67 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                       40,
                       (v) => draft.update(e.copyWith(fontSize: v)),
                     ),
-                  if (e.type == PlayerPart.lyrics) ...[
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final size in Appearance.miniLyricFontSizes)
-                            _pill(
-                              label: Text(
-                                '${Appearance.miniLyricFontLabel(size)} · ${size.toInt()}',
-                              ),
-                              selected:
-                                  widget.app.appearance.miniLyricFontSize ==
-                                  size,
-                              onSelected: saving
-                                  ? null
-                                  : (_) => _run(
-                                      () => widget.app.appearance.update(
-                                        miniLyricFont: size,
-                                      ),
-                                    ),
-                            ),
-                        ],
+                  if (e.type == PlayerPart.quickActions) ...[
+                    _pill(
+                      label: const Text('自动均分'),
+                      selected: e.quickActionSpacing == null,
+                      onSelected: (_) => draft.update(
+                        e.copyWith(clearQuickActionSpacing: true),
                       ),
                     ),
-                    const Text(
-                      '字号自动保存；完整歌词字号在歌词页内调整。',
-                      style: TextStyle(fontSize: 12),
+                    _slider(
+                      '按钮间距',
+                      e.quickActionSpacing ?? 12,
+                      0,
+                      64,
+                      (v) => draft.update(e.copyWith(quickActionSpacing: v)),
+                      valueLabel: e.quickActionSpacing == null
+                          ? '自动'
+                          : '${e.quickActionSpacing!.round()} dp',
+                    ),
+                  ],
+                  if (e.type == PlayerPart.progress) ...[
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final style in const {
+                          PlayerProgressStyle.classic: '经典',
+                          PlayerProgressStyle.wave: '波浪',
+                          PlayerProgressStyle.segmented: '分段',
+                        }.entries)
+                          _pill(
+                            label: Text(style.value),
+                            selected: e.progressStyle == style.key,
+                            onSelected: (_) => draft.update(
+                              e.copyWith(progressStyle: style.key),
+                            ),
+                          ),
+                      ],
                     ),
                     _slider(
-                      '歌词行距',
-                      e.lyricLineHeight,
+                      '进度条粗细',
+                      e.progressThickness,
                       1,
-                      2.5,
-                      (v) => draft.update(e.copyWith(lyricLineHeight: v)),
-                      steps: 30,
-                      sliderKey: const ValueKey('editor-lyric-line-height'),
-                      valueLabel: '${e.lyricLineHeight.toStringAsFixed(2)}×',
+                      8,
+                      (v) => draft.update(e.copyWith(progressThickness: v)),
                     ),
-                    const Text(
-                      '行距随布局保存；空间不足时优先完整显示当前句。',
-                      style: TextStyle(fontSize: 12),
-                    ),
+                    if (e.progressStyle == PlayerProgressStyle.wave) ...[
+                      _slider(
+                        '波浪振幅',
+                        e.waveAmplitude,
+                        0,
+                        8,
+                        (v) => draft.update(e.copyWith(waveAmplitude: v)),
+                      ),
+                      _slider(
+                        '波浪长度',
+                        e.waveLength,
+                        12,
+                        64,
+                        (v) => draft.update(e.copyWith(waveLength: v)),
+                      ),
+                    ],
                   ],
                   _slider(
                     '透明度',
@@ -763,7 +917,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                   if (e.type == PlayerPart.decoration ||
                       e.type == PlayerPart.controls ||
                       (e.type == PlayerPart.cover &&
-                          !widget.app.appearance.disc))
+                          e.coverStyle == PlayerCoverStyle.rounded))
                     _slider(
                       '圆角',
                       e.radius,
@@ -804,7 +958,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                         if (e.type == PlayerPart.lyrics)
                           _pill(
                             key: const ValueKey('editor-lyric-default-color'),
-                            label: const Text('默认'),
+                            label: const Text('跟随系统'),
                             selected:
                                 e.color == null && e.lyricFollowSystemColor,
                             onSelected: (_) => draft.update(
@@ -816,6 +970,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                           ),
                         for (final c in <int?>[
                           null,
+                          if (e.type == PlayerPart.controls) 0x00000000,
                           0xffffffff,
                           0xff82c7e4,
                           0xffe8bca3,
@@ -824,6 +979,8 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                           _pill(
                             label: c == null
                                 ? const Text('主题')
+                                : c == 0x00000000
+                                ? const Text('透明')
                                 : Icon(Icons.circle, color: Color(c), size: 18),
                             selected: c == null
                                 ? e.color == null &&
@@ -840,11 +997,6 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                           ),
                       ],
                     ),
-                    if (e.type == PlayerPart.lyrics)
-                      const Text(
-                        '默认颜色随系统切换：浅色为黑色，深色为白色。',
-                        style: TextStyle(fontSize: 12),
-                      ),
                   ],
                 ],
               ),
@@ -883,7 +1035,6 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
             key: const ValueKey('editor-ambient'),
             contentPadding: EdgeInsets.zero,
             title: const Text('封面模糊背景'),
-            subtitle: const Text('默认关闭，win有性能问题'),
             value: widget.app.appearance.ambient,
             onChanged: saving
                 ? null
@@ -891,10 +1042,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                     () => widget.app.appearance.update(background: value),
                   ),
           ),
-        const Text(
-          '拖动组件摆放，拖动右下角缩放；9 / 16 宫格和吸附可开关。',
-          style: TextStyle(fontSize: 12),
-        ),
+        const Text('拖动移动，右下角缩放。', style: TextStyle(fontSize: 12)),
       ],
     );
   }
@@ -1040,7 +1188,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
           },
           child: AppSystemBars(
             child: Scaffold(
-              appBar: AppBar(
+              appBar: sylphyGradientAppBar(
                 leading: IconButton(
                   tooltip: '关闭编辑器',
                   onPressed: _leave,
@@ -1081,17 +1229,6 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                         padding: EdgeInsets.all(8),
                         child: Text('原布局无法读取，暂用默认布局；原数据保留，保存后才替换。'),
                       ),
-                    if (widget.app.playerLayouts.active == null)
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(16, 0, 16, 2),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            '当前未启用自定义布局；保存后成为独立自定义模板。',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                        ),
-                      ),
                     _toolbar(),
                     Expanded(
                       child: LayoutBuilder(
@@ -1130,6 +1267,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                             return Row(
                               children: [
                                 Expanded(child: canvas),
+                                const VerticalDivider(width: 1),
                                 SizedBox(
                                   width: 320,
                                   child: _inspector(canvasSize, wide: true),
@@ -1140,6 +1278,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                           return Column(
                             children: [
                               Expanded(child: canvas),
+                              const Divider(height: 1),
                               SizedBox(
                                 height: math.min(
                                   360,

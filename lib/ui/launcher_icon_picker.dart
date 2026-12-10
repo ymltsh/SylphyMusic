@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/launcher_icon_service.dart';
 import '../services/api_settings.dart';
+import 'settings_controls.dart';
 
 /// Uses installed Android aliases as the source of truth; preview is local.
 class LauncherIconPicker extends StatefulWidget {
@@ -156,7 +157,7 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
       errorBuilder: (context, error, stackTrace) => SizedBox(
         width: size,
         height: size,
-        child: const Icon(Icons.image_not_supported_outlined),
+        child: const SettingsIcon(Icons.image_not_supported_outlined),
       ),
     ),
   );
@@ -167,10 +168,10 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
     builder: (context, snapshot) {
       if (snapshot.hasError) {
         return ListTile(
-          leading: const Icon(Icons.error_outline),
+          leading: const SettingsIcon(Icons.error_outline),
           title: const Text('读取应用图标失败'),
           subtitle: Text('${snapshot.error}'),
-          trailing: const Icon(Icons.refresh),
+          trailing: const SettingsIcon(Icons.refresh),
           onTap: () => setState(() => _selection = widget.service.load()),
         );
       }
@@ -252,71 +253,39 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
                       color: colors.primary.withValues(alpha: .28),
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      _iconImage(active, 76),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '桌面当前使用',
-                              style: textTheme.labelSmall?.copyWith(
-                                color: colors.onSurfaceVariant,
-                              ),
+                  child: Semantics(
+                    label: '当前桌面图标',
+                    child: Row(
+                      children: [
+                        _iconImage(active, 76),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Text(
+                            _name(active.label),
+                            textAlign: TextAlign.right,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
                             ),
-                            const SizedBox(height: 6),
-                            Text(
-                              _name(active.label),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.check_circle,
-                                  size: 14,
-                                  color: colors.primary,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  '正在使用',
-                                  style: textTheme.labelSmall?.copyWith(
-                                    color: colors.primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 8),
+                        SettingsIcon(
+                          Icons.check_circle_rounded,
+                          size: 20,
+                          color: colors.primary,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '选择一阵风',
-                        style: textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${data.options.length} 款图标 · 点击预览',
-                      style: textTheme.labelSmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+                Text(
+                  '选择一阵风',
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 GridView.builder(
@@ -392,7 +361,7 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
                                 Positioned(
                                   top: 8,
                                   right: 8,
-                                  child: Icon(
+                                  child: SettingsIcon(
                                     Icons.check_circle_rounded,
                                     size: 20,
                                     color: colors.primary,
@@ -457,7 +426,7 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
                           onPressed: () => setState(
                             () => _showInspiration = !_showInspiration,
                           ),
-                          icon: Icon(
+                          icon: SettingsIcon(
                             _showInspiration
                                 ? Icons.expand_less
                                 : Icons.auto_awesome,
@@ -497,20 +466,13 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
                               onPressed: _applyingCard
                                   ? null
                                   : () => _applyCharacter(isVenti),
-                              icon: const Icon(
+                              icon: const SettingsIcon(
                                 Icons.auto_fix_high_rounded,
                                 size: 16,
                               ),
                               label: Text(_applyingCard ? '正在应用…' : '应用为音乐笔友'),
                               style: OutlinedButton.styleFrom(
                                 visualDensity: VisualDensity.compact,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '仅在主动选择后加入你的角色卡。内置角色卡保留原文，复制后可自定义。完整角色背景会随推荐发送给你配置的模型。',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: colors.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -549,7 +511,7 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : Icon(
+                            : SettingsIcon(
                                 isActive
                                     ? Icons.check
                                     : Icons.app_shortcut_rounded,
@@ -558,18 +520,9 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
                           _changingId != null
                               ? '正在切换…'
                               : isActive
-                              ? '当前已应用'
-                              : '应用「${_name(preview.label)}」',
+                              ? '当前桌面图标'
+                              : '设为桌面图标',
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      '上方图标按钮仅更换桌面图标；桌面可能稍后刷新。',
-                      textAlign: TextAlign.center,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                        height: 1.45,
                       ),
                     ),
                   ],

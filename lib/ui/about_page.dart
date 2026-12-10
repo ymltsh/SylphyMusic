@@ -5,10 +5,20 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/app_updates.dart';
+import 'app_update_dialog.dart';
+import 'settings_controls.dart';
+import 'design_system/adaptive_collapsing_chrome.dart';
 
 /// A project-focused About page with a hidden, music-themed constellation.
 class AboutPage extends StatefulWidget {
-  const AboutPage({super.key});
+  const AboutPage({
+    super.key,
+    required this.onCheckForUpdates,
+    this.updateMirror = AppUpdates.defaultMirror,
+  });
+
+  final Future<UpdateCheck> Function({bool beta}) onCheckForUpdates;
+  final String updateMirror;
 
   @override
   State<AboutPage> createState() => _AboutPageState();
@@ -66,7 +76,7 @@ class _AboutPageState extends State<AboutPage> {
     final muted = scheme.onSurfaceVariant;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('关于风灵音乐')),
+      appBar: sylphyGradientAppBar(title: const Text('关于风灵音乐')),
       body: SafeArea(
         top: false,
         child: Center(
@@ -112,7 +122,7 @@ class _AboutPageState extends State<AboutPage> {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          '让听音乐回归简单，让每一首歌自由流动。',
+                          '让音乐回归简单，让每首歌自由奔涌。',
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodyLarge
                               ?.copyWith(height: 1.55),
@@ -129,10 +139,31 @@ class _AboutPageState extends State<AboutPage> {
                             ),
                             _AboutPill(
                               icon: Icons.album_outlined,
-                              label: '专注聆听',
+                              label: '纯粹',
                             ),
-                            _AboutPill(icon: Icons.code_rounded, label: '开源项目'),
+                            _AboutPill(icon: Icons.code_rounded, label: '开源'),
                           ],
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            shape: const StadiumBorder(),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 12,
+                            ),
+                          ),
+                          onPressed: () => showDialog<void>(
+                            context: context,
+                            builder: (_) => AppUpdateDialog(
+                              onCheck: widget.onCheckForUpdates,
+                              mirror: widget.updateMirror,
+                            ),
+                          ),
+                          icon: const SettingsIcon(
+                            Icons.system_update_alt_rounded,
+                          ),
+                          label: const Text('检查更新'),
                         ),
                       ],
                     ),

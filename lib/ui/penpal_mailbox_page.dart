@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../core/app_controller.dart';
 import '../core/penpal_mailbox_models.dart';
+import '../core/penpal_song_reference.dart';
+import 'design_system/adaptive_collapsing_chrome.dart';
+import 'penpal_song_picker.dart';
 
 /// A physical-letter-like outbox: no immediate model call on submission.
 class PenpalMailboxPage extends StatefulWidget {
@@ -20,9 +23,11 @@ class PenpalMailboxPage extends StatefulWidget {
 
 class _PenpalMailboxPageState extends State<PenpalMailboxPage> {
   final _editor = TextEditingController();
+  final _draftSongs = <PenpalSongReference>[];
   late String _cardId = widget.app.apiSettings.activeCardId;
   bool _loading = true;
   bool _busy = false;
+  bool _pickingSong = false;
   int _epoch = 0;
   PenpalMailboxNote? _pending;
   List<PenpalMailboxNote> _history = const [];
@@ -41,6 +46,7 @@ class _PenpalMailboxPageState extends State<PenpalMailboxPage> {
     setState(() {
       _history = const [];
       _pending = null;
+      _draftSongs.clear();
       _loading = true;
     });
     _load(resetDraft: true);
@@ -63,7 +69,12 @@ class _PenpalMailboxPageState extends State<PenpalMailboxPage> {
       setState(() {
         _history = notes;
         _pending = pending;
-        if (resetDraft) _editor.text = pending?.content ?? '';
+        if (resetDraft) {
+          _editor.text = pending?.content ?? '';
+          _draftSongs
+            ..clear()
+            ..addAll(pending?.songReferences ?? const []);
+        }
         _loading = false;
       });
     } catch (_) {
@@ -75,17 +86,21 @@ class _PenpalMailboxPageState extends State<PenpalMailboxPage> {
   }
 
   Future<void> _save() async {
-    if (_busy || _loading || _cardId != widget.app.apiSettings.activeCardId) {
+    if (_busy ||
+        _loading ||
+        _pickingSong ||
+        _cardId != widget.app.apiSettings.activeCardId) {
       return;
     }
     final text = _editor.text.trim();
-    if (text.isEmpty || text.length > 500) return;
+    if ((text.isEmpty && _draftSongs.isEmpty) || text.length > 500) return;
     setState(() => _busy = true);
     try {
       await widget.app.penpalMailbox.saveOrReplace(
         _cardId,
         text,
         relatedLetterKey: widget.relatedLetterKey,
+        songReferences: List.of(_draftSongs),
       );
       await _load(resetDraft: true);
       if (mounted) {
@@ -99,6 +114,26 @@ class _PenpalMailboxPageState extends State<PenpalMailboxPage> {
       }
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _editorChanged(String _) {
+    final offset = penpalSongTrigger(_editor.value);
+    if (offset != null) _pickSong(offset);
+  }
+
+  Future<void> _pickSong([int? offset]) async {
+    if (_pickingSong || _busy || _loading) return;
+    final original = _editor.value;
+    final card = _cardId;
+    _pickingSong = true;
+    try {
+      final selected = await pickPenpalSong(context, widget.app, _draftSongs);
+      if (!mounted || selected == null || card != _cardId) return;
+      consumePenpalSongTrigger(_editor, original, offset);
+      setState(() => _draftSongs.add(selected));
+    } finally {
+      _pickingSong = false;
     }
   }
 
@@ -171,7 +206,7 @@ class _PenpalMailboxPageState extends State<PenpalMailboxPage> {
     final name = widget.app.apiSettings.cards.activeName;
     final pending = _pending;
     return Scaffold(
-      appBar: AppBar(title: Text('给$name留言')),
+      appBar: sylphyGradientAppBar(title: Text('给$name留言')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
@@ -194,13 +229,35 @@ class _PenpalMailboxPageState extends State<PenpalMailboxPage> {
                       TextField(
                         controller: _editor,
                         enabled: !_busy && !_loading,
+                        onChanged: _editorChanged,
                         maxLength: 500,
                         minLines: 4,
                         maxLines: 8,
                         decoration: const InputDecoration(
                           border: OutlineInputBorder(),
-                          hintText: '这次有什么想告诉笔友的？',
+                          hintText: '这次有什么想告诉笔友的？（@ 引用歌曲）',
                         ),
+                      ),
+                      Row(
+                        children: [
+                          IconButton(
+                            onPressed: _busy || _loading
+                                ? null
+                                : () => _pickSong(),
+                            tooltip: '引用歌曲',
+                            icon: const Icon(Icons.add),
+                          ),
+                          Expanded(
+                            child: PenpalSongReferences(
+                              songs: _draftSongs,
+                              onRemove: (ref) => setState(
+                                () => _draftSongs.removeWhere(
+                                  (song) => song.ref == ref,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 8),
                       Row(
@@ -244,8 +301,14 @@ class _PenpalMailboxPageState extends State<PenpalMailboxPage> {
               for (final note in _history)
                 Card(
                   child: ListTile(
-                    title: Text(note.content),
-                    subtitle: Text(_status(note)),
+                    title: Text(note.content.isEmpty ? '分享歌曲' : note.content),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_status(note)),
+                        PenpalSongReferences(songs: note.songReferences),
+                      ],
+                    ),
                     trailing: note.status == 'withdrawn'
                         ? IconButton(
                             tooltip: '删除已撤回留言',
@@ -291,8 +354,8 @@ class _PenpalMailboxPageState extends State<PenpalMailboxPage> {
               const Padding(
                 padding: EdgeInsets.all(12),
                 child: Text(
-                  '每位角色的留言互不共享。模型失败或本地推荐不会消耗便笺；'
-                  '只有成功写出的回信存档后才会标记已回复。留言默认不成为长期记忆。',
+                  '留言按角色独立保存；回信存档后才标记已回复，失败或本地推荐不消耗便笺。'
+                  '引用的歌曲资料和歌词会发送给所配置的模型。',
                 ),
               ),
             ],

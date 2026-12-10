@@ -5,9 +5,12 @@ import 'package:flutter/services.dart';
 
 import '../core/app_controller.dart';
 import '../core/penpal_chat_models.dart';
+import '../core/penpal_song_reference.dart';
 import '../services/penpal_chat.dart';
 import 'penpal_memory_page.dart';
 import 'penpal_avatar.dart';
+import 'penpal_song_picker.dart';
+import 'design_system/adaptive_collapsing_chrome.dart';
 
 class PenpalChatPage extends StatefulWidget {
   const PenpalChatPage({
@@ -28,10 +31,12 @@ class _PenpalChatPageState extends State<PenpalChatPage> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   final List<PenpalChatMessage> _messages = [];
+  final _draftSongs = <PenpalSongReference>[];
   PenpalChatRequest? _request;
   late String _persona;
   bool _loading = true, _busy = false, _failed = false, _older = false;
   bool _remember = true, _canRemember = true, _includeLetter = true;
+  bool _pickingSong = false;
   String? _error;
   int _epoch = 0;
 
@@ -128,9 +133,12 @@ class _PenpalChatPageState extends State<PenpalChatPage> {
   });
 
   Future<void> _send({bool retry = false}) async {
-    if (_busy || _loading || (!retry && _failed)) return;
+    if (_busy || _loading || _pickingSong || (!retry && _failed)) return;
     final text = retry ? _messages.last.content : _input.text.trim();
-    if (text.isEmpty || text.length > 2000) return;
+    final songs = retry
+        ? _messages.last.songReferences
+        : List<PenpalSongReference>.unmodifiable(_draftSongs);
+    if ((text.isEmpty && songs.isEmpty) || text.length > 2000) return;
     final epoch = _epoch;
     final request = PenpalChatRequest();
     _request = request;
@@ -143,10 +151,12 @@ class _PenpalChatPageState extends State<PenpalChatPage> {
           PenpalChatMessage(
             role: 'user',
             content: text,
+            songReferences: songs,
             createdAtMs: DateTime.now().millisecondsSinceEpoch,
           ),
         );
         _input.clear();
+        _draftSongs.clear();
       }
     });
     _toBottom();
@@ -178,6 +188,35 @@ class _PenpalChatPageState extends State<PenpalChatPage> {
       });
     } finally {
       if (mounted && epoch == _epoch) setState(() => _busy = false);
+    }
+  }
+
+  void _inputChanged(String _) {
+    final offset = penpalSongTrigger(_input.value);
+    if (offset != null) unawaited(_pickSong(offset));
+  }
+
+  Future<void> _pickSong([int? offset]) async {
+    if (_pickingSong ||
+        _busy ||
+        _loading ||
+        _failed ||
+        !widget.app.apiSettings.llmEnabled)
+      return;
+    final original = _input.value;
+    _pickingSong = true;
+    try {
+      final selected = await pickPenpalSong(context, widget.app, _draftSongs);
+      if (!mounted) return;
+      if (_persona != widget.app.penpalChat.personaKey) {
+        await Navigator.maybePop(context);
+        return;
+      }
+      if (selected == null) return;
+      consumePenpalSongTrigger(_input, original, offset);
+      setState(() => _draftSongs.add(selected));
+    } finally {
+      _pickingSong = false;
     }
   }
 
@@ -232,7 +271,7 @@ class _PenpalChatPageState extends State<PenpalChatPage> {
     final colors = Theme.of(context).colorScheme;
     final enabled = widget.app.apiSettings.llmEnabled;
     return Scaffold(
-      appBar: AppBar(
+      appBar: sylphyGradientAppBar(
         title: Row(
           children: [
             PenpalAvatar(store: widget.app.apiSettings.cards, radius: 18),
@@ -308,7 +347,7 @@ class _PenpalChatPageState extends State<PenpalChatPage> {
                             child: Text(
                               enabled
                                   ? '这次的选曲，有哪一首让你想说点什么？\n\n也可以从今天的一件小事聊起。'
-                                  : '请在推荐设置开启 LLM，并在 API 设置配置连接，再来与笔友聊天。',
+                                  : '请在「推荐与音乐笔友」开启模型增强，并配置模型连接。',
                               textAlign: TextAlign.center,
                               style: TextStyle(color: colors.onSurfaceVariant),
                             ),
@@ -356,16 +395,24 @@ class _PenpalChatPageState extends State<PenpalChatPage> {
                                                 : colors.primary,
                                           ),
                                     ),
-                                    const SizedBox(height: 5),
-                                    SelectableText(
-                                      message.content,
-                                      style: TextStyle(
-                                        height: 1.6,
-                                        color: user
-                                            ? colors.onPrimaryContainer
-                                            : colors.onSurface,
+                                    if (message.content.isNotEmpty) ...[
+                                      const SizedBox(height: 5),
+                                      SelectableText(
+                                        message.content,
+                                        style: TextStyle(
+                                          height: 1.6,
+                                          color: user
+                                              ? colors.onPrimaryContainer
+                                              : colors.onSurface,
+                                        ),
                                       ),
-                                    ),
+                                    ],
+                                    if (message.songReferences.isNotEmpty) ...[
+                                      const SizedBox(height: 5),
+                                      PenpalSongReferences(
+                                        songs: message.songReferences,
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -404,9 +451,11 @@ class _PenpalChatPageState extends State<PenpalChatPage> {
                                 onPressed: _busy
                                     ? null
                                     : () => setState(() {
-                                        _input.text = _messages
-                                            .removeLast()
-                                            .content;
+                                        final failed = _messages.removeLast();
+                                        _input.text = failed.content;
+                                        _draftSongs
+                                          ..clear()
+                                          ..addAll(failed.songReferences);
                                         _failed = false;
                                         _error = null;
                                       }),
@@ -421,20 +470,42 @@ class _PenpalChatPageState extends State<PenpalChatPage> {
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
                   child: Column(
                     children: [
-                      CheckboxListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        title: const Text('记住聊天，帮助后续选曲和写信'),
-                        subtitle: Text(
-                          _canRemember
-                              ? '勾选后保存到本机；聊天内容会发送给已配置模型，可随时删除。'
-                              : '笔友记忆已关闭，本次聊天不保存。',
+                      Row(
+                        spacing: 8,
+                        children: [
+                          Flexible(
+                            child: FilterChip(
+                              label: const Text('记住此聊天'),
+                              selected: _canRemember && _remember,
+                              onSelected: _busy || !_canRemember
+                                  ? null
+                                  : (value) =>
+                                        setState(() => _remember = value),
+                            ),
+                          ),
+                          IconButton.filledTonal(
+                            style: IconButton.styleFrom(
+                              shape: const CircleBorder(),
+                            ),
+                            onPressed:
+                                enabled && !_busy && !_loading && !_failed
+                                ? () => _pickSong()
+                                : null,
+                            tooltip: '引用歌曲',
+                            icon: const Icon(Icons.add),
+                          ),
+                        ],
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: PenpalSongReferences(
+                          songs: _draftSongs,
+                          onRemove: (ref) => setState(
+                            () => _draftSongs.removeWhere(
+                              (song) => song.ref == ref,
+                            ),
+                          ),
                         ),
-                        value: _canRemember && _remember,
-                        onChanged: _busy || !_canRemember
-                            ? null
-                            : (v) => setState(() => _remember = v ?? false),
                       ),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -451,11 +522,12 @@ class _PenpalChatPageState extends State<PenpalChatPage> {
                               child: TextField(
                                 controller: _input,
                                 enabled: enabled && !_loading,
+                                onChanged: _inputChanged,
                                 minLines: 1,
                                 maxLines: 5,
                                 maxLength: 2000,
                                 decoration: const InputDecoration(
-                                  hintText: '和笔友说点什么…',
+                                  hintText: '和笔友说点什么…（@ 引用歌曲）',
                                   border: OutlineInputBorder(),
                                   counterText: '',
                                 ),

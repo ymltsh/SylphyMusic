@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.Uri
@@ -48,7 +50,6 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
     private var level = 1f
     private var ducked = false
     private var gain = "no"
-    private var declick = false
     private var loaded = false
     private var openPending = false
     private var pendingSeek: Long? = null
@@ -74,6 +75,64 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
     private val checkpoint = File(app.noBackupFilesDir, "media3-queue.json")
     private val stream = NativeStreamAdapter()
     private val audio = app.getSystemService(AudioManager::class.java)
+    private val audioPreferences = app.getSharedPreferences("sylphy_audio", Context.MODE_PRIVATE)
+    private data class EqProfile(val preset: String, val customGains: List<Int>)
+
+    private val flatEqGains = List(10) { 0 }
+    private val eqPresets = mapOf(
+        "flat" to flatEqGains,
+        "bass" to listOf(3, 4, 4, 2, 0, -1, -1, 0, 0, 0),
+        "vocal" to listOf(-2, -1, 0, 0, 1, 2, 3, 2, 0, -1),
+        "treble" to listOf(0, 0, 0, -1, -1, 0, 1, 3, 4, 2),
+    )
+    private var mixWithOthers = audioPreferences.getBoolean("mix_with_others", false)
+    private var eqEnabled = audioPreferences.getBoolean("eq_enabled", false)
+    private var eqProfile = EqProfile(
+        audioPreferences.getString("eq_preset", "flat")
+            ?.takeIf { it == "custom" || it in eqPresets } ?: "flat",
+        try {
+            val values = JSONArray(audioPreferences.getString("eq_gains", "[]"))
+            if (values.length() == flatEqGains.size) {
+                List(values.length()) { values.getInt(it).coerceIn(-12, 12) }
+            } else flatEqGains
+        } catch (_: Exception) { flatEqGains },
+    )
+    private var previousEqProfile: EqProfile? = null
+    private val currentEqGains: List<Int>
+        get() = eqPresets[eqProfile.preset] ?: eqProfile.customGains
+
+    private fun applyEq() {
+        val config = if (eqEnabled) currentEqGains.joinToString(",") else "off"
+        engine.execute(nativeEpoch) { property("sylphy-eq", config) }
+    }
+
+    private fun updateEq(next: EqProfile, remember: Boolean = true) {
+        if (next == eqProfile) return
+        val oldGains = currentEqGains
+        previousEqProfile = if (remember) eqProfile else null
+        eqProfile = next
+        audioPreferences.edit()
+            .putString("eq_preset", next.preset)
+            .putString("eq_gains", JSONArray(next.customGains).toString())
+            .apply()
+        if (eqEnabled && oldGains != currentEqGains) applyEq()
+        notifyState()
+    }
+    // Detection only. libmpv AudioTrack/OpenSL ES follows Android audio routing;
+    // this is NOT a USB-exclusive or hardware DSP driver.
+    private fun usbOutputConnected() = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+        it.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
+            it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+            it.type == AudioDeviceInfo.TYPE_USB_ACCESSORY
+    }
+    private val usbCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
+            if (!closed) { trace("audio_outputs_changed"); notifyState() }
+        }
+        override fun onAudioDevicesRemoved(removedDevices: Array<AudioDeviceInfo>) {
+            if (!closed) { trace("audio_outputs_changed"); notifyState() }
+        }
+    }
     // Independent of the JNI polling executor and the application Looper.
     // A blocked native sample must not silently expire the playback WakeLock.
     private val wakeLease = PlaybackWakeLease(app) { event ->
@@ -101,6 +160,8 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
     private val engine = NativeMpvEngine(::sample, { epoch -> if (epoch == nativeEpoch && !closed) fail("native_audio") },
         app::playbackDiagnostics, { wakeLease.polled() })
     init {
+        audio.registerAudioDeviceCallback(usbCallback, main)
+        applyEq()
         if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), Context.RECEIVER_NOT_EXPORTED)
         else @Suppress("DEPRECATION") app.registerReceiver(noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         // A service recreation restores metadata and position, never autoplay or credentials.
@@ -114,8 +175,6 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
                 rate = saved.optDouble("rate", 1.0).toFloat().coerceIn(0.5f, 2f)
                 level = saved.optDouble("volume", 1.0).toFloat().coerceIn(0f, 1f)
                 gain = saved.optString("gain", "no")
-                declick = saved.optBoolean("declick",false)
-                engine.execute(nativeEpoch) { property("sylphy-declick",if (declick) "yes" else "no") }
                 order = (queue.indices).toMutableList()
                 if (shuffled && order.isNotEmpty()) { order.remove(index); order.shuffle(); order.add(0, index) }
                 if (queue.isNotEmpty()) core = PlaybackReducer.reduce(core, PlaybackEvent.SetMedia(queue[index].getString("key"), saved.optLong("position").coerceAtLeast(0), false)).copy(phase = PlaybackPhase.IDLE)
@@ -158,7 +217,6 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
     }
     private fun notifyState() {
         if (closed) return
-        engine.setPauseIntent(!core.desiredPlay || core.focus != FocusPhase.HELD)
         val mode = if (!core.desiredPlay || core.phase == PlaybackPhase.FAILED || core.phase == PlaybackPhase.ENDED) {
             PlaybackWakeLease.Mode.OFF
         } else when (core.focus) {
@@ -251,11 +309,58 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
         .put("playWhenReady", core.desiredPlay).put("playing", core.desiredPlay && core.focus == FocusPhase.HELD && core.output == OutputPhase.ADVANCING)
         .put("buffering", core.desiredPlay && (core.phase == PlaybackPhase.OPENING || core.phase == PlaybackPhase.BUFFERING || core.output != OutputPhase.ADVANCING))
         .put("loaded", loaded).put("duration", queue.getOrNull(index)?.optLong("duration") ?: 0)
-        .put("error", core.errorCode ?: JSONObject.NULL).put("rate", rate).put("volume", level * 100).put("gain", gain).put("declick",declick).toString()
+        .put("error", core.errorCode ?: JSONObject.NULL).put("rate", rate).put("volume", level * 100).put("gain", gain)
+        .put("mixWithOthers", mixWithOthers).put("eqEnabled", eqEnabled)
+        .put("eqPreset", eqProfile.preset).put("eqGains", JSONArray(currentEqGains))
+        .put("eqCanUndo", previousEqProfile != null)
+        .put("usbAudioConnected", usbOutputConnected()).toString()
 
     fun custom(action: String, data: JSONObject) {
         when (action) {
-            "declick" -> { declick=data.getBoolean("value"); engine.execute(nativeEpoch) { property("sylphy-declick",if (declick) "yes" else "no") }; notifyState(); saveCheckpoint() }
+            "mixWithOthers" -> {
+                val enabled = data.getBoolean("value")
+                if (enabled != mixWithOthers) {
+                    mixWithOthers = enabled
+                    audioPreferences.edit().putBoolean("mix_with_others", enabled).apply()
+                    // A pending start applies the new policy once Media3 enters foreground.
+                    if (core.desiredPlay && core.focus != FocusPhase.REQUESTED) {
+                        if (requestFocus()) {
+                            lastProgress = SystemClock.elapsedRealtime()
+                            lastPosition = -1
+                            val epoch = ++nativeEpoch
+                            engine.execute(epoch) {
+                                property("volume", (level * 100).toString())
+                                property("pause", "no")
+                            }
+                        } else fail("focus_denied")
+                    }
+                    notifyState()
+                }
+            }
+            "eqEnabled" -> {
+                val enabled = data.getBoolean("value")
+                if (enabled == eqEnabled) return
+                eqEnabled = enabled
+                audioPreferences.edit().putBoolean("eq_enabled", enabled).apply()
+                applyEq()
+                notifyState()
+            }
+            "eqPreset" -> {
+                val preset = data.getString("value")
+                require(preset == "custom" || preset in eqPresets)
+                updateEq(eqProfile.copy(preset = preset))
+            }
+            "eqBand" -> {
+                val band = data.getInt("index")
+                val gain = data.getInt("gain")
+                val gains = currentEqGains
+                require(band in gains.indices && gain in -12..12)
+                if (gains[band] == gain) return
+                val edited = gains.toMutableList()
+                edited[band] = gain
+                updateEq(EqProfile("custom", edited))
+            }
+            "eqUndo" -> previousEqProfile?.let { updateEq(it, remember = false) }
             "audioDiagnostics" -> {
                 val enabled = data.getBoolean("value")
                 app.setNativeDiagnosticsEnabled(enabled)
@@ -297,6 +402,12 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
     }
     private fun requestFocus(): Boolean {
         abandonFocus()
+        if (mixWithOthers) {
+            // A policy grant; no AudioManager lease is held. Do not steal focus.
+            event(PlaybackEvent.FocusGranted(core.intentEpoch))
+            trace("audio_focus_bypassed")
+            return true
+        }
         val generation = focusGeneration
         val listener = AudioManager.OnAudioFocusChangeListener { change ->
             main.post {
@@ -399,7 +510,8 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
         stallReported = false
         val startedAt = SystemClock.elapsedRealtime()
         lastPosition = -1; lastProgress = SystemClock.elapsedRealtime()
-        val retainFocus = play && core.desiredPlay && core.focus == FocusPhase.HELD && focusListener != null
+        val retainFocus = play && core.desiredPlay && core.focus == FocusPhase.HELD &&
+            (mixWithOthers || focusListener != null)
         event(PlaybackEvent.SetMedia(queue[index].getString("key"), position, play))
         if (!retainFocus) {
             abandonFocus()
@@ -416,7 +528,7 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
         stream.cancel()
         val entry = queue[index]
         val key = entry.getString("key")
-        val resolved: (JSONObject?) -> Unit = resolved@ { descriptor ->
+        val openResolved: (JSONObject?) -> Unit = resolved@ { descriptor ->
             val lease = descriptor?.optString("lease")?.takeIf { it.isNotEmpty() }?.let(::File)
             if (closed || load != sourceEpoch) { releaseLease(lease, key); return@resolved }
             if (descriptor == null) {
@@ -456,27 +568,31 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
             } catch (_: Exception) { releaseLease(lease, key); fail("source_unavailable") }
             notifyState()
         }
-        // Begin the quiet interval after the old decoder has actually drained.
-        // Epoch checks prevent a delayed skip from reopening an obsolete item.
+        // Resolve the next item during the quiet interval. Opening still waits
+        // for the interval to end and rechecks that the request is current.
         engine.execute(epoch) {
             stopAndDrain()
+            val openAfter = SystemClock.uptimeMillis() + if (switching) 300L else 0L
             main.post {
                 releaseLease(retired, retiredKey)
-                if (!closed && load == sourceEpoch) main.postDelayed({
-                    if (!closed && load == sourceEpoch) {
-                        val local = entry.optJSONObject("local")
-                        val localFile = local?.optString("file")?.let(::File)
-                        if (local != null && localFile != null && localFile.isFile && localFile.length() == local.optLong("bytes") && localFile.lastModified() == local.optLong("modified") && local.optString("leaseRoot").isNotEmpty()) {
-                            val directory = File(local.getString("leaseRoot"), "${android.os.Process.myPid()}/${local.getString("leaseKey")}")
-                            directory.mkdirs()
-                            val marker = File(directory, UUID.randomUUID().toString())
-                            try {
-                                marker.writeText("")
-                                resolved(JSONObject(local.toString()).put("lease", marker.absolutePath))
-                            } catch (_: Exception) { marker.delete(); app.resolvePlaybackSource(key, resolved) }
-                        } else app.resolvePlaybackSource(key, resolved)
-                    }
-                }, if (switching) 300L else 0L)
+                if (closed || load != sourceEpoch) return@post
+                val resolved: (JSONObject?) -> Unit = { descriptor ->
+                    if (descriptor != null && !closed && load == sourceEpoch &&
+                        SystemClock.uptimeMillis() < openAfter) {
+                        main.postAtTime({ openResolved(descriptor) }, openAfter)
+                    } else openResolved(descriptor)
+                }
+                val local = entry.optJSONObject("local")
+                val localFile = local?.optString("file")?.let(::File)
+                if (local != null && localFile != null && localFile.isFile && localFile.length() == local.optLong("bytes") && localFile.lastModified() == local.optLong("modified") && local.optString("leaseRoot").isNotEmpty()) {
+                    val directory = File(local.getString("leaseRoot"), "${android.os.Process.myPid()}/${local.getString("leaseKey")}")
+                    directory.mkdirs()
+                    val marker = File(directory, UUID.randomUUID().toString())
+                    try {
+                        marker.writeText("")
+                        resolved(JSONObject(local.toString()).put("lease", marker.absolutePath))
+                    } catch (_: Exception) { marker.delete(); app.resolvePlaybackSource(key, resolved) }
+                } else app.resolvePlaybackSource(key, resolved)
             }
         }
         notifyState()
@@ -484,7 +600,6 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
     private fun sample(epoch: Long, values: DoubleArray) {
         if (closed || epoch != nativeEpoch || queue.isEmpty()) return
         lastNativeBuffering = values[3] != 0.0
-        if (values.size > 9) declick = values[9] != 0.0
         val now = SystemClock.elapsedRealtime()
         if (pendingSeek != null) seekObserved = seekObserved || values[7] != 0.0 || values.getOrElse(8) { 0.0 } != 0.0
         if (values[5] != 0.0) { fail("native_stream"); return }
@@ -659,6 +774,7 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
     override fun handleRelease(): ListenableFuture<*> {
         cancelSeek()
         saveCheckpoint(); closed = true; ++sourceEpoch; abandonFocus(); app.unregisterReceiver(noisy); stream.close()
+        audio.unregisterAudioDeviceCallback(usbCallback)
         trace("media_player_released")
         wakeLease.close()
         val lease = currentLease; val key = currentLeaseKey
@@ -670,7 +786,7 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
         // Metadata and verified local paths only. Never persist remote URLs or headers.
         val copy = queue.map { JSONObject(it.toString()) }
         val json = JSONObject().put("items", JSONArray(copy)).put("index", index).put("position", core.positionMs).put("repeat", repeat).put("shuffle", shuffled)
-            .put("rate", rate).put("volume", level).put("gain", gain).put("declick",declick)
+            .put("rate", rate).put("volume", level).put("gain", gain)
         val value = json.toString()
         // The queue file is small; I/O stays off the MediaSession application thread.
         app.savePlaybackCheckpoint(checkpoint, value)

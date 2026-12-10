@@ -72,8 +72,17 @@ class PlaybackCoordinator extends ChangeNotifier {
   String? error;
   int failures = 0;
   String replayGain = 'no';
-  bool deClickEnabled = false;
-  Future<void> setDeClick(bool enabled) async {}
+  bool mixWithOthers = false;
+  bool usbAudioConnected = false;
+  bool eqEnabled = false;
+  bool eqCanUndo = false;
+  String eqPreset = 'flat';
+  List<int> eqGains = List<int>.filled(10, 0);
+  Future<void> setMixWithOthers(bool enabled) async {}
+  Future<void> setEqEnabled(bool enabled) async {}
+  Future<void> setEqPreset(String preset) async {}
+  Future<void> setEqBand(int index, int gain) async {}
+  Future<void> undoEq() async {}
   Future<void> setNativeDiagnostics(bool enabled) async {}
   double speed = 1.0;
   double volume = 100;

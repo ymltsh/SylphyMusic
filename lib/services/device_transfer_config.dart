@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import '../core/app_controller.dart';
 import '../core/models.dart';
 import '../core/player_layout.dart';
+import '../core/player_layout_store.dart';
 import 'api_settings.dart';
 
 const _bundleVersion = 1;
@@ -26,16 +27,19 @@ const transferConfigKeys = <String>{
   'api_llm_system_prompt',
   'api_llm_user_prompt',
   'ui_theme',
+  'ui_mini_player_bar_style',
   'ui_seed',
   'ui_background_visibility',
   'ui_lyrics_font_size',
+  'ui_lyric_page_weight',
+  'ui_lyric_skyline_enabled',
   'ui_mini_lyrics_font_size',
   'ui_lyric_page_color_mode',
   'ui_lyric_page_fixed_color',
   'ui_desktop_lyric_color_mode',
   'ui_desktop_lyric_fixed_color',
   'ui_desktop_lyrics_font_size',
-  'player_layouts_v1',
+  PlayerLayoutStore.settingsKey,
 };
 
 enum TransferScope { sources, all }
@@ -373,12 +377,17 @@ class DeviceTransferConfig {
             throw const FormatException('主题模式无效');
           }
           break;
-        case 'player_layouts_v1':
+        case 'ui_mini_player_bar_style':
+          if (!['automatic', 'pc', 'standard'].contains(value)) {
+            throw const FormatException('迷你播放器横条样式无效');
+          }
+          break;
+        case PlayerLayoutStore.settingsKey:
           final layout = jsonDecode(value);
           if (layout is! Map ||
               layout['templates'] is! List ||
               (layout['templates'] as List).length > 20 ||
-              ![1, 2].contains(layout['version'])) {
+              layout['version'] != PlayerLayoutStore.storageVersion) {
             throw const FormatException('播放器布局版本不兼容');
           }
           for (final template in layout['templates'] as List) {

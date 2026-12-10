@@ -1,20 +1,26 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
+import '../core/player_layout.dart';
 import 'cover_art.dart';
 import 'rotating_cover.dart';
 
 /// The single artwork renderer for the full player, the editor preview, the
-/// lyrics page and the collapsed mini player. Shape and rotation are global
-/// playback preferences, so every record on screen uses the same vocabulary.
+/// lyrics page and the collapsed mini player. Full-player elements provide
+/// their own style and rotation; compact thumbnails default to rounded covers.
 class PlayerCover extends StatelessWidget {
   const PlayerCover({
     super.key,
     required this.app,
     required this.track,
     required this.size,
-    required this.circle,
+    this.height,
+    this.style = PlayerCoverStyle.rounded,
+    this.fadeStart = .5,
+    this.fadeDirection = CoverFadeDirection.bottom,
     this.radius = 24,
     this.rotate = false,
     this.playing = false,
@@ -24,7 +30,10 @@ class PlayerCover extends StatelessWidget {
   final SylphyApp app;
   final Track? track;
   final double size;
-  final bool circle;
+  final double? height;
+  final PlayerCoverStyle style;
+  final double fadeStart;
+  final CoverFadeDirection fadeDirection;
   final double radius;
   final bool rotate, playing, preview, shadow;
 
@@ -42,12 +51,7 @@ class PlayerCover extends StatelessWidget {
         ),
       );
     }
-    return RotatingCover(
-      key: ValueKey(current.ref.key),
-      enabled: circle && rotate && !preview,
-      playing: playing && !preview,
-      child: CoverArt(app: app, track: current, size: side, borderRadius: 0),
-    );
+    return CoverArt(app: app, track: current, size: side, borderRadius: 0);
   }
 
   @override
@@ -61,7 +65,90 @@ class PlayerCover extends StatelessWidget {
             ),
           ]
         : const <BoxShadow>[];
-    if (!circle) {
+    if (style == PlayerCoverStyle.immersive) {
+      final h = height ?? size;
+      final side = math.max(size, h);
+      final artwork = SizedBox.expand(
+        child: FittedBox(
+          fit: BoxFit.cover,
+          clipBehavior: Clip.hardEdge,
+          child: SizedBox.square(dimension: side, child: _art(context, side)),
+        ),
+      );
+      Widget maskedArtwork;
+      if (fadeDirection == CoverFadeDirection.all) {
+        // Feather each opposing pair of edges. Multiplying the horizontal
+        // and vertical alpha masks also softens the four corners, while the
+        // central fadeStart fraction stays fully opaque on each axis.
+        final edge = (1 - fadeStart) / 2;
+        const colors = [
+          Colors.transparent,
+          Colors.white,
+          Colors.white,
+          Colors.transparent,
+        ];
+        final stops = [0.0, edge, 1 - edge, 1.0];
+        maskedArtwork = ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (rect) => LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: colors,
+            stops: stops,
+          ).createShader(rect),
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (rect) => LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: colors,
+              stops: stops,
+            ).createShader(rect),
+            child: artwork,
+          ),
+        );
+      } else {
+        final (begin, end) = switch (fadeDirection) {
+          CoverFadeDirection.right => (
+            Alignment.centerLeft,
+            Alignment.centerRight,
+          ),
+          CoverFadeDirection.left => (
+            Alignment.centerRight,
+            Alignment.centerLeft,
+          ),
+          CoverFadeDirection.bottom => (
+            Alignment.topCenter,
+            Alignment.bottomCenter,
+          ),
+          CoverFadeDirection.top => (
+            Alignment.bottomCenter,
+            Alignment.topCenter,
+          ),
+          CoverFadeDirection.all => throw StateError('四周羽化已单独处理'),
+        };
+        maskedArtwork = ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (rect) => LinearGradient(
+            begin: begin,
+            end: end,
+            colors: const [Colors.white, Colors.white, Colors.transparent],
+            stops: [0, fadeStart, 1],
+          ).createShader(rect),
+          child: artwork,
+        );
+      }
+      return Semantics(
+        container: true,
+        label: '沉浸封面',
+        child: SizedBox(
+          width: size,
+          height: h,
+          child: ClipRect(child: maskedArtwork),
+        ),
+      );
+    }
+    if (style == PlayerCoverStyle.rounded) {
       return Semantics(
         container: true,
         label: '专辑封面',
@@ -83,36 +170,50 @@ class PlayerCover extends StatelessWidget {
     return Semantics(
       container: true,
       label: '唱片封面',
-      child: SizedBox.square(
-        dimension: size,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: shadowStyle,
+        ),
         child: Stack(
           alignment: Alignment.center,
           children: [
-            Container(
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xff111317),
-                boxShadow: shadowStyle,
-              ),
-            ),
-            for (final factor in const [.94, .88])
-              Container(
-                width: size * factor,
-                height: size * factor,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: .055),
-                    width: size * .0022,
+            RotatingCover(
+              key: ValueKey(track?.ref.key),
+              enabled: track != null && rotate && !preview,
+              playing: playing && !preview,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Container(
+                    width: size,
+                    height: size,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color(0xff111317),
+                    ),
                   ),
-                ),
-              ),
-            ClipOval(
-              child: SizedBox.square(
-                dimension: artSize,
-                child: _art(context, artSize),
+                  for (final factor in const [.94, .88])
+                    Container(
+                      width: size * factor,
+                      height: size * factor,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: .055),
+                          width: size * .0022,
+                        ),
+                      ),
+                    ),
+                  ClipOval(
+                    child: SizedBox.square(
+                      dimension: artSize,
+                      child: _art(context, artSize),
+                    ),
+                  ),
+                ],
               ),
             ),
             Positioned(

@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/app_controller.dart';
+import '../core/player_layout.dart';
+import 'player_progress_track.dart';
 import 'playback_mode_button.dart';
 import 'player_bar.dart';
 
@@ -36,6 +38,7 @@ class PlayerControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = app.playback;
     final enabled = preview || p.snapshot.tracks.isNotEmpty;
+    final transparent = color != null && Color(color!).a == 0;
     VoidCallback? action(Future<void> Function() task) => !enabled
         ? null
         : preview
@@ -77,7 +80,12 @@ class PlayerControls extends StatelessWidget {
                     backgroundColor: color == null
                         ? Theme.of(context).colorScheme.primary
                         : Color(color!),
-                    foregroundColor: color == null
+                    disabledBackgroundColor: transparent
+                        ? Colors.transparent
+                        : null,
+                    foregroundColor: transparent
+                        ? Theme.of(context).colorScheme.onSurface
+                        : color == null
                         ? Theme.of(context).colorScheme.onPrimary
                         : ThemeData.estimateBrightnessForColor(Color(color!)) ==
                               Brightness.dark
@@ -122,10 +130,16 @@ class PlayerProgress extends StatefulWidget {
     required this.app,
     this.preview = false,
     this.color,
+    this.style = PlayerProgressStyle.classic,
+    this.thickness = 2,
+    this.waveAmplitude = 4,
+    this.waveLength = 24,
   });
   final SylphyApp app;
   final bool preview;
   final int? color;
+  final PlayerProgressStyle style;
+  final double thickness, waveAmplitude, waveLength;
 
   @override
   State<PlayerProgress> createState() => _PlayerProgressState();
@@ -200,7 +214,14 @@ class _PlayerProgressState extends State<PlayerProgress> {
             height: 48,
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
-                trackHeight: 2,
+                trackHeight: widget.thickness,
+                trackShape: widget.style == PlayerProgressStyle.classic
+                    ? const RoundedRectSliderTrackShape()
+                    : PlayerProgressTrackShape(
+                        style: widget.style,
+                        amplitude: widget.waveAmplitude,
+                        waveLength: widget.waveLength,
+                      ),
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 24),
               ),
@@ -231,7 +252,13 @@ class _PlayerProgressState extends State<PlayerProgress> {
                 style: const TextStyle(fontSize: 12, height: 1.2),
               ),
               if (!preview && p.buffering)
-                const Text('缓冲中', style: TextStyle(fontSize: 12, height: 1.2)),
+                Transform.translate(
+                  offset: const Offset(0, -6),
+                  child: const Text(
+                    '缓冲中',
+                    style: TextStyle(fontSize: 12, height: 1.2),
+                  ),
+                ),
               Text(
                 preview && !hasDuration ? '4:00' : formatTime(p.duration),
                 style: const TextStyle(fontSize: 12, height: 1.2),

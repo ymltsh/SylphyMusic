@@ -4,6 +4,14 @@
 
 | 文档 | 用途 |
 |---|---|
+| [听歌报告](LISTENING_REPORT.md) | 日 / 周 / 月 / 年统计、长期汇总、旧数据范围与图片分享 |
+| [分层长期记忆 V25](RP_LAYERED_V25.md) | 日记 / 周记 / 月记、互动证据、摘要撤回与 v24 迁移 |
+| [日记优先记忆 V24](RP_JOURNAL_FIRST_V24.md) | 单一路径、四项连续认知、移除话题锁及一次性历史重置 |
+| [RP 日记生命周期 V23](RP_JOURNAL_LIFECYCLE_V23.md) | 新推荐前整理、原始经历草稿、统一笔友管理页 |
+| [RP 统一上下文 V22](RP_SHARED_CONTEXT_V22.md) | 聊天、每日精选与专辑精选共用角色记忆及失败回退 |
+| [RP Journal V22](RP_JOURNAL_V22.md) | 日记整理、连续记忆、对话证据队列与 v21 增量迁移 |
+| [RP Core V21](RP_CORE_V21.md) | 独立角色聊天、状态、结构化记忆、世界书、话题冷却与破坏性数据迁移 |
+| [Android SAF 本地文件夹](ANDROID_SAF_LOCAL_FOLDER.md) | 系统文件夹授权、私有音频 / LRC 副本、重新扫描与来源清理 |
 | [笔友留言 V20](PENPAL_MAILBOX_V20.md) | 按角色保存留言、下次新来信回复、历史记录及数据库前向迁移 |
 | [Android 后台 / 锁屏整合补丁](ANDROID_LOCKSCREEN_PLAYBACK_PATCH_2026-11-14.md) | 连续音频焦点、独立 WakeLock、有界停滞恢复与原生诊断备份 |
 | [在线封面兜底](ONLINE_ARTWORK.md) | 原音源优先、在线图片匹配、缓存与元数据发送范围 |
@@ -35,7 +43,7 @@
 | [Android 后台恢复 V3](ANDROID_BACKGROUND_RESUME_V3.md) | 完整缓存恢复、实际进度检查、同曲有界重开与前台状态重申 |
 | [Android 后台恢复 V2](ANDROID_BACKGROUND_RESUME_V2.md) | 媒体回调临时前台服务提升、拒绝重试与恢复进度诊断 |
 | [后台暂停恢复补丁](BACKGROUND_RESUME_PATCH.md) | 远程暂停恢复、票据刷新、原生命令入队超时与用户验证建议 |
-| [Android De-click 与诊断](ANDROID_DECLICK.md) | 样本包络、开关、原生日志及 A/B 边界 |
+| [Android De-click 与诊断](ANDROID_DECLICK.md) | 已移除的 De-click 实验功能历史记录 |
 | [Media3 通知实施](MEDIA3_NOTIFICATION_IMPLEMENTATION.md) | 原生 mpv、单一 MediaLibraryService、Controller、缓存租约与当前边界 |
 | [mpv + Media3 设计蓝图](ANDROID_MPV_MEDIA3_ARCHITECTURE.md) | 附件设计参考；实施范围以本轮实施说明为准 |
 | [媒体通知设计](MEDIA_NOTIFICATION_DESIGN.md) | 单一媒体会话、真实进度时钟、标准 MediaStyle 与状态发布边界 |
@@ -47,7 +55,7 @@
 | [RECOMMENDATION_V1](RECOMMENDATION_V1.md) | 每日精选、专辑推荐、数据统计和热榜缓存 |
 | [UI_REFRESH](UI_REFRESH.md) | 本轮导航、首次引导、首页、播放器与外观调整范围 |
 | [COVER_FLOW](COVER_FLOW.md) | 专辑 / 歌单封面流、分批数据接入与会话内视图切换 |
-| [PLAYER_LAYOUT_EDITOR](PLAYER_LAYOUT_EDITOR.md) | 播放页全画布组件、9 / 16 宫格编辑、统一封面与歌词页、模板与迁移 |
+| [PLAYER_LAYOUT_EDITOR](PLAYER_LAYOUT_EDITOR.md) | 播放页全画布组件、圆角 / 黑胶 / 沉浸封面、v4 模板与旧版边界 |
 | [DIAGNOSTIC_LOGGING](DIAGNOSTIC_LOGGING.md) | 用户主动启用的诊断日志、导出 / 分享与隐私边界 |
 | [Android 完整缓存快速 AO 恢复 V4](ANDROID_CACHED_EARLY_AO_RECOVERY_V4.md) | 双样本停滞判定、复用本地输出快速重载与原有兜底 |
 | [单曲循环 / 后台稳定性 V3](REPEATONE_BACKGROUND_STABILITY_V3.md) | 循环回绕进度基准修正与 2 秒 / 3 秒纯诊断采样；[分析](REPEATONE_BACKGROUND_STABILITY_V3_ANALYSIS.md) |

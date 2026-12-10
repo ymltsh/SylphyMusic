@@ -1,4 +1,5 @@
 import '../core/penpal_chat_models.dart';
+import '../core/penpal_song_reference.dart';
 import 'app_db.dart';
 
 class PenpalChatRepository {
@@ -29,12 +30,14 @@ class PenpalChatRepository {
     required String user,
     required String assistant,
     required bool Function() stillValid,
+    List<PenpalSongReference> songReferences = const [],
   }) async {
     await database.db.transaction((tx) async {
       if (!stillValid()) throw StateError('聊天已停止，请重新发送');
       final state = await tx.query(
-        'penpal_memory_state',
-        where: 'id=1',
+        'penpal_card_memory_state',
+        where: 'card_id=?',
+        whereArgs: [persona],
         limit: 1,
       );
       if (state.isNotEmpty && state.first['enabled'] == 0) return;
@@ -44,6 +47,7 @@ class PenpalChatRepository {
         'letter_key': letter,
         'role': 'user',
         'content': user,
+        'song_references': PenpalSongReference.encode(songReferences),
         'created_at_ms': now,
       });
       await tx.insert('penpal_chat_messages', {
@@ -53,17 +57,36 @@ class PenpalChatRepository {
         'content': assistant,
         'created_at_ms': now,
       });
-      // Only the user's own words become personalization evidence.
-      await tx.insert('penpal_memory_events', {
-        'card_id': persona,
-        'kind': 'chat_preference',
-        'text': user,
-        'source_key': 'chat:$id',
-        'related_letter_key': letter,
-        'topic': '',
-        'created_at_ms': now,
-        'pinned': 1,
-      });
+      // New RP Core classifies the saved turn after transaction commit.
+      // Do NOT automatically pin every chat utterance as a long-term fact.
+      // Durable, cross-session journal evidence; atomic with saved chat.
+      final rpState = await tx.query(
+        'rp_character_state',
+        columns: ['memory_enabled'],
+        where: 'card_id=?',
+        whereArgs: [persona],
+        limit: 1,
+      );
+      if (rpState.isEmpty || rpState.first['memory_enabled'] != 0) {
+        final evidence = PenpalSongReference.journalEvidence(
+          user,
+          songReferences,
+        );
+        final userText = evidence.length > 1200
+            ? evidence.substring(0, 1200)
+            : evidence;
+        final replyText = assistant.length > 1200
+            ? assistant.substring(0, 1200)
+            : assistant;
+        await tx.insert('rp_journal_queue', {
+          'card_id': persona,
+          'conversation_key': letter,
+          'user_text': userText,
+          'assistant_text': replyText,
+          'occurred_at_ms': now,
+          'local_day': _rpLocalDay(now),
+        });
+      }
     });
   }
 
@@ -92,6 +115,31 @@ class PenpalChatRepository {
         where: "kind='user_reply' AND card_id=? AND related_letter_key=?",
         whereArgs: [persona, letter],
       );
+      // No rolled-up summary may continue quoting this deleted conversation.
+      await tx.delete(
+        'rp_journal_queue',
+        where: 'card_id=? AND conversation_key=?',
+        whereArgs: [persona, letter],
+      );
+      await tx.delete(
+        'rp_journal_entries',
+        where: 'card_id=?',
+        whereArgs: [persona],
+      );
+      // Rebuild surviving memories from their still-retained real evidence.
+      await tx.update(
+        'rp_journal_queue',
+        {'digested_at_ms': null},
+        where: 'card_id=?',
+        whereArgs: [persona],
+      );
     });
   }
+}
+
+String _rpLocalDay(int ms) {
+  final date = DateTime.fromMillisecondsSinceEpoch(ms);
+  return '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 }

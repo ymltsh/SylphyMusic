@@ -7,9 +7,13 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 
 class MainActivity : FlutterActivity() {
     private var letterImages: LetterImageStore? = null
+    private var localFolders: LocalFolderBridge? = null
     private val notificationRequests = mutableListOf<MethodChannel.Result>()
     private val lanRequests = mutableListOf<MethodChannel.Result>()
     private val lanPermission = "android.permission.ACCESS_LOCAL_NETWORK"
@@ -35,6 +39,16 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        localFolders = LocalFolderBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "music.sylphy/system_bars")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "setImmersive") {
+                    setSystemBarsImmersive(call.arguments == true)
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "music.sylphy/notification_permission")
             .setMethodCallHandler { call, result ->
                 if (call.method != "request") {
@@ -91,6 +105,25 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+    private fun setSystemBarsImmersive(enabled: Boolean) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        val bars = WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars()
+        if (enabled) {
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(bars)
+        } else {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            controller.show(bars)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        localFolders?.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 42) completeNotificationRequests()
@@ -113,6 +146,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        localFolders?.detach()
+        localFolders = null
         letterImages?.detach()
         letterImages = null
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "music.sylphy/letter_images").setMethodCallHandler(null)
@@ -126,6 +161,8 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "music.sylphy/notification_permission")
             .setMethodCallHandler(null)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "music.sylphy/local_network")
+            .setMethodCallHandler(null)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "music.sylphy/system_bars")
             .setMethodCallHandler(null)
         super.cleanUpFlutterEngine(flutterEngine)
     }

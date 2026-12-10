@@ -26,17 +26,6 @@ void main() {
     await root.delete(recursive: true);
   });
   test(
-    'default disc rotation is off and an explicit choice survives restart',
-    () async {
-      expect(appearance.discRotation, isFalse);
-      await appearance.update(rotateDisc: true);
-      final restored = Appearance(db);
-      await restored.initialize();
-      expect(restored.discRotation, isTrue);
-      restored.dispose();
-    },
-  );
-  test(
     'default accent is exactly #5094B2 and custom values survive reload',
     () async {
       expect(appearance.seedHex, '#5094B2');

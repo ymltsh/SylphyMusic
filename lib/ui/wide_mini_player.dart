@@ -184,14 +184,13 @@ class WideMiniPlayer extends StatelessWidget {
           children: [
             InkWell(
               onTap: track == null ? null : onOpen,
+              onLongPress: onCollapse,
               borderRadius: BorderRadius.circular(12),
               child: PlayerCover(
                 app: app,
                 track: track,
                 size: wide ? 52 : 40,
-                circle: app.appearance.disc,
                 radius: 8,
-                rotate: app.appearance.discRotation,
                 playing: player.playing,
                 shadow: false,
               ),
@@ -204,6 +203,7 @@ class WideMiniPlayer extends StatelessWidget {
                 children: [
                   InkWell(
                     onTap: track == null ? null : onOpen,
+                    onLongPress: onCollapse,
                     child: Text(
                       track?.title ?? '选择一首音乐',
                       maxLines: 1,

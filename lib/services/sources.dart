@@ -197,8 +197,12 @@ class HttpFailure implements Exception {
 }
 
 class EmbyAdapter extends MusicAdapter {
-  EmbyAdapter(super.profile, this.vault);
+  EmbyAdapter(SourceProfile profile, this.vault, {String? deviceId})
+    : _deviceId = deviceId ?? profile.id,
+      super(profile);
+
   final AuthVault vault;
+  final String _deviceId;
   final StrictTransport transport = StrictTransport();
 
   @override
@@ -234,7 +238,7 @@ class EmbyAdapter extends MusicAdapter {
     return {
       'Accept': 'application/json',
       'X-Emby-Authorization':
-          'MediaBrowser Client="Sylphy Music", Device="Flutter", DeviceId="${profile.id}", Version="0.2.0"',
+          'MediaBrowser Client="Sylphy Music", Device="Flutter", DeviceId="$_deviceId", Version="0.2.0"',
       'X-Emby-Token': ?token,
     };
   }

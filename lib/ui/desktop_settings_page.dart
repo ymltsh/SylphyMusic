@@ -5,6 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/app_controller.dart';
 import '../services/desktop_fonts.dart';
+import 'settings_controls.dart';
+import 'design_system/adaptive_collapsing_chrome.dart';
 
 class DesktopSettingsPage extends StatefulWidget {
   const DesktopSettingsPage({super.key, required this.app});
@@ -29,29 +31,17 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
     }
   }
 
-  Widget _group(String title, List<Widget> children) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
-        child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-      ),
-      Card(
-        margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
-        ),
-      ),
-    ],
-  );
+  SettingsGroup _group(String title, List<Widget> children) =>
+      SettingsGroup(title: title, children: children);
 
   @override
   Widget build(BuildContext context) {
     final prefs = widget.app.desktopPreferences;
     return Scaffold(
-      appBar: AppBar(title: const Text('横屏与 PC')),
+      appBar: sylphyGradientAppBar(
+        leading: settingsBackButton(context),
+        title: const Text('横屏与 PC'),
+      ),
       body: SafeArea(
         top: false,
         child: Align(
@@ -61,18 +51,22 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
             child: ListenableBuilder(
               listenable: prefs,
               builder: (context, _) => ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
-                  _group('横屏迷你播放器', [
-                    const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text(
-                        '宽屏集中显示歌曲、播放控制和进度；空间不足时切换为单行极简底栏，其他操作可在更多菜单中使用。',
-                      ),
+                  _group('横屏页面布局', [
+                    SwitchListTile(
+                      key: const ValueKey('compact-wide-page-cards'),
+                      title: const Text('横屏卡片比例优化'),
+                      value: prefs.compactPageCards,
+                      onChanged: _busy
+                          ? null
+                          : (value) =>
+                                _act(() => prefs.update(compactCards: value)),
                     ),
+                  ]),
+                  _group('横屏迷你播放器', [
                     SwitchListTile(
                       title: const Text('显示应用内音量'),
-                      subtitle: const Text('直接调整播放器音量，不改变系统音量'),
                       value: prefs.showVolume,
                       onChanged: _busy
                           ? null
@@ -80,7 +74,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                     ),
                     SwitchListTile(
                       title: const Text('显示收藏快捷按钮'),
-                      subtitle: const Text('在宽屏歌曲信息旁显示；更多菜单中始终可用'),
+                      subtitle: const Text('显示在宽屏歌曲信息旁'),
                       value: prefs.showExtraControls,
                       onChanged: _busy
                           ? null
@@ -90,7 +84,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                   _group('键盘快捷键', [
                     SwitchListTile(
                       title: const Text('启用应用内快捷键'),
-                      subtitle: const Text('Windows 或横屏连接键盘时可用；输入文字和操作弹窗时不触发'),
+                      subtitle: const Text('连接键盘时可用；输入文字或弹窗内不触发'),
                       value: prefs.shortcutsEnabled,
                       onChanged: _busy
                           ? null
@@ -107,21 +101,18 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                       ListTile(
                         dense: true,
                         title: Text(row.$2),
-                        trailing: Text(row.$1),
+                        subtitle: Text(row.$1),
                       ),
                   ]),
-                  _group('Windows 字体', [
-                    if (Platform.isWindows) ...[
+                  if (Platform.isWindows)
+                    _group('Windows 字体', [
                       const Padding(
                         padding: EdgeInsets.all(16),
-                        child: Text(
-                          '可选官方字体：点击后从厂商官网下载并使用，首次下载需要联网。'
-                          '字体适用各自的独立许可，不属于本项目的 MIT 授权；选择下载即表示你已阅读并接受对应许可。',
-                        ),
+                        child: Text('首次使用需联网下载。字体适用厂商独立许可，下载前请阅读并接受。'),
                       ),
                       for (final font in DesktopFont.values)
                         ListTile(
-                          leading: Icon(
+                          leading: SettingsIcon(
                             prefs.fontLabel == font.label
                                 ? Icons.check_circle
                                 : Icons.cloud_download_outlined,
@@ -137,7 +128,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                               : () => _act(() => prefs.downloadFont(font)),
                           trailing: IconButton(
                             tooltip: '${font.label} 官网与许可',
-                            icon: const Icon(Icons.open_in_new),
+                            icon: const SettingsIcon(Icons.open_in_new),
                             onPressed: () => _act(() async {
                               if (!await launchUrl(
                                 Uri.parse(font.licenseUrl),
@@ -177,17 +168,17 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                         ),
                       const Divider(height: 1),
                       ListTile(
-                        leading: const Icon(Icons.font_download_outlined),
+                        leading: const SettingsIcon(
+                          Icons.font_download_outlined,
+                        ),
                         title: const Text('导入本地字体'),
                         subtitle: Text(prefs.fontLabel),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: const SettingsIcon(Icons.chevron_right),
                         onTap: _busy ? null : () => _act(prefs.pickFont),
                       ),
                       const Padding(
                         padding: EdgeInsets.symmetric(horizontal: 16),
-                        child: Text(
-                          '选择本机 TTF 或 OTF 字体，应用内立即生效并记住选择；建议选择包含中文的字体。',
-                        ),
+                        child: Text('支持 TTF / OTF，即时生效；建议使用含中文的字体。'),
                       ),
                       Padding(
                         padding: const EdgeInsets.all(16),
@@ -208,12 +199,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                           ),
                         ),
                       ),
-                    ] else
-                      const ListTile(
-                        title: Text('仅 Windows 支持自定义字体'),
-                        subtitle: Text('移动端继续使用系统字体'),
-                      ),
-                  ]),
+                    ]),
                   if (_busy && prefs.downloadingFont == null)
                     const Padding(
                       padding: EdgeInsets.only(top: 16),

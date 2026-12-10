@@ -125,6 +125,9 @@ class PenpalMemoryRepository {
         where: 'persona_key=?',
         whereArgs: [cardId],
       );
+      for (final table in <String>['rp_journal_queue', 'rp_journal_entries']) {
+        await tx.delete(table, where: 'card_id=?', whereArgs: [cardId]);
+      }
       // Clear the optional persona note, but preserve memory opt-out choices.
       await tx.update(
         'penpal_card_memory_state',
@@ -145,10 +148,31 @@ class PenpalMemoryRepository {
         where: 'card_id=? AND related_letter_key IS NOT NULL',
         whereArgs: [cardId],
       );
+      // Remove all new RP memories that originated in archived letters or
+      // the chats attached to them, plus letter-derived topic cooldowns.
       // The clear-letter confirmation covers this card's attached chats.
       await tx.delete(
         'penpal_chat_messages',
-        where: 'persona_key=?',
+        where: "persona_key=? AND letter_key NOT LIKE 'rp:%'",
+        whereArgs: [cardId],
+      );
+      // Letter-related chats have been deleted above. Any summary may
+      // contain their text, so revoke all derived layers and rebuild from
+      // surviving evidence at the next recommendation boundary.
+      await tx.delete(
+        'rp_journal_queue',
+        where: "card_id=? AND conversation_key NOT LIKE 'rp:%'",
+        whereArgs: [cardId],
+      );
+      await tx.delete(
+        'rp_journal_entries',
+        where: 'card_id=?',
+        whereArgs: [cardId],
+      );
+      await tx.update(
+        'rp_journal_queue',
+        {'digested_at_ms': null},
+        where: 'card_id=?',
         whereArgs: [cardId],
       );
     });

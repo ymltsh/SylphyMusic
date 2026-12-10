@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -21,14 +22,17 @@ import '../services/diagnostic_logs.dart';
 import '../services/media_proxy.dart';
 import '../services/playback.dart';
 import '../services/android_media3_playback.dart';
+import '../services/playlist_json.dart';
 import '../services/playback_sleep_timer.dart';
 import '../services/sources.dart';
 import '../services/desktop.dart';
 import '../services/local_library.dart';
+import '../services/android_local_folders.dart';
 import '../services/artwork.dart';
 import '../services/media_assets.dart';
 import '../services/lrc_api.dart';
 import '../services/lyrics_store.dart';
+import '../services/lyrics.dart';
 import '../services/desktop_lyrics.dart';
 import '../services/webdav_tags.dart';
 import '../services/sync_foreground.dart';
@@ -36,12 +40,20 @@ import '../services/webdav_metadata_enricher.dart';
 import '../services/library_sync.dart';
 import '../services/source_connections.dart';
 import 'models.dart';
+import 'penpal_song_reference.dart';
 import 'appearance.dart';
 import 'desktop_preferences.dart';
 import 'listening_history.dart';
+import 'search_history.dart';
 import '../data/recommendation_repository.dart';
+import '../data/listening_report_repository.dart';
 import '../data/penpal_memory_repository.dart';
 import '../data/penpal_chat_repository.dart';
+import '../data/rp_repository.dart';
+import '../services/rp_runtime.dart';
+import '../data/rp_journal_repository.dart';
+import '../data/rp_user_profile_repository.dart';
+import '../services/rp_journal_service.dart';
 import '../data/penpal_mailbox_repository.dart';
 import '../services/penpal_chat.dart';
 import '../services/penpal_memory.dart';
@@ -88,20 +100,35 @@ class SylphyApp extends ChangeNotifier {
     loadLyrics: loadLyrics,
   );
   late final apiSettings = ApiSettings(db);
+  late final userProfile = RpUserProfileRepository(db);
   late final lrcApi = LrcApiClient(apiSettings, vault);
   late final playerLayouts = PlayerLayoutStore(db);
   late final history = ListeningHistory(db, playback);
+  late final searchHistory = SearchHistory(db);
+  late final rpRuntime = RpRuntime(RpRepository(db));
+  late final rpJournal = RpJournalService(
+    RpJournalRepository(db),
+    apiSettings,
+    vault,
+    diagnostics: diagnostics,
+  );
   late final recommendationRepository = RecommendationRepository(db);
+  late final listeningReports = ListeningReportRepository(db);
   late final penpalMailbox = PenpalMailboxRepository(db);
   late final penpalMemory = PenpalMemory(
     PenpalMemoryRepository(db),
     apiSettings,
+    rpRuntime: rpRuntime,
+    journal: rpJournal,
   );
   late final penpalChat = PenpalChatService(
     apiSettings,
     vault,
     penpalMemory,
     PenpalChatRepository(db),
+    rpRuntime: rpRuntime,
+    journal: rpJournal,
+    userProfile: userProfile,
   );
   late final listeningAnalytics = ListeningAnalytics(
     playback,
@@ -112,8 +139,15 @@ class SylphyApp extends ChangeNotifier {
     recommendationRepository,
     diagnostics: diagnostics,
     memory: penpalMemory,
+    rpRuntime: rpRuntime,
+    journal: rpJournal,
     mailbox: penpalMailbox,
-    llm: LlmRecommendationClient(apiSettings, vault, diagnostics: diagnostics),
+    llm: LlmRecommendationClient(
+      apiSettings,
+      vault,
+      diagnostics: diagnostics,
+      userProfile: userProfile,
+    ),
   );
   List<PlaylistModel> playlists = [];
   Set<String> blacklist = {};
@@ -267,6 +301,7 @@ class SylphyApp extends ChangeNotifier {
     await app.apiSettings.initialize();
     await app.playerLayouts.initialize();
     await app.history.initialize();
+    await app.searchHistory.initialize();
     await app.listeningAnalytics.initialize();
     app.history.addListener(app._indexChanged);
     // Session checkpoints are pruned on startup; cumulative stats are retained.
@@ -747,7 +782,10 @@ class SylphyApp extends ChangeNotifier {
       webdavBasePath: basePath,
       webdavMaxDepth: maxDepth,
     );
-    final adapter = factory.create(candidate);
+    // Emby can restrict logins to devices it already recognizes.
+    final adapter = source.kind == SourceKind.emby
+        ? EmbyAdapter(candidate, vault, deviceId: source.id)
+        : factory.create(candidate);
     try {
       if (source.kind == SourceKind.plex &&
           password.trim().isNotEmpty &&
@@ -764,7 +802,14 @@ class SylphyApp extends ChangeNotifier {
                 ) ??
                 '')
           : password;
-      await adapter.login(secret);
+      try {
+        await adapter.login(secret);
+      } on HttpFailure catch (error) {
+        if (source.kind == SourceKind.emby && error.status == 401) {
+          throw const HttpFailure(401, 'Emby 登录验证失败，请核对地址、端口和原账号密码');
+        }
+        rethrow;
+      }
       if (source.kind == SourceKind.emby ||
           source.kind == SourceKind.jellyfin ||
           source.kind == SourceKind.plex ||
@@ -894,6 +939,22 @@ class SylphyApp extends ChangeNotifier {
     await lyrics.clearSource(source.id);
     await vault.delete(source.id);
     await reload();
+    if (Platform.isAndroid && source.url.startsWith('content://')) {
+      // Only managed SAF copies may be removed. Never touch the user's folder.
+      try {
+        final managed = Directory(p.join(root.path, 'saf', source.id));
+        if (await managed.exists()) await managed.delete(recursive: true);
+        if (!sources.any((other) => other.url == source.url)) {
+          await AndroidLocalFolders.release(Uri.parse(source.url));
+        }
+      } catch (_) {
+        diagnostics.record(
+          'local_library',
+          'cleanup_failed',
+          details: {'reason': 'filesystem_error'},
+        );
+      }
+    }
   }
 
   Future<void> toggleBlacklist(Track ref) async {
@@ -953,6 +1014,27 @@ class SylphyApp extends ChangeNotifier {
       await cloud.createCloud(cloudSource, name);
     }
     await reload();
+  }
+
+  Future<int> importPlaylistJson(Stream<List<int>> bytes) async {
+    final playlist = await PlaylistJson.read(bytes);
+    if (_disposed) throw StateError('应用正在关闭');
+    await cloud.newLocal(
+      playlist.name,
+      keys: [for (final track in playlist.tracks) track.key],
+    );
+    await reload();
+    return playlist.tracks.length;
+  }
+
+  Future<PlaylistJson> exportPlaylistJson(String id) async {
+    final snapshot = await db.playlistExportSnapshot(id);
+    if (snapshot == null) throw StateError('歌单已移除');
+    final name = snapshot.name.trim();
+    return PlaylistJson(
+      name.isEmpty ? '未命名歌单' : name,
+      snapshot.keys.map(TrackRef.parse).toList(),
+    );
   }
 
   Future<void> setPlaylistKeys(
@@ -1046,6 +1128,25 @@ class SylphyApp extends ChangeNotifier {
 
   Future<String?> loadLyrics(Track track, {bool forceRefresh = false}) =>
       lyrics.load(track, forceRefresh: forceRefresh);
+
+  Future<PenpalSongReference> referencePenpalSong(Track track) async {
+    var text = '';
+    try {
+      final source = await loadLyrics(track);
+      if (source != null) text = lyricsForSongReference(source);
+    } catch (_) {
+      // A song can still be shared when its source cannot provide lyrics.
+    }
+    return PenpalSongReference(
+      ref: track.ref,
+      title: track.title.trim().isEmpty ? '未命名歌曲' : track.title,
+      artist: track.artist,
+      album: track.album,
+      durationMs: track.durationMs,
+      lyrics: text,
+    );
+  }
+
   Future<void> attachLyrics(Track track) async {
     final picked = await FilePicker.pickFile(
       type: FileType.custom,
@@ -1089,7 +1190,9 @@ class SylphyApp extends ChangeNotifier {
       allowedExtensions: ['mp3', 'flac', 'ogg', 'opus', 'wav', 'm4a', 'aac'],
     );
     if (picked.isEmpty) return;
-    var local = sources.where((s) => s.kind == SourceKind.local).firstOrNull;
+    var local = sources
+        .where((s) => s.kind == SourceKind.local && s.url == 'file:///')
+        .firstOrNull;
     local ??= const SourceProfile(
       id: 'local',
       name: '本地音乐',
@@ -1115,31 +1218,221 @@ class SylphyApp extends ChangeNotifier {
   }
 
   Future<void> importLocalFolder() async {
-    final path = await FilePicker.getDirectoryPath();
-    if (path == null) return;
-    final id = const Uuid().v4();
-    final source = SourceProfile(
-      id: id,
-      name: p.basename(path),
-      kind: SourceKind.local,
-      url: Directory(path).uri.toString(),
-      username: '',
-    );
-    await busyRun(() async {
-      final tracks = await LocalLibrary(root).scan(Directory(path), id, []);
-      await db.putSource(source);
-      await db.replaceSourceTracks(id, tracks);
-    });
+    diagnostics.record('local_library', 'folder_picker_started');
+    if (Platform.isAndroid) {
+      try {
+        final folder = await AndroidLocalFolders.pick();
+        if (folder == null) {
+          diagnostics.record('local_library', 'folder_picker_cancelled');
+          return;
+        }
+        final id = const Uuid().v4();
+        final source = SourceProfile(
+          id: id,
+          name: folder.name,
+          kind: SourceKind.local,
+          url: folder.uri.toString(),
+          username: '',
+        );
+        diagnostics.record(
+          'local_library',
+          'folder_selected',
+          details: {'stage': 'saf'},
+        );
+        try {
+          await busyRun(() async {
+            diagnostics.record(
+              'local_library',
+              'scan_started',
+              details: {'stage': 'saf'},
+            );
+            final scan = await AndroidLocalFolders.scan(
+              uri: folder.uri,
+              sourceId: id,
+              root: root,
+            );
+            diagnostics.record(
+              'local_library',
+              'scan_completed',
+              details: {
+                'stage': 'saf',
+                'result_count': scan.files.length,
+                'visited_count': scan.visitedCount,
+                'copied_count': scan.copiedCount,
+                'reused_count': scan.reusedCount,
+              },
+            );
+            if (scan.files.isEmpty) {
+              throw StateError('所选文件夹没有识别到支持的音频文件；未添加空音乐源');
+            }
+            final tracks = await scan.buildTracks(LocalLibrary(root), id, []);
+            await db.putSource(source);
+            try {
+              await db.replaceSourceTracks(id, tracks);
+            } catch (_) {
+              await db.removeSourceData(id);
+              rethrow;
+            }
+          });
+        } catch (_) {
+          final staged = Directory(p.join(root.path, 'saf', id));
+          if (await staged.exists()) {
+            try {
+              await staged.delete(recursive: true);
+            } catch (_) {}
+          }
+          if (!sources.any((entry) => entry.url == folder.uri.toString())) {
+            try {
+              await AndroidLocalFolders.release(folder.uri);
+            } catch (_) {}
+          }
+          rethrow;
+        }
+      } catch (error) {
+        _logLocalFolderError(error, 'import');
+        rethrow;
+      }
+      return;
+    }
+
+    // Windows/Linux keep direct filesystem browsing; no Android SAF URI here.
+    try {
+      final path = await FilePicker.getDirectoryPath();
+      if (path == null) {
+        diagnostics.record('local_library', 'folder_picker_cancelled');
+        return;
+      }
+      final folder = Directory(path);
+      diagnostics.record(
+        'local_library',
+        'folder_selected',
+        details: {'directory_exists': await folder.exists()},
+      );
+      final id = const Uuid().v4();
+      final source = SourceProfile(
+        id: id,
+        name: p.basename(path),
+        kind: SourceKind.local,
+        url: folder.uri.toString(),
+        username: '',
+      );
+      await busyRun(() async {
+        diagnostics.record('local_library', 'scan_started');
+        final tracks = await LocalLibrary(root).scan(folder, id, []);
+        diagnostics.record(
+          'local_library',
+          'scan_completed',
+          details: {'result_count': tracks.length},
+        );
+        if (tracks.isEmpty) {
+          throw StateError('该文件夹没有可识别的音频文件');
+        }
+        await db.putSource(source);
+        await db.replaceSourceTracks(id, tracks);
+      });
+    } catch (error) {
+      _logLocalFolderError(error, 'import');
+      rethrow;
+    }
   }
 
   Future<void> rescanLocal(SourceProfile source) async {
     if (source.url == 'file:///') return;
-    await busyRun(() async {
-      final old = await db.tracks(sourceId: source.id, includeMissing: true);
-      final tracks = await LocalLibrary(root)
-          .scan(Directory.fromUri(Uri.parse(source.url)), source.id, old);
-      await db.replaceSourceTracks(source.id, tracks);
-    });
+    if (Platform.isAndroid && source.url.startsWith('content://')) {
+      try {
+        await busyRun(() async {
+          diagnostics.record(
+            'local_library',
+            'rescan_started',
+            details: {'stage': 'saf'},
+          );
+          final old = await db.tracks(
+            sourceId: source.id,
+            includeMissing: true,
+          );
+          final scan = await AndroidLocalFolders.scan(
+            uri: Uri.parse(source.url),
+            sourceId: source.id,
+            root: root,
+          );
+          diagnostics.record(
+            'local_library',
+            'scan_completed',
+            details: {
+              'stage': 'saf',
+              'result_count': scan.files.length,
+              'visited_count': scan.visitedCount,
+              'copied_count': scan.copiedCount,
+              'reused_count': scan.reusedCount,
+            },
+          );
+          if (scan.files.isEmpty) {
+            throw StateError('文件夹扫描得到 0 首，原曲库已保留；请检查目录访问权限和文件');
+          }
+          final tracks = await scan.buildTracks(
+            LocalLibrary(root),
+            source.id,
+            old,
+          );
+          await db.replaceSourceTracks(source.id, tracks);
+        });
+      } catch (error) {
+        _logLocalFolderError(error, 'rescan');
+        rethrow;
+      }
+      return;
+    }
+    // Existing file:// sources, including desktop folders, are unchanged.
+    diagnostics.record('local_library', 'rescan_started');
+    try {
+      await busyRun(() async {
+        final old = await db.tracks(sourceId: source.id, includeMissing: true);
+        final folder = Directory.fromUri(Uri.parse(source.url));
+        diagnostics.record(
+          'local_library',
+          'folder_selected',
+          details: {'directory_exists': await folder.exists()},
+        );
+        final tracks = await LocalLibrary(root).scan(folder, source.id, old);
+        diagnostics.record(
+          'local_library',
+          'scan_completed',
+          details: {'result_count': tracks.length},
+        );
+        if (tracks.isEmpty && old.isNotEmpty) {
+          throw StateError('文件夹扫描得到 0 首，已保留原有音乐库');
+        }
+        await db.replaceSourceTracks(source.id, tracks);
+      });
+    } catch (error) {
+      _logLocalFolderError(error, 'rescan');
+      rethrow;
+    }
+  }
+
+  void _logLocalFolderError(Object error, String stage) {
+    final reason = error is PlatformException
+        ? switch (error.code) {
+            'permission_denied' => 'permission_denied',
+            'file_missing' => 'file_missing',
+            'io_error' => 'filesystem_error',
+            _ => 'provider_error',
+          }
+        : error is FileSystemException
+        ? (error.osError?.errorCode == 13
+              ? 'permission_denied'
+              : 'filesystem_error')
+        : 'scan_error';
+    final code = error is FileSystemException ? error.osError?.errorCode : null;
+    diagnostics.record(
+      'local_library',
+      'scan_failed',
+      details: {
+        'stage': stage,
+        'reason': reason,
+        if (code != null && code >= 0) 'os_error_code': code,
+      },
+    );
   }
 
   Future<void> setDiagnosticLogging(bool value) async {
@@ -1169,12 +1462,14 @@ class SylphyApp extends ChangeNotifier {
     apiSettings.removeListener(_apiChanged);
     lrcApi.dispose();
     await penpalChat.shutdown();
+    await rpJournal.shutdown();
     await apiSettings.cards.shutdown();
     apiSettings.dispose();
     await listeningAnalytics.shutdown();
     await recommendations.shutdown();
     await penpalMemory.shutdown();
     await history.shutdown();
+    await searchHistory.shutdown();
     index.removeListener(_indexChanged);
     await index.shutdown();
     for (final id in _sourceSyncs.keys.toList()) {

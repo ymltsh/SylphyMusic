@@ -4,12 +4,11 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:path/path.dart' as p;
-import 'package:share_plus/share_plus.dart';
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
 import 'recommendation_cover_layout.dart';
+import 'image_export.dart';
 
 /// Personal export preferences live in existing AppDb settings, not the letter
 /// archive or the technical diagnostic log.
@@ -284,32 +283,8 @@ class LetterImage {
     }
   }
 
-  static Future<String> save(Uint8List bytes, String day) async {
-    final date = day.replaceAll(RegExp(r'[^0-9-]'), '');
-    final name =
-        'SylphyMusic-letter-$date-${DateTime.now().microsecondsSinceEpoch}.png';
-    if (Platform.isAndroid) {
-      return await const MethodChannel('music.sylphy/letter_images')
-              .invokeMethod<String>('save', {'name': name, 'bytes': bytes}) ??
-          (throw StateError('图片保存未完成'));
-    }
-    if (Platform.isWindows) {
-      final path = await const MethodChannel('music.sylphy/desktop')
-          .invokeMethod<String>('picturesPath');
-      if (path == null || path.isEmpty) throw StateError('无法找到 Pictures 目录');
-      final dir = await Directory(p.join(path, 'SylphyMusic'))
-          .create(recursive: true);
-      final file = File(p.join(dir.path, name));
-      try {
-        await file.writeAsBytes(bytes, flush: true);
-      } catch (_) {
-        if (await file.exists()) await file.delete();
-        rethrow;
-      }
-      return file.path;
-    }
-    throw UnsupportedError('当前平台暂不支持保存音乐信图片');
-  }
+  static Future<String> save(Uint8List bytes, String day) =>
+      ImageExport.save(bytes, kind: 'letter', period: day);
 }
 
 /// Export actions intentionally come after the full letter and its song notes.
@@ -372,13 +347,12 @@ class _LetterImageActionsState extends State<LetterImageActions> {
                   ),
                   SwitchListTile(
                     title: const Text('音乐封面叠卡'),
-                    subtitle: const Text('与 App 内使用相同封面、位置和旋转角度'),
+                    subtitle: const Text('沿用信件中的封面布局'),
                     value: covers,
                     onChanged: (v) => update(() => covers = v),
                   ),
                   SwitchListTile(
                     title: const Text('附上推荐理由'),
-                    subtitle: const Text('在正文后显示信里提到的歌曲'),
                     value: reasons,
                     onChanged: (v) => update(() => reasons = v),
                   ),
@@ -407,7 +381,6 @@ class _LetterImageActionsState extends State<LetterImageActions> {
                   ),
                   SwitchListTile(
                     title: const Text('保存后分享'),
-                    subtitle: const Text('保存成功后打开系统分享面板'),
                     value: share,
                     onChanged: (value) => update(() => share = value),
                   ),
@@ -499,13 +472,11 @@ class _LetterImageActionsState extends State<LetterImageActions> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('图片已保存：$location')));
       if (share) {
-        await SharePlus.instance.share(
-          ShareParams(
-            files: [XFile.fromData(image, mimeType: 'image/png')],
-            fileNameOverrides: ['SylphyMusic-letter-${day}.png'],
-            title: title,
-            sharePositionOrigin: origin,
-          ),
+        await ImageExport.share(
+          image,
+          name: 'SylphyMusic-letter-$day.png',
+          title: title,
+          origin: origin,
         );
       }
     } catch (_) {

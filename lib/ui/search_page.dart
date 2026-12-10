@@ -8,6 +8,8 @@ import '../data/library_catalog.dart';
 import 'capsule_toggle.dart';
 import 'library_browser.dart';
 import 'route_player_bar.dart';
+import 'design_system/adaptive_collapsing_chrome.dart';
+import 'design_system/miuix_adaptive.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({
@@ -38,6 +40,7 @@ class _SearchPageState extends State<SearchPage> {
   @override
   void dispose() {
     debounce?.cancel();
+    _remember(input.text);
     input.dispose();
     super.dispose();
   }
@@ -53,31 +56,112 @@ class _SearchPageState extends State<SearchPage> {
     });
   }
 
+  void _remember(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return;
+    unawaited(
+      widget.app.searchHistory.remember(trimmed).catchError((Object _) {
+        if (mounted) _historyError();
+      }),
+    );
+  }
+
+  void _historyError() {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('搜索历史保存失败，请重试')));
+  }
+
+  Future<void> _editHistory(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (_) {
+      if (mounted) _historyError();
+    }
+  }
+
+  void _submit(String value) {
+    debounce?.cancel();
+    final trimmed = value.trim();
+    input.value = TextEditingValue(
+      text: trimmed,
+      selection: TextSelection.collapsed(offset: trimmed.length),
+    );
+    setState(() => query = trimmed);
+    _remember(trimmed);
+    FocusScope.of(context).unfocus();
+  }
+
+  Widget _history() => ListenableBuilder(
+    listenable: widget.app.searchHistory,
+    builder: (context, _) {
+      final entries = widget.app.searchHistory.entries;
+      if (entries.isEmpty) {
+        return const Center(child: Text('输入关键词，搜索你的音乐库'));
+      }
+      return ListView(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          96 + MediaQuery.paddingOf(context).bottom,
+        ),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '搜索历史',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              TextButton(
+                onPressed: () => _editHistory(widget.app.searchHistory.clear),
+                child: const Text('清空历史'),
+              ),
+            ],
+          ),
+          for (final entry in entries)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.history),
+              title: Text(entry, maxLines: 1, overflow: TextOverflow.ellipsis),
+              onTap: () => _submit(entry),
+              trailing: IconButton(
+                tooltip: '删除这条历史',
+                icon: const Icon(Icons.close),
+                onPressed: () =>
+                    _editHistory(() => widget.app.searchHistory.remove(entry)),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
+    extendBody: true,
     bottomNavigationBar: RoutePlayerBar(app: widget.app),
-    appBar: AppBar(
+    appBar: sylphyGradientAppBar(
       title: TextField(
         controller: input,
         autofocus: true,
         textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
+        decoration: SylphyMiuixStyle.searchDecoration(
+          context,
           hintText: '搜索歌曲、专辑、艺术家',
-          border: InputBorder.none,
           suffixIcon: IconButton(
             tooltip: '清空搜索',
             icon: const Icon(Icons.close),
             onPressed: () {
+              _remember(input.text);
               input.clear();
               _search('');
             },
           ),
         ),
         onChanged: _search,
-        onSubmitted: (v) {
-          debounce?.cancel();
-          setState(() => query = v.trim());
-        },
+        onSubmitted: _submit,
       ),
     ),
     body: Column(
@@ -127,15 +211,23 @@ class _SearchPageState extends State<SearchPage> {
         ),
         Expanded(
           child: query.isEmpty
-              ? const Center(child: Text('输入关键词，搜索你的音乐库'))
-              : LibraryBrowser(
-                  app: widget.app,
-                  query: CatalogQuery(
-                    view: view,
-                    search: query,
-                    sourceId: source,
+              ? _history()
+              : Builder(
+                  builder: (context) => LibraryBrowser(
+                    app: widget.app,
+                    query: CatalogQuery(
+                      view: view,
+                      search: query,
+                      sourceId: source,
+                    ),
+                    bottomPadding: 16,
+                    bottomOverlayPadding: MediaQuery.paddingOf(context).bottom,
+                    onResultUsed: () => _remember(query),
+                    onAction: (action, track) {
+                      _remember(query);
+                      return widget.onAction(action, track);
+                    },
                   ),
-                  onAction: widget.onAction,
                 ),
         ),
       ],

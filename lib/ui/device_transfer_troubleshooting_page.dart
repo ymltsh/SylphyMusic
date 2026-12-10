@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../services/device_transfer_diagnostics.dart';
 import '../services/device_transfer_transport.dart';
+import 'design_system/adaptive_collapsing_chrome.dart';
 
 class DeviceTransferTroubleshootingPage extends StatefulWidget {
   const DeviceTransferTroubleshootingPage({
@@ -117,7 +118,7 @@ class _DeviceTransferTroubleshootingState
     final canRestart = {'waiting', 'error'}.contains(widget.stage());
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('故障排除')),
+      appBar: sylphyGradientAppBar(title: const Text('故障排除')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 800),
@@ -126,7 +127,7 @@ class _DeviceTransferTroubleshootingState
             children: [
               Text('连接遇到问题？', style: theme.textTheme.headlineSmall),
               const SizedBox(height: 8),
-              const Text('先查看本机接收状态，再按遇到的情况逐项检查。此页面只读取本机网络信息，不会向其他设备发送探测请求。'),
+              const Text('按下列步骤检查连接问题。'),
               const SizedBox(height: 24),
               _card(Icons.network_check_rounded, '本机接收状态', [
                 SelectableText(
@@ -151,7 +152,7 @@ class _DeviceTransferTroubleshootingState
                 ],
                 const SizedBox(height: 12),
                 Text(
-                  '监听成功仅表示接收服务已启动，不能据此判断防火墙或两台设备之间的网络是否畅通。',
+                  '服务已启动仍无法连接时，请检查防火墙和局域网。',
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
@@ -167,12 +168,10 @@ class _DeviceTransferTroubleshootingState
               if (Platform.isWindows)
                 _card(Icons.shield_outlined, '其他设备无法发现或连接这台电脑', [
                   const Text(
-                    'Windows 防火墙可能阻止了传入连接。发现设备使用 UDP 43872，接收配置使用临时 TCP 端口。请允许当前风灵音乐程序在可信的专用网络中接收连接。',
+                    '请允许风灵音乐通过专用网络防火墙；设备发现使用 UDP 43872，传输使用临时 TCP 端口。',
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    '自动修复会申请管理员权限，添加或更新两条专属于本应用的规则，只允许专用网络中的本地子网访问。TCP 规则按程序放行，以适配每次接收的临时端口。',
-                  ),
+                  const Text('自动修复需管理员权限，仅放行本应用在专用网络内的本地子网通信。'),
                   const SizedBox(height: 16),
                   Wrap(
                     spacing: 12,
@@ -200,9 +199,7 @@ class _DeviceTransferTroubleshootingState
                     ],
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    '若当前网络被设为公用网络，请先在 Windows 设置中确认它是你信任的家庭或工作网络，再改为专用网络。规则更新成功不等于连接已恢复。',
-                  ),
+                  const Text('若使用可信的家庭或工作网络，请在 Windows 设置中将其设为专用网络，再重试连接。'),
                   const SizedBox(height: 12),
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
@@ -237,16 +234,16 @@ class _DeviceTransferTroubleshootingState
                 ]),
               _card(Icons.wifi_find_rounded, '旧设备的扫描列表里找不到本机', [
                 const Text(
-                  '1. 两台设备连接同一个可互通的 Wi-Fi 或有线局域网，并保持接收页面打开。\n\n'
-                  '2. 访客 Wi-Fi、AP 隔离或不同 VLAN 可能阻断广播。可换到同一个普通局域网重试；连接相同名称的 Wi-Fi 也不一定能互相访问。\n\n'
-                  '3. 检查 VPN、代理或虚拟网卡是否改变了路由；可暂时断开后重新扫描。\n\n'
-                  '4. 让旧设备返回发送入口再重新扫描。本版本使用 IPv4 广播发现，暂不支持输入 IP 手动连接。',
+                  '1. 连接同一局域网，并保持接收页打开。\n\n'
+                  '2. 避开访客网络和 AP 隔离；相同 Wi-Fi 名称不代表设备互通。\n\n'
+                  '3. 暂时断开 VPN、代理或虚拟网卡，再重新扫描。\n\n'
+                  '4. 在旧设备重新发起发送；暂不支持输入 IP 连接。',
                 ),
               ]),
               if (Platform.isAndroid)
                 _card(Icons.phonelink_lock_rounded, '本地网络权限未允许', [
                   const Text(
-                    '若系统要求本地网络权限，请允许风灵音乐访问。点击下方按钮重新请求；如果系统不再弹出询问，请到系统「设置 → 应用 → 风灵音乐 → 权限」检查，再返回重新开启接收。',
+                    '请允许本地网络访问。若不再弹出授权提示，到系统「设置 → 应用 → 风灵音乐 → 权限」检查，再重新开启接收。',
                   ),
                   const SizedBox(height: 12),
                   Align(
@@ -264,8 +261,8 @@ class _DeviceTransferTroubleshootingState
                 ]),
               _card(Icons.link_off_rounded, '能发现设备，但连接或配对失败', [
                 const Text(
-                  '确认两端使用支持设备迁移的版本，并且没有另一台设备占用当前接收会话。核对本机的音符设备名，再逐位核对两端配对码。\n\n'
-                  '若配对码不一致，请取消本次配对并重新连接。若等待超时或中途断开，请返回重新开启接收，再让旧设备重新扫描。',
+                  '确认两端版本支持迁移，且没有其他设备占用接收。核对设备名和配对码；不一致时取消重连。\n\n'
+                  '超时或断开后，重新开启接收，并在旧设备重新扫描。',
                 ),
                 const SizedBox(height: 16),
                 Align(
@@ -278,9 +275,9 @@ class _DeviceTransferTroubleshootingState
                     label: const Text('返回并重新开启接收'),
                   ),
                 ),
-                if (!canRestart) const Text('正在连接、配对或导入时，请先返回接收页处理当前会话。'),
+                if (!canRestart) const Text('请先返回接收页处理当前连接。'),
               ]),
-              const Text('排障期间接收服务仍保持运行。返回后可继续配对；离开接收页面才会关闭接收服务。'),
+              const Text('排障时接收仍在运行；离开接收页后停止。'),
             ],
           ),
         ),

@@ -14,11 +14,34 @@ import '../data/app_db.dart';
 /// system/fixed; album colour is only used on the in-app full-lyrics page.
 enum LyricColorMode { album, system, fixed }
 
+enum LyricPageWeight {
+  light('细', FontWeight.w300),
+  regular('常规', FontWeight.w400),
+  standard('标准', null),
+  bold('粗', FontWeight.w700),
+  heavy('特粗', FontWeight.w900);
+
+  const LyricPageWeight(this.label, this.fontWeight);
+
+  final String label;
+  final FontWeight? fontWeight;
+}
+
+enum MiniPlayerBarStyle { automatic, pc, standard }
+
+enum MiuixDockWidth { short, long }
+
+enum ToolbarFoldMode { always, automatic, never }
+
+/// User preference. Whether Miuix can render is decided by UiStyleAvailability.
+enum UiStyle { material3, miuix }
+
 class Appearance extends ChangeNotifier {
   Appearance(this.db);
   final AppDb db;
   static const defaultSeed = Color(0xff5094b2);
   ThemeMode mode = ThemeMode.system;
+  UiStyle uiStyle = UiStyle.material3;
   Color seed = defaultSeed;
   LyricColorMode lyricPageColorMode = LyricColorMode.album;
   Color lyricPageFixedColor = const Color(0xffd5f1ea);
@@ -30,6 +53,17 @@ class Appearance extends ChangeNotifier {
   double backgroundVisibility = .24;
   bool _closed = false;
   Future<void> _backgroundWork = Future.value();
+  Future<void> _coverFlowWork = Future.value();
+  Future<void> _uiStyleWork = Future.value();
+  bool _miuixLiquidGlass = false;
+  bool get miuixLiquidGlass => _miuixLiquidGlass;
+  MiuixDockWidth _miuixDockWidth = MiuixDockWidth.short;
+  MiuixDockWidth get miuixDockWidth => _miuixDockWidth;
+  static const _toolbarFoldModeKey = 'ui_toolbar_fold_mode';
+  ToolbarFoldMode _toolbarFoldMode = ToolbarFoldMode.always;
+  ToolbarFoldMode get toolbarFoldMode => _toolbarFoldMode;
+  bool albumCoverFlow = false;
+  bool playlistCoverFlow = false;
   static final _managedName = RegExp(r'^background-[0-9a-f-]+\.png$');
   Directory get _backgroundDirectory =>
       Directory(p.join(db.root.path, 'appearance'));
@@ -38,10 +72,10 @@ class Appearance extends ChangeNotifier {
       : File(p.join(_backgroundDirectory.path, _backgroundName!));
   String get seedHex =>
       '#${(seed.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0').toUpperCase()}';
-  bool disc = false, ambient = false, glass = false;
-  bool discRotation = false;
+  bool ambient = false, glass = false;
   bool solidBackground = true;
   bool playerFab = true;
+  MiniPlayerBarStyle miniPlayerBarStyle = MiniPlayerBarStyle.automatic;
   int _libraryCategoryMask = 15;
   static const libraryCategoryNames = ['歌曲', '专辑', '艺术家', '文件夹'];
   static const libraryCategoryIcons = [
@@ -65,22 +99,124 @@ class Appearance extends ChangeNotifier {
     await db.setSetting('ui_library_categories', '$next');
   }
 
+  Future<void> setUiStyle(UiStyle next) => _updateUiStyle(() async {
+    if (uiStyle == next) return false;
+    await db.setSetting('ui_style', next.name);
+    uiStyle = next;
+    return true;
+  });
+
+  Future<void> setMiuixLiquidGlass(bool enabled) => _updateUiStyle(() async {
+    if (_miuixLiquidGlass == enabled) return false;
+    await db.setSetting('ui_miuix_liquid_glass', '$enabled');
+    _miuixLiquidGlass = enabled;
+    return true;
+  });
+
+  Future<void> setMiuixDockWidth(MiuixDockWidth width) =>
+      _updateUiStyle(() async {
+        if (_miuixDockWidth == width) return false;
+        await db.setSetting('ui_miuix_dock_width', width.name);
+        _miuixDockWidth = width;
+        return true;
+      });
+
+  Future<void> setToolbarFoldMode(ToolbarFoldMode mode) =>
+      _updateUiStyle(() async {
+        if (_toolbarFoldMode == mode) return false;
+        await db.setSetting(_toolbarFoldModeKey, mode.name);
+        _toolbarFoldMode = mode;
+        return true;
+      });
+
+  /// Serialize appearance writes and notify only after persistence succeeds.
+  Future<void> _updateUiStyle(Future<bool> Function() write) {
+    if (_closed) return Future.value();
+    final operation = _uiStyleWork.then((_) async {
+      if (_closed) return;
+      final changed = await write();
+      if (changed && !_closed) notifyListeners();
+    });
+    // A failed write must not poison later attempts or the shutdown drain.
+    _uiStyleWork = operation.catchError((Object _) {});
+    return operation;
+  }
+
   double lyricFontSize = 24;
+  LyricPageWeight lyricPageWeight = LyricPageWeight.standard;
+  bool lyricSkylineEnabled = false;
   double miniLyricFontSize = 20;
-  static const lyricFontSizes = [20.0, 24.0, 28.0];
-  static const miniLyricFontSizes = [16.0, 20.0, 24.0];
-  static String lyricFontLabel(double size) => size <= 20
-      ? '小'
-      : size >= 28
-      ? '大'
-      : '标准';
-  static String miniLyricFontLabel(double size) => size <= 16
-      ? '小'
-      : size >= 24
-      ? '大'
-      : '标准';
+  static const _largeLyricFont = 28.0;
+  static const _extraLargeLyricFont = _largeLyricFont * 2;
+  static const lyricFontSizes = [
+    20.0,
+    24.0,
+    _largeLyricFont,
+    32.0,
+    38.0,
+    44.0,
+    50.0,
+    _extraLargeLyricFont,
+  ];
+  static const miniLyricFontSizes = [16.0, 18.0, 20.0, 22.0, 24.0];
+  static String lyricFontLabel(double size) {
+    final label = switch (size) {
+      20.0 => '小',
+      24.0 => '标准',
+      _largeLyricFont => '大',
+      _extraLargeLyricFont => '超大',
+      _ => null,
+    };
+    final number = size.round();
+    return label == null ? '$number' : '$label（$number）';
+  }
+
+  static double nearestLyricFontSize(double size, {bool preview = false}) =>
+      (preview ? miniLyricFontSizes : lyricFontSizes).reduce(
+        (a, b) => (a - size).abs() <= (b - size).abs() ? a : b,
+      );
+
+  Future<void> toggleCoverFlow({required bool playlist}) {
+    if (_closed) return Future.value();
+    final operation = _coverFlowWork.then((_) async {
+      final next = !(playlist ? playlistCoverFlow : albumCoverFlow);
+      await db.setSetting(
+        playlist ? 'ui_playlist_cover_flow' : 'ui_album_cover_flow',
+        '$next',
+      );
+      if (playlist) {
+        playlistCoverFlow = next;
+      } else {
+        albumCoverFlow = next;
+      }
+      if (!_closed) notifyListeners();
+    });
+    _coverFlowWork = operation.catchError((Object _) {});
+    return operation;
+  }
 
   Future<void> initialize() async {
+    albumCoverFlow = await db.setting('ui_album_cover_flow') == 'true';
+    playlistCoverFlow = await db.setting('ui_playlist_cover_flow') == 'true';
+    final savedStyle = await db.setting('ui_style');
+    uiStyle = UiStyle.values.firstWhere(
+      (value) => value.name == savedStyle,
+      orElse: () => UiStyle.material3,
+    );
+    _miuixLiquidGlass = await db.setting('ui_miuix_liquid_glass') == 'true';
+    final savedDockWidth = await db.setting('ui_miuix_dock_width');
+    _miuixDockWidth = MiuixDockWidth.values.firstWhere(
+      (width) => width.name == savedDockWidth,
+      orElse: () => MiuixDockWidth.short,
+    );
+    final savedFoldMode = await db.setting(_toolbarFoldModeKey);
+    _toolbarFoldMode =
+        ToolbarFoldMode.values
+            .where((mode) => mode.name == savedFoldMode)
+            .firstOrNull ??
+        (await db.setting('ui_fold_toolbars_by_default') == 'false'
+            ? ToolbarFoldMode.automatic
+            : ToolbarFoldMode.always);
     final savedMode = await db.setting('ui_theme');
     mode = ThemeMode.values.firstWhere(
       (v) => v.name == savedMode,
@@ -105,11 +241,14 @@ class Appearance extends ChangeNotifier {
     if (visibility != null && visibility.isFinite) {
       backgroundVisibility = visibility.clamp(.1, .4);
     }
-    disc = await db.setting('ui_disc') == 'true';
-    discRotation = await db.setting('ui_disc_rotation') == 'true';
     ambient = await db.setting('ui_ambient') == 'true';
     glass = await db.setting('ui_glass') == 'true';
     playerFab = await db.setting('ui_player_fab') != 'false';
+    final storedBarStyle = await db.setting('ui_mini_player_bar_style');
+    miniPlayerBarStyle = MiniPlayerBarStyle.values.firstWhere(
+      (style) => style.name == storedBarStyle,
+      orElse: () => MiniPlayerBarStyle.automatic,
+    );
     final categories = int.tryParse(
       await db.setting('ui_library_categories') ?? '',
     );
@@ -159,21 +298,22 @@ class Appearance extends ChangeNotifier {
     if (desktopFont != null && desktopFont.isFinite) {
       desktopLyricFontSize = desktopFont.clamp(12.0, 40.0);
     }
+    lyricSkylineEnabled =
+        await db.setting('ui_lyric_skyline_enabled') == 'true';
     final font = double.tryParse(await db.setting('ui_lyrics_font_size') ?? '');
     if (font != null && font.isFinite) {
-      final clamped = font.clamp(16.0, 40.0);
-      lyricFontSize = lyricFontSizes.reduce(
-        (a, b) => (a - clamped).abs() <= (b - clamped).abs() ? a : b,
-      );
+      lyricFontSize = nearestLyricFontSize(font);
     }
+    final savedLyricWeight = await db.setting('ui_lyric_page_weight');
+    lyricPageWeight = LyricPageWeight.values.firstWhere(
+      (weight) => weight.name == savedLyricWeight,
+      orElse: () => LyricPageWeight.standard,
+    );
     final miniFont = double.tryParse(
       await db.setting('ui_mini_lyrics_font_size') ?? '',
     );
     if (miniFont != null && miniFont.isFinite) {
-      final clamped = miniFont.clamp(14.0, 32.0);
-      miniLyricFontSize = miniLyricFontSizes.reduce(
-        (a, b) => (a - clamped).abs() <= (b - clamped).abs() ? a : b,
-      );
+      miniLyricFontSize = nearestLyricFontSize(miniFont, preview: true);
     }
   }
 
@@ -181,13 +321,14 @@ class Appearance extends ChangeNotifier {
     ThemeMode? theme,
     Color? color,
     double? visibility,
-    bool? record,
     bool? background,
     bool? frost,
-    bool? rotateDisc,
     bool? solid,
     bool? playerFab,
+    MiniPlayerBarStyle? miniPlayerBarStyle,
     double? lyricFont,
+    LyricPageWeight? lyricPageWeight,
+    bool? lyricSkyline,
     double? miniLyricFont,
     LyricColorMode? lyricPageColorMode,
     Color? lyricPageFixedColor,
@@ -208,7 +349,9 @@ class Appearance extends ChangeNotifier {
       throw ArgumentError('背景可见度超出范围');
     }
     if (lyricFont != null &&
-        (!lyricFont.isFinite || lyricFont < 16 || lyricFont > 40)) {
+        (!lyricFont.isFinite ||
+            lyricFont < 16 ||
+            lyricFont > _extraLargeLyricFont)) {
       throw ArgumentError('歌词字号超出范围');
     }
     if (miniLyricFont != null &&
@@ -222,16 +365,21 @@ class Appearance extends ChangeNotifier {
       await db.setSetting('ui_background_visibility', '$visibility');
     }
     if (theme != null) await db.setSetting('ui_theme', theme.name);
-    if (record != null) await db.setSetting('ui_disc', '$record');
-    if (rotateDisc != null) {
-      await db.setSetting('ui_disc_rotation', '$rotateDisc');
-    }
     if (background != null) await db.setSetting('ui_ambient', '$background');
     if (frost != null) await db.setSetting('ui_glass', '$frost');
     if (solid != null) await db.setSetting('ui_background_solid', '$solid');
     if (playerFab != null) await db.setSetting('ui_player_fab', '$playerFab');
+    if (miniPlayerBarStyle != null) {
+      await db.setSetting('ui_mini_player_bar_style', miniPlayerBarStyle.name);
+    }
     if (lyricFont != null) {
       await db.setSetting('ui_lyrics_font_size', '$lyricFont');
+    }
+    if (lyricPageWeight != null) {
+      await db.setSetting('ui_lyric_page_weight', lyricPageWeight.name);
+    }
+    if (lyricSkyline != null) {
+      await db.setSetting('ui_lyric_skyline_enabled', '$lyricSkyline');
     }
     if (miniLyricFont != null) {
       await db.setSetting('ui_mini_lyrics_font_size', '$miniLyricFont');
@@ -268,13 +416,14 @@ class Appearance extends ChangeNotifier {
         : Color(0xff000000 | (color.toARGB32() & 0xffffff));
     backgroundVisibility = visibility ?? backgroundVisibility;
     mode = theme ?? mode;
-    disc = record ?? disc;
-    discRotation = rotateDisc ?? discRotation;
     ambient = background ?? ambient;
     glass = frost ?? glass;
     solidBackground = solid ?? solidBackground;
     this.playerFab = playerFab ?? this.playerFab;
+    this.miniPlayerBarStyle = miniPlayerBarStyle ?? this.miniPlayerBarStyle;
     lyricFontSize = lyricFont ?? lyricFontSize;
+    this.lyricPageWeight = lyricPageWeight ?? this.lyricPageWeight;
+    lyricSkylineEnabled = lyricSkyline ?? lyricSkylineEnabled;
     miniLyricFontSize = miniLyricFont ?? miniLyricFontSize;
     this.lyricPageColorMode = lyricPageColorMode ?? this.lyricPageColorMode;
     this.lyricPageFixedColor = lyricPageFixedColor ?? this.lyricPageFixedColor;
@@ -384,6 +533,8 @@ class Appearance extends ChangeNotifier {
   Future<void> shutdown() async {
     _closed = true;
     await _backgroundWork;
+    await _coverFlowWork;
+    await _uiStyleWork;
     dispose();
   }
 }

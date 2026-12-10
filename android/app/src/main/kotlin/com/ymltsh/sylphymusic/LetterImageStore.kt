@@ -21,7 +21,7 @@ class LetterImageStore(private val activity: Activity) {
         if (call.method != "save") { result.notImplemented(); return }
         val bytes = call.argument<ByteArray>("bytes")
         val name = call.argument<String>("name")
-        if (bytes == null || bytes.isEmpty() || bytes.size > 20 * 1024 * 1024 || name == null || !name.matches(Regex("SylphyMusic-letter-[0-9-]+\\.png"))) {
+        if (bytes == null || bytes.isEmpty() || bytes.size > 20 * 1024 * 1024 || name == null || !name.matches(Regex("SylphyMusic-(?:letter|report)-[0-9-]+\\.png"))) {
             result.error("invalid_image", "图片数据无效", null); return
         }
         val item = Pending(bytes, name, result)

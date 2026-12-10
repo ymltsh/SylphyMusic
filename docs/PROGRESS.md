@@ -1,5 +1,169 @@
 # 实施与验证记录
 
+## 2026-12-08 听歌报告更新发布
+
+按用户“推送更新”授权，普通版 1.0.87+100 与 OpenList 1.0.87-openlist.67+100 已发布。更新说明面向用户，包含听歌报告、图片保存分享、复用笔友称呼、歌曲搜索历史及界面文案调整。普通版提供三 ABI Android APK、Windows 安装程序和便携 ZIP、对应应用源码及摘要，共 7 个附件；OpenList 提供 ARM64 APK、对应应用及 OpenList 后端 / 前端源码和摘要，共 3 个附件。OpenList 原生库与上一版相同，复用对应上游源码并替换本次应用源码。
+
+正式构建与签名校验完成，两版附件大小 / SHA-256、Release 状态、标题和正文核对通过；普通版保持 GitHub Latest，OpenList 为独立预发布。普通版清单的原始 / 加速入口，以及 OpenList 两分支三个清单文件的原始 / 加速入口，均完整核对通过。仅提交推送清单：main/version.json 为 751cdc4，feature/version.json 与 version-openlist.json 为 be92d39，main/version-openlist.json 为 82da635。源码保留在工作区并作为 Release 源码附件交付。
+
+普通版产物 `build/releases/1.0.87-100/`，日志 `build/release100-publish.log`；OpenList 产物 `build/releases/1.0.87-openlist.67-100/`，日志 `build/openlist-release100-build.log` 和 `build/openlist-release100-publish.log`。未运行 analyze、测试、应用或设备检查，未使用测试凭据；功能与设备效果由用户验收。发布前文件备份在各自 `.private/release100-before-20261208/`。
+
+## 2026-12-08 听歌报告分享文案
+
+按用户补充，导出 PNG 改为本人向朋友分享的第一人称表达，不再沿用页面对用户说“你”的文案。标题使用“称呼的年度 / 月度听歌报告”（日、周为听歌日报 / 周报），概览为“这一年 / 这个月 / 这一周 / 这一天，我听过 X 首歌曲”，时长前加“音乐陪伴了我”，次数显示“累计播放 X 次”，趋势为“我的听歌足迹 · 分钟”，排行为“我最常听的歌曲 / 歌手”。日期单独展示，仍复用笔友资料中的称呼，未填写时保留高亮空线，长标题按测量结果换行。保留本轮此前完成的入口“点击查看”描述。原文件备份各自 `.private/listening-report-share-copy-before-20261208/`。
+
+两版 `dart format`、`tool/build_review.ps1` 完成，Android 三 ABI Release、Windows Release 编译及内部打包成功，产物各自 `build/internal-review/`，日志 `build/test_logs/listening-report-share-copy-build.log`。未使用测试凭据，未运行 analyze、测试、应用或设备检查，实际分享图片显示由用户验收。保留既有修改、版本号及 OpenList 专属集成，未提交、推送或发布。
+
+## 2026-12-08 听歌报告入口描述
+
+按用户要求，两版「我的 → 音乐管理 → 听歌报告」入口新增“点击查看”描述。保留既有修改及各自专属代码，原文件备份各自 `.private/listening-report-entry-copy-before-20261208/`。
+
+两版 `dart format`、`tool/build_review.ps1` 完成，Android 三 ABI、Windows Release 编译打包成功，产物各自 `build/internal-review/`，日志 `build/test_logs/listening-report-entry-copy-build.log`。未运行 analyze、测试、应用或设备检查，未使用测试凭据，未提交、推送或发布。
+
+## 2026-12-08 听歌报告称呼与周期文案
+
+两版同步让报告页面和导出 PNG 使用音乐笔友「你的资料」中已有的 preferredName 称呼，不新增个人资料配置。概览统一为“称呼，你今年 / 本月 / 本周 / 今天听过 X 首歌曲”，历史年份、月份、日期使用对应具体时期，历史周使用“这一周”。未填写称呼时显示高亮空线，页面可点击进入原有「关于我的音乐笔友」设置，返回后重读资料；PNG 保留高亮空线。导出姓名随报告快照读取，不导出个人简介。移除日期栏右侧“今天”按钮，保留前后周期和刷新。长称呼按可用宽度换行，PNG 按测量后的内容高度生成。原文件备份各自 `.private/listening-report-name-before-20261208/`。
+
+两版 `dart format`、`tool/build_review.ps1` 完成，Android 三 ABI Release、Windows Release 编译及内部打包成功；产物各自 `build/internal-review/`，日志 `build/test_logs/listening-report-name-build.log`。未使用测试凭据，未运行 analyze、测试、应用或设备检查，实际文字布局和设置跳转由用户验收。保留既有修改、版本号及 OpenList 专属集成，未提交、推送或发布。
+
+## 2026-12-08 听歌报告文案精简
+
+按用户明确的产品文案原则，两版同步删除报告页面及导出图片中的长期报告起始日期、旧数据可能不完整等开发说明；移除设置里的推荐统计门槛、进度采样实现说明，统一保留在听歌报告文档。清除确认精简为删除范围、不可撤销及已导出图片保留，记录开关、状态、保存位置等影响用户操作的信息保留。删除不再展示的 coverageNote 模型字段及其查询，图片底部按实际内容收缩。更新 README 与架构文档，并将用户的 UI 文案原则写入两版 AGENTS.md。原文件备份各自 `.private/listening-report-copy-before-20261208/`。
+
+两版 `dart format`、`tool/build_review.ps1` 完成，Android 三 ABI Release、Windows Release 编译和内部打包成功；产物各自 `build/internal-review/`，日志 `build/test_logs/listening-report-copy-build.log`。未使用测试凭据，未运行 analyze、测试、应用或设备检查；实际显示效果由用户验收。保留既有修改、版本号和 OpenList 专属集成，未提交、推送或发布。
+
+## 2026-12-08 听歌报告入口与 Android 导出修正
+
+普通版与 OpenList 版同步将听歌报告移入「我的 → 音乐管理」卡片，与缓存及黑名单同组。修正 Android 报告图片导出失败：Dart 生成 `SylphyMusic-report-...png`，但原生 `LetterImageStore` 的文件名白名单只允许 `SylphyMusic-letter-...png`，在写入前返回 `invalid_image`。白名单现限定支持 letter / report 两种 PNG 前缀，继续使用既有相册保存与分享流程。更新使用文档，保留各自版本及专属代码；原文件备份在各自 `.private/listening-report-export-fix-before-20261208/`。
+
+两版 `dart format`、`tool/build_review.ps1` 完成，Android 三 ABI Release、Windows Release 编译与内部打包成功。产物各自 `build/internal-review/`，日志 `build/test_logs/listening-report-export-fix-build.log`。未使用测试凭据，未运行 analyze、测试、应用或设备检查；Android 实际导出效果由用户安装新版验收。未提交、推送或发布。
+
+## 2026-12-08 听歌报告与图片分享
+
+普通版与 OpenList 版同步新增「我的 → 听歌报告」：支持日 / 周 / 月 / 年、周期切换、刷新、听过歌曲数、有效播放次数、累计时长、时长趋势、歌曲前十名和歌手前五名，可播放排行中的可用歌曲。图片独立 Canvas 排版，支持 1080 / 1440 px、跟随应用 / 浅色 / 深色，保存后可调用系统分享。音乐信与报告共用抽出的 `ImageExport` 保存和分享流程。
+
+SQLite v25 → v26 新增长期每日每曲、每日各小时汇总及独立会话差额检查点，同事务写入并避免重复累计。迁移只导入尚存收听明细，页面与图片标明旧历史可能不完整；无数据清空迁移。收听记录与个性化推荐分别控制，并保留旧关闭采集选择。采样按本地小时、午夜分摊时长，倍速按实际时间估算，普通回退跳转不新建收听会话。清除推荐统计保留报告及当前会话基线；清除报告需确认且保留推荐统计、最近播放与已导出图片。来源删除与退出排空沿用现有生命周期。保留既有修改、各自版本号及 OpenList 专属集成，原文件备份在各自 `.private/listening-report-before-20261208/`。
+
+两版最终源码已完成 `dart format` 和 `tool/build_review.ps1`，Android 三 ABI Release、Windows Release 编译与内部打包成功；产物各自 `build/internal-review/`，日志 `build/test_logs/listening-report-build.log`。未使用测试凭据，未运行 analyze、测试、应用或设备检查；数据库实际升级、统计行为和分享效果由用户验收。未提交、推送或发布。实现说明见 [听歌报告](LISTENING_REPORT.md)。
+
+## 2026-12-08 歌曲搜索历史
+
+普通版与 OpenList 版同步新增本机搜索历史。搜索框为空时显示最近 20 条关键词，去除首尾空白、忽略大小写去重，最近使用的置顶；支持点击重搜、单条删除和清空全部历史。提交搜索、使用结果、点击清空输入或离开页面时保存最终关键词，避免记录每次防抖输入的中间文本。复用 SQLite settings 持久化，无 schema 迁移，不加入设备间手动配置迁移；写入串行执行，退出关闭数据库前等待写入结束。保留两个工作区已有修改、各自版本和 OpenList 专属集成，原文件备份在各自 `.private/search-history-before-20261208/`。
+
+两版已完成 dart format 和 `tool/build_review.ps1`，Android 三 ABI Release、Windows Release 编译及内部打包成功，产物在各自 `build/internal-review/`，日志 `build/test_logs/search-history-build.log`。未使用测试凭据，未运行 analyze、测试、应用或设备检查；功能与设备效果由用户验收。未提交、推送或发布。
+
+## 2026-12-08 我的页面四个入口去除描述
+
+按用户要求，两版同步删除「最近播放、我的收藏、全部音乐、本地下载」四张快捷卡片下方的描述文字，移除描述参数，保留图标、标题和点击行为。按同轮用户补充，保留原有描述行间距并以空白文字行垫高，恢复普通 / 紧凑卡片原高度及字体缩放逻辑；空白行不进入读屏语义。移除只用于播放记录数量说明的导入。保留既有工作区修改，原文件备份在各自 `.private/personal-shortcuts-before-20261208/`。
+
+两版 dart format、tool/build_review.ps1 已完成，Android 三 ABI 与 Windows Release 均编译及内部打包成功；产物分别在各自 `build/internal-review/`，日志 `build/test_logs/personal-spacing-icon-align-build.log`。未运行 analyze、测试、应用或设备检查，未使用测试凭据，未提交、推送或发布。
+
+## 2026-12-08 应用图标页进一步精简
+
+按用户要求，两版同步移除「N 款图标 · 点击预览」及内置角色卡复制 / 模型发送说明和对应留白。顶部当前图标区域保留左侧图标，右侧靠右显示「图标名称 + 选中勾」，移除桌面当前使用标题及正在使用标识；保留读屏语义。选择预览与实际桌面图标切换仍各自按原状态显示。原文件备份在各自 `.private/launcher-icon-copy-before-20261208/`。
+
+两版 dart format、tool/build_review.ps1 已完成，Android 三 ABI 与 Windows Release 均编译打包成功；产物分别位于各自 `build/internal-review/`，日志 `build/test_logs/personal-spacing-icon-align-build.log`。未运行 analyze、测试、应用或设备检查，未使用测试凭据，未提交、推送或发布。
+
+## 2026-12-08 界面辅助文案精简
+
+按用户要求同步普通版的文案精简：20 个共用 UI 文件中删除 17 处重复说明、完成 84 项文本替换（包含按钮及条件分支文案），另精简 5 项 OpenList 专属连接 / 设置文案。应用图标按钮改为「设为桌面图标」，删除底部重复说明及留白，缩短设置、音乐源、角色记忆、引导和迁移排障说明。保留模型数据发送与费用、账号 / 协议限制、数据保留范围、配对与网络权限，以及 OpenList 本机访问和 Android 后台限制。保留既有工作区修改与专属集成，原文件备份 `.private/ui-copy-before-20261208/`。
+
+dart format 与 tool/build_review.ps1 完成，Android 三 ABI Release、Windows Release 编译及内部打包成功；本版产物 `build/internal-review/`，普通版产物 `../sylphy_music/build/internal-review/`，两版日志均为各自 `build/test_logs/ui-copy-cleanup-build.log`。未使用测试凭据，未运行 analyze、测试、应用或设备检查；功能和界面由用户验收。未提交、推送或发布。
+
+## 2026-11-18 日记优先记忆发布 1.0.71-openlist.52+84 核对完成
+
+前轮已发布普通版 1.0.71+84 与 OpenList 1.0.71-openlist.52+84。普通版三 ABI Android / Windows 及特别版 arm64 编译完成，正式签名一致，源码附件包含 v24 实现。两版 7 / 3 个附件大小、摘要、发布状态 / 标题 / 正文、普通版 Latest 及两分支全部原始 / 加速清单核对通过。上轮清单核对中收到新任务，本轮使用原入口 --finish-verification 完成只读远端核对，publish-state 为 complete，未重复发布。产物 build/releases/1.0.71-openlist.52-84/，日志 build/openlist-release84-build.log、openlist-release84-prepare.log、openlist-release84-publish.log、openlist-release84-finish.log；普通版见 ../sylphy_music/build/releases/1.0.71-84/。发布说明明确旧推荐 / 聊天 / 日记等一次性清理；未运行测试、应用或迁移实际用户数据库，仅提交推送清单。
+
+## 2026-11-18 日记生命周期发布 1.0.70-openlist.51+83 核对完成
+
+前轮已按用户要求同步应用 v23 日记生命周期，普通版 1.0.70+83 与 OpenList 1.0.70-openlist.51+83 均已发布。普通版三 ABI Android / Windows 和特别版 arm64 编译完成，正式签名一致，应用与对应源码附件准备完成。两版 7 / 3 个附件大小、SHA-256、发布状态 / 标题 / 正文以及两分支全部原始 / 加速清单核对通过。上一轮核对中收到新任务，本轮调用原发布脚本 --finish-verification 完成远端读取，publish-state 为 complete，未重复发布。产物 build/releases/1.0.70-openlist.51-83/，日志 build/openlist-release83-build.log、openlist-release83-prepare.log、openlist-release83-publish.log、openlist-release83-finish.log；普通版产物 ../sylphy_music/build/releases/1.0.70-83/。只推送版本清单，未运行测试、应用或实际用户数据库迁移。
+
+## 2026-11-18 RP Journal 与统一上下文发布 1.0.69-openlist.50+82
+
+前轮用户“应用，推送更新”已完成：普通版 1.0.69+82 和 OpenList 1.0.69-openlist.50+82 均已发布，包含日记 v22 与统一上下文增量。普通版 7 个、特别版 3 个附件的大小 / SHA-256、发布标题 / 正文 / 状态及两分支原始 / 加速清单核对通过。上轮清单核对期间收到新任务，本轮调用现有发布入口 --finish-verification 完成远端核对，publish-state 为 complete，未重复发布。产物 build/releases/1.0.69-openlist.50-82/，日志 build/openlist-release82-build.log、openlist-release82-prepare.log、openlist-release82-publish.log、openlist-release82-finish.log；普通版见 ../sylphy_music/build/releases/1.0.69-82/ 与 build/release82-publish.log。源码修改保留工作区，只提交推送清单；未运行测试、应用、真实模型或用户数据库迁移。
+
+## 2026-11-18 同步 RP Journal v22 并约定两版通用改动同步
+
+按用户“open list 和 main 保持同步”要求，合入普通版 RP Journal v22 的 10 个既有源码文件差异、4 个新源码文件和配套文档，包含 main 已修正的清理锚点适配与 rows 变量重名编译错误。应用前检查补丁可干净合入，已有工作区差异备份 .private/rp-journal-v22-sync-before/worktree.patch。相关 14 个源码文件与 main 比较，13 个完全一致，app_controller.dart 仅保留 OpenList 专属导入、旧本机端口迁移、开关与退出清理。同步架构、索引与 README，根目录 AGENTS.md 记录两工作区通用功能和修正默认同步、保留专属集成 / 版本 / 清单的约定；未授权发布时不自动发布。
+
+dart format 已执行，Android arm64 Release 编译成功，产物 build/app/outputs/flutter-apk/app-arm64-v8a-release.apk，日志 build/test_logs/rp-journal-v22-sync-build.log。main 本轮源码未改动，其 v22 Android / Windows 已于前轮编译成功。v21→v22 增量迁移保留已有数据；未运行 analyze、测试、应用启动或设备检查，未迁移实际用户数据库，未调用 LLM，未使用测试凭据，未提交、推送或发布。实际功能由用户验收。
+
+## 2026-11-18 同步 RP Core v21 并发布 1.0.68-openlist.49+81
+
+按用户“同步到 openlist，推送更新”要求，已在 OpenList 工作区应用 RP Core v21，保留专属服务和已有封面 / 播放器修改。源码锚点校验通过，原文件备份于 .private/rp-v21-before-20261118-015803/，同步架构与升级说明。普通版 1.0.68+81 和特别版 1.0.68-openlist.49+81 均已发布；说明已提示旧推荐、来信、聊天、记忆、留言及推荐统计将清空，旧版播放布局需重新布置，音乐库、歌单、收藏、缓存和角色卡等保留。
+
+普通版三 ABI Android / Windows 编译及 EXE / ZIP / 源码打包完成；特别版 arm64 Android Release 编译与 APK / 应用及后端前端源码打包完成。两版正式签名核对通过。普通版 7 个、特别版 3 个远端附件大小 / SHA-256、发布状态 / 标题 / 正文、普通版 Latest 和两分支全部原始 / 加速清单核对通过，特别版 publish-state 为 complete。
+
+仅提交推送清单：main/version.json 为 194da1a，feature/version.json 与 version-openlist.json 为 980bade，main/version-openlist.json 为 d1b125c；源码修改仍保留于工作区，当前源码随附件提供。普通版产物 ../sylphy_music/build/releases/1.0.68-81/；特别版产物 build/releases/1.0.68-openlist.49-81/，日志 build/openlist-release81-build.log、openlist-release81-prepare.log、openlist-release81-publish.log。未使用测试凭据，未运行 analyze、测试、应用启动或设备检查，未迁移实际用户数据库，实际功能由用户验收。
+
+## 2026-11-18 同步封面 v4 与后续播放界面修正
+
+按用户“同步更改到 openlist 分支”要求，从 main 工作区合入本轮封面 v4 升级与后续修正：逐组件圆角 / 黑胶 / 沉浸样式，沉浸默认顶部半屏并向下渐隐，播放画布延伸至透明状态栏，播放键透明选项，歌词页播放键跟随布局颜色，以及主界面 / 子页面悬浮按钮固定圆形旋转唱片。同步新版布局迁移白名单、随补丁提供的测试源码适配及相关说明，保留 OpenList 专属入口与已有工作区改动。旧布局数据保留但不读取，需重新布置。
+
+dart format 已执行，flutter build apk --release --split-per-abi 编译成功，产物位于 build/app/outputs/flutter-apk/，日志 build/test_logs/cover-style-v4-sync-build.log。OpenList 原生服务交付仍以 arm64-v8a APK 为准，其他 ABI 的 Flutter 编译成功不代表 OpenList 服务可用。未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；实际界面与服务由用户验收。
+
+## 2026-11-16 普通悬浮横条修正发布 1.0.67+80
+
+按用户“推送”要求，普通版 1.0.67+80（三 ABI Android、Windows 安装程序 / 便携包与对应源码）和 OpenList 1.0.67-openlist.48+80（arm64 APK 与对应应用 / 后端 / 前端源码）均已发布。修正普通横条在横屏 / 宽屏仍显示 PC 固定底栏的问题，悬浮 PC 样式保留圆角 / 投影 / 磨砂，导航与播放器摆放分别判断，并调整底部安全区与部分页面留白。普通版 7 个、特别版 3 个附件的远端大小 / SHA-256、Release 标题 / 正文 / 状态、普通版 Latest 及两分支全部原始 / 加速清单核对通过，特别版状态 complete；Android 正式签名保持一致。
+
+仅提交推送清单：main/version.json 为 98bb6bd，feature 两清单为 8ba717e，main/version-openlist.json 为 1e2db11。实际源码随发布附件提供，保留工作区源码改动。普通版产物 build/releases/1.0.67-80/、日志 build/release80-publish.log；特别版产物 build/releases/1.0.67-openlist.48-80/，日志 build/openlist-release80-build.log、openlist-release80-prepare.log、openlist-release80-publish.log。本轮无测试凭据，未运行 analyze、测试、应用启动或设备检查，实际悬浮播放器显示由用户验收。
+
+## 2026-11-16 修正普通横条在横屏仍显示 PC 底栏
+
+用户反馈两种选择都显示 PC 横条。定位到 AppShell 仍按宽屏 / Android 横屏强制创建 docked PlayerBar，绕过普通悬浮样式。将侧边导航与播放器停靠条件分离：普通横条在横屏 / 桌面宽屏也使用悬浮圆角播放器，不再同时创建 PC 固定底栏；自动与 PC 的停靠行为保留。悬浮播放器补充底部 SafeArea，并按实际停靠状态更新文件夹和个人页底部留白。同步两工作区、设置提示及横屏说明。
+
+dart format 已执行，普通版 tool/build_review.ps1 完成三 ABI Android Release、Windows Release 与内部打包（build/internal-review/），OpenList 三 ABI Android Release 编译成功（build/app/outputs/flutter-apk/）。两工作区日志均为 build/test_logs/normal-floating-bar-layout-build.log。未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；实际切换效果由用户安装新本地包验收。
+
+## 2026-11-16 横条样式限定为悬浮圆角迷你播放器
+
+按用户澄清，横条样式仅影响浮在底部导航栏上方的圆角矩形迷你播放器；固定底部 PC 播放栏始终沿用其原有布局，不再受手动选择影响。普通 / PC 悬浮样式共用圆角、投影和磨砂包装，保留原设置值和自动适配选项。同步两个工作区的 PlayerBar、设置提示及横屏说明，保留其他改动。
+
+dart format 已执行。普通版 tool/build_review.ps1 完成三 ABI Android Release、Windows Release 和内部打包（build/internal-review/）；OpenList 三 ABI Android Release 编译成功（build/app/outputs/flutter-apk/）。两工作区日志均为 build/test_logs/floating-mini-player-style-build.log。未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；实际悬浮样式由用户验收。
+
+## 2026-11-16 横屏导航与横条样式发布 1.0.66+79
+
+按用户“推送更新”要求，普通版 1.0.66+79（三 ABI Android、Windows 安装程序 / 便携包与对应源码）及 OpenList 1.0.66-openlist.47+79（arm64 APK 与对应应用 / 后端 / 前端源码）均已发布。包含 Android 横屏侧边导航、固定搜索 / 设置入口、低高度导航滚动，以及迷你播放器自动 / PC 横条 / 普通横条选择和持久化。普通版 7 个、特别版 3 个附件的远端大小 / SHA-256、Release 标题 / 正文 / 状态、普通版 Latest、两分支全部原始 / 加速清单核对通过，特别版发布状态 complete；Android 正式签名保持一致。
+
+仅提交推送清单：main/version.json 为 95e2057，feature 两清单为 0157415，main/version-openlist.json 为 5c826be。实际源码随发布附件提供，保留工作区源码改动。普通版产物 build/releases/1.0.66-79/、日志 build/release79-publish.log；特别版产物 build/releases/1.0.66-openlist.47-79/，日志 build/openlist-release79-build.log、openlist-release79-prepare.log、openlist-release79-publish.log。本轮无测试凭据，未运行 analyze、测试、应用启动或设备检查，横屏与横条切换交互由用户验收。
+
+## 2026-11-16 迷你播放器横条样式手动选择
+
+播放器外观 → 迷你播放器新增“横条样式”：自动 / PC 横条 / 普通横条。默认自动保留原屏幕适配行为，手动选择优先于方向和宽度判断；通过 Appearance 保存 ui_mini_player_bar_style，重启恢复，非法旧值回退自动。主界面和子页面共用 PlayerBar 选择逻辑，PC 样式继续使用既有窄屏紧凑布局；普通横条在底部停靠时补充 SafeArea。设置不改变横条 / 悬浮按钮的默认显示方式。加入手动设备迁移白名单及枚举校验，同步两工作区和横屏说明文档，保留已有改动。
+
+dart format 已执行。普通版 tool/build_review.ps1 完成三 ABI Android Release、Windows Release 和内部打包（build/internal-review/）；OpenList 三 ABI Android Release 编译成功（build/app/outputs/flutter-apk/）。两工作区日志均为 build/test_logs/mini-player-bar-style-build.log。未新增或运行测试，未运行 analyze、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；实际布局切换与设备交互由用户验收。
+
+## 2026-11-16 应用 Android 横屏界面优化补丁
+
+按用户提供的 SylphyMusic_Android_横屏界面优化补丁.zip 应用到普通版与 OpenList 工作区，git apply --check 均通过，保留既有改动。Android 横屏主界面隐藏全局 AppBar 和标题，保留系统状态栏并通过 SafeArea 避开顶部 / 左右切口；宽度不足 750 dp 仍使用侧边导航，主要入口在高度不足时可滚动，搜索与设置固定在侧栏底部。Android 竖屏与桌面保留原导航结构，新增 LandscapeNavigationRail 与补丁附带测试，同步横屏说明文档。
+
+dart format 已执行。普通版 tool/build_review.ps1 完成三 ABI Android Release、Windows Release 和内部打包（build/internal-review/）；OpenList 三 ABI Android Release 编译成功（build/app/outputs/flutter-apk/）。两工作区日志均为 build/test_logs/android-landscape-build.log。未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；横屏布局、低高度导航滚动和系统切口效果由用户验收。
+
+## 2026-11-16 歌词交互与静止指针发布 1.0.65+78
+
+歌词页播放 / 暂停按钮读取当前播放页布局中可见播放控制的圆角，并监听布局设置更新；完整时间轴歌词支持长按复制当前句（含同时间翻译），纯文本歌词支持按行长按复制，空白间奏不复制。剪贴板完成后给出提示，不记录歌词内容。两个工作区均将投影和指针移至固定外层，只旋转黑胶底盘、纹路和封面，不改变控制器、速度或用户设置；同步调整既有媒体组件测试和播放页文档。
+
+本轮推送更新先完成普通版 1.0.64+77（清单 f351fef）；用户随后补充静止指针与歌词交互需求后，停止尚未上传的普通版 78 构建，纳入改动重新编译。最终普通版 1.0.65+78（三 ABI Android、Windows 安装程序 / 便携包与对应源码）和 OpenList 1.0.65-openlist.46+78（arm64 APK 与应用 / 后端 / 前端源码）均已发布。普通版 7 个、特别版 3 个附件的大小 / SHA-256、发布标题 / 正文 / 状态、普通版 Latest 和两分支全部原始 / 加速清单核对通过，特别版状态 complete，Android 正式签名一致。
+
+仅提交推送清单：普通版 version.json 为 394b4c4，特别版两清单为 8ee6a4d，main/version-openlist.json 为 3733cc7。当前源码改动保留工作区，实际构建源码随发布附件提供。普通版产物 build/releases/1.0.65-78/、日志 build/release78-publish.log；特别版产物 build/releases/1.0.65-openlist.46-78/，日志 build/openlist-release78-build.log、openlist-release78-prepare.log、openlist-release78-publish.log。dart format 已执行，无测试凭据，未运行 analyze、测试、应用启动或设备检查，交互由用户验收。
+
+## 2026-11-16 应用 Android SAF 本地文件夹补丁
+
+按用户提供的 SylphyMusic_Android_SAF.zip 应用到普通版和 OpenList 工作区，七个目标文件的锚点 / 新文件检查通过；备份放在各自 .private/saf-backup/，共享压缩包未修改。Android 通过 ACTION_OPEN_DOCUMENT_TREE 持久授权、递归枚举文件夹，将音频及同名 LRC 复制到应用私有 saf/<sourceId>/，大小和修改时间未变时复用副本。保留原始文件夹层级与显示文件名，单文件导入隔离到 file:/// 来源；零首或扫描失败不提交新索引，移除来源清理托管副本并按剩余引用释放授权。保留此前设备环境诊断、普通文件夹操作阶段 / OS 错误码日志和唱片改动，同步补丁附带测试、说明及文档索引。
+
+dart format 已执行。普通版 tool/build_review.ps1 完成三 ABI Android Release、Windows Release 和内部打包（build/internal-review/）；OpenList 三 ABI Android Release 编译成功（build/app/outputs/flutter-apk/）。两工作区日志均为 build/test_logs/android-saf-build.log。未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；SAF 授权、SD / USB、扫描复用、LRC 和播放交互由用户验收。私有副本会额外占用空间，旧 file:// 文件夹来源不自动迁移。
+
+## 2026-11-16 应用诊断环境与本地扫描日志补丁
+
+按用户提供的 apply_sylphymusic_diagnostics_fix(1).py 应用到普通版与 OpenList 工作区，五个目标文件的源码锚点检查通过。增加启用 / 启动时的诊断环境快照与导出时独立标记的当前环境，Android Application 注册系统诊断通道，记录应用版本、设备 / 系统构建、SDK、媒体读取权限及 SAF 授权数量；本地文件夹选择 / 扫描增加阶段、存在性、歌曲数量与脱敏 OS 错误码。同步脚本附带测试和诊断文档，保留既有唱片改动。修正脚本生成的 Dart 反斜杠字符串转义错误，未修改共享补丁原件。
+
+dart format 已执行。普通版 tool/build_review.ps1 完成三 ABI Android Release、Windows Release 和内部打包（build/internal-review/）；OpenList 三 ABI Android Release 编译成功（build/app/outputs/flutter-apk/）。两工作区日志均为 build/test_logs/diagnostics-fix-build.log。未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；实际诊断导出与文件夹扫描交互由用户验收。
+
+## 2026-11-16 同步唱片旋转与默认开启设置
+
+从 main 按文件差异同步到 feature/android-openlist-lite：旋转不再受系统 disableAnimations 限制，AnimationBehavior.preserve 保持 20 秒周期；底盘、纹路、封面及装饰标记共用整个唱片 Stack 的旋转，保留暂停续转、TickerMode、歌曲身份重置和编辑预览静止行为。黑胶样式与旋转默认开启，保留用户已保存的关闭设置。同步相关测试与播放页布局文档，保留 OpenList 分支其他内容。
+
+dart format 已执行，flutter build apk --release --split-per-abi 成功完成三 ABI Android Release，产物位于 build/app/outputs/flutter-apk/，日志为 build/test_logs/disc-rotation-openlist-build.log。未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；实际车机与播放交互由用户验收。
+
 ## 2026-11-15 音乐笔友首次引导发布 1.0.63+76
 
 用户明确要求“推送更新”后，普通版 1.0.63+76（三 ABI Android、Windows 安装程序 / 便携包及对应源码）与 OpenList 1.0.63-openlist.45+76（arm64 APK 及对应应用 / 后端 / 前端源码）已发布。新增“念念不忘，必有回响（LLM 增强）”首次引导专页、音乐书信欢迎文案及迁移后的配置确认，保留稍后配置和已有引导完成状态。普通版 7 个与特别版 3 个附件的远端大小 / SHA-256、Release 标题 / 正文 / 状态、普通版 Latest、两分支全部原始 / 加速清单核对通过，特别版发布状态 complete；Android 正式签名保持一致。
@@ -184,7 +348,7 @@ OpenList Android arm64 Release 编译成功，独立命名内部包位于 `build
 
 ## 2026-11-12 每日精选播放按钮尺寸与对齐
 
-参考用户示意图，首页每日精选播放按钮圆形视觉尺寸由约 50 缩至 36，图标由 30 缩至 22，并保留 padded 点击区域。将“查看这轮推荐”及箭头从左侧正文移至卡片底部，与右侧播放按钮共用一行并垂直居中；左右间隔和换行适配保留。推荐信内部导出 / 播放全部 / 更多及手势动效不变。两个工作区同步，备份 .private/daily-play-alignment-before/，Dart 已格式化。
+参考用户示意图，首页每日精选播放按钮圆形视觉尺寸由约 50 缩至 36，图标由 30 缩至 22，并保留 padded 点击区域。将“查看推荐”及箭头从左侧正文移至卡片底部，与右侧播放按钮共用一行并垂直居中；左右间隔和换行适配保留。推荐信内部导出 / 播放全部 / 更多及手势动效不变。两个工作区同步，备份 .private/daily-play-alignment-before/，Dart 已格式化。
 
 普通版 Android 三 ABI / Windows 内部打包成功，OpenList Android arm64 Release 编译成功；各工作区日志 build/test_logs/daily-play-alignment-build.log。七个交付文件复制到 \\GENAS\share\sylphy_music_release，逐文件大小与 SHA-256 一致；摘要 SHA256SUMS-daily-play-alignment.txt，普通版复制记录 build/test_logs/daily-play-alignment-share-copy.json。未运行 analyze、测试、应用启动或设备验收，实际视觉效果由用户确认。本轮未更新版本号、提交、推送或发布。
 
@@ -2100,3 +2264,81 @@ flutter build apk --release --split-per-abi 成功，Android armeabi-v7a、arm64
 仅提交推送清单：main/version.json 为 f349a8e，feature 两清单为 1431de2，main/version-openlist.json 为 d4066db。应用源码改动保留工作区并随 Release 附件交付。普通版产物 build/releases/1.0.60-73/、日志 build/release73-publish.log；特别版产物 build/releases/1.0.60-openlist.42-73/，日志 build/openlist-release73-build.log 与 build/openlist-release73-publish.log。
 
 未运行 analyze、测试、启动或设备检查；编译成功不代表 Android 13 实机效果验证通过。升级提示已写入发布说明及更新清单：已有来源需重新同步 / 扫描恢复目录，保留歌曲数据，无需清除数据或卸载。
+
+
+## 2026-11-18 Android 横屏刘海区域补丁
+
+按用户要求，将 SylphyMusic_Android_Cutout_Patch.zip 同步应用到 main 与 feature/android-openlist-lite。四套 Android 主题 XML（浅色 / 深色、常规 / v29）的 LaunchTheme 和 NormalTheme 均添加 android:windowLayoutInDisplayCutoutMode=shortEdges，每个工作区八处配置。补丁检查与应用成功，保留原有未提交改动、OpenList 专属集成及各自版本号和更新清单。
+
+两工作区均完成 flutter build apk --release --split-per-abi，三 ABI APK 位于各自 build/app/outputs/flutter-apk/，日志为 build/test_logs/android-cutout-build.log。本轮未使用测试凭据，未运行 analyze、测试、启动或设备检查，横屏刘海适配效果由用户实机验收；未提交、推送或发布。
+
+
+## 2026-11-18 横屏与 PC 卡片比例可选补丁
+
+按用户要求，将 SylphyMusic_Wide_Card_Ratio_OptIn_PatchKit.zip 应用到 main 与 feature/android-openlist-lite。附件生成器在 Windows 文本管道中自动转换换行导致 git apply --check 失败，本地 .private 副本改为 UTF-8 字节输入 / 输出后，两工作区所有源码锚点和补丁检查通过。应用七个现有源码文件及新增比例辅助函数，保留附件两个可选测试文件但未执行；保留工作区已有修改、Android 刘海适配、OpenList 专属集成、各自版本号与更新清单。
+
+新增默认关闭的“设置 → 横屏与 PC → 横屏页面布局 → 横屏卡片比例优化”，窗口宽至少 700 且宽大于高时按容器宽度优化首页、音乐库、歌单和我的卡片。使用现有 settings 表保存 desktop_compact_page_cards，无 schema 迁移。使用说明更新于 docs/DESKTOP_LANDSCAPE.md，修改文件已 dart format。
+
+普通版 tool/build_review.ps1 完成三 ABI Android、Windows Release 与内部打包，产物 build/internal-review/；OpenList 三 ABI Android Release 编译成功，产物 build/app/outputs/flutter-apk/。两工作区日志均为 build/test_logs/wide-card-build.log。本轮无测试凭据，未运行 analyze、测试、启动或设备检查；交互及缩放效果由用户验收。未提交、推送或发布。
+
+
+## 2026-11-18 横屏卡片比例与 Android 刘海适配发布
+
+按用户“推送更新”授权，普通版 1.0.73+86（三 ABI Android、Windows 安装程序 / 便携包、对应源码）与 OpenList 1.0.73-openlist.54+86（arm64 APK、含后端 / 前端的对应源码）已发布。新增默认关闭的横屏卡片比例优化，并包含 Android 短边刘海区域适配。七个普通版、三个特别版附件大小和 SHA-256、Release 标题 / 正文 / 状态及普通版 Latest 均核对通过，Android 正式签名一致；OpenList libgojni.so 与上一版摘要一致。
+
+仅提交推送更新清单：main/version.json 为 31f961f，feature/version.json 与 version-openlist.json 为 6c5fb64，main/version-openlist.json 为 b70ab19。源码保留工作区并随 Release 附件交付。OpenList 旧分支加速清单首次核对未通过，发布已完成后仅执行 --finish-verification 只读核对，全部原始 / 加速入口最终通过，publish-state.json 为 complete；未重复发布。
+
+普通版产物 build/releases/1.0.73-86/，日志 build/release86-publish.log；特别版产物 build/releases/1.0.73-openlist.54-86/，日志 build/openlist-release86-build.log、build/openlist-release86-prepare.log、build/openlist-release86-publish.log 与 build/openlist-release86-finish.log。本轮未使用测试凭据，未运行 analyze、测试、启动或设备检查，功能与实机效果由用户验收。
+
+
+## 2026-11-18 首页横屏两栏视觉对齐
+
+按用户截图反馈，同步调整两个分支首页的每日精选与专辑精选：标题下间距统一为 8，内容区共用高度；根据实际内容宽度和文字缩放选专辑列数，保持方形封面，专辑文字靠底。每日精选仅在该并排模式填满分配高度，收紧内边距、标题及摘要行数，操作区靠底。其他展示模式保留原尺寸行为。
+
+四个源码文件已 dart format。普通版 tool/build_review.ps1 完成三 ABI Android、Windows Release 和内部打包，产物 build/internal-review/；OpenList 三 ABI Android Release 编译成功，产物 build/app/outputs/flutter-apk/。两工作区日志 build/test_logs/wide-card-alignment-build.log。本轮未使用测试凭据，未运行 analyze、测试、启动或设备检查；编译成功不代表截图效果或文字缩放验收通过。本次视觉调整未提交、推送或发布。
+
+
+## 2026-11-18 专辑与歌单 Cover Flow 选择持久化
+
+按用户要求，两分支专辑 Cover Flow / 列表和歌单 Cover Flow / 网格分别保存最后选择，重新进入或重启后恢复。Appearance 初始化读取现有 settings 表的 ui_album_cover_flow、ui_playlist_cover_flow，切换通过串行队列写入成功后通知界面，失败显示现有错误提示；退出排空设置队列后关闭数据库。多选临时列表不写入偏好。无数据库 schema 迁移，初始默认仍为列表 / 网格。
+
+四个源码文件已 dart format。普通版 tool/build_review.ps1 完成三 ABI Android、Windows Release 和内部打包（build/internal-review/）；OpenList 三 ABI Android Release 编译成功（build/app/outputs/flutter-apk/）。两工作区日志为 build/test_logs/cover-flow-preference-build.log。本轮未使用测试凭据，未运行 analyze、测试、启动或设备检查，实际保存 / 恢复交互由用户验收。未提交、推送或发布。
+
+
+## 2026-11-18 自定义快捷区间距与进度条样式
+
+两分支同步新增：播放页布局编辑器的快捷操作区支持自动均分或 0–64 dp 按钮间距；手动模式居中排列，保留 48 dp 按钮区域，空间不足收紧间距，极窄时可横向滚动。进度条提供经典、波浪、分段样式，粗细 1–8 dp；波浪振幅 0–8 dp、波长 12–64 dp。复用原 Slider 的拖动、跳转、键盘及无障碍行为，只替换轨道绘制，无额外动画计时器。
+
+属性随布局保存、复制及导入导出，编辑预览与正常播放使用同一渲染；布局维持 v4，缺省值兼容原自动均分与经典细进度条，无数据库迁移或旧布局清空。六个共用源码文件已 dart format，说明更新于 docs/PLAYER_LAYOUT_EDITOR.md。
+
+普通版 tool/build_review.ps1 完成三 ABI Android、Windows Release 和内部打包（build/internal-review/）；OpenList 三 ABI Android Release 编译成功（build/app/outputs/flutter-apk/）。两工作区日志 build/test_logs/player-style-build.log。本轮未使用测试凭据，未运行 analyze、测试、启动或设备检查，实际视觉与拖动效果由用户验收。未提交、推送或发布。
+
+
+## 2026-11-18 播放页组件样式与视图记忆发布
+
+用户授权发布的普通版 1.0.74+87（三 ABI Android、Windows 安装程序 / 便携包及源码）与 OpenList 1.0.74-openlist.55+87（arm64 APK、含后端 / 前端的源码）已完成发布。七个普通版和三个特别版附件大小 / SHA-256、Release 状态 / 标题 / 正文、普通版 Latest，以及两分支所有原始 / 加速更新入口均核对通过，特别版 publish-state.json 为 complete。正式签名一致，OpenList libgojni.so 与上一版摘要一致。
+
+仅推送清单：main/version.json 为 2b40039，feature/version.json 与 version-openlist.json 为 acdfaa1，main/version-openlist.json 为 602f639。应用源码保留工作区并随 Release 附件提供。产物为普通版 build/releases/1.0.74-87/、特别版 build/releases/1.0.74-openlist.55-87/；日志为普通版 build/release87-publish.log、特别版 build/openlist-release87-build.log、build/openlist-release87-prepare.log 和 build/openlist-release87-publish.log。未使用测试凭据，未运行 analyze、测试、启动或设备检查。
+
+
+## 2026-11-18 窄长横屏首页比例修正
+
+根据用户实机截图，修正上一轮仅用专辑宽度决定两栏等高造成的单列封面过大。开启横屏卡片比例优化时，按内容区实际高度的约 48% 分配推荐区高度，标准字号限制为 164–220 dp，大字号增加最低高度；以高度预算反推专辑列数与封面尺寸，封面保持方形、上下边界继续对齐。每日精选压缩为单行标题和摘要，封面组按高度缩小；欢迎区改为文字与探索按钮横向排列。关闭优化与竖屏保持旧布局，窗口极矮或大字号时保留纵向滚动。
+
+两个分支已同步，四个源码文件已 dart format。普通版 tool/build_review.ps1 完成三 ABI Android、Windows Release 与内部打包，产物 build/internal-review/；OpenList 三 ABI Android Release 编译成功，产物 build/app/outputs/flutter-apk/。日志均为 build/test_logs/short-landscape-cards-build.log。未使用测试凭据，未运行 analyze、测试、启动或设备检查，窄长屏显示效果由用户验收。本次修正未提交、推送或发布，不在已发布的 1.0.74+87 / 1.0.74-openlist.55+87 内。
+
+
+## 2026-11-18 窄长横屏首页比例修正版发布
+
+按用户“推送更新”授权，普通版 1.0.75+88（三 ABI Android、Windows 安装程序 / 便携包及对应源码）与 OpenList 1.0.75-openlist.56+88（arm64 APK、含后端 / 前端对应源码）已发布。更新包含按可用高度控制首页两栏尺寸、专辑列数与方形封面自适应、紧凑欢迎横条及推荐摘要。七个普通版和三个特别版附件大小 / SHA-256、Release 标题 / 正文 / 状态及普通版 Latest 核对通过，正式签名一致，OpenList libgojni.so 与上一版摘要一致。
+
+仅提交推送清单：main/version.json 为 b65d304，feature/version.json 与 version-openlist.json 为 16b1938，main/version-openlist.json 为 f8db354。源码保留工作区并随发布附件交付。清单推送后曾读取到上一版 CDN 缓存；只重查远端读取，未重复发布。OpenList 通过发布入口 --finish-verification 核对全部原始 / 加速入口，publish-state.json 为 complete；普通版原始入口改用 requests 传输，原始 / 加速入口分别完整核对 latest 通过，不同传输读取的缓存更新存在时间差，未修改项目发布工具源码。
+
+普通版产物 build/releases/1.0.75-88/，日志 build/release88-publish.log 与 build/release88-finish-final.log；特别版产物 build/releases/1.0.75-openlist.56-88/，日志 build/openlist-release88-build.log、build/openlist-release88-prepare.log、build/openlist-release88-publish.log 和 build/openlist-release88-finish.log。本轮未使用测试凭据，未运行 analyze、测试、启动或设备检查，实机效果由用户验收。
+
+
+## 2026-11-19 沉浸封面四周羽化补丁
+
+按用户要求，将 SylphyMusic_Immersive_Four_Edge_Feather.zip 同步应用到 main 与 feature/android-openlist-lite。两工作区 git apply --check 与应用成功，保留原有改动。CoverFadeDirection 新增 all，沉浸封面通过水平与垂直两轴 dstIn 蒙版使四边及四角透明；编辑器新增“四周羽化”，复用 coverFadeStart 并显示“中心清晰范围”。单向渐隐继续原行为，布局保持 v4，保存 / 导入导出使用现有字段，无迁移或数据清理。
+
+补丁附带模型及 widget 测试文件已保留但未运行，相关 Dart 文件已格式化。普通版 tool/build_review.ps1 完成三 ABI Android、Windows Release 与内部打包（build/internal-review/）；OpenList 三 ABI Android Release 编译成功（build/app/outputs/flutter-apk/）。两工作区日志 build/test_logs/immersive-four-edge-build.log。本轮未使用测试凭据，未运行 analyze、测试、启动或设备检查，实际羽化效果及性能由用户验收。未提交、推送或发布。

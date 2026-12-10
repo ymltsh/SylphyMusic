@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
@@ -9,8 +10,47 @@ import '../data/library_catalog.dart';
 import 'batch_selection.dart';
 import 'cover_flow.dart';
 import 'cover_art.dart';
+import 'design_system/adaptive_collapsing_chrome.dart';
+import 'design_system/miuix_adaptive.dart';
 import 'playing_song_tile.dart';
 import 'route_player_bar.dart';
+import 'wide_card_ratio.dart';
+
+/// Space after the final item. The floating dock is allowed to overlay rows
+/// while scrolling, but the last song must scroll completely above it.
+/// The shell passes its floating dock reserve as [overlayPadding].
+@visibleForTesting
+double libraryListBottomPadding({
+  required double viewportWidth,
+  double? basePadding,
+  required double overlayPadding,
+}) => (basePadding ?? (viewportWidth > 750 ? 24.0 : 96.0)) + overlayPadding;
+
+/// Actions are produced by the existing LibraryBrowser State. The collapsed
+/// menu only forwards them, keeping paging and playback in one place.
+class LibraryCollapsedActions {
+  const LibraryCollapsedActions({
+    required this.total,
+    required this.countUnit,
+    required this.playAll,
+    required this.locateCurrent,
+    required this.batchActive,
+    required this.selectionCount,
+    required this.allSelected,
+    required this.exitSelection,
+    required this.toggleSelectAll,
+  });
+
+  final int? total;
+  final String countUnit;
+  final VoidCallback? playAll;
+  final VoidCallback? locateCurrent;
+  final bool batchActive;
+  final int selectionCount;
+  final bool allSelected;
+  final VoidCallback? exitSelection;
+  final VoidCallback? toggleSelectAll;
+}
 
 class LibraryBrowser extends StatefulWidget {
   const LibraryBrowser({
@@ -18,10 +58,15 @@ class LibraryBrowser extends StatefulWidget {
     required this.app,
     required this.query,
     required this.onAction,
+    this.onResultUsed,
     this.songActions,
     this.viewControls,
+    this.compactToolbar = false,
+    this.drawBehindHeader = false,
+    this.onToolbarActionsChanged,
     this.coverFlow = false,
     this.bottomPadding,
+    this.bottomOverlayPadding = 0,
     this.batchSelection,
     this.selected,
     this.onSelection,
@@ -29,12 +74,17 @@ class LibraryBrowser extends StatefulWidget {
   final SylphyApp app;
   final CatalogQuery query;
   final Future<void> Function(String, Track) onAction;
+  final VoidCallback? onResultUsed;
   final Widget? songActions;
   final Widget? viewControls;
+  final bool compactToolbar;
+  final bool drawBehindHeader;
+  final ValueChanged<LibraryCollapsedActions>? onToolbarActionsChanged;
   final bool coverFlow;
 
   /// Space owned by an overlay; a docked route player needs no extra reserve.
   final double? bottomPadding;
+  final double bottomOverlayPadding;
   final BatchSelection? batchSelection;
   final Set<String>? selected;
   final void Function(Track, bool)? onSelection;
@@ -43,6 +93,23 @@ class LibraryBrowser extends StatefulWidget {
 }
 
 class _LibraryBrowserState extends State<LibraryBrowser> {
+  final BatchSelection _detailSelection = BatchSelection();
+
+  bool get _ownsSelection =>
+      widget.batchSelection == null &&
+      widget.query.groupKey != null &&
+      widget.selected == null &&
+      !widget.query.blocked;
+
+  BatchSelection? get _batchSelection =>
+      widget.batchSelection ?? (_ownsSelection ? _detailSelection : null);
+
+  bool get _toolbarFolded =>
+      widget.compactToolbar && widget.selected == null && !widget.query.blocked;
+
+  double get _headerPadding =>
+      widget.drawBehindHeader ? MediaQuery.paddingOf(context).top : 0;
+
   int revision = 0;
   late Future<CatalogPage> page;
   int generation = 0;
@@ -237,8 +304,10 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
       oldWidget.app.catalogListenable.removeListener(_changed);
       widget.app.catalogListenable.addListener(_changed);
       revision = widget.app.catalogRevision;
+      _detailSelection.clear();
       _reset();
     } else if (oldWidget.query.signature != widget.query.signature) {
+      _detailSelection.clear();
       _reset();
     }
   }
@@ -246,6 +315,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
   @override
   void dispose() {
     widget.app.catalogListenable.removeListener(_changed);
+    _detailSelection.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -305,7 +375,9 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         MediaQuery.textScalerOf(context).scale(14) /
         14;
     final position = _scrollController.position;
-    final offset = (index * extent - (position.viewportDimension - extent) / 2)
+    final contentOffset =
+        index * extent + (_toolbarFolded ? _headerPadding : 0);
+    final offset = (contentOffset - (position.viewportDimension - extent) / 2)
         .clamp(0.0, position.maxScrollExtent)
         .toDouble();
     await _scrollController.animateTo(
@@ -316,6 +388,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
   }
 
   Future<void> _play([Track? track]) async {
+    widget.onResultUsed?.call();
     final refs = await widget.app.catalog.queue(widget.query.songs);
     final start = track == null ? 0 : refs.indexOf(track.ref);
     if (start < 0) throw StateError('音乐库已变更，请重新选择歌曲');
@@ -323,13 +396,17 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
   }
 
   void _group(CatalogRow row) {
+    widget.onResultUsed?.call();
     final album = widget.query.view == 1;
     final folder = widget.query.view == 3 && row.isFolder;
+    final query = folder
+        ? widget.query.folderIn(row.key)
+        : widget.query.songsIn(widget.query.groupType, row.key);
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => Scaffold(
-          appBar: AppBar(
+          appBar: sylphyGradientAppBar(
             title: Text(
               folder
                   ? row.folderTitle
@@ -338,6 +415,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                   : row.track.artist,
             ),
           ),
+          extendBody: true,
           bottomNavigationBar: RoutePlayerBar(app: widget.app),
           body: Column(
             children: [
@@ -355,13 +433,14 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                   ),
                 ),
               Expanded(
-                child: LibraryBrowser(
-                  app: widget.app,
-                  query: folder
-                      ? widget.query.folderIn(row.key)
-                      : widget.query.songsIn(widget.query.groupType, row.key),
-                  bottomPadding: folder ? 12 : null,
-                  onAction: widget.onAction,
+                child: Builder(
+                  builder: (context) => LibraryBrowser(
+                    app: widget.app,
+                    query: query,
+                    bottomPadding: folder ? 12 : 16,
+                    bottomOverlayPadding: MediaQuery.paddingOf(context).bottom,
+                    onAction: widget.onAction,
+                  ),
                 ),
               ),
             ],
@@ -369,6 +448,50 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         ),
       ),
     );
+  }
+
+  // A folder detail can contain folders and songs in the same selection.
+  // TrackRef keys are JSON arrays, so this prefix distinguishes folder keys.
+  static const _selectedFolderPrefix = 'folder:';
+
+  Future<void> _showDetailBatchActions() async {
+    final app = widget.app;
+    final query = widget.query;
+    final all = _detailSelection.all;
+    final keys = all
+        ? _detailSelection.excludedKeys
+        : _detailSelection.selectedKeys;
+    final success = await showBatchTrackActions(
+      context,
+      app,
+      count: _detailSelection.count,
+      countUnit: query.countUnit,
+      resolve: () async {
+        final trackKeys = <String>{};
+        for (final key in keys) {
+          if (key.startsWith(_selectedFolderPrefix)) {
+            final folder = key.substring(_selectedFolderPrefix.length);
+            final tracks = await app.catalog.queue(
+              query.songsIn('folder', folder),
+            );
+            trackKeys.addAll(tracks.map((ref) => ref.key));
+          } else {
+            trackKeys.add(key);
+          }
+        }
+        final tracks = await app.catalog.queue(query.songs);
+        return [
+          for (final ref in tracks)
+            if (trackKeys.contains(ref.key) != all) ref,
+        ];
+      },
+    );
+    if (success &&
+        mounted &&
+        identical(widget.app, app) &&
+        widget.query.signature == query.signature) {
+      _detailSelection.clear();
+    }
   }
 
   Widget _row(CatalogRow row) {
@@ -385,8 +508,12 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
     final album = widget.query.view == 1;
     final artist = widget.query.view == 2;
     final grouped = album || artist || folder;
-    final batch = widget.batchSelection;
-    final batchKey = grouped ? row.key : track.ref.key;
+    final batch = _batchSelection;
+    final batchKey = folder && _ownsSelection
+        ? '$_selectedFolderPrefix${row.key}'
+        : grouped
+        ? row.key
+        : track.ref.key;
     final selecting = batch?.active == true;
     if (!grouped && !widget.query.blocked) {
       return PlayingSongTile(
@@ -396,7 +523,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         subtitle: '${track.artist} · ${track.album} · ${_source(track)}',
         contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 16),
         selectedInBatch: selecting && batch!.contains(batchKey),
-        onLongPress: batch == null ? null : () => batch.begin(batchKey),
+        onLongPress: batch == null ? null : () => batch.toggle(batchKey),
         onTap: selecting
             ? () => batch!.toggle(batchKey)
             : () => _act(() => _play(track)),
@@ -415,14 +542,27 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                       _act(() => widget.onAction(v, track));
                     }
                   },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'multi_select', child: Text('多选')),
-                    PopupMenuItem(value: 'favorite', child: Text('收藏 / 取消收藏')),
-                    PopupMenuItem(value: 'playlist', child: Text('添加到歌单')),
-                    PopupMenuItem(value: 'next', child: Text('下一首播放')),
-                    PopupMenuItem(value: 'enqueue', child: Text('添加到播放队列')),
-                    PopupMenuItem(value: 'cache', child: Text('缓存整首歌曲')),
-                    PopupMenuItem(value: 'block', child: Text('加入黑名单')),
+                  itemBuilder: (_) => [
+                    if (batch != null)
+                      const PopupMenuItem(
+                        value: 'multi_select',
+                        child: Text('多选'),
+                      ),
+                    const PopupMenuItem(
+                      value: 'favorite',
+                      child: Text('收藏 / 取消收藏'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'playlist',
+                      child: Text('添加到歌单'),
+                    ),
+                    const PopupMenuItem(value: 'next', child: Text('下一首播放')),
+                    const PopupMenuItem(
+                      value: 'enqueue',
+                      child: Text('添加到播放队列'),
+                    ),
+                    const PopupMenuItem(value: 'cache', child: Text('缓存整首歌曲')),
+                    const PopupMenuItem(value: 'block', child: Text('加入黑名单')),
                   ],
                 ),
         ),
@@ -432,7 +572,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
       selected: selecting && batch!.contains(batchKey),
       onLongPress: batch == null || widget.query.blocked
           ? null
-          : () => batch.begin(batchKey),
+          : () => batch.toggle(batchKey),
       leading: folder
           ? const Icon(Icons.folder_outlined)
           : artist
@@ -561,8 +701,23 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
   }
 
   @override
-  Widget build(BuildContext context) => SafeArea(
+  Widget build(BuildContext context) {
+    if (!_ownsSelection) return _buildBrowser();
+    return ListenableBuilder(
+      listenable: _detailSelection,
+      builder: (context, _) => PopScope(
+        canPop: !_detailSelection.active,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && _detailSelection.active) _detailSelection.clear();
+        },
+        child: _buildBrowser(),
+      ),
+    );
+  }
+
+  Widget _buildBrowser() => SafeArea(
     top: false,
+    bottom: widget.bottomOverlayPadding == 0,
     child: FutureBuilder<CatalogPage>(
       future: page,
       builder: (context, snapshot) {
@@ -585,6 +740,13 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
           );
         }
         final result = snapshot.data!;
+        final showCoverFlow =
+            widget.coverFlow &&
+            widget.query.view == 1 &&
+            widget.selected == null &&
+            !widget.query.blocked;
+        final listBehindHeader =
+            _toolbarFolded && result.total > 0 && !showCoverFlow;
         final emptyMessage = widget.query.blocked
             ? '尚未屏蔽歌曲'
             : widget.query.search.isNotEmpty
@@ -593,10 +755,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         return _withViewControls(
           result.total == 0
               ? Center(child: Text(emptyMessage))
-              : widget.coverFlow &&
-                    widget.query.view == 1 &&
-                    widget.selected == null &&
-                    !widget.query.blocked
+              : showCoverFlow
               ? CoverFlowView(
                   key: const ValueKey('album-cover-flow'),
                   itemCount: result.total,
@@ -604,100 +763,222 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                   titleBuilder: _coverFlowTitle,
                   subtitleBuilder: _coverFlowSubtitle,
                   onActivate: _activateCoverFlow,
-                  bottomPadding: MediaQuery.sizeOf(context).width > 750
-                      ? 16
-                      : 84,
+                  bottomPadding:
+                      (MediaQuery.sizeOf(context).width > 750 ? 16 : 84) +
+                      widget.bottomOverlayPadding,
                   emptyMessage: emptyMessage,
                 )
-              : RawScrollbar(
-                  controller: _scrollController,
-                  thumbVisibility: true,
-                  interactive: true,
-                  thickness: 5,
-                  radius: const Radius.circular(8),
-                  thumbColor: Theme.of(context).colorScheme.onSurfaceVariant
-                      .withValues(alpha: .38),
-                  child: ListView.builder(
-                    key: ValueKey('${widget.query.signature}:$generation'),
-                    controller: _scrollController,
-                    cacheExtent: 0,
-                    clipBehavior: Clip.hardEdge,
-                    padding: EdgeInsets.only(
-                      bottom:
-                          widget.bottomPadding ??
-                          (MediaQuery.sizeOf(context).width > 750 ? 24 : 96),
-                    ),
-                    itemExtent: widget.query.view == 0 ? _rowExtent : null,
-                    itemCount: result.total,
-                    itemBuilder: (_, i) => _virtualRow(i),
-                  ),
+              : LayoutBuilder(
+                  builder: (context, viewport) {
+                    final compactGrid =
+                        useWideCardRatio(
+                          context,
+                          widget.app.desktopPreferences.compactPageCards,
+                        ) &&
+                        viewport.maxWidth >= 620 &&
+                        widget.query.view != 0 &&
+                        widget.selected == null &&
+                        !widget.query.blocked;
+                    final miuix = SylphyMiuixStyle.enabled(context);
+                    Widget compactCard(Widget row) => miuix
+                        ? SylphyAdaptiveCard(cornerRadius: 18, child: row)
+                        : Card.outlined(margin: EdgeInsets.zero, child: row);
+
+                    return RawScrollbar(
+                      controller: _scrollController,
+                      thumbVisibility: true,
+                      interactive: true,
+                      thickness: 5,
+                      radius: const Radius.circular(8),
+                      thumbColor: miuix
+                          ? MiuixTheme.of(context)
+                                .colors
+                                .onSurfaceVariantActions
+                                .withValues(alpha: .38)
+                          : Theme.of(context).colorScheme.onSurfaceVariant
+                                .withValues(alpha: .38),
+                      child: ListView.builder(
+                        key: ValueKey('${widget.query.signature}:$generation'),
+                        controller: _scrollController,
+                        cacheExtent: 0,
+                        clipBehavior: Clip.hardEdge,
+                        padding: EdgeInsets.only(
+                          top: listBehindHeader ? _headerPadding : 0,
+                          bottom: libraryListBottomPadding(
+                            viewportWidth: MediaQuery.sizeOf(context).width,
+                            basePadding: widget.bottomPadding,
+                            overlayPadding: widget.bottomOverlayPadding,
+                          ),
+                        ),
+                        itemExtent: compactGrid
+                            ? 92 *
+                                  MediaQuery.textScalerOf(context).scale(14) /
+                                  14
+                            : widget.query.view == 0
+                            ? _rowExtent
+                            : null,
+                        itemCount: compactGrid
+                            ? (result.total + 1) ~/ 2
+                            : result.total,
+                        itemBuilder: (_, i) {
+                          if (!compactGrid) return _virtualRow(i);
+                          final first = i * 2;
+                          return Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: compactCard(_virtualRow(first)),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: first + 1 < result.total
+                                      ? compactCard(_virtualRow(first + 1))
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  },
                 ),
           result: result,
+          listBehindHeader: listBehindHeader,
         );
       },
     ),
   );
 
-  Widget _withViewControls(Widget content, {CatalogPage? result}) => Column(
-    children: [
-      if (widget.selected == null &&
-          !widget.query.blocked &&
-          widget.batchSelection?.active == true)
-        ListTile(
-          key: const ValueKey('batch-summary'),
-          contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 12),
-          leading: IconButton(
-            tooltip: '退出多选',
-            icon: const Icon(Icons.close),
-            onPressed: widget.batchSelection!.clear,
-          ),
-          title: Text(
-            '已选 ${widget.batchSelection!.count} '
-            '${widget.query.countUnit}',
-          ),
-          trailing: TextButton(
-            onPressed: result == null
-                ? null
-                : widget.batchSelection!.all
-                ? widget.batchSelection!.deselectAll
-                : () => widget.batchSelection!.selectAll(result.total),
-            child: Text(widget.batchSelection!.all ? '取消全选' : '全选'),
-          ),
-        )
-      else if (widget.selected == null && !widget.query.blocked)
-        ListTile(
-          key: const ValueKey('song-summary'),
-          contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 16),
-          leading: IconButton(
-            key: const ValueKey('play-all-library-tracks'),
-            tooltip: '播放全部',
-            icon: const Icon(Icons.play_circle),
-            onPressed: result == null || result.total == 0
-                ? null
-                : () => _act(_play),
-          ),
-          title: Text(result == null ? '—' : '${result.total}', maxLines: 1),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.query.view == 0)
-                SizedBox.square(
-                  dimension: 48,
-                  child: IconButton(
-                    key: const ValueKey('locate-current-library-track'),
-                    tooltip: '定位当前播放歌曲',
-                    icon: const Icon(Icons.gps_fixed_rounded, size: 24),
-                    onPressed: result == null || result.total == 0
-                        ? null
-                        : () => _act(_locateCurrentTrack),
-                  ),
+  Widget _withViewControls(
+    Widget content, {
+    CatalogPage? result,
+    bool listBehindHeader = false,
+  }) {
+    final batch = _batchSelection;
+    final canAct = result != null && result.total > 0;
+    final foldedActions = LibraryCollapsedActions(
+      total: result?.total,
+      countUnit: widget.query.countUnit,
+      playAll: canAct ? () => _act(_play) : null,
+      locateCurrent: canAct && widget.query.view == 0
+          ? () => _act(_locateCurrentTrack)
+          : null,
+      batchActive: batch?.active ?? false,
+      selectionCount: batch?.count ?? 0,
+      allSelected: batch?.all ?? false,
+      exitSelection: batch?.active == true ? batch?.clear : null,
+      toggleSelectAll: !canAct || batch?.active != true
+          ? null
+          : batch!.all
+          ? batch.deselectAll
+          : () => batch.selectAll(result!.total),
+    );
+    // Keep menu callbacks in the LibraryBrowser State. Publishing after the
+    // frame avoids mutating AppBar listeners during a FutureBuilder build.
+    final onToolbarActionsChanged = widget.onToolbarActionsChanged;
+    if (onToolbarActionsChanged != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            widget.onToolbarActionsChanged == onToolbarActionsChanged) {
+          onToolbarActionsChanged(foldedActions);
+        }
+      });
+    }
+    final expanded = Column(
+      key: const ValueKey('library-expanded-controls'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.selected == null &&
+            !widget.query.blocked &&
+            batch?.active == true)
+          ListTile(
+            key: const ValueKey('batch-summary'),
+            contentPadding: const EdgeInsetsDirectional.only(
+              start: 16,
+              end: 12,
+            ),
+            leading: IconButton(
+              tooltip: '退出多选',
+              icon: const Icon(Icons.close),
+              onPressed: batch!.clear,
+            ),
+            title: Text(
+              '已选 ${batch!.count} ${widget.query.countUnit}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  onPressed: result == null
+                      ? null
+                      : batch.all
+                      ? batch.deselectAll
+                      : () => batch.selectAll(result.total),
+                  child: Text(batch.all ? '取消全选' : '全选'),
                 ),
-              if (widget.songActions != null) widget.songActions!,
-            ],
+                if (_ownsSelection)
+                  IconButton(
+                    tooltip: '多选的更多操作',
+                    icon: const Icon(Icons.more_vert),
+                    onPressed: !canAct || batch.count == 0
+                        ? null
+                        : _showDetailBatchActions,
+                  ),
+              ],
+            ),
+          )
+        else if (widget.selected == null && !widget.query.blocked)
+          ListTile(
+            key: const ValueKey('song-summary'),
+            contentPadding: const EdgeInsetsDirectional.only(
+              start: 16,
+              end: 16,
+            ),
+            leading: IconButton(
+              key: const ValueKey('play-all-library-tracks'),
+              tooltip: '播放全部',
+              icon: const Icon(Icons.play_circle),
+              onPressed: canAct ? () => _act(_play) : null,
+            ),
+            title: Text(result == null ? '—' : '${result.total}', maxLines: 1),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.query.view == 0)
+                  SizedBox.square(
+                    dimension: 48,
+                    child: IconButton(
+                      key: const ValueKey('locate-current-library-track'),
+                      tooltip: '定位当前播放歌曲',
+                      icon: const Icon(Icons.gps_fixed_rounded, size: 24),
+                      onPressed: canAct
+                          ? () => _act(_locateCurrentTrack)
+                          : null,
+                    ),
+                  ),
+                if (widget.songActions != null) widget.songActions!,
+              ],
+            ),
           ),
-        ),
-      if (widget.viewControls != null) widget.viewControls!,
-      Expanded(child: content),
-    ],
-  );
+        if (widget.viewControls != null) widget.viewControls!,
+      ],
+    );
+    return Padding(
+      padding: EdgeInsets.only(top: listBehindHeader ? 0 : _headerPadding),
+      child: Column(
+        children: [
+          SylphyAnimatedToolbar(
+            collapsed: _toolbarFolded,
+            expanded: expanded,
+            compact: const SizedBox(width: double.infinity, height: 0),
+          ),
+          Expanded(child: content),
+        ],
+      ),
+    );
+  }
 }

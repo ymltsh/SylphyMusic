@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../core/models.dart';
 import 'music_source_ui.dart';
+import 'design_system/miuix_adaptive.dart';
 
 /// A source-management entry with a small, locally rendered brand-card deck.
 class MusicSpaceCard extends StatefulWidget {
@@ -12,10 +13,12 @@ class MusicSpaceCard extends StatefulWidget {
     super.key,
     required this.sources,
     required this.playlistCount,
+    this.compact = false,
     required this.onTap,
   });
 
   final List<SourceProfile> sources;
+  final bool compact;
   final int playlistCount;
   final VoidCallback onTap;
 
@@ -133,9 +136,7 @@ class _MusicSpaceCardState extends State<MusicSpaceCard>
           return Card(
             margin: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28),
-            ),
+            shape: SylphyMiuixStyle.cardShape(context, cornerRadius: 28),
             child: Ink(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -148,15 +149,16 @@ class _MusicSpaceCardState extends State<MusicSpaceCard>
                   ],
                 ),
               ),
-              child: InkWell(
+              child: SylphyAdaptivePressable(
                 onTap: widget.onTap,
+                cornerRadius: 28,
                 child: Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: EdgeInsets.all(widget.compact ? 14 : 20),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final deckWidth = (constraints.maxWidth * .36).clamp(
                         86.0,
-                        156.0,
+                        widget.compact ? 120.0 : 156.0,
                       );
                       return Row(
                         children: [
@@ -165,26 +167,29 @@ class _MusicSpaceCardState extends State<MusicSpaceCard>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  Icons.air_rounded,
-                                  color: colors.onSurface,
-                                  size: 30,
+                                SylphyAdaptiveQuickIcon(
+                                  icon: Icons.air_rounded,
+                                  materialIcon: Icon(
+                                    Icons.air_rounded,
+                                    color: colors.onSurface,
+                                    size: 30,
+                                  ),
                                 ),
-                                const SizedBox(height: 12),
+                                SizedBox(height: widget.compact ? 6 : 12),
                                 Text(
                                   '我的音乐空间',
                                   style: theme.textTheme.titleLarge?.copyWith(
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                const SizedBox(height: 8),
+                                SizedBox(height: widget.compact ? 4 : 8),
                                 Text(
                                   '${widget.playlistCount} 个歌单 · ${sources.length} 个音乐来源',
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: colors.onSurfaceVariant,
                                   ),
                                 ),
-                                const SizedBox(height: 12),
+                                SizedBox(height: widget.compact ? 6 : 12),
                                 Row(
                                   children: [
                                     Flexible(
@@ -207,7 +212,7 @@ class _MusicSpaceCardState extends State<MusicSpaceCard>
                           ExcludeSemantics(
                             child: SizedBox(
                               width: deckWidth,
-                              height: 146,
+                              height: widget.compact ? 110 : 146,
                               child: sources.isEmpty
                                   ? Center(
                                       child: Icon(
