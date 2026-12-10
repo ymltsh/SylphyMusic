@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'daily_model_record.dart';
 import 'models.dart';
 
 /// A complete, dated, locally reproducible set of recommendations.
@@ -11,6 +12,7 @@ class DailyMix {
     this.introduction = '',
     this.title = '写给你的今日音乐信',
     this.llmSucceeded = false,
+    this.modelStages,
   });
   final String day;
   final int generation;
@@ -18,6 +20,9 @@ class DailyMix {
   final String introduction;
   final String title;
   final bool llmSucceeded;
+
+  /// Null for snapshots generated before request receipts were available.
+  final List<DailyModelStage>? modelStages;
   List<TrackRef> get refs => items.map((item) => item.track.ref).toList();
 }
 

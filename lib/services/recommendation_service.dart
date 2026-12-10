@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../core/models.dart';
+import '../core/daily_model_record.dart';
 import '../core/recommendation_models.dart';
 import '../core/penpal_mailbox_models.dart';
 import '../data/app_db.dart';
@@ -146,6 +147,7 @@ class RecommendationService {
               ? '写给你的今日音乐信'
               : previous.letterTitle,
           llmSucceeded: previous.llmSucceeded,
+          modelStages: previous.modelStages,
         );
       }
     }
@@ -203,6 +205,7 @@ class RecommendationService {
     var introduction = _localLetter(hydrated, mainLetter: mainLetter);
     var title = '写给你的今日音乐信';
     var letterFromLlm = false;
+    final modelStages = <DailyModelStage>[];
     var selfReflection = '';
     var letterTopic = '';
     if (!_closed && llm?.enabled == true && hydrated.isNotEmpty) {
@@ -261,6 +264,7 @@ class RecommendationService {
                   song.asContext(),
               ],
               onWriting: () => dailyStage.value = DailyLetterStage.writing,
+              onModelStage: modelStages.add,
               playCounts: {
                 for (final candidate in candidates)
                   candidate.track.ref.key: candidate.plays,
@@ -337,6 +341,7 @@ class RecommendationService {
       llmTag: llmTag,
       refreshPeriod: period,
       llmSucceeded: letterFromLlm,
+      modelStages: modelStages,
       answeredNote: letterFromLlm ? pendingNote : null,
     );
     // Only actual user interaction is RP memory evidence. Generated letters
@@ -349,6 +354,7 @@ class RecommendationService {
       introduction: introduction,
       title: title,
       llmSucceeded: letterFromLlm,
+      modelStages: List.unmodifiable(modelStages),
     );
   }
 

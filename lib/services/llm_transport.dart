@@ -17,12 +17,14 @@ Future<http.StreamedResponse> sendLlmRequest({
   required bool Function() isCurrent,
   bool test = false,
   LlmEndpoint? testEndpoint,
+  LlmEndpoint? primaryOverride,
   void Function(String)? onCredential,
   void Function(int attempt, int status)? onRetry,
+  void Function(String model, bool backup, int? status)? onAttempt,
 }) async {
   final watch = Stopwatch()..start();
   final route = settings.llmRoute(tier);
-  final selected = test ? testEndpoint : route.primary;
+  final selected = test ? testEndpoint : (primaryOverride ?? route.primary);
   if (selected == null) throw const FormatException('尚未选择主模型');
   var target = selected;
   final extra = test ? 0 : route.retries;
@@ -62,7 +64,19 @@ Future<http.StreamedResponse> sendLlmRequest({
       if (token.isNotEmpty) 'Authorization': 'Bearer $token',
     });
     request.body = jsonEncode({...payload, 'model': current.model});
-    final response = await client.send(request).timeout(remaining());
+    final budget = remaining();
+    late final http.StreamedResponse response;
+    int? attemptedStatus;
+    try {
+      response = await client.send(request).timeout(budget);
+      attemptedStatus = response.statusCode;
+    } finally {
+      onAttempt?.call(
+        current.model,
+        !identical(current, selected),
+        attemptedStatus,
+      );
+    }
     final status = response.statusCode;
     if (attempt >= extra || ![429, 502, 503, 504].contains(status)) {
       return response;

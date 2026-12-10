@@ -184,6 +184,8 @@ class AppDb {
     "ALTER TABLE recommendation_letters ADD COLUMN cover_refs_json TEXT NOT NULL DEFAULT '[]'",
     "ALTER TABLE recommendation_letters ADD COLUMN song_count INTEGER NOT NULL DEFAULT 0",
   ];
+  static const _dailyModelRecordColumn =
+      'ALTER TABLE recommendation_snapshots ADD COLUMN daily_model_record TEXT';
   static const _recommendationV14Alter = <String>[
     "ALTER TABLE recommendation_snapshots ADD COLUMN refresh_period TEXT NOT NULL DEFAULT ''",
     'ALTER TABLE recommendation_snapshots ADD COLUMN llm_succeeded INTEGER NOT NULL DEFAULT 0',
@@ -326,7 +328,7 @@ class AppDb {
     await root.create(recursive: true);
     db = await openDatabase(
       p.join(root.path, 'sylphy.sqlite'),
-      version: 26,
+      version: 27,
       onUpgrade: (database, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await database.execute(
@@ -601,6 +603,9 @@ class AppDb {
             importSessions: true,
           );
         }
+        if (oldVersion < 27) {
+          await database.execute(_dailyModelRecordColumn);
+        }
       },
       onCreate: (d, v) async {
         for (final sql in <String>[
@@ -634,6 +639,7 @@ class AppDb {
         for (final sql in _recommendationSchema) {
           await d.execute(sql);
         }
+        await d.execute(_dailyModelRecordColumn);
         await d.execute(_recommendationLettersTable);
         await d.execute(_recommendationLettersIndex);
         for (final sql in _letterV13Alter) {

@@ -64,6 +64,8 @@ Future<String?> showLlmModelPicker(
   required String? selectedId,
   required String? disabledId,
   required bool backup,
+  String? resetLabel,
+  String? helperText,
 }) => showLlmSettingsPanel<String>(
   context,
   title: title,
@@ -73,17 +75,21 @@ Future<String?> showLlmModelPicker(
       itemCount: models.length + 2,
       itemBuilder: (context, index) {
         if (index == 0) {
-          if (!backup && models.isNotEmpty) return const SizedBox.shrink();
+          if (!backup && models.isNotEmpty && helperText == null) {
+            return const SizedBox.shrink();
+          }
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: Text(
-              models.isEmpty ? '请先在「模型管理」添加模型。' : '切换备用时，请求会发给所选模型的服务。',
+              models.isEmpty
+                  ? '请先在「模型管理」添加模型。'
+                  : (helperText ?? '切换备用时，请求会发给所选模型的服务。'),
             ),
           );
         }
         if (index == 1) {
           return ListTile(
-            title: Text(backup ? '不使用备用模型' : '不选择主模型'),
+            title: Text(resetLabel ?? (backup ? '不使用备用模型' : '不选择主模型')),
             selected: selectedId == null,
             trailing: selectedId == null ? const Icon(Icons.check) : null,
             onTap: () => Navigator.pop(context, ''),

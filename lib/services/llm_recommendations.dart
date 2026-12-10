@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../core/recommendation_models.dart';
+import '../core/daily_model_record.dart';
 import '../data/rp_user_profile_repository.dart';
 import 'api_settings.dart';
 import 'diagnostic_logs.dart';
@@ -85,6 +86,7 @@ class LlmRecommendationClient {
     bool mainLetter = true,
     Map<String, Object?> penpalMemory = const {},
     void Function()? onWriting,
+    void Function(DailyModelStage)? onModelStage,
     List<String> explicitPreferences = const [],
     String pendingLetter = '',
     List<Map<String, Object>> pendingSongReferences = const [],
@@ -135,6 +137,7 @@ class LlmRecommendationClient {
       pendingLetter: pendingLetter,
       pendingSongReferences: pendingSongReferences,
       onWriting: onWriting,
+      onModelStage: onModelStage,
     );
   }
 
@@ -203,6 +206,7 @@ class LlmRecommendationClient {
     String pendingLetter = '',
     List<Map<String, Object>> pendingSongReferences = const [],
     void Function()? onWriting,
+    void Function(DailyModelStage)? onModelStage,
   }) async {
     final configured = settings.llmRevision;
     final hasPendingLetter =
@@ -225,6 +229,7 @@ class LlmRecommendationClient {
       choices: choices,
       phase: 'pick',
       timeoutSeconds: pickSeconds,
+      onModelStage: onModelStage,
     );
     if (picked == null || picked.order.isEmpty || stale()) return null;
     final selectedIds = picked.order.take(count).toList();
@@ -252,6 +257,7 @@ class LlmRecommendationClient {
       choices: compact,
       phase: 'write',
       timeoutSeconds: totalSeconds - pickSeconds,
+      onModelStage: onModelStage,
     );
     if (stale() ||
         written == null ||
@@ -285,6 +291,7 @@ class LlmRecommendationClient {
     bool connectionTest = false,
     LlmEndpoint? testEndpoint,
     int? timeoutSeconds,
+    void Function(DailyModelStage)? onModelStage,
   }) async {
     bool canRequest() => !_closed && (connectionTest || settings.llmEnabled);
     final watch = Stopwatch()..start();
@@ -300,6 +307,8 @@ class LlmRecommendationClient {
     var duplicateIds = 0;
     var finishReason = 'unknown';
     final usage = <String, Object?>{};
+    final attempts = <DailyModelAttempt>[];
+    String? reportedModel;
     Never fail(String code, String message) {
       failureReason = code;
       throw FormatException(message);
@@ -445,6 +454,10 @@ class LlmRecommendationClient {
         test: connectionTest,
         testEndpoint: testEndpoint,
         onCredential: credentials.add,
+        onAttempt: onModelStage == null
+            ? null
+            : (model, backup, status) =>
+                  attempts.add(DailyModelAttempt(model, backup, status)),
         onRetry: (attempt, status) => diagnostics?.record(
           'llm',
           'retry_scheduled',
@@ -504,13 +517,17 @@ class LlmRecommendationClient {
       final envelope = jsonDecode(responseBody);
       if (envelope is! Map) fail('invalid_envelope', '服务响应必须是 JSON 对象');
       final usageValue = envelope['usage'];
+      final responseModel = envelope['model'];
+      if (onModelStage != null && responseModel is String)
+        reportedModel = responseModel;
       if (usageValue is Map) {
         for (final key in [
           'prompt_tokens',
           'completion_tokens',
           'total_tokens',
         ]) {
-          if (usageValue[key] is int) usage[key] = usageValue[key];
+          final value = usageValue[key];
+          if (value is int && value >= 0) usage[key] = value;
         }
       }
       final choicesValue = envelope['choices'];
@@ -674,6 +691,45 @@ class LlmRecommendationClient {
           ...usage,
         },
       );
+      if (onModelStage != null) {
+        // Store only a compact receipt, never API URLs, keys or request/response text.
+        String? safeModel(String? name) {
+          if (name == null) return null;
+          final trimmed = name.trim();
+          if (trimmed.isEmpty ||
+              trimmed.length > 120 ||
+              trimmed.contains('://') ||
+              trimmed.startsWith('sk-') ||
+              redact(trimmed) != trimmed ||
+              !RegExp(
+                r'^[\p{L}\p{N}._:/@+\- ]+$',
+                unicode: true,
+              ).hasMatch(trimmed))
+            return null;
+          return trimmed;
+        }
+
+        onModelStage(
+          DailyModelStage(
+            writing: phase == 'write',
+            attempts: [
+              for (final attempt in attempts)
+                DailyModelAttempt(
+                  safeModel(attempt.model) ?? '模型名称不可用',
+                  attempt.backup,
+                  attempt.status,
+                ),
+            ],
+            elapsedMs: watch.elapsedMilliseconds,
+            succeeded: selection != null,
+            reportedModel: safeModel(reportedModel),
+            inputTokens: usage['prompt_tokens'] as int?,
+            outputTokens: usage['completion_tokens'] as int?,
+            totalTokens: usage['total_tokens'] as int?,
+            timedOut: failureReason == 'timeout',
+          ),
+        );
+      }
       onDiagnostic?.call(
         LlmConnectionTestResult(
           success: selection != null,

@@ -121,6 +121,7 @@ class ApiSettings extends ChangeNotifier {
   Map<String, SavedLlmModel> _llmCatalog = {};
   Map<LlmTier, _LlmAssignment> _assignments = {};
   List<SavedLlmModel> get llmModels => List.unmodifiable(_llmCatalog.values);
+  SavedLlmModel? llmModelById(String id) => _llmCatalog[id];
 
   _LlmAssignment _assignment(LlmTier tier) =>
       _assignments[tier] ?? const _LlmAssignment();
