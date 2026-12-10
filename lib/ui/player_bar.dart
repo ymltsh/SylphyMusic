@@ -201,13 +201,16 @@ class PlayerBar extends StatelessWidget {
               if (player.buffering)
                 const LinearProgressIndicator(minHeight: 2)
               else
-                LinearProgressIndicator(
-                  minHeight: 2,
-                  value: player.duration.inMilliseconds <= 0
-                      ? 0
-                      : (player.position.inMilliseconds /
-                                player.duration.inMilliseconds)
-                            .clamp(0, 1),
+                ListenableBuilder(
+                  listenable: player,
+                  builder: (context, _) => LinearProgressIndicator(
+                    minHeight: 2,
+                    value: player.duration.inMilliseconds <= 0
+                        ? 0
+                        : (player.position.inMilliseconds /
+                                  player.duration.inMilliseconds)
+                              .clamp(0, 1),
+                  ),
                 ),
             ],
           ),
@@ -328,35 +331,38 @@ class PlayerBar extends StatelessWidget {
                     : Row(children: [description, controls]),
               ),
               if (track != null)
-                Row(
-                  children: [
-                    Text(
-                      formatTime(player.position),
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                    Expanded(
-                      child: Slider(
-                        value: player.position.inMilliseconds
-                            .clamp(0, player.duration.inMilliseconds)
-                            .toDouble(),
-                        max: player.duration.inMilliseconds <= 0
-                            ? 1
-                            : player.duration.inMilliseconds.toDouble(),
-                        onChanged: player.duration > Duration.zero
-                            ? (value) => _act(
-                                context,
-                                () => player.seek(
-                                  Duration(milliseconds: value.round()),
-                                ),
-                              )
-                            : null,
+                ListenableBuilder(
+                  listenable: player,
+                  builder: (context, _) => Row(
+                    children: [
+                      Text(
+                        formatTime(player.position),
+                        style: Theme.of(context).textTheme.labelSmall,
                       ),
-                    ),
-                    Text(
-                      formatTime(player.duration),
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                  ],
+                      Expanded(
+                        child: Slider(
+                          value: player.position.inMilliseconds
+                              .clamp(0, player.duration.inMilliseconds)
+                              .toDouble(),
+                          max: player.duration.inMilliseconds <= 0
+                              ? 1
+                              : player.duration.inMilliseconds.toDouble(),
+                          onChanged: player.duration > Duration.zero
+                              ? (value) => _act(
+                                  context,
+                                  () => player.seek(
+                                    Duration(milliseconds: value.round()),
+                                  ),
+                                )
+                              : null,
+                        ),
+                      ),
+                      Text(
+                        formatTime(player.duration),
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ],
+                  ),
                 ),
             ],
           ),
@@ -503,7 +509,7 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
   Widget build(BuildContext context) => SafeArea(
     top: false,
     child: AnimatedBuilder(
-      animation: widget.app.playback,
+      animation: widget.app.playback.viewState,
       builder: (context, _) {
         final player = widget.app.playback;
         final snapshot = player.snapshot;

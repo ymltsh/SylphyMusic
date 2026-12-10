@@ -216,19 +216,22 @@ class PlayerWidgetRegistry {
                   ),
                 );
               }
-              return LyricsPreview(
-                key: ValueKey('lyrics-preview/${e.id}'),
-                text: text,
-                position: data.app.playback.position,
-                fontSize: data.app.appearance.miniLyricFontSize,
-                lineHeight: e.lyricLineHeight,
-                fontWeight: e.lyricFontWeight,
-                textAlign: switch (e.align) {
-                  'left' => TextAlign.left,
-                  'right' => TextAlign.right,
-                  _ => TextAlign.center,
-                },
-                highlightColor: highlightColor,
+              return ListenableBuilder(
+                listenable: data.app.playback,
+                builder: (context, _) => LyricsPreview(
+                  key: ValueKey('lyrics-preview/${e.id}'),
+                  text: text,
+                  position: data.app.playback.position,
+                  fontSize: data.app.appearance.miniLyricFontSize,
+                  lineHeight: e.lyricLineHeight,
+                  fontWeight: e.lyricFontWeight,
+                  textAlign: switch (e.align) {
+                    'left' => TextAlign.left,
+                    'right' => TextAlign.right,
+                    _ => TextAlign.center,
+                  },
+                  highlightColor: highlightColor,
+                ),
               );
             },
           );

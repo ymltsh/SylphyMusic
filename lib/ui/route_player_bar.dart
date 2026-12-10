@@ -27,7 +27,7 @@ class _RoutePlayerBarState extends State<RoutePlayerBar> {
   Widget build(BuildContext context) {
     final app = widget.app;
     return ListenableBuilder(
-      listenable: Listenable.merge([app.playback, app.appearance]),
+      listenable: Listenable.merge([app.playback.viewState, app.appearance]),
       builder: (context, _) => SafeArea(
         top: false,
         child: app.playback.current == null && !widget.showWhenIdle
@@ -71,7 +71,10 @@ class _RoutePlayerFabState extends State<RoutePlayerFab> {
   bool _expanded = false;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([widget.app.playback, widget.app.appearance]),
+    listenable: Listenable.merge([
+      widget.app.playback.viewState,
+      widget.app.appearance,
+    ]),
     builder: (context, _) {
       final app = widget.app;
       if (_expanded) {

@@ -33,7 +33,7 @@ class WideMiniPlayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
-      app.playback,
+      app.playback.viewState,
       app.appearance,
       app.desktopPreferences,
     ]),
@@ -437,7 +437,12 @@ class _InlineProgressState extends State<_InlineProgress> {
   double? _draft;
   String? _track;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.app.playback,
+    builder: (context, _) => _buildProgress(context),
+  );
+
+  Widget _buildProgress(BuildContext context) {
     final player = widget.app.playback;
     if (_track != player.currentRef?.key) {
       _draft = null;

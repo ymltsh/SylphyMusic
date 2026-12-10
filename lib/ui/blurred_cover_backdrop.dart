@@ -222,7 +222,7 @@ class _BlurredCoverBackdropState extends State<BlurredCoverBackdrop> {
         return AnimatedSwitcher(
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
-              : const Duration(milliseconds: 220),
+              : const Duration(milliseconds: 500),
           child: bytes == null
               ? const SizedBox.expand(key: ValueKey('empty-blur-cover'))
               : SizedBox.expand(

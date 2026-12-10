@@ -66,7 +66,7 @@ class _LyricsPageState extends State<LyricsPage> {
             track.resourceVersion == widget.track.resourceVersion
         ? widget.lyrics ?? widget.app.loadLyrics(track)
         : widget.app.loadLyrics(track);
-    widget.app.playback.addListener(_trackChanged);
+    widget.app.playback.viewState.addListener(_trackChanged);
     widget.app.assets.addListener(_assetChanged);
   }
 
@@ -135,7 +135,7 @@ class _LyricsPageState extends State<LyricsPage> {
 
   @override
   void dispose() {
-    widget.app.playback.removeListener(_trackChanged);
+    widget.app.playback.viewState.removeListener(_trackChanged);
     widget.app.assets.removeListener(_assetChanged);
     super.dispose();
   }
@@ -217,29 +217,34 @@ class _LyricsPageState extends State<LyricsPage> {
                     : Colors.black,
               LyricColorMode.fixed => appearance.lyricPageFixedColor,
             };
-            final standard = LyricsView(
-              key: ValueKey('lyrics/${track.ref.key}'),
-              showToolbar: false,
-              text: text,
-              position: playback.position,
-              initialFontSize: appearance.lyricFontSize,
-              fontWeight: appearance.lyricPageWeight.fontWeight,
-              highlightColor: highlightColor,
-              onSeek: (position) => _seek(track.ref, position),
-            );
-            if (!appearance.lyricSkylineEnabled) return standard;
-            return SkylineLyrics(
-              text: text,
-              position: playback.position,
-              duration: playback.duration > Duration.zero
-                  ? playback.duration
-                  : Duration(milliseconds: track.durationMs),
-              advancing: playback.playing && !playback.buffering,
-              speed: playback.speed,
-              fontSize: appearance.lyricFontSize,
-              fontWeight: appearance.lyricPageWeight.fontWeight,
-              color: highlightColor,
-              untimedLyrics: standard,
+            return ListenableBuilder(
+              listenable: playback,
+              builder: (context, _) {
+                final standard = LyricsView(
+                  key: ValueKey('lyrics/${track.ref.key}'),
+                  showToolbar: false,
+                  text: text,
+                  position: playback.position,
+                  initialFontSize: appearance.lyricFontSize,
+                  fontWeight: appearance.lyricPageWeight.fontWeight,
+                  highlightColor: highlightColor,
+                  onSeek: (position) => _seek(track.ref, position),
+                );
+                if (!appearance.lyricSkylineEnabled) return standard;
+                return SkylineLyrics(
+                  text: text,
+                  position: playback.position,
+                  duration: playback.duration > Duration.zero
+                      ? playback.duration
+                      : Duration(milliseconds: track.durationMs),
+                  advancing: playback.playing && !playback.buffering,
+                  speed: playback.speed,
+                  fontSize: appearance.lyricFontSize,
+                  fontWeight: appearance.lyricPageWeight.fontWeight,
+                  color: highlightColor,
+                  untimedLyrics: standard,
+                );
+              },
             );
           },
         );
@@ -386,7 +391,7 @@ class _LyricsPageState extends State<LyricsPage> {
           data: theme,
           child: AnimatedBuilder(
             animation: Listenable.merge([
-              widget.app.playback,
+              widget.app.playback.viewState,
               widget.app.appearance,
               widget.app.playerLayouts,
             ]),

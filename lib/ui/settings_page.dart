@@ -132,7 +132,7 @@ class _SettingsPageState extends State<SettingsPage> {
     listenable: Listenable.merge([
       app,
       app.appearance,
-      app.playback,
+      app.playback.viewState,
       app.playerLayouts,
       app.apiSettings,
     ]),

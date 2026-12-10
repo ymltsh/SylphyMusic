@@ -155,7 +155,7 @@ LLM 服务可能收费，手动换新推荐或聊天也可能消耗额度。不�
 | [音乐笔友与来信](docs/PENPAL_RECOMMENDATIONS.md) | 来信生成、私人存档与图片导出 |
 | [角色卡](docs/CHARACTER_CARDS_V18.md) | 角色身份、编辑、导入导出与独立记忆 |
 | [LLM 配置与边界](docs/LLM_RECOMMENDATION.md) | 可选模型服务、元数据范围与本地回退 |
-| [开发与构建指南](CONTRIBUTING.md) | 环境、运行、编译、打包与私密联调 |
+| [开发与构建指南](CONTRIBUTING.md) | 本地开发环境、GitHub Actions 云构建、打包与联调 |
 | [架构说明](docs/ARCHITECTURE.md) | 模块划分、数据流与生命周期 |
 | [界面说明](docs/UI_REFRESH.md) | 导航、首页、播放器与外观范围 |
 | [更新与发布流程](update.md) | 版本清单、打包与发布边界 |

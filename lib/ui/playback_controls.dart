@@ -190,7 +190,12 @@ class _PlayerProgressState extends State<PlayerProgress> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.app.playback,
+    builder: (context, _) => _buildProgress(context),
+  );
+
+  Widget _buildProgress(BuildContext context) {
     final p = widget.app.playback;
     final preview = widget.preview;
     final color = widget.color;

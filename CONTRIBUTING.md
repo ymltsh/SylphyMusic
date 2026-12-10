@@ -4,6 +4,13 @@
 
 面向用户的功能、下载与使用说明维护在 [README](README.md)。本文承接环境、运行、编译、验证与打包事宜。
 
+## 开发方式
+
+- **本地开发**：在本机已有或可安装目标平台的工具链时，按下方的[环境](#环境)配置依赖，然后[运行](#运行)应用或[构建](#本地构建与交付)安装包。适合需要在本机调试或连接设备的情况。
+- **云开发**：在云端工作区修改代码，将开发分支推送到 GitHub 或发起 PR，由 GitHub Actions 的 **Build** 工作流编译 Android、Windows 和 Linux 的 Debug 版本；也可在 **Actions → Build → Run workflow** 手动选择分支。目标平台的工具链由 GitHub Runner 配置，不用在云端工作区另外安装。此工作流检查能否编译，不上传安装包，也不发布。
+
+维护者需要普通版签名安装包时，按[更新与发布流程](update.md#二版本发布流程)从 `main` 运行 **Publish standard release**，选择 `build_only`，成功后从该次运行的 **Artifacts** 下载。只有选择 `publish` 才会发布 GitHub Release 并更新版本清单。
+
 ## 环境
 
 已验证 Flutter 3.47.8 stable / Dart 3.13.7。Android 使用 JDK 17、Gradle 9.3.1、AGP 9.1.0 与内建 Kotlin；Windows 需要 Visual Studio C++ 工具；Linux 需要 GTK3、libsecret、libmpv 及 Flutter 的桌面构建依赖。以锁文件和构建配置为准。
@@ -25,9 +32,9 @@ flutter run -d windows
 flutter run -d linux
 ```
 
-Linux 真实构建与运行仍暂缓，不以配置准备完成宣称通过。首次启动可连接 Emby / Navidrome / OpenSubsonic / WebDAV 来源、导入本地音乐，或跳过引导；之后在右上角「设置 → 音乐源管理」中增删来源。
+GitHub Actions 的编译结果不代替 Linux 实机验证。首次启动可连接 Emby / Navidrome / OpenSubsonic / WebDAV 来源、导入本地音乐，或跳过引导；之后在右上角「设置 → 音乐源管理」中增删来源。
 
-## 构建与交付
+## 本地构建与交付
 
 修改代码后按涉及的平台编译，修复编译错误直至构建成功，然后交付产物供用户测试：
 
@@ -103,7 +110,7 @@ Emby 写测试还要求 `SYLPHY_ALLOW_TEST_PLAYLIST_WRITES=1`，且须在用户�
 ## 验收与发布边界
 
 - 持续跟进：Linux 真实构建与运行、Android 实机来电 / 蓝牙 / 耳机与后台限制、更多只读 / 权限撤销 / 并发冲突场景，以及原生媒体依赖的完整分发许可证审计，见 [验收记录](docs/RELEASE_GATES.md)。
-- Android 正式签名已配置；真实 Emby 临时歌单 CRUD 已通过。是否推送或发布以维护者当前指令为准。
+- Android 正式签名已配置；真实 Emby 临时歌单 CRUD 已通过。源码按实际需要推送：云构建、远端审查或交付需要时推送对应分支，仅在本地工作时不必推送。合入主分支、正式发布和版本清单更新按当次任务范围执行。
 - Emby 歌词的格式转换、旧缓存升级与手动导入优先级见 [Emby 歌词](docs/EMBY_LYRICS.md)，不同服务端版本的转换兼容性仍需继续验证。服务器不提供稳定身份时，不允许在旧来源身份下更换 OpenSubsonic 地址，需添加独立来源来隔离旧缓存和歌单。
 - 更新检查与发布流程见 [更新与发布](update.md)：App 启动不主动检查，用户在「设置 → 关于风灵音乐 → 检查更新」触发；构建、打包、发布和清单推送由一条命令完成，源码提交单独处理。
 - 自有代码使用 MIT。原生 libmpv / FFmpeg 等依赖的许可须分别核实，MIT 不覆盖它们的分发义务。

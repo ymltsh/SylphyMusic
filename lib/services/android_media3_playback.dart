@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
@@ -136,8 +137,34 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
     if (!_closing) await _accept(response);
   }
 
+  // Snapshot events from Media3 interleave clock samples with state changes.
+  // Queue contents are revisioned; progress itself is not a visual state key.
+  Object get _viewKey => (
+    _sessionId,
+    _acceptedRevision,
+    current,
+    snapshot.index,
+    snapshot.repeat,
+    snapshot.shuffle,
+    playing,
+    buffering,
+    error,
+    duration,
+    speed,
+    volume,
+    replayGain,
+    mixWithOthers,
+    usbAudioConnected,
+    eqEnabled,
+    eqCanUndo,
+    eqPreset,
+    _loadedOutput,
+  );
+
   Future<void> _accept(String? json) => _updates.synchronized(() async {
     if (json == null || _closing) return;
+    final previousView = _viewKey;
+    final previousEq = eqGains;
     final data = jsonDecode(json) as Map<String, dynamic>;
     if (_sessionId != data['sessionId']) {
       _sessionId = data['sessionId'] as String?;
@@ -219,7 +246,13 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
       _warmCurrent();
     }
     _scheduleAhead();
-    notifyListeners();
+    if (changed ||
+        previousView != _viewKey ||
+        !listEquals(previousEq, eqGains)) {
+      notifyListeners();
+    } else {
+      notifyPositionChanged();
+    }
     await _control.invokeMethod<void>('ackSnapshot', {
       'sessionId': _sessionId,
       'revision': _acceptedRevision,

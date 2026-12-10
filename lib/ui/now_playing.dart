@@ -231,7 +231,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: Listenable.merge([
-      widget.app.playback,
+      widget.app.playback.viewState,
       widget.app.appearance,
       widget.app.playerLayouts,
     ]),
@@ -276,8 +276,8 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                           track: track,
                           background: layout.background,
                           opacity: layout.backgroundOpacity,
-                          // Avoid the expensive large-image blur while the
-                          // first slide-in transition is being rasterized.
+                          // Defer loading the cover backdrop until the
+                          // entry transition finishes.
                           showAmbientBlur: _entryReady,
                         ),
                       ),

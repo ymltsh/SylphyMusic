@@ -99,7 +99,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     app.addListener(_update);
-    app.playback.addListener(_update);
+    app.playback.viewState.addListener(_update);
     libraryView = app.appearance.libraryCategories.first;
     playerCollapsed = _defaultPlayerFab = app.appearance.playerFab;
     _toolbarFoldMode = app.appearance.toolbarFoldMode;
@@ -124,7 +124,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     app.removeListener(_update);
-    app.playback.removeListener(_update);
+    app.playback.viewState.removeListener(_update);
     app.appearance.removeListener(_appearanceChanged);
     _libraryToolbarActions.dispose();
     _librarySelection.dispose();
@@ -184,7 +184,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           animation: Listenable.merge([
             app,
             app.appearance,
-            if (showPlayer) app.playback,
+            if (showPlayer) app.playback.viewState,
           ]),
           builder: (context, _) => Scaffold(
             appBar: sylphyGradientAppBar(title: Text(title)),
@@ -243,7 +243,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: app.desktopPreferences,
       builder: (context, _) => PlaybackNotice(
-        playback: app.playback,
+        playback: app.playback.viewState,
         readError: () => app.playback.error,
         child: _buildContent(context),
       ),

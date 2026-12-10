@@ -59,6 +59,7 @@ class _SkylineLyricsState extends State<SkylineLyrics>
   late final _ticker = createTicker(_tick);
   late List<LrcLine> _lines = mergedLyricLines(widget.text);
   bool _reduceMotion = false;
+  bool _tickersEnabled = true;
   int _active = -1;
   double _sampleTime = 0;
   double _samplePosition = 0;
@@ -71,7 +72,10 @@ class _SkylineLyricsState extends State<SkylineLyrics>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final changed = _reduceMotion != reduceMotion;
+    final tickersEnabled = TickerMode.valuesOf(context).enabled;
+    final changed =
+        _reduceMotion != reduceMotion || _tickersEnabled != tickersEnabled;
+    _tickersEnabled = tickersEnabled;
     _reduceMotion = reduceMotion;
     _syncPosition(snap: changed);
   }
@@ -100,7 +104,11 @@ class _SkylineLyricsState extends State<SkylineLyrics>
   void _syncPosition({required bool snap}) {
     final now = _now;
     final position = widget.position.inMicroseconds / 1000;
-    final rate = !_reduceMotion && widget.advancing && _lines.isNotEmpty
+    final rate =
+        _tickersEnabled &&
+            !_reduceMotion &&
+            widget.advancing &&
+            _lines.isNotEmpty
         ? widget.speed
         : 0.0;
     final delta = _positionAt(now) - position;
