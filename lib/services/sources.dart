@@ -256,8 +256,9 @@ class EmbyAdapter extends MusicAdapter {
       body: body,
       retrySafe: method == 'GET',
     );
-    if (resp.body.trim().isEmpty) return <String, dynamic>{};
-    return jsonDecode(resp.body);
+    final jsonBody = utf8.decode(resp.bodyBytes);
+    if (jsonBody.trim().isEmpty) return <String, dynamic>{};
+    return jsonDecode(jsonBody);
   }
 
   @override
@@ -268,7 +269,7 @@ class EmbyAdapter extends MusicAdapter {
       headers: await _headers(),
       body: {'Username': profile.username, 'Pw': password},
     );
-    final data = jsonDecode(r.body) as Map<String, dynamic>;
+    final data = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
     final token = data['AccessToken'] as String?;
     if (token == null || token.isEmpty) {
       throw StateError('Emby 未返回 AccessToken');
@@ -295,7 +296,7 @@ class EmbyAdapter extends MusicAdapter {
       appendPath(profile, 'System/Info/Public'),
       retrySafe: true,
     );
-    final info = jsonDecode(public.body) as Map;
+    final info = jsonDecode(utf8.decode(public.bodyBytes)) as Map;
     final expected = await vault.read(profile.id, 'serverId');
     if (expected != null && info['Id']?.toString() != expected) {
       throw StateError('服务器身份已变化，请重新编辑连接并登录');

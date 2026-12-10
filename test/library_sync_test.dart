@@ -59,11 +59,11 @@ void main() {
   });
 
   test(
-    '50000 tracks are staged pagewise and old snapshot changes only on commit',
+    '100000 tracks are staged pagewise and old snapshot changes only on commit',
     () async {
       var largestPage = 0;
       Stream<List<Track>> pages() async* {
-        for (var page = 0; page < 200; page++) {
+        for (var page = 0; page < 400; page++) {
           final records = List.generate(250, (i) => track('${page * 250 + i}'));
           largestPage = records.length > largestPage
               ? records.length
@@ -83,22 +83,61 @@ void main() {
       expect(identical(first, sync!.sync(source)), true);
       await first;
       expect(largestPage, 250);
-      expect(sync!.progress[source.id]!.count, 50000);
+      expect(sync!.progress[source.id]!.count, 100000);
       expect(
         (await db.db.rawQuery(
           'SELECT COUNT(*) AS n FROM tracks WHERE missing=0',
         )).single['n'],
-        50000,
+        100000,
       );
       expect((await db.track(track('old').ref))!.missing, true);
       expect(await db.db.query('index_tracks'), isEmpty);
       final lastPage = await LibraryCatalog(db)
-          .page(const CatalogQuery(), offset: 49900);
-      expect(lastPage.total, 50000);
+          .page(const CatalogQuery(), offset: 99900);
+      expect(lastPage.total, 100000);
       expect(lastPage.rows.length, 100);
     },
     timeout: const Timeout(Duration(minutes: 2)),
   );
+
+  test(
+    'coalesces intermediate notifications but publishes every state',
+    () async {
+      final observed = <String>[];
+      sync = LibrarySync(
+        db,
+        PageFactory(
+          PageAdapter(source, () async* {
+            for (var i = 0; i < 12; i++) {
+              yield [track('new-$i')];
+            }
+          }),
+        ),
+        progressInterval: const Duration(hours: 1),
+      );
+      sync!.addListener(() {
+        final progress = sync!.progress[source.id]!;
+        observed.add('${progress.state}:${progress.count}');
+      });
+      await sync!.sync(source);
+      expect(observed, ['reading:0', 'committing:12', 'completed:12']);
+    },
+  );
+
+  test('duplicate identities reject the staged snapshot', () async {
+    sync = LibrarySync(
+      db,
+      PageFactory(
+        PageAdapter(source, () async* {
+          yield [track('duplicate')];
+          yield [track('duplicate')];
+        }),
+      ),
+    );
+    await expectLater(sync!.sync(source), throwsStateError);
+    expect((await db.tracks()).map((t) => t.ref.id), ['old']);
+    expect(await db.db.query('index_tracks'), isEmpty);
+  });
 
   test('failed later page keeps old snapshot and discards staging', () async {
     Stream<List<Track>> pages() async* {

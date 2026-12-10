@@ -19,14 +19,21 @@ class _IndexRun {
   final MusicAdapter adapter;
   bool cancelled = false;
   late Future<void> future;
+  final notificationClock = Stopwatch();
+  Timer? pendingReadingNotice;
 }
 
 /// A remote scan holds one page of metadata at a time. SQLite staging remains
 /// invisible until a complete, validated server snapshot commits atomically.
 class LibrarySync extends ChangeNotifier {
-  LibrarySync(this.db, this.factory);
+  LibrarySync(
+    this.db,
+    this.factory, {
+    Duration progressInterval = const Duration(milliseconds: 400),
+  }) : _progressInterval = progressInterval;
   final AppDb db;
   final AdapterFactory factory;
+  final Duration _progressInterval;
   final Map<String, _IndexRun> _runs = {};
   final Map<String, IndexProgress> progress = {};
   bool _stopped = false;
@@ -46,16 +53,43 @@ class LibrarySync extends ChangeNotifier {
     return run.future;
   }
 
-  void _publish(String id, String state, int count, String message) {
+  void _publish(
+    String id,
+    _IndexRun run,
+    String state,
+    int count,
+    String message, {
+    bool coalesce = false,
+  }) {
     progress[id] = IndexProgress(state, count, message);
-    notifyListeners();
+
+    void notifyProgress() {
+      run.pendingReadingNotice?.cancel();
+      run.pendingReadingNotice = null;
+      run.notificationClock
+        ..reset()
+        ..start();
+      notifyListeners();
+    }
+
+    final remaining = _progressInterval - run.notificationClock.elapsed;
+    if (!coalesce || remaining <= Duration.zero) {
+      notifyProgress();
+    } else {
+      run.pendingReadingNotice ??= Timer(remaining, () {
+        run.pendingReadingNotice = null;
+        if (!_stopped && !run.cancelled && identical(_runs[id], run)) {
+          notifyProgress();
+        }
+      });
+    }
   }
 
   Future<void> _scan(SourceProfile source, _IndexRun run) async {
     await Future<void>.value();
     final id = const Uuid().v4();
     var count = 0;
-    _publish(source.id, 'reading', count, '正在读取索引');
+    _publish(source.id, run, 'reading', count, '正在读取索引');
     try {
       await db.db.rawInsert(
         'INSERT OR REPLACE INTO index_runs(source_id,run_id) VALUES (?,?)',
@@ -65,23 +99,31 @@ class LibrarySync extends ChangeNotifier {
         if (run.cancelled) break;
         await db.stageIndexPage(id, source.id, page);
         count += page.length;
-        _publish(source.id, 'reading', count, '已读取 $count 首，同步不会影响播放');
+        _publish(
+          source.id,
+          run,
+          'reading',
+          count,
+          '已读取 $count 首，同步不会影响播放',
+          coalesce: true,
+        );
       }
       if (run.cancelled) {
-        _publish(source.id, 'cancelled', count, '已取消，保留原索引');
+        _publish(source.id, run, 'cancelled', count, '已取消，保留原索引');
         return;
       }
-      _publish(source.id, 'committing', count, '正在提交完整索引');
+      _publish(source.id, run, 'committing', count, '正在提交完整索引');
       await db.commitIndex(id, source);
-      _publish(source.id, 'completed', count, '已同步 $count 首');
+      _publish(source.id, run, 'completed', count, '已同步 $count 首');
     } catch (_) {
       if (run.cancelled) {
-        _publish(source.id, 'cancelled', count, '已取消，保留原索引');
+        _publish(source.id, run, 'cancelled', count, '已取消，保留原索引');
         return;
       }
-      _publish(source.id, 'failed', count, '索引未完成，已保留原数据；可重试');
+      _publish(source.id, run, 'failed', count, '索引未完成，已保留原数据；可重试');
       throw StateError('索引同步失败，已保留原数据；请检查连接或重新登录后重试');
     } finally {
+      run.pendingReadingNotice?.cancel();
       run.adapter.close();
       await db.discardIndex(id);
       await db.db.delete(
@@ -98,6 +140,7 @@ class LibrarySync extends ChangeNotifier {
     final run = _runs[sourceId];
     if (run == null) return;
     run.cancelled = true;
+    run.pendingReadingNotice?.cancel();
     run.adapter.close();
   }
 

@@ -46,7 +46,7 @@ class PlexAdapter extends MusicAdapter {
       headers: {...await _headers(jsonResponse: true), ...?pageHeaders},
       retrySafe: true,
     );
-    final data = jsonDecode(response.body);
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
     if (data is! Map || data['MediaContainer'] is! Map) {
       throw StateError('Plex 未返回 JSON MediaContainer，请检查服务器版本');
     }
@@ -71,7 +71,7 @@ class PlexAdapter extends MusicAdapter {
       headers: const {'Accept': 'application/json'},
       retrySafe: true,
     );
-    final data = jsonDecode(response.body);
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
     if (data is! Map || data['MediaContainer'] is! Map) {
       throw StateError('无法识别 Plex Media Server');
     }

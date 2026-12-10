@@ -53,8 +53,9 @@ class JellyfinAdapter extends MusicAdapter {
       body: body,
       retrySafe: method == 'GET',
     );
-    if (response.body.trim().isEmpty) return <String, dynamic>{};
-    return Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+    final jsonBody = utf8.decode(response.bodyBytes);
+    if (jsonBody.trim().isEmpty) return <String, dynamic>{};
+    return Map<String, dynamic>.from(jsonDecode(jsonBody) as Map);
   }
 
   Future<String> get _userId async {
