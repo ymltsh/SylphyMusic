@@ -123,14 +123,30 @@ class _LyricsPageState extends State<LyricsPage> {
     );
     if (_paletteKey != key) {
       _paletteKey = key;
-      _paletteFuture = _loadPalette(track, brightness);
+      _paletteFuture = _loadPalette(
+        track,
+        brightness,
+        () =>
+            mounted &&
+            _paletteKey == key &&
+            widget.app.playback.currentRef == track.ref &&
+            widget.app.playback.current?.artworkVersion ==
+                track.artworkVersion &&
+            widget.app.artwork.revision(track) == key.$3,
+      );
     }
     return _paletteFuture;
   }
 
-  Future<CoverPalette?> _loadPalette(Track track, Brightness brightness) async {
+  Future<CoverPalette?> _loadPalette(
+    Track track,
+    Brightness brightness,
+    bool Function() isCurrent,
+  ) async {
     final file = await widget.app.artwork.load(track);
-    return file == null ? null : coverColorScheme(file, brightness: brightness);
+    return file == null || !isCurrent()
+        ? null
+        : coverColorScheme(file, brightness: brightness, isCurrent: isCurrent);
   }
 
   @override

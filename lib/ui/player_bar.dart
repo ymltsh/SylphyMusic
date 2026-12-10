@@ -410,6 +410,10 @@ class _NowPlayingCoverWarmupState extends State<_NowPlayingCoverWarmup> {
   }
 
   void _schedule() {
+    if (!TickerMode.valuesOf(context).enabled) {
+      _scheduled = null;
+      return;
+    }
     final track = widget.track;
     final brightness = Theme.of(context).brightness;
     final key =
@@ -431,9 +435,13 @@ class _NowPlayingCoverWarmupState extends State<_NowPlayingCoverWarmup> {
       if (!mounted || _scheduled != key || file == null) return;
       // Same single-flight palette used by the full-screen player; the CPU-
       // intensive portion runs on a worker isolate, never on the UI isolate.
-      unawaited(coverColorScheme(file, brightness: brightness));
-      // Matches the upper decoding bound used by the large ambient cover.
-      await precacheImage(ResizeImage(FileImage(file), width: 1000), context);
+      // The ambient background uses its own 256px image; a separate
+      // large FileImage would not warm that cache.
+      await coverColorScheme(
+        file,
+        brightness: brightness,
+        isCurrent: () => mounted && _scheduled == key,
+      );
     } catch (_) {
       // Prefetch is best-effort; normal artwork loading remains unchanged.
     }

@@ -7,23 +7,28 @@ import 'package:flutter/material.dart';
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
+import 'cover_work_queue.dart';
 
 // The live player used to blur a window-sized layer (sigma 48). On HiDPI
 // desktops that allocated large intermediate render targets. Blur a bounded
 // 256px cover *once* instead, then let Image scale it to the viewport.
 const _previewSide = 256;
 const _previewSigma = 12.0;
-const _maxCachedPreviews = 6;
+const _maxPreviewBytes = 512 * 1024;
 
-// Values are encoded PNGs, not ui.Image handles: image ownership remains with
-// Flutter's ImageCache, and evicting this LRU does not invalidate an on-screen
-// image. In-flight requests for the same file are shared.
-final _blurredPreviews = <String, Future<Uint8List?>>{};
+// Only completed, encoded PNGs count toward this cache. In-flight work lives
+// in its own queue; evicting a cached preview cannot trigger a duplicate blur.
+final _blurredPreviews = <String, Uint8List>{};
+final _blurQueue = CoverWorkQueue<Uint8List>();
+var _cachedPreviewBytes = 0;
 
-Future<Uint8List?> _blurredPreview(File file) async {
+Future<Uint8List?> _blurredPreview(
+  File file,
+  CoverRequestIsCurrent isCurrent,
+) async {
   try {
     final stat = await file.stat();
-    if (stat.type != FileSystemEntityType.file) return null;
+    if (!isCurrent() || stat.type != FileSystemEntityType.file) return null;
     final key =
         '${file.path}/${stat.modified.microsecondsSinceEpoch}/${stat.size}';
     final existing = _blurredPreviews.remove(key);
@@ -31,16 +36,20 @@ Future<Uint8List?> _blurredPreview(File file) async {
       _blurredPreviews[key] = existing;
       return existing;
     }
-    final pending = _createBlurredPreview(file);
-    _blurredPreviews[key] = pending;
-    while (_blurredPreviews.length > _maxCachedPreviews) {
-      _blurredPreviews.remove(_blurredPreviews.keys.first);
-    }
-    final result = await pending;
-    if (result == null && identical(_blurredPreviews[key], pending)) {
-      _blurredPreviews.remove(key);
-    }
-    return result;
+    return _blurQueue.schedule(key, isCurrent, () async {
+      final result = await _createBlurredPreview(file);
+      if (result == null || result.lengthInBytes > _maxPreviewBytes) {
+        return result;
+      }
+      _blurredPreviews[key] = result;
+      _cachedPreviewBytes += result.lengthInBytes;
+      while (_cachedPreviewBytes > _maxPreviewBytes) {
+        _cachedPreviewBytes -= _blurredPreviews
+            .remove(_blurredPreviews.keys.first)!
+            .lengthInBytes;
+      }
+      return result;
+    });
   } catch (_) {
     // An invalid or disappearing cover must never break the playback page.
     return null;
@@ -49,8 +58,7 @@ Future<Uint8List?> _blurredPreview(File file) async {
 
 Future<Uint8List?> _createBlurredPreview(File file) async {
   try {
-    final encoded = await file.readAsBytes();
-    final buffer = await ui.ImmutableBuffer.fromUint8List(encoded);
+    final buffer = await ui.ImmutableBuffer.fromFilePath(file.path);
     try {
       final descriptor = await ui.ImageDescriptor.encoded(buffer);
       try {
@@ -158,8 +166,10 @@ class BlurredCoverBackdrop extends StatefulWidget {
 }
 
 class _BlurredCoverBackdropState extends State<BlurredCoverBackdrop> {
-  late Future<Uint8List?> _image;
+  Future<Uint8List?>? _image;
+  bool _visible = false;
   late Animation<double> _opacity;
+  int _request = 0;
 
   @override
   void initState() {
@@ -167,15 +177,28 @@ class _BlurredCoverBackdropState extends State<BlurredCoverBackdrop> {
     _opacity = AlwaysStoppedAnimation<double>(widget.opacity);
     widget.app.artwork.retain(widget.track);
     widget.app.assets.addListener(_assetChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (_visible == visible) return;
+    _visible = visible;
     _load();
   }
 
   void _load() {
     final app = widget.app;
     final track = widget.track;
+    final request = ++_request;
+    if (!_visible) return;
+    bool isCurrent() => mounted && request == _request && _visible;
     _image = () async {
       final file = await app.artwork.load(track);
-      return file == null ? null : _blurredPreview(file);
+      return file == null || !isCurrent()
+          ? null
+          : _blurredPreview(file, isCurrent);
     }();
   }
 
@@ -219,23 +242,32 @@ class _BlurredCoverBackdropState extends State<BlurredCoverBackdrop> {
       future: _image,
       builder: (context, snapshot) {
         final bytes = snapshot.data;
-        return AnimatedSwitcher(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 500),
-          child: bytes == null
-              ? const SizedBox.expand(key: ValueKey('empty-blur-cover'))
-              : SizedBox.expand(
-                  key: ValueKey(bytes),
-                  child: Image.memory(
-                    bytes,
-                    fit: BoxFit.cover,
-                    filterQuality: FilterQuality.low,
-                    opacity: _opacity,
-                    gaplessPlayback: true,
-                    errorBuilder: (_, _, _) => const SizedBox.expand(),
-                  ),
+        final image = bytes == null
+            ? const SizedBox.expand(key: ValueKey('empty-blur-cover'))
+            : SizedBox.expand(
+                key: ValueKey(bytes),
+                child: Image.memory(
+                  bytes,
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.low,
+                  opacity: _opacity,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, _, _) => const SizedBox.expand(),
                 ),
+              );
+        if (!_visible || MediaQuery.disableAnimationsOf(context)) return image;
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 500),
+          // Rapid switches can leave several outgoing fades in an
+          // AnimatedSwitcher. Only keep the newest one in the widget tree.
+          layoutBuilder: (current, previous) => Stack(
+            fit: StackFit.expand,
+            children: [
+              if (previous.isNotEmpty) previous.last,
+              if (current != null) current,
+            ],
+          ),
+          child: image,
         );
       },
     ),

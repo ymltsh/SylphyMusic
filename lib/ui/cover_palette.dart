@@ -6,6 +6,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:material_color_utilities/material_color_utilities.dart';
 
+import 'cover_work_queue.dart';
+
 /// Only the roles the player overrides. Constructing these lightweight Colors
 /// on the UI isolate does not invoke Material's synchronous HCT calculations.
 class CoverPalette {
@@ -41,7 +43,9 @@ class CoverPalette {
   );
 }
 
-final _palettes = <String, Future<CoverPalette?>>{};
+final _palettes = <String, CoverPalette>{};
+final _paletteQueue = CoverWorkQueue<CoverPalette>();
+bool _alwaysCurrent() => true;
 
 /// Single-flight, bounded LRU. The key includes the on-disk artwork revision,
 /// so a new cover never inherits the previous cover's colors. Both prewarm and
@@ -49,9 +53,11 @@ final _palettes = <String, Future<CoverPalette?>>{};
 Future<CoverPalette?> coverColorScheme(
   File file, {
   Brightness brightness = Brightness.dark,
+  CoverRequestIsCurrent isCurrent = _alwaysCurrent,
 }) async {
   try {
     final stat = await file.stat();
+    if (!isCurrent() || stat.type != FileSystemEntityType.file) return null;
     final key =
         '${file.path}/${stat.modified.microsecondsSinceEpoch}/${stat.size}/${brightness.name}';
     final cached = _palettes.remove(key);
@@ -59,29 +65,32 @@ Future<CoverPalette?> coverColorScheme(
       _palettes[key] = cached;
       return cached;
     }
-    final pending = _extractPalette(file, brightness);
-    _palettes[key] = pending;
-    while (_palettes.length > 12) {
-      _palettes.remove(_palettes.keys.first);
-    }
-    final result = await pending;
-    if (result == null && identical(_palettes[key], pending)) {
-      _palettes.remove(key);
-    }
-    return result;
+    return _paletteQueue.schedule(key, isCurrent, () async {
+      final pixels = await _samplePixels(file);
+      if (pixels == null) return null;
+      final roles = await _quantizeInWorker(
+        pixels,
+        brightness == Brightness.dark,
+      );
+      final palette = CoverPalette._(roles);
+      _palettes[key] = palette;
+      while (_palettes.length > 12) {
+        _palettes.remove(_palettes.keys.first);
+      }
+      return palette;
+    });
   } catch (_) {
     // Missing or invalid covers must not interrupt navigation or playback.
     return null;
   }
 }
 
-Future<CoverPalette?> _extractPalette(File file, Brightness brightness) async {
+Future<TransferableTypedData?> _samplePixels(File file) async {
   try {
     // Image decoding requires the Flutter engine on the UI/root isolate.
     // Restrict the decoded image to <= 112 px on its longest edge, matching
     // Flutter's ColorScheme.fromImageProvider sampling bound.
-    final encoded = await file.readAsBytes();
-    final buffer = await ui.ImmutableBuffer.fromUint8List(encoded);
+    final buffer = await ui.ImmutableBuffer.fromFilePath(file.path);
     try {
       final descriptor = await ui.ImageDescriptor.encoded(buffer);
       try {
@@ -104,14 +113,9 @@ Future<CoverPalette?> _extractPalette(File file, Brightness brightness) async {
             if (rgba == null) return null;
             // Only ~50 KiB crosses the isolate boundary; the large encoded
             // artwork and Flutter image handles are never sent to the worker.
-            final pixels = TransferableTypedData.fromList([
+            return TransferableTypedData.fromList([
               rgba.buffer.asUint8List(rgba.offsetInBytes, rgba.lengthInBytes),
             ]);
-            final roles = await _quantizeInWorker(
-              pixels,
-              brightness == Brightness.dark,
-            );
-            return CoverPalette._(roles);
           } finally {
             image.dispose();
           }

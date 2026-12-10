@@ -12,23 +12,58 @@ class CacheTasksPage extends StatefulWidget {
   State<CacheTasksPage> createState() => _CacheTasksPageState();
 }
 
-class _CacheTasksPageState extends State<CacheTasksPage> {
-  Timer? timer;
+class _CacheTasksPageState extends State<CacheTasksPage>
+    with WidgetsBindingObserver {
+  Timer? _timer;
+  bool _visible = false;
+  bool _routeCurrent = false;
+  Future<List<Map<String, Object?>>>? records;
+
+  static bool _visibleState(AppLifecycleState? state) =>
+      state == null ||
+      state == AppLifecycleState.resumed ||
+      state == AppLifecycleState.inactive;
+
   @override
   void initState() {
     super.initState();
-    timer = Timer.periodic(const Duration(seconds: 2), (_) {
-      if (mounted) reload();
-    });
+    final binding = WidgetsBinding.instance;
+    _visible = _visibleState(binding.lifecycleState);
+    binding.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    if (_syncTimer()) records = _load();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _visible = _visibleState(state);
+    if (_syncTimer()) reload();
+  }
+
+  // Only refresh the visible page. The cache job service itself is unaffected.
+  bool _syncTimer() {
+    if (!_visible || !_routeCurrent) {
+      _timer?.cancel();
+      _timer = null;
+      return false;
+    }
+    if (_timer != null) return false;
+    _timer = Timer.periodic(const Duration(seconds: 2), (_) => reload());
+    return true;
   }
 
   @override
   void dispose() {
-    timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
     super.dispose();
   }
 
-  late Future<List<Map<String, Object?>>> records = _load();
   Future<List<Map<String, Object?>>> _load() async {
     return widget.app.db.db.rawQuery('''
       SELECT j.id, j.label, j.state,COUNT(i.position) total,
@@ -39,9 +74,11 @@ class _CacheTasksPageState extends State<CacheTasksPage> {
     ''');
   }
 
-  void reload() => setState(() {
-    records = _load();
-  });
+  void reload() {
+    if (!mounted || !_visible || !_routeCurrent) return;
+    setState(() => records = _load());
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: sylphyGradientAppBar(

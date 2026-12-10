@@ -98,19 +98,35 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       widget.app.playerLayouts.active ?? _fallbackLayout;
 
   Future<CoverPalette?> _paletteFor(Track track, Brightness brightness) {
+    final revision = widget.app.artwork.revision(track);
     final key =
-        '${track.ref.key}/${track.artworkVersion}/${widget.app.artwork.revision(track)}/${brightness.name}';
+        '${track.ref.key}/${track.artworkVersion}/$revision/${brightness.name}';
     if (_paletteKey != key) {
       _paletteKey = key;
-      _paletteFuture = _loadPalette(track, brightness);
+      _paletteFuture = _loadPalette(
+        track,
+        brightness,
+        () =>
+            mounted &&
+            _paletteKey == key &&
+            widget.app.playback.currentRef == track.ref &&
+            widget.app.playback.current?.artworkVersion ==
+                track.artworkVersion &&
+            widget.app.artwork.revision(track) == revision,
+      );
     }
     return _paletteFuture!;
   }
 
-  Future<CoverPalette?> _loadPalette(Track track, Brightness brightness) async {
+  Future<CoverPalette?> _loadPalette(
+    Track track,
+    Brightness brightness,
+    bool Function() isCurrent,
+  ) async {
     final file = await widget.app.artwork.load(track);
-    if (file == null) return null;
-    return coverColorScheme(file, brightness: brightness);
+    return file == null || !isCurrent()
+        ? null
+        : coverColorScheme(file, brightness: brightness, isCurrent: isCurrent);
   }
 
   Future<void> _openLyrics(
