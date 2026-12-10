@@ -1223,7 +1223,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     const PopupMenuItem(value: 'next', child: Text('下一首播放')),
                     const PopupMenuItem(
                       value: 'enqueue',
-                      child: Text('添加到播放队列末尾'),
+                      child: Text('添加到播放队列'),
                     ),
                     const PopupMenuItem(value: 'cache', child: Text('缓存整首歌曲')),
                     if (onRemove != null)
@@ -1717,12 +1717,16 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     onSyncAll: () => _act(app.syncAllForeground),
     onImportFiles: () => _act(app.importLocalFiles),
     onImportFolder: () => _act(app.importLocalFolder),
-    onSelect: (source) => setState(() {
-      tab = 1;
-      _resetToolbar();
-      libraryView = app.appearance.libraryCategories.first;
-      Navigator.pop(context);
-    }),
+    onSelect: (source) {
+      setState(() {
+        tab = 1;
+        _resetToolbar();
+        libraryView = app.appearance.libraryCategories.first;
+      });
+      // Sources can be opened above nested settings routes. Reveal the shell's
+      // library rather than just exposing the previous settings page.
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    },
     onAction: _handleSourceAction,
   );
 

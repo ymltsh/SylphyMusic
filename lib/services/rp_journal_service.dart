@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../core/rp_journal_models.dart';
 import '../data/rp_journal_repository.dart';
 import 'api_settings.dart';
+import 'llm_transport.dart';
 import 'diagnostic_logs.dart';
 import 'sources.dart' show AuthVault;
 
@@ -271,8 +272,6 @@ class RpJournalService extends ChangeNotifier {
   }) async {
     final configuration = settings.llmRevision;
     if (_closed || settings.activeCardId != cardId) return null;
-    final endpoint = Uri.parse(ApiSettings.validateLlmUrl(settings.llmUrl));
-    final token = (await vault.read('llm', 'token') ?? '').trim();
     final purpose = switch (level) {
       'day' => '把同一天确实发生的交流并入一篇第一人称日记。',
       'week' => '把已经结束的同一自然周内的日记压缩成一篇周记。',
@@ -288,8 +287,7 @@ class RpJournalService extends ChangeNotifier {
       'existing_same_period': _trim(previous, 850),
       'source_memories_or_interactions': pieces,
     };
-    final requestBody = jsonEncode({
-      'model': settings.llmModel,
+    final requestBody = <String, Object?>{
       'stream': false,
       'max_tokens': 1300,
       'messages': [
@@ -307,25 +305,34 @@ class RpJournalService extends ChangeNotifier {
         },
         {'role': 'user', 'content': jsonEncode(payload)},
       ],
-    });
+    };
     final client = http.Client();
     try {
-      final request = http.Request('POST', endpoint)..followRedirects = false;
-      request.headers.addAll({
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        if (token.isNotEmpty) 'Authorization': 'Bearer $token',
-      });
-      request.body = requestBody;
       final timeout = Duration(
         seconds: settings.llmTimeoutSeconds.clamp(20, 90).toInt(),
       );
-      final response = await client.send(request).timeout(timeout);
+      final watch = Stopwatch()..start();
+      final response = await sendLlmRequest(
+        client: client,
+        settings: settings,
+        vault: vault,
+        tier: LlmTier.light,
+        payload: requestBody,
+        timeout: timeout,
+        isCurrent: () =>
+            !_closed &&
+            settings.llmEnabled &&
+            settings.llmRevision == configuration &&
+            settings.activeCardId == cardId,
+      );
       if (response.statusCode != 200 || (response.contentLength ?? 0) > 65536) {
         return null;
       }
       final bytes = <int>[];
-      await for (final chunk in response.stream.timeout(timeout)) {
+      final remaining = timeout - watch.elapsed;
+      if (remaining <= Duration.zero) return null;
+      await for (final chunk in response.stream.timeout(remaining)) {
+        if (watch.elapsed >= timeout) return null;
         if (bytes.length + chunk.length > 65536) return null;
         bytes.addAll(chunk);
       }

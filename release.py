@@ -241,6 +241,17 @@ def prepare(args, version, build, output):
     for abi in ABIS:
         target = output / f'sylphy-music-{abi}.apk'
         shutil.copyfile(ROOT / f'build/app/outputs/flutter-apk/app-{abi}-release.apk', target)
+    package_windows(windows, output, version, build, iscc=iscc)
+    run([sys.executable, 'tool/package_source.py', output / 'sylphy-music-source.zip'])
+    return existing_packages(output, version, build)
+
+
+
+def package_windows(windows, output, version, build, *, iscc=None):
+    if not (windows / 'sylphy_music.exe').is_file():
+        raise ValueError('Expected Windows release executable is missing.')
+    output.mkdir(parents=True, exist_ok=True)
+    iscc = iscc or compiler()
     portable = output / 'sylphy-music-windows.zip'
     with zipfile.ZipFile(portable, 'w', zipfile.ZIP_DEFLATED) as package:
         for path in sorted(windows.rglob('*')):
@@ -258,9 +269,6 @@ def prepare(args, version, build, output):
     installer = output / 'sylphy-music-setup.exe'
     if not installer.is_file():
         raise ValueError('Installer compiler did not produce the expected EXE.')
-    run([sys.executable, 'tool/package_source.py', output / 'sylphy-music-source.zip'])
-    return existing_packages(output, version, build)
-
 
 def existing_packages(output, version, build):
     if OPENLIST_VERSION.fullmatch(version):
@@ -271,8 +279,9 @@ def existing_packages(output, version, build):
         artifacts.update(windows='sylphy-music-setup.exe',
                          windows_portable='sylphy-music-windows.zip')
         names = list(artifacts.values())
-        if (output / 'sylphy-music-source.zip').is_file():
-            names.append('sylphy-music-source.zip')
+        for optional in ('sylphy-music-source.zip', 'sylphy-music-linux-amd64.deb'):
+            if (output / optional).is_file():
+                names.append(optional)
     missing = [name for name in names if not (output / name).is_file()]
     if missing:
         raise ValueError(f'Release artifacts are missing in {output}: {", ".join(missing)}')
@@ -401,7 +410,8 @@ def publish(args, record, output, tag, latest):
     if any(ref['ref'] == 'refs/tags/' + tag for ref in refs):
         raise ValueError('The release tag already exists; no existing assets were overwritten.')
     release = api('POST', prefix + '/releases', token, {
-        'tag_name': tag, 'target_commitish': branch, 'name': latest['name'], 'body': latest['notes'],
+        'tag_name': tag, 'target_commitish': run(['git', 'rev-parse', 'HEAD'], True).stdout.strip(),
+        'name': latest['name'], 'body': latest['notes'],
         'draft': True, 'prerelease': prerelease})
     print(f'Created draft for {tag} (release ID {release["id"]}).', flush=True)
     upload_base = release['upload_url'].split('{')[0]

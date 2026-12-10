@@ -5,19 +5,27 @@
   #error SourceDir is required
 #endif
 [Setup]
+#ifdef InternalBuild
+AppId={{F163486A-775C-4B14-8943-4A69FF90E91F}
+AppName=风灵音乐 · Sylphy Music (Internal)
+DefaultDirName={localappdata}\Programs\Sylphy Music Internal
+DefaultGroupName=Sylphy Music (Internal)
+OutputBaseFilename=sylphy-music-internal-setup
+#else
 AppId={{66A88B7D-9972-4867-B1D4-C1693F5EA4C0}
 AppName=风灵音乐 · Sylphy Music
+DefaultDirName={localappdata}\Programs\Sylphy Music
+DefaultGroupName=Sylphy Music
+OutputBaseFilename=sylphy-music-setup
+#endif
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppNumericVersion}
 AppPublisher=Sylphy Music
 AppPublisherURL=https://github.com/ymltsh/SylphyMusic
-DefaultDirName={localappdata}\Programs\Sylphy Music
-DefaultGroupName=Sylphy Music
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#OutputDir}
-OutputBaseFilename=sylphy-music-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -37,7 +45,11 @@ Source: "..\..\docs\NATIVE_DEPENDENCIES.md"; DestDir: "{app}\docs"; Flags: ignor
 Source: "..\..\docs\native_licenses\*"; DestDir: "{app}\docs\native_licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
 Name: "{group}\Sylphy Music"; Filename: "{app}\sylphy_music.exe"
+#ifdef InternalBuild
+Name: "{autodesktop}\Sylphy Music (Internal)"; Filename: "{app}\sylphy_music.exe"; Tasks: desktopicon
+#else
 Name: "{autodesktop}\Sylphy Music"; Filename: "{app}\sylphy_music.exe"; Tasks: desktopicon
+#endif
 [Run]
 Filename: "{app}\sylphy_music.exe"; Description: "Launch Sylphy Music"; Flags: nowait postinstall skipifsilent
 ; No user-data deletion: updates/uninstall preserve the application support directory.

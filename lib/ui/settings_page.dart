@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../core/app_controller.dart';
 import '../core/appearance.dart';
 import '../core/player_layout.dart';
+import '../services/api_settings.dart' show LlmTier, LlmEndpoint;
 import '../services/llm_recommendations.dart';
 import 'about_page.dart';
 import 'app_background.dart';
@@ -176,7 +177,10 @@ class _SettingsPageState extends State<SettingsPage> {
     _Destination.cache => _cacheCards(),
     _Destination.onlineServices => _onlineServiceCards(),
     _Destination.onlineLyrics => [_onlineLyricsCard()],
-    _Destination.llmConnection => [_llmConnectionCard()],
+    _Destination.llmConnection => [
+      for (final tier in LlmTier.values) _llmTierCard(tier),
+      _llmConnectionCard(),
+    ],
     _Destination.diagnostics => _diagnosticCards(),
     _ => throw StateError('No settings content for $destination'),
   };
@@ -269,10 +273,13 @@ class _SettingsPageState extends State<SettingsPage> {
     app.apiSettings.lrcApiEnabled ? '已开启自动补充' : '已关闭自动补充',
   );
 
-  Future<void> _testLlmConnection() async {
+  Future<void> _testLlmConnection(LlmTier tier, {bool backup = false}) async {
     if (_llmTestRunning) return;
     setState(() => _llmTestRunning = true);
-    final future = app.recommendations.checkLlmConnection();
+    final future = app.recommendations.checkLlmConnection(
+      tier: tier,
+      backup: backup,
+    );
     try {
       await showDialog<void>(
         context: context,
@@ -371,7 +378,7 @@ class _SettingsPageState extends State<SettingsPage> {
       _serviceEntry(
         _Destination.llmConnection,
         Icons.hub_outlined,
-        app.apiSettings.llmModel,
+        '重：${app.apiSettings.llmPrimary(LlmTier.heavy).model} · 轻：${app.apiSettings.llmPrimary(LlmTier.light).model}',
       ),
     ]),
   ];
@@ -409,7 +416,99 @@ class _SettingsPageState extends State<SettingsPage> {
     ),
   ]);
 
-  Widget _llmConnectionCard() => _group('接口配置', [
+  String _tierName(LlmTier tier) => tier == LlmTier.heavy ? '重需求' : '轻需求';
+
+  Widget _llmTierCard(LlmTier tier) {
+    final route = app.apiSettings.llmRoute(tier);
+    final primary = app.apiSettings.llmPrimary(tier);
+    return _group(_tierName(tier), [
+      ListTile(
+        title: Text(tier == LlmTier.heavy ? '音乐笔友聊天和写信' : '选歌、专辑精选和记忆整理'),
+      ),
+      ListTile(
+        title: const Text('主模型'),
+        subtitle: Text(
+          route.primary == null ? '${primary.model}（沿用原有连接）' : primary.model,
+        ),
+        trailing: const SettingsIcon(Icons.edit_outlined),
+        onTap: () => _editLlmEndpoint(tier, backup: false),
+      ),
+      ListTile(
+        title: const Text('备用模型'),
+        subtitle: Text(route.backup?.model ?? '未配置'),
+        trailing: const SettingsIcon(Icons.edit_outlined),
+        onTap: () => _editLlmEndpoint(tier, backup: true),
+      ),
+      ListTile(
+        title: const Text('额外尝试次数'),
+        subtitle: Text('${route.retries} 次 · 重试或切换备用共用此上限，0 次不启用备用'),
+        trailing: const SettingsIcon(Icons.edit_outlined),
+        onTap: () => _chooseLlmRetries(tier),
+      ),
+      ListTile(
+        leading: const SettingsIcon(Icons.network_check_outlined),
+        title: const Text('测试主模型'),
+        subtitle: const Text('只发送一次模拟请求，可能产生 API 费用'),
+        onTap: _llmTestRunning ? null : () => _testLlmConnection(tier),
+      ),
+      if (route.backup != null)
+        ListTile(
+          leading: const SettingsIcon(Icons.network_check_outlined),
+          title: const Text('测试备用模型'),
+          onTap: _llmTestRunning
+              ? null
+              : () => _testLlmConnection(tier, backup: true),
+        ),
+    ]);
+  }
+
+  Future<void> _chooseLlmRetries(LlmTier tier) async {
+    final selected = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('${_tierName(tier)} · 额外尝试次数'),
+        children: [
+          for (var i = 0; i <= 3; i++)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, i),
+              child: Text(i == 0 ? '0 次（关闭）' : '$i 次'),
+            ),
+        ],
+      ),
+    );
+    if (selected != null && mounted) {
+      await _act(() => app.apiSettings.setLlmRetries(tier, selected));
+    }
+  }
+
+  Future<void> _editLlmEndpoint(LlmTier tier, {required bool backup}) async {
+    final route = app.apiSettings.llmRoute(tier);
+    final configured = backup ? route.backup : route.primary;
+    final value = await showDialog<_LlmEndpointEdit>(
+      context: context,
+      builder: (_) => _LlmEndpointDialog(
+        title: '${_tierName(tier)} · ${backup ? '备用模型' : '主模型'}',
+        initial:
+            configured ?? (backup ? null : app.apiSettings.llmPrimary(tier)),
+        configured: configured != null,
+        backup: backup,
+      ),
+    );
+    if (value == null || !mounted) return;
+    await _act(
+      () => app.apiSettings.setLlmEndpoint(
+        tier: tier,
+        backup: backup,
+        vault: app.vault,
+        url: value.url,
+        model: value.model,
+        token: value.token,
+        clearToken: value.clearToken,
+      ),
+    );
+  }
+
+  Widget _llmConnectionCard() => _group('原有连接（两档默认继承）', [
     ListTile(
       key: const ValueKey('api-llm-url'),
       leading: const SettingsIcon(Icons.link_outlined),
@@ -433,14 +532,6 @@ class _SettingsPageState extends State<SettingsPage> {
       subtitle: const Text('安全存储；留空清除'),
       trailing: const SettingsIcon(Icons.edit_outlined),
       onTap: _editLlmToken,
-    ),
-    ListTile(
-      key: const ValueKey('api-llm-test'),
-      leading: const SettingsIcon(Icons.network_check_outlined),
-      title: Text(_llmTestRunning ? '正在测试 LLM 连接…' : '测试 LLM 连接'),
-      subtitle: const Text('使用模拟歌曲测试，不开启增强推荐；可能产生 API 费用'),
-      trailing: const SettingsIcon(Icons.chevron_right),
-      onTap: _llmTestRunning ? null : _testLlmConnection,
     ),
   ]);
 
@@ -1043,6 +1134,122 @@ class _SettingsPageState extends State<SettingsPage> {
 }
 
 /// Own the controller until the dialog's reverse transition has unmounted it.
+class _LlmEndpointEdit {
+  const _LlmEndpointEdit({
+    this.url,
+    this.model,
+    this.token,
+    this.clearToken = false,
+  });
+  final String? url;
+  final String? model;
+  final String? token;
+  final bool clearToken;
+}
+
+class _LlmEndpointDialog extends StatefulWidget {
+  const _LlmEndpointDialog({
+    required this.title,
+    required this.initial,
+    required this.configured,
+    required this.backup,
+  });
+  final String title;
+  final LlmEndpoint? initial;
+  final bool configured;
+  final bool backup;
+
+  @override
+  State<_LlmEndpointDialog> createState() => _LlmEndpointDialogState();
+}
+
+class _LlmEndpointDialogState extends State<_LlmEndpointDialog> {
+  late final _url = TextEditingController(text: widget.initial?.url);
+  late final _model = TextEditingController(text: widget.initial?.model);
+  final _token = TextEditingController();
+  bool _clearToken = false;
+
+  @override
+  void dispose() {
+    _url.dispose();
+    _model.dispose();
+    _token.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: SingleChildScrollView(
+      child: SizedBox(
+        width: 500,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (widget.backup) const Text('启用额外尝试后，切换时会将该步骤的内容发送给备用服务。'),
+            TextField(
+              controller: _url,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              decoration: const InputDecoration(
+                labelText: '完整 Chat Completions 接口地址',
+              ),
+            ),
+            TextField(
+              controller: _model,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: '模型 ID'),
+            ),
+            TextField(
+              controller: _token,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              enabled: !_clearToken,
+              decoration: InputDecoration(
+                labelText: 'API Key（可选）',
+                helperText: widget.configured ? '地址不变时留空保留现有密钥' : '独立配置不复制原有密钥',
+              ),
+            ),
+            if (widget.configured)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('清除现有密钥'),
+                value: _clearToken,
+                onChanged: (value) =>
+                    setState(() => _clearToken = value ?? false),
+              ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      if (widget.configured)
+        TextButton(
+          onPressed: () => Navigator.pop(context, const _LlmEndpointEdit()),
+          child: Text(widget.backup ? '移除备用' : '恢复继承'),
+        ),
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('取消'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(
+          context,
+          _LlmEndpointEdit(
+            url: _url.text,
+            model: _model.text,
+            token: _token.text,
+            clearToken: _clearToken,
+          ),
+        ),
+        child: const Text('保存'),
+      ),
+    ],
+  );
+}
+
 class _ApiValueDialog extends StatefulWidget {
   const _ApiValueDialog({
     required this.title,
