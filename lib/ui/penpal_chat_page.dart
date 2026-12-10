@@ -332,9 +332,6 @@ class _PenpalChatPageState extends State<PenpalChatPage> {
           PopupMenuButton<String>(
             enabled: !_busy && !_loading,
             onSelected: (action) async {
-              if (action == 'model') {
-                await _chooseChatModel();
-              }
               if (action == 'clear') {
                 await _clear();
               }
@@ -349,11 +346,6 @@ class _PenpalChatPageState extends State<PenpalChatPage> {
               }
             },
             itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'model',
-                enabled: enabled,
-                child: const Text('切换聊天模型'),
-              ),
               const PopupMenuItem(value: 'memory', child: Text('管理笔友记忆')),
               const PopupMenuItem(value: 'clear', child: Text('清空这段聊天')),
             ],
@@ -375,35 +367,16 @@ class _PenpalChatPageState extends State<PenpalChatPage> {
                         '聊聊你的看法，也可以只是说说话。',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                          FilterChip(
-                            label: Text(
-                              '关于《${widget.letterTitle}》',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            selected: _includeLetter,
-                            onSelected: _busy
-                                ? null
-                                : (v) => setState(() => _includeLetter = v),
-                          ),
-                          if (enabled)
-                            ActionChip(
-                              avatar: const Icon(Icons.swap_horiz, size: 18),
-                              label: Text(
-                                '${temporaryModel == null ? '默认模型' : '聊天模型'}：$modelLabel',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              tooltip: '切换聊天模型',
-                              onPressed: _busy || _loading
-                                  ? null
-                                  : _chooseChatModel,
-                            ),
-                        ],
+                      FilterChip(
+                        label: Text(
+                          '关于《${widget.letterTitle}》',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        selected: _includeLetter,
+                        onSelected: _busy
+                            ? null
+                            : (v) => setState(() => _includeLetter = v),
                       ),
                     ],
                   ),
@@ -540,31 +513,38 @@ class _PenpalChatPageState extends State<PenpalChatPage> {
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
                   child: Column(
                     children: [
-                      Row(
-                        spacing: 8,
-                        children: [
-                          Flexible(
-                            child: FilterChip(
-                              label: const Text('记住此聊天'),
-                              selected: _canRemember && _remember,
-                              onSelected: _busy || !_canRemember
-                                  ? null
-                                  : (value) =>
-                                        setState(() => _remember = value),
-                            ),
+                      PenpalComposerActions(
+                        remember: FilterChip(
+                          label: const Text('记住此聊天'),
+                          selected: _canRemember && _remember,
+                          onSelected: _busy || !_canRemember
+                              ? null
+                              : (value) => setState(() => _remember = value),
+                        ),
+                        model: enabled
+                            ? ActionChip(
+                                avatar: const Icon(Icons.swap_horiz, size: 18),
+                                label: Text(
+                                  '${temporaryModel == null ? '默认模型' : '聊天模型'}：$modelLabel',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                tooltip: '切换聊天模型',
+                                onPressed: _busy || _loading
+                                    ? null
+                                    : _chooseChatModel,
+                              )
+                            : null,
+                        attachSong: IconButton.filledTonal(
+                          style: IconButton.styleFrom(
+                            shape: const CircleBorder(),
                           ),
-                          IconButton.filledTonal(
-                            style: IconButton.styleFrom(
-                              shape: const CircleBorder(),
-                            ),
-                            onPressed:
-                                enabled && !_busy && !_loading && !_failed
-                                ? () => _pickSong()
-                                : null,
-                            tooltip: '引用歌曲',
-                            icon: const Icon(Icons.add),
-                          ),
-                        ],
+                          onPressed: enabled && !_busy && !_loading && !_failed
+                              ? () => _pickSong()
+                              : null,
+                          tooltip: '引用歌曲',
+                          icon: const Icon(Icons.add),
+                        ),
                       ),
                       Align(
                         alignment: Alignment.centerLeft,
@@ -625,4 +605,49 @@ class _PenpalChatPageState extends State<PenpalChatPage> {
       ),
     );
   }
+}
+
+/// Keeps conversation controls together without overflowing at large text sizes.
+class PenpalComposerActions extends StatelessWidget {
+  const PenpalComposerActions({
+    super.key,
+    required this.remember,
+    required this.model,
+    required this.attachSong,
+  });
+
+  final Widget remember;
+  final Widget? model;
+  final Widget attachSong;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final canFitRow =
+          constraints.maxWidth >= 280 &&
+          MediaQuery.textScalerOf(context).scale(14) <= 19;
+      final model = this.model;
+      if (!canFitRow) {
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [remember, if (model != null) model, attachSong],
+          ),
+        );
+      }
+      return Row(
+        spacing: 8,
+        children: [
+          remember,
+          if (model != null)
+            Flexible(
+              child: Align(alignment: Alignment.centerLeft, child: model),
+            ),
+          attachSong,
+        ],
+      );
+    },
+  );
 }
