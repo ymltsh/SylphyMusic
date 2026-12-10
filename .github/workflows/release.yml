@@ -13,6 +13,10 @@ on:
         description: Include an experimental Linux amd64 DEB (no Linux in-app update)
         type: boolean
         default: false
+      include_macos_experimental:
+        description: Try an experimental macOS ZIP (not notarized; no macOS in-app update)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -222,13 +226,77 @@ jobs:
           path: dist/linux/*.deb
           if-no-files-found: error
 
+  macos:
+    if: inputs.include_macos_experimental
+    needs: prepare
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.47.8'
+          channel: stable
+          cache: true
+      - name: Generate an experimental macOS runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e macos
+          flutter create --platforms=macos --no-pub --project-name sylphy_music --org com.ymltsh "$RUNNER_TEMP/sylphy-macos-scaffold"
+          cp -R "$RUNNER_TEMP/sylphy-macos-scaffold/macos" ./macos
+          for file in macos/Runner/{DebugProfile,Release}.entitlements; do
+            tool=/usr/libexec/PlistBuddy
+            "$tool" -c 'Delete :com.apple.security.network.client' "$file" 2>/dev/null || true
+            "$tool" -c 'Add :com.apple.security.network.client bool true' "$file"
+            "$tool" -c 'Delete :com.apple.security.files.user-selected.read-write' "$file" 2>/dev/null || true
+            "$tool" -c 'Add :com.apple.security.files.user-selected.read-write bool true' "$file"
+          done
+          # Reuse the actual app logo without changing another platform's runner.
+          defaults_icon=macos/Runner/Assets.xcassets/AppIcon.appiconset
+          if [[ -d "$defaults_icon" && -f .github/assets/logo.png ]]; then
+            for icon in "$defaults_icon"/app_icon_*.png; do
+              size="${icon##*_}"
+              size="${size%.png}"
+              sips -z "$size" "$size" .github/assets/logo.png --out "$icon" >/dev/null
+            done
+          fi
+      - run: flutter pub get --enforce-lockfile
+      - name: Build and archive the macOS app
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter build macos --release --dart-define="SYLPHY_RELEASE_VERSION=$RELEASE_VERSION"
+          shopt -s nullglob
+          apps=(build/macos/Build/Products/Release/*.app)
+          test "${#apps[@]}" -eq 1
+          bundle="${apps[0]}"
+          binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$bundle/Contents/Info.plist")
+          lipo -archs "$bundle/Contents/MacOS/$binary"
+          mkdir -p dist/macos/payload
+          cp LICENSE dist/macos/payload/
+          cp docs/THIRD_PARTY_LICENSES.txt docs/NATIVE_DEPENDENCIES.md dist/macos/payload/
+          cp -R docs/native_licenses dist/macos/payload/
+          printf '%s\n' 'Experimental macOS build. Not notarized. In-app updates are not supported.' > dist/macos/payload/README.txt
+          ditto "$bundle" "dist/macos/payload/$(basename "$bundle")"
+          ditto -c -k --sequesterRsrc dist/macos/payload dist/macos/sylphy-music-macos-experimental.zip
+          unzip -tq dist/macos/sylphy-music-macos-experimental.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-macos
+          path: dist/macos/sylphy-music-macos-experimental.zip
+          if-no-files-found: error
+
   publish:
     if: >-
       ${{ !cancelled() && inputs.mode == 'publish' && github.ref == 'refs/heads/main'
           && needs.prepare.result == 'success' && needs.android.result == 'success'
-          && needs.windows.result == 'success'
-          && (needs.linux.result == 'success' || needs.linux.result == 'skipped') }}
-    needs: [prepare, android, windows, linux]
+          && needs.windows.result == 'success' }}
+    needs: [prepare, android, windows, linux, macos]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:

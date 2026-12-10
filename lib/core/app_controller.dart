@@ -98,7 +98,7 @@ class SylphyApp extends ChangeNotifier {
     appearance: appearance,
     loadLyrics: loadLyrics,
   );
-  late final apiSettings = ApiSettings(db);
+  late final apiSettings = ApiSettings(db, vault: vault);
   late final userProfile = RpUserProfileRepository(db);
   late final lrcApi = LrcApiClient(apiSettings, vault);
   late final playerLayouts = PlayerLayoutStore(db);

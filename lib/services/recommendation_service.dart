@@ -10,7 +10,7 @@ import '../data/recommendation_repository.dart';
 import '../data/penpal_mailbox_repository.dart';
 import 'public_music_trends.dart';
 import 'recommendation_engine.dart';
-import 'api_settings.dart' show LlmTier;
+import 'api_settings.dart' show LlmEndpoint;
 import 'llm_recommendations.dart';
 import 'penpal_memory.dart';
 import 'rp_runtime.dart';
@@ -625,10 +625,9 @@ class RecommendationService {
   }
 
   Future<LlmConnectionTestResult> checkLlmConnection({
-    LlmTier tier = LlmTier.light,
-    bool backup = false,
+    required LlmEndpoint endpoint,
   }) async =>
-      await llm?.checkConnection(tier: tier, backup: backup) ??
+      await llm?.checkConnection(endpoint: endpoint) ??
       const LlmConnectionTestResult(success: false, error: 'LLM 服务尚未初始化');
 
   Future<void> shutdown() async {

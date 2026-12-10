@@ -31,7 +31,10 @@ class LlmEndpoint {
     return LlmEndpoint(
       ApiSettings.validateLlmUrl(value['url'] as String),
       ApiSettings.validateLlmModel(value['model'] as String),
-      keyId: key is String && RegExp(r'^llm-route-[a-f0-9]{32}$').hasMatch(key)
+      keyId:
+          key is String &&
+              (key == 'llm' ||
+                  RegExp(r'^llm-route-[a-f0-9]{32}$').hasMatch(key))
           ? key
           : null,
     );
@@ -45,9 +48,31 @@ class LlmRoute {
   final int retries;
 }
 
+/// A reusable model identity; assignments store only its ID.
+class SavedLlmModel {
+  const SavedLlmModel(this.id, this.name, this.endpoint);
+  final String id;
+  final String name;
+  final LlmEndpoint endpoint;
+  String get label => name.isEmpty ? endpoint.model : name;
+}
+
+class _LlmAssignment {
+  const _LlmAssignment({this.primary, this.backup, this.retries = 0});
+  final String? primary;
+  final String? backup;
+  final int retries;
+
+  Map<String, Object?> toJson() => {
+    'primary': primary,
+    'backup': backup,
+    'retries': retries,
+  };
+}
+
 /// User-configurable public endpoints. These URLs never carry music credentials.
 class ApiSettings extends ChangeNotifier {
-  ApiSettings(this.db, {http.Client Function()? clientFactory})
+  ApiSettings(this.db, {this.vault, http.Client Function()? clientFactory})
     : _clientFactory = clientFactory ?? http.Client.new;
 
   static const maxLlmSystemPromptLength = 64000;
@@ -74,6 +99,7 @@ class ApiSettings extends ChangeNotifier {
       '但不生硬引用，不写排行榜报告；愿意介绍些我平时不常听的歌。';
   static const fallbackQuote = '音乐随心，聆听自在。';
   final AppDb db;
+  final AuthVault? vault;
   final http.Client Function() _clientFactory;
 
   String quoteUrl = defaultQuoteUrl;
@@ -90,83 +116,158 @@ class ApiSettings extends ChangeNotifier {
   String activeCardId = PenpalCardStore.primaryId;
   late final cards = PenpalCardStore(db, this);
   int llmRevision = 0;
-  final _llmRoutes = <LlmTier, LlmRoute>{};
-  LlmRoute llmRoute(LlmTier tier) => _llmRoutes[tier] ?? const LlmRoute();
-  LlmEndpoint llmPrimary(LlmTier tier) =>
-      llmRoute(tier).primary ?? LlmEndpoint(llmUrl, llmModel, keyId: 'llm');
+  static const llmCatalogSetting = 'api_llm_catalog_v1';
+  static const _legacyModelId = 'original';
+  Map<String, SavedLlmModel> _llmCatalog = {};
+  Map<LlmTier, _LlmAssignment> _assignments = {};
+  List<SavedLlmModel> get llmModels => List.unmodifiable(_llmCatalog.values);
 
-  static String _routeSetting(LlmTier tier) => 'api_llm_route_${tier.name}';
+  _LlmAssignment _assignment(LlmTier tier) =>
+      _assignments[tier] ?? const _LlmAssignment();
 
-  /// Writes only the endpoint/model and an opaque vault reference to SQLite.
-  /// A changed URL never inherits the old credential.
-  Future<void> setLlmEndpoint({
-    required LlmTier tier,
-    required bool backup,
+  SavedLlmModel? llmSelection(LlmTier tier, {bool backup = false}) {
+    final config = _assignment(tier);
+    return _llmCatalog[backup ? config.backup : config.primary];
+  }
+
+  LlmRoute llmRoute(LlmTier tier) => LlmRoute(
+    primary: llmSelection(tier)?.endpoint,
+    backup: llmSelection(tier, backup: true)?.endpoint,
+    retries: _assignment(tier).retries,
+  );
+
+  static String _llmId() {
+    final random = Random.secure();
+    return List.generate(
+      16,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+  }
+
+  Future<void> saveLlmModel({
+    String? id,
+    required String name,
+    required String url,
+    required String model,
     required AuthVault vault,
-    String? url,
-    String? model,
     String? token,
     bool clearToken = false,
   }) async {
-    final current = llmRoute(tier);
-    final old = backup ? current.backup : current.primary;
-    String? newKey;
-    LlmEndpoint? next;
-    if (url != null) {
-      if (url.trim().isEmpty) throw const FormatException('请填写完整的模型接口地址');
-      final endpoint = validateLlmUrl(url);
-      final modelId = validateLlmModel(model ?? '');
-      var key = !clearToken && old?.url == endpoint ? old?.keyId : null;
-      final secret = token?.trim() ?? '';
-      if (secret.isNotEmpty && !clearToken) {
-        final random = Random.secure();
-        newKey =
-            'llm-route-${List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
-        await vault.write(newKey, 'token', secret);
-        key = newKey;
-      }
-      next = LlmEndpoint(endpoint, modelId, keyId: key);
+    final label = name.trim();
+    if (label.length > 80 || label.contains(RegExp(r'[\x00-\x1f]'))) {
+      throw const FormatException('显示名称须在 80 个字符以内');
     }
+    if (url.trim().isEmpty) throw const FormatException('请填写完整的模型接口地址');
+    final endpoint = validateLlmUrl(url);
+    final modelId = validateLlmModel(model);
+    final old = _llmCatalog[id]?.endpoint;
+    if (id != null && old == null) throw const FormatException('此模型已不存在');
+    final nextId = id ?? _llmId();
+    var key = !clearToken && old?.url == endpoint ? old?.keyId : null;
+    final secret = token?.trim() ?? '';
+    String? newKey;
+    if (secret.isNotEmpty && !clearToken) {
+      newKey = 'llm-route-${_llmId()}';
+      await vault.write(newKey, 'token', secret);
+      key = newKey;
+    }
+    final models = {
+      ..._llmCatalog,
+      nextId: SavedLlmModel(
+        nextId,
+        label,
+        LlmEndpoint(endpoint, modelId, keyId: key),
+      ),
+    };
     try {
-      await _saveLlmRoute(
-        tier,
-        LlmRoute(
-          primary: backup ? current.primary : next,
-          backup: backup ? next : current.backup,
-          retries: current.retries,
-        ),
-      );
+      await _saveLlmCatalog(models, _assignments);
     } catch (_) {
-      if (newKey != null) await vault.delete(newKey);
+      if (newKey != null) await _deleteLlmKey(vault, newKey);
       rethrow;
     }
-    final oldKey = old?.keyId;
-    if (oldKey != null && oldKey != next?.keyId) {
-      // The new route is already committed; stale secure-store cleanup cannot
-      // make the save appear to fail.
-      try {
-        await vault.delete(oldKey);
-      } catch (_) {}
+    if (old?.keyId != key) await _cleanupLlmKey(vault, old?.keyId);
+  }
+
+  bool llmModelInUse(String id) => _assignments.values.any(
+    (route) => route.primary == id || route.backup == id,
+  );
+
+  Future<void> removeLlmModel(String id, AuthVault vault) async {
+    if (llmModelInUse(id)) throw const FormatException('请先在「模型用途」取消对该模型的选择');
+    final models = {..._llmCatalog};
+    final old = models.remove(id);
+    if (old == null) return;
+    await _saveLlmCatalog(models, _assignments);
+    await _cleanupLlmKey(vault, old.endpoint.keyId);
+  }
+
+  Future<void> _cleanupLlmKey(AuthVault vault, String? key) async {
+    if (key == null ||
+        _llmCatalog.values.any((item) => item.endpoint.keyId == key))
+      return;
+    await _deleteLlmKey(vault, key);
+  }
+
+  Future<void> _deleteLlmKey(AuthVault vault, String key) async {
+    try {
+      await vault.delete(key);
+    } catch (_) {
+      // The settings transaction is authoritative even if cleanup fails.
     }
+  }
+
+  Future<void> selectLlmModel(
+    LlmTier tier, {
+    required bool backup,
+    String? id,
+  }) {
+    if (id != null && !_llmCatalog.containsKey(id)) {
+      throw const FormatException('此模型已不存在');
+    }
+    final old = _assignment(tier);
+    final other = backup ? old.primary : old.backup;
+    if (id != null && id == other) {
+      throw const FormatException('同一用途的主模型与备用模型不能相同');
+    }
+    return _saveLlmCatalog(_llmCatalog, {
+      ..._assignments,
+      tier: _LlmAssignment(
+        primary: backup ? old.primary : id,
+        backup: backup ? id : old.backup,
+        retries: old.retries,
+      ),
+    });
   }
 
   Future<void> setLlmRetries(LlmTier tier, int retries) {
     if (retries < 0 || retries > 3) throw RangeError.range(retries, 0, 3);
-    final route = llmRoute(tier);
-    return _saveLlmRoute(
-      tier,
-      LlmRoute(primary: route.primary, backup: route.backup, retries: retries),
-    );
+    final old = _assignment(tier);
+    return _saveLlmCatalog(_llmCatalog, {
+      ..._assignments,
+      tier: _LlmAssignment(
+        primary: old.primary,
+        backup: old.backup,
+        retries: retries,
+      ),
+    });
   }
 
-  Future<void> _saveLlmRoute(LlmTier tier, LlmRoute route) async {
+  Future<void> _saveLlmCatalog(
+    Map<String, SavedLlmModel> models,
+    Map<LlmTier, _LlmAssignment> assignments,
+  ) async {
     final revision = llmRevision + 1;
     await db.db.transaction((tx) async {
       for (final entry in {
-        _routeSetting(tier): jsonEncode({
-          'primary': route.primary?.toJson(),
-          'backup': route.backup?.toJson(),
-          'retries': route.retries,
+        llmCatalogSetting: jsonEncode({
+          'models': {
+            for (final item in models.values)
+              item.id: {...item.endpoint.toJson(), 'name': item.name},
+          },
+          'assignments': {
+            for (final item in assignments.entries)
+              item.key.name: item.value.toJson(),
+          },
         }),
         'api_llm_revision': revision.toString(),
       }.entries) {
@@ -176,29 +277,129 @@ class ApiSettings extends ChangeNotifier {
         );
       }
     });
-    _llmRoutes[tier] = route;
+    _llmCatalog = models;
+    _assignments = assignments;
     llmRevision = revision;
     notifyListeners();
   }
 
-  Future<void> _loadLlmRoutes() async {
-    _llmRoutes.clear();
-    for (final tier in LlmTier.values) {
-      try {
-        final json = jsonDecode(
-          await db.setting(_routeSetting(tier)) ?? 'null',
+  static Map _llmJson(String? value) {
+    try {
+      final decoded = jsonDecode(value ?? 'null');
+      if (decoded is Map) return decoded;
+    } on FormatException {
+      // Malformed entries are not sent to an unintended model.
+    }
+    return const {};
+  }
+
+  static LlmEndpoint? _readLlmEndpoint(Object? value) {
+    try {
+      return LlmEndpoint.fromJson(value);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static int _readLlmRetries(Object? value) =>
+      value is int ? value.clamp(0, 3).toInt() : 0;
+
+  Future<void> _loadLlmCatalog() async {
+    final saved = await db.setting(llmCatalogSetting);
+    final models = <String, SavedLlmModel>{};
+    final assignments = <LlmTier, _LlmAssignment>{};
+    if (saved != null) {
+      final payload = _llmJson(saved);
+      final entries = payload['models'];
+      if (entries is Map) {
+        for (final entry in entries.entries) {
+          final id = entry.key;
+          final raw = entry.value;
+          if (id is! String || raw is! Map) continue;
+          final endpoint = _readLlmEndpoint(raw);
+          if (endpoint == null) continue;
+          final name = raw['name'];
+          models[id] = SavedLlmModel(id, name is String ? name : '', endpoint);
+        }
+      }
+      final routes = payload['assignments'];
+      if (routes is Map) {
+        for (final tier in LlmTier.values) {
+          final raw = routes[tier.name];
+          if (raw is! Map) continue;
+          final primary = raw['primary'];
+          final backup = raw['backup'];
+          assignments[tier] = _LlmAssignment(
+            primary: primary is String && models.containsKey(primary)
+                ? primary
+                : null,
+            backup:
+                backup is String &&
+                    backup != primary &&
+                    models.containsKey(backup)
+                ? backup
+                : null,
+            retries: _readLlmRetries(raw['retries']),
+          );
+        }
+      }
+    } else {
+      // Import previously configured connections without copying vault secrets.
+      // Until the first edit, legacy device transfers can still update them.
+      final oldRoutes = {
+        for (final tier in LlmTier.values)
+          tier: await db.setting('api_llm_route_${tier.name}'),
+      };
+      var hasOriginal =
+          llmEnabled ||
+          await db.setting('api_llm_url') != null ||
+          await db.setting('api_llm_model') != null ||
+          oldRoutes.values.any((raw) => raw != null);
+      if (!hasOriginal) {
+        try {
+          final token = await vault?.read('llm', 'token');
+          hasOriginal = token?.trim().isNotEmpty ?? false;
+        } catch (_) {
+          // Merely opening settings must work if secure storage is unavailable.
+        }
+      }
+      if (hasOriginal) {
+        models[_legacyModelId] = SavedLlmModel(
+          _legacyModelId,
+          '',
+          LlmEndpoint(llmUrl, llmModel, keyId: 'llm'),
         );
-        if (json is! Map) continue;
-        final retries = json['retries'];
-        _llmRoutes[tier] = LlmRoute(
-          primary: LlmEndpoint.fromJson(json['primary']),
-          backup: LlmEndpoint.fromJson(json['backup']),
-          retries: retries is int ? retries.clamp(0, 3).toInt() : 0,
+      }
+      String? importModel(Object? raw, String id) {
+        final endpoint = _readLlmEndpoint(raw);
+        if (endpoint == null) return null;
+        for (final entry in models.values) {
+          final old = entry.endpoint;
+          if (endpoint.url == old.url &&
+              endpoint.model == old.model &&
+              endpoint.keyId == old.keyId) {
+            return entry.id;
+          }
+        }
+        models[id] = SavedLlmModel(id, '', endpoint);
+        return id;
+      }
+
+      for (final tier in LlmTier.values) {
+        final old = _llmJson(oldRoutes[tier]);
+        final primary =
+            importModel(old['primary'], '${tier.name}-primary') ??
+            (hasOriginal ? _legacyModelId : null);
+        final backup = importModel(old['backup'], '${tier.name}-backup');
+        assignments[tier] = _LlmAssignment(
+          primary: primary,
+          backup: backup == primary ? null : backup,
+          retries: _readLlmRetries(old['retries']),
         );
-      } on FormatException {
-        // Malformed settings fall back to the original single connection.
       }
     }
+    _llmCatalog = models;
+    _assignments = assignments;
   }
 
   String quote = fallbackQuote;
@@ -467,10 +668,10 @@ class ApiSettings extends ChangeNotifier {
     } on FormatException {
       llmModel = defaultLlmModel;
     }
-    await _loadLlmRoutes();
     final storedMode = await db.setting('api_llm_mode');
     llmMode = storedMode == 'lead' ? 'lead' : 'assist';
     llmEnabled = await db.setting('api_llm_enabled') == 'true';
+    await _loadLlmCatalog();
     final timeout = int.tryParse(
       await db.setting('api_llm_timeout_seconds') ?? '',
     );

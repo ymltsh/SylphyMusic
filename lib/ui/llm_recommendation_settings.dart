@@ -95,8 +95,8 @@ class _LlmRecommendationSettingsState extends State<LlmRecommendationSettings> {
               ListTile(
                 leading: const SettingsIcon(Icons.hub_outlined),
                 title: const Text('模型连接'),
-                subtitle: Text(
-                  '${app.apiSettings.llmModel} · 接口、密钥与连接测试',
+                subtitle: const Text(
+                  '管理模型，选择轻重需求使用的主模型与备用模型',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),

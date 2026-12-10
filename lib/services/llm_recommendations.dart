@@ -174,15 +174,13 @@ class LlmRecommendationClient {
   /// Sends only synthetic metadata. A successful JSON result proves both
   /// connectivity and that the model follows the expected response contract.
   Future<LlmConnectionTestResult> checkConnection({
-    LlmTier tier = LlmTier.light,
-    bool backup = false,
+    required LlmEndpoint endpoint,
   }) async {
     late LlmConnectionTestResult result;
     await _request(
       kind: '连接测试',
       connectionTest: true,
-      testTier: tier,
-      testBackup: backup,
+      testEndpoint: endpoint,
       count: 1,
       context: {'goal': '测试兼容接口的 JSON 输出'},
       choices: [
@@ -285,8 +283,7 @@ class LlmRecommendationClient {
     void Function(LlmConnectionTestResult)? onDiagnostic,
     String phase = 'combined',
     bool connectionTest = false,
-    LlmTier testTier = LlmTier.light,
-    bool testBackup = false,
+    LlmEndpoint? testEndpoint,
     int? timeoutSeconds,
   }) async {
     bool canRequest() => !_closed && (connectionTest || settings.llmEnabled);
@@ -438,11 +435,7 @@ class LlmRecommendationClient {
         client: client,
         settings: settings,
         vault: vault,
-        tier: connectionTest
-            ? testTier
-            : (kind == '歌曲' && phase == 'write'
-                  ? LlmTier.heavy
-                  : LlmTier.light),
+        tier: kind == '歌曲' && phase == 'write' ? LlmTier.heavy : LlmTier.light,
         payload: payload,
         timeout: Duration(milliseconds: connectMs),
         isCurrent: () =>
@@ -450,7 +443,7 @@ class LlmRecommendationClient {
             configured == settings.llmRevision &&
             revision == _revision,
         test: connectionTest,
-        testBackup: testBackup,
+        testEndpoint: testEndpoint,
         onCredential: credentials.add,
         onRetry: (attempt, status) => diagnostics?.record(
           'llm',

@@ -19,6 +19,8 @@ enum _Destination {
   onlineServices('在线服务'),
   onlineLyrics('在线歌词服务'),
   llmConnection('模型连接'),
+  llmModels('模型管理'),
+  llmUsage('模型用途'),
   diagnostics('诊断与反馈'),
   about('关于风灵音乐');
 

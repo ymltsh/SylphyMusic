@@ -16,15 +16,14 @@ Future<http.StreamedResponse> sendLlmRequest({
   required Duration timeout,
   required bool Function() isCurrent,
   bool test = false,
-  bool testBackup = false,
+  LlmEndpoint? testEndpoint,
   void Function(String)? onCredential,
   void Function(int attempt, int status)? onRetry,
 }) async {
   final watch = Stopwatch()..start();
   final route = settings.llmRoute(tier);
-  final primary = settings.llmPrimary(tier);
-  final selected = testBackup ? route.backup : primary;
-  if (selected == null) throw const FormatException('尚未配置备用模型');
+  final selected = test ? testEndpoint : route.primary;
+  if (selected == null) throw const FormatException('尚未选择主模型');
   var target = selected;
   final extra = test ? 0 : route.retries;
   final credentials = <String, String>{};

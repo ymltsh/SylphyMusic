@@ -279,7 +279,8 @@ def existing_packages(output, version, build):
         artifacts.update(windows='sylphy-music-setup.exe',
                          windows_portable='sylphy-music-windows.zip')
         names = list(artifacts.values())
-        for optional in ('sylphy-music-source.zip', 'sylphy-music-linux-amd64.deb'):
+        for optional in ('sylphy-music-source.zip', 'sylphy-music-linux-amd64.deb',
+                         'sylphy-music-macos-experimental.zip'):
             if (output / optional).is_file():
                 names.append(optional)
     missing = [name for name in names if not (output / name).is_file()]
