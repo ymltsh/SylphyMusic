@@ -38,7 +38,9 @@ void main() {
         vault,
       );
       addTearDown(adapter.close);
-      var bytes = utf8.encode('{"AccessToken":"fixture","User":{"Id":"测试"}}');
+      List<int> bytes = utf8.encode(
+        '{"AccessToken":"fixture","User":{"Id":"测试"}}',
+      );
       server.listen((request) async {
         await request.drain<void>();
         request.response
