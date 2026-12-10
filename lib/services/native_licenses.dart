@@ -18,3 +18,14 @@ void registerAndroidNativeLicenses() {
     }
   });
 }
+
+void registerLyricEncodingLicense() {
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+      ['GB18030 character mapping from CPython 3.12'],
+      await rootBundle.loadString(
+        'assets/native_licenses/CPython-3.12-LICENSE.txt',
+      ),
+    );
+  });
+}

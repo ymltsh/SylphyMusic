@@ -23,6 +23,7 @@ Future<void> main() async {
   } else {
     MediaKit.ensureInitialized();
   }
+  registerLyricEncodingLicense();
   runApp(const _Bootstrap());
 }
 

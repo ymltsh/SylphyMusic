@@ -383,7 +383,8 @@ class FnMusicAdapter extends MusicAdapter {
     final lyric =
         entries.where((e) => e['guid']?.toString() == preferred).firstOrNull ??
         entries.first;
-    return lyric['content']?.toString();
+    final text = lyric['content'];
+    return text is String ? validateLyricText(text) : null;
   }
 
   @override

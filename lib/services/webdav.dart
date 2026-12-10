@@ -322,10 +322,7 @@ class WebDavAdapter extends MusicAdapter {
         if (response.bodyBytes.length > 1024 * 1024) {
           throw StateError('服务器歌词超过 1 MiB');
         }
-        final text = utf8
-            .decode(response.bodyBytes)
-            .replaceFirst('\uFEFF', '')
-            .trim();
+        final text = decodeLyricBytes(response.bodyBytes).trim();
         if (text.isNotEmpty) return text;
       } on HttpFailure catch (e) {
         if (e.status != 404) rethrow;

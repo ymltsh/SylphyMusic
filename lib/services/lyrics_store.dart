@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import '../core/models.dart';
 import '../data/app_db.dart';
 import 'cache.dart';
+import 'lyric_encoding.dart';
 import 'lyrics.dart';
 import 'lrc_api.dart';
 import 'media_assets.dart';
@@ -77,7 +78,7 @@ class LyricsStore {
         manualKey(track),
         'lyrics',
         'manual-v1',
-        await oldManual.readAsBytes(),
+        utf8.encode(decodeLyricBytes(await oldManual.readAsBytes())),
         pinned: true,
       );
       if (manual != null) await oldManual.delete();
@@ -94,7 +95,7 @@ class LyricsStore {
         ),
       );
       final localText = await lrc.exists()
-          ? await lrc.readAsString()
+          ? decodeLyricBytes(await lrc.readAsBytes())
           : track.remote['lyrics']?.toString();
       if (localText?.trim().isNotEmpty == true) return localText;
       if (lrcApi == null || !lrcApi.settings.lrcApiEnabled) return localText;
@@ -108,7 +109,12 @@ class LyricsStore {
         if (!await old.exists()) continue;
         final bytes = await old.readAsBytes();
         if (bytes.isEmpty) continue;
-        final text = utf8.decode(bytes);
+        final String text;
+        try {
+          text = decodeLyricBytes(bytes);
+        } on FormatException {
+          continue;
+        }
         final stale = source.kind == SourceKind.emby && parseLrc(text).isEmpty;
         try {
           final adopted = await assets.put(
@@ -116,7 +122,7 @@ class LyricsStore {
             key(track),
             'lyrics',
             track.resourceVersion,
-            bytes,
+            utf8.encode(text),
             ttl: stale ? Duration.zero : const Duration(hours: 24),
           );
           if (adopted != null) await assets.markLegacy(source.id, key(track));
@@ -201,7 +207,7 @@ class LyricsStore {
 
   Future<void> importFile(Track track, File file) async {
     if (await file.length() > 1024 * 1024) throw StateError('歌词文件不能超过 1 MiB');
-    final text = await file.readAsString();
+    final text = decodeLyricBytes(await file.readAsBytes());
     final imported = await assets.put(
       track.ref.sourceId,
       manualKey(track),
