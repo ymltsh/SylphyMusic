@@ -74,10 +74,11 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - name: Build and verify production-signed APKs
+      - name: Verify production key, then build and explicitly sign APKs
         shell: bash
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          RELEASE_BUILD: ${{ needs.prepare.outputs.build }}
           ANDROID_RELEASE_KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_B64 }}
           ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
           ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
@@ -85,44 +86,63 @@ jobs:
           set -euo pipefail
           umask 077
           test ! -e android/key.properties
-          work=$(mktemp -d "$RUNNER_TEMP/sylphy-signing.XXXXXX")
-          trap 'rm -f -- android/key.properties; rm -rf -- "$work"' EXIT
-          export RELEASE_KEYSTORE="$work/sylphy-release.p12"
-          python3 - <<'PY'
-          import base64, binascii, os
-          from pathlib import Path
+          work="$(mktemp -d "$RUNNER_TEMP/sylphy-signing.XXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          : "${ANDROID_RELEASE_KEYSTORE_B64:?Missing production keystore}" \
+            "${ANDROID_RELEASE_STORE_PASSWORD:?Missing keystore password}" \
+            "${ANDROID_RELEASE_KEY_PASSWORD:?Missing key password}"
+          printf '%s' "$ANDROID_RELEASE_KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$work/sylphy-release.p12"
+          unset ANDROID_RELEASE_KEYSTORE_B64
+          keytool -exportcert -storetype PKCS12 -keystore "$work/sylphy-release.p12" \
+            -storepass:env ANDROID_RELEASE_STORE_PASSWORD -alias sylphy-release -file "$work/cert.der"
+          openssl x509 -in android/signing/release-cert.pem -outform DER -out "$work/expected.der"
+          expected="$(sha256sum "$work/expected.der" | cut -d' ' -f1)"
+          observed="$(sha256sum "$work/cert.der" | cut -d' ' -f1)"
+          if [[ "$expected" != "$observed" ]]; then
+            echo "::error::Production keystore public certificate mismatch: expected $expected; observed $observed"
+            exit 1
+          fi
+          echo "Production keystore fingerprint verified: $observed"
 
-          settings = ('ANDROID_RELEASE_KEYSTORE_B64',
-                      'ANDROID_RELEASE_STORE_PASSWORD', 'ANDROID_RELEASE_KEY_PASSWORD')
-          missing = [key for key in settings if not os.environ.get(key)]
-          if missing:
-              raise SystemExit('Missing android-release environment secrets: ' + ', '.join(missing))
-          key = Path(os.environ['RELEASE_KEYSTORE'])
-          try:
-              key.write_bytes(base64.b64decode(''.join(os.environ[settings[0]].split()), validate=True))
-          except (ValueError, binascii.Error):
-              raise SystemExit('Invalid base64 signing keystore') from None
-          def escape(value):
-              data = value.encode('utf-16-be')
-              return ''.join('\\u' + data[i:i+2].hex() for i in range(0, len(data), 2))
-          props = {
-              'storeFile': str(key),
-              'storePassword': os.environ[settings[1]],
-              'keyPassword': os.environ[settings[2]],
-              'keyAlias': 'sylphy-release',
-          }
-          Path('android/key.properties').write_text(
-              ''.join(f'{name}={escape(value)}\n' for name, value in props.items()), encoding='ascii')
-          PY
-          unset ANDROID_RELEASE_KEYSTORE_B64 ANDROID_RELEASE_STORE_PASSWORD ANDROID_RELEASE_KEY_PASSWORD
-          flutter build apk --release --split-per-abi --dart-define="SYLPHY_RELEASE_VERSION=$RELEASE_VERSION"
+          # Flutter/Gradle builds the unsigned binaries. There is no signing
+          # configuration in Gradle and signing passwords are not inherited.
+          env -u ANDROID_RELEASE_STORE_PASSWORD -u ANDROID_RELEASE_KEY_PASSWORD \
+            SYLPHY_ALLOW_UNSIGNED_RELEASE=1 flutter build apk --release --split-per-abi \
+            --dart-define="SYLPHY_RELEASE_VERSION=$RELEASE_VERSION"
+          buildtools="$ANDROID_HOME/build-tools/36.0.0"
+          if [[ ! -x "$buildtools/apksigner" || ! -x "$buildtools/zipalign" ]]; then
+            sdkmanager 'build-tools;36.0.0'
+          fi
           mkdir -p dist/android
+          shopt -s nullglob
           apks=()
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "dist/android/sylphy-music-$abi.apk"
-            apks+=("dist/android/sylphy-music-$abi.apk")
+            candidates=(build/app/outputs/flutter-apk/app-"$abi"-release*.apk)
+            [[ "${#candidates[@]}" == 1 ]]
+            source="${candidates[0]}"
+            "$buildtools/aapt" dump badging "$source" > "$work/package-info"
+            case "$abi" in
+              armeabi-v7a) offset=1000 ;;
+              arm64-v8a) offset=2000 ;;
+              x86_64) offset=4000 ;;
+            esac
+            expected_code=$((RELEASE_BUILD + offset))
+            grep -F "package: name='com.ymltsh.sylphymusic' versionCode='$expected_code' versionName='$RELEASE_VERSION'" "$work/package-info"
+            "$buildtools/zipalign" -P 16 -f 4 "$source" "$work/$abi-aligned.apk"
+            apk="dist/android/sylphy-music-$abi.apk"
+            "$buildtools/apksigner" sign --ks "$work/sylphy-release.p12" --ks-key-alias sylphy-release \
+              --ks-pass env:ANDROID_RELEASE_STORE_PASSWORD --key-pass env:ANDROID_RELEASE_KEY_PASSWORD \
+              --out "$apk" "$work/$abi-aligned.apk"
+            "$buildtools/zipalign" -c -P 16 4 "$apk"
+            apks+=("$apk")
           done
-          python3 tool/verify_android_signing.py "${apks[@]}"
+          if ! python3 tool/verify_android_signing.py --apksigner "$buildtools/apksigner" "${apks[@]}"; then
+            for apk in "${apks[@]}"; do
+              "$buildtools/apksigner" verify --print-certs "$apk" |
+                grep -E '^Signer #[0-9]+ certificate SHA-256 digest:' || true
+            done
+            exit 1
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-android
@@ -239,5 +259,9 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           output="build/releases/$RELEASE_VERSION-$RELEASE_BUILD"
           python3 tool/package_source.py "$output/sylphy-music-source.zip"
+          if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then
+            sdkmanager 'build-tools;36.0.0'
+          fi
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
           python3 release.py --version "$RELEASE_VERSION" --build "$RELEASE_BUILD" \
             --skip-build --notes-file "docs/releases/$RELEASE_VERSION.md"
