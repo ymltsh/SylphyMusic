@@ -36,7 +36,8 @@ class FnMusicAdapter extends MusicAdapter {
       body: body,
       retrySafe: method == 'GET',
     );
-    final envelope = jsonDecode(response.body) as Map<String, dynamic>;
+    final envelope =
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     final code = (envelope['code'] as num?)?.toInt() ?? -1;
     if (code != 0) {
       if (code == 99999 || code == 120001) {
@@ -146,46 +147,88 @@ class FnMusicAdapter extends MusicAdapter {
     );
   }
 
+  Future<({int? total, List<Map<String, dynamic>> entries})> _libraryPage(
+    int page,
+    int size,
+  ) async {
+    final data = await _api(
+      'GET',
+      'track/list',
+      query: {'page': '$page', 'size': '$size'},
+    );
+    if (data is! Map<String, dynamic> || data['list'] is! List) {
+      throw StateError('飞牛音乐曲目列表无效，旧索引已保留');
+    }
+    final entries = <Map<String, dynamic>>[];
+    for (final item in data['list'] as List) {
+      if (item is! Map<String, dynamic>) {
+        throw StateError('飞牛音乐曲目数据无效，旧索引已保留');
+      }
+      entries.add(item);
+    }
+    final rawTotal = data['total'];
+    final total = rawTotal == null ? null : int.tryParse(rawTotal.toString());
+    if ((rawTotal != null && (total == null || total < 0)) ||
+        entries.length > size) {
+      throw StateError('飞牛音乐分页信息无效，旧索引已保留');
+    }
+    return (total: total, entries: entries);
+  }
+
   @override
   Stream<List<Track>> libraryPages() async* {
     const size = 200;
+    const maxPages = 100000;
     var received = 0;
-    String? firstPreviousPage;
-    for (var page = 1; page <= 100000; page++) {
-      final data = _map(
-        await _api(
-          'GET',
-          'track/list',
-          query: {'page': '$page', 'size': '$size'},
-        ),
-      );
-      final entries = (data['list'] as List? ?? [])
-          .whereType<Map<String, dynamic>>()
-          .toList();
-      final total = _int(data['total']);
+    int? expectedTotal;
+    var previousIds = <String>{};
+    var pending = _libraryPage(1, size);
+    for (var page = 1; page <= maxPages; page++) {
+      final (:total, :entries) = await pending;
+      if (total != null && expectedTotal != null && total != expectedTotal) {
+        throw StateError('飞牛音乐曲目总数在扫描中变化，旧索引已保留');
+      }
+      expectedTotal ??= total;
       if (entries.isEmpty) {
-        if (page == 1 && total == 0) return;
+        if (expectedTotal == received ||
+            (expectedTotal == null && received > 0)) {
+          return;
+        }
         throw StateError('飞牛音乐分页意外提前结束，旧索引已保留');
       }
-      final first = entries.first['guid']?.toString() ?? '';
-      if (first.isEmpty || first == firstPreviousPage) {
-        throw StateError('飞牛音乐分页没有前进，旧索引已保留');
-      }
-      firstPreviousPage = first;
-      if (entries.any((e) => (e['guid']?.toString() ?? '').isEmpty)) {
-        throw StateError('飞牛音乐返回无身份曲目，旧索引已保留');
-      }
-      received += entries.length;
-      yield entries.map(_track).toList();
-      if (total > 0 && received >= total) return;
-      if (entries.length < size) {
-        if (total > 0 && received < total) {
-          throw StateError('飞牛音乐索引不完整，旧索引已保留');
+
+      final ids = <String>{};
+      for (final entry in entries) {
+        final id = entry['guid'];
+        if (id is! String ||
+            id.trim().isEmpty ||
+            !ids.add(id) ||
+            previousIds.contains(id)) {
+          throw StateError('飞牛音乐返回重复或无身份曲目，旧索引已保留');
         }
-        return;
       }
+      // The staging table also rejects duplicate identities across non-adjacent
+      // pages; do not retain an unbounded set of all identities in memory.
+      previousIds = ids;
+      final tracks = entries.map(_track).toList();
+      received += tracks.length;
+      final done = expectedTotal == received;
+      if ((expectedTotal != null && received > expectedTotal) ||
+          (!done && entries.length < size)) {
+        throw StateError('飞牛音乐索引不完整，旧索引已保留');
+      }
+      if (!done && page == maxPages) {
+        throw StateError('飞牛音乐索引页数超出安全上限');
+      }
+      if (!done) {
+        // Overlap one request with staging. A cancelled stream may never await
+        // it, so observe its error without swallowing it from the next await.
+        pending = _libraryPage(page + 1, size);
+        pending.ignore();
+      }
+      yield tracks;
+      if (done) return;
     }
-    throw StateError('飞牛音乐索引页数超出安全上限');
   }
 
   @override
