@@ -30,10 +30,12 @@ class LibrarySync extends ChangeNotifier {
     this.db,
     this.factory, {
     Duration progressInterval = const Duration(milliseconds: 400),
+    this.deferFnMusicWork,
   }) : _progressInterval = progressInterval;
   final AppDb db;
   final AdapterFactory factory;
   final Duration _progressInterval;
+  final bool Function()? deferFnMusicWork;
   final Map<String, _IndexRun> _runs = {};
   final Map<String, IndexProgress> progress = {};
   bool _stopped = false;
@@ -95,7 +97,22 @@ class LibrarySync extends ChangeNotifier {
         'INSERT OR REPLACE INTO index_runs(source_id,run_id) VALUES (?,?)',
         [source.id, id],
       );
-      await for (final page in run.adapter.libraryPages()) {
+      final adapter = run.adapter;
+      final shouldDefer = deferFnMusicWork;
+      Future<void> waitForFnMusicBudget() async {
+        while (!run.cancelled && !_stopped && shouldDefer?.call() == true) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+        if (run.cancelled || _stopped) throw StateError('已取消飞牛音乐同步');
+      }
+
+      final gated = adapter is FnMusicAdapter && shouldDefer != null;
+      final pages = gated
+          ? adapter.libraryPages(beforeRequest: waitForFnMusicBudget)
+          : adapter.libraryPages();
+      await for (final page in pages) {
+        if (run.cancelled) break;
+        if (gated) await waitForFnMusicBudget();
         if (run.cancelled) break;
         await db.stageIndexPage(id, source.id, page);
         count += page.length;
