@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.0.90",
-    "build": 103,
-    "name": "风灵音乐 v1.0.90",
+    "version": "1.0.91",
+    "build": 104,
+    "name": "风灵音乐 v1.0.91",
     "date": "2026-12-10",
-    "notes": "- 「每日精选」新增「本次模型记录」，可查看选曲和写推荐语时实际使用的模型，以及是否用了备用模型。\n- 音乐笔友聊天中可以临时切换模型，不影响默认模型设置。\n- 深色模式下，顶部玻璃渐变会跟随主题取色，颜色比之前更深。\n\n下载：Android APK（ARM64、ARMv7、x86_64）、Windows EXE 安装包与便携 ZIP、Linux amd64 DEB、macOS 通用 ZIP（Apple Silicon 和 Intel）。Linux 和 macOS 从 GitHub 发布页下载。\n",
+    "notes": "- 加快 Subsonic 专辑扫描和飞牛音乐曲库同步。同步失败或取消时，仍保留原曲库。\n- 本地和 WebDAV 歌词支持更多编码，手动导入也可以读取 GBK、GB18030 中文歌词及带 BOM 的 UTF-16 歌词。\n- 优化大曲库中的歌曲、专辑和艺术家列表查询；同步过程中减少频繁的进度刷新。\n- 音乐笔友的聊天模型切换移到输入框上方，就在「记住此聊天」旁边。\n\nAndroid 和 Windows 可在应用内检查更新；Linux amd64 DEB 和 macOS 通用 ZIP（Apple Silicon / Intel）可在 GitHub 发布页下载。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.90%2B103/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.90%2B103/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.90%2B103/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.90%2B103/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.90%2B103/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.91%2B104/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.91%2B104/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.91%2B104/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.91%2B104/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.91%2B104/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.90+103"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.91+104"
   },
   "history": [
+    {
+      "version": "1.0.90",
+      "build": 103,
+      "name": "风灵音乐 v1.0.90",
+      "date": "2026-12-10",
+      "notes": "- 「每日精选」新增「本次模型记录」，可查看选曲和写推荐语时实际使用的模型，以及是否用了备用模型。\n- 音乐笔友聊天中可以临时切换模型，不影响默认模型设置。\n- 深色模式下，顶部玻璃渐变会跟随主题取色，颜色比之前更深。\n\n下载：Android APK（ARM64、ARMv7、x86_64）、Windows EXE 安装包与便携 ZIP、Linux amd64 DEB、macOS 通用 ZIP（Apple Silicon 和 Intel）。Linux 和 macOS 从 GitHub 发布页下载。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.90%2B103/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.90%2B103/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.90%2B103/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.90%2B103/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.90%2B103/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.90+103"
+    },
     {
       "version": "1.0.89",
       "build": 102,
