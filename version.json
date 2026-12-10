@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.0.88",
-    "build": 101,
-    "name": "风灵音乐 v1.0.88",
+    "version": "1.0.89",
+    "build": 102,
+    "name": "风灵音乐 v1.0.89",
     "date": "2026-12-10",
-    "notes": "- 模型连接页新增重需求和轻需求两套设置。笔友聊天和写信可用重模型，选曲、专辑精选与记忆整理可用轻模型。\n- 两套设置都支持备用模型、额外尝试次数及独立连接测试。重试或切换只会重新执行失败的步骤。\n- 升级后两套设置默认沿用原有连接，自动重试默认关闭。\n",
+    "notes": "- 模型连接分为「模型管理」和「模型用途」。添加并测试模型后，轻、重需求可分别选择已保存的主模型与备用模型，同一模型可以复用。\n- 升级会保留原有模型、用途选择与额外尝试次数，不必重新填写密钥。\n- 手机窄屏的模型表单、选择列表与连接测试改为全宽页面。键盘弹出时仍可滚动表单并保存。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.88%2B101/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.88%2B101/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.88%2B101/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.88%2B101/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.88%2B101/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.89%2B102/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.89%2B102/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.89%2B102/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.89%2B102/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.89%2B102/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.88+101"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.89+102"
   },
   "history": [
+    {
+      "version": "1.0.88",
+      "build": 101,
+      "name": "风灵音乐 v1.0.88",
+      "date": "2026-12-10",
+      "notes": "- 模型连接页新增重需求和轻需求两套设置。笔友聊天和写信可用重模型，选曲、专辑精选与记忆整理可用轻模型。\n- 两套设置都支持备用模型、额外尝试次数及独立连接测试。重试或切换只会重新执行失败的步骤。\n- 升级后两套设置默认沿用原有连接，自动重试默认关闭。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.88%2B101/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.88%2B101/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.88%2B101/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.88%2B101/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.88%2B101/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.88+101"
+    },
     {
       "version": "1.0.87",
       "build": 100,
