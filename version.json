@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.0.91",
-    "build": 104,
-    "name": "风灵音乐 v1.0.91",
+    "version": "1.0.92",
+    "build": 105,
+    "name": "风灵音乐 v1.0.92",
     "date": "2026-12-10",
-    "notes": "- 加快 Subsonic 专辑扫描和飞牛音乐曲库同步。同步失败或取消时，仍保留原曲库。\n- 本地和 WebDAV 歌词支持更多编码，手动导入也可以读取 GBK、GB18030 中文歌词及带 BOM 的 UTF-16 歌词。\n- 优化大曲库中的歌曲、专辑和艺术家列表查询；同步过程中减少频繁的进度刷新。\n- 音乐笔友的聊天模型切换移到输入框上方，就在「记住此聊天」旁边。\n\nAndroid 和 Windows 可在应用内检查更新；Linux amd64 DEB 和 macOS 通用 ZIP（Apple Silicon / Intel）可在 GitHub 发布页下载。\n",
+    "notes": "- 优化播放页的封面背景：模糊效果随封面更新，滚动歌词时不用反复计算。快速切歌时也减少了旧封面的处理和叠加。\n- 播放进度更新时只刷新进度条和歌词等相关内容。桌面窗口隐藏时暂停唱片旋转等装饰动画，音乐继续播放。\n- 飞牛音乐同步大型曲库时会选择服务支持的分页大小，减少请求次数。歌单仍保留原有顺序和重复歌曲。\n\nAndroid 和 Windows 可在应用内检查更新；Linux amd64 DEB 和 macOS 通用 ZIP（Apple Silicon / Intel）可在 GitHub 发布页下载。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.91%2B104/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.91%2B104/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.91%2B104/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.91%2B104/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.91%2B104/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.92%2B105/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.92%2B105/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.92%2B105/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.92%2B105/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.92%2B105/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.91+104"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.92+105"
   },
   "history": [
+    {
+      "version": "1.0.91",
+      "build": 104,
+      "name": "风灵音乐 v1.0.91",
+      "date": "2026-12-10",
+      "notes": "- 加快 Subsonic 专辑扫描和飞牛音乐曲库同步。同步失败或取消时，仍保留原曲库。\n- 本地和 WebDAV 歌词支持更多编码，手动导入也可以读取 GBK、GB18030 中文歌词及带 BOM 的 UTF-16 歌词。\n- 优化大曲库中的歌曲、专辑和艺术家列表查询；同步过程中减少频繁的进度刷新。\n- 音乐笔友的聊天模型切换移到输入框上方，就在「记住此聊天」旁边。\n\nAndroid 和 Windows 可在应用内检查更新；Linux amd64 DEB 和 macOS 通用 ZIP（Apple Silicon / Intel）可在 GitHub 发布页下载。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.91%2B104/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.91%2B104/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.91%2B104/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.91%2B104/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.91%2B104/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.91+104"
+    },
     {
       "version": "1.0.90",
       "build": 103,
