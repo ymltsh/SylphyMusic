@@ -2428,3 +2428,8 @@ dart format 已执行；tool/build_review.ps1 成功完成 Android 三 ABI Relea
 ## 2026-12-11 插件平台：播放页组件贡献
 
 #442 Android/Windows/Linux Debug 全部成功。新增 player.components 权限、manifest.playerComponents、player.component.<id> Provider、v5 布局 plugin 类型及稳定双 ID 引用。已有 v5 原生布局不迁移；编辑器统一属性与静态预览，实际播放页打开/手动刷新、可选授权切歌刷新；结果仅文本，有界队列、执行及等待预算，失效会话/路由/实例丢弃结果。全局关闭、插件停用或卸载保留占位，不启动脚本；布局导入不安装或启用插件。启用同 ID 的新版本可恢复已有引用。未开发具体网络插件，不改原生引擎、源路由、数据库表。本轮待云编译，不额外运行 analyze/test 或设备验收。
+
+
+## 2026-12-11 普通版 1.0.95+108 发布准备
+
+按用户推送更新要求，基于插件开发分支 a80e004（Build #444 Android/Windows/Linux Debug 全部通过）准备普通版 1.0.95+108。新增面向用户的发布说明并更新 README。插件默认关闭，播放页旧布局不迁移。通过 main 的既有 Publish standard release 手动工作流发布；本次准备提交不更新 version.json，必须在正式签名附件成功发布并核对后由既有发布流程推送清单。未进行额外测试或设备验收。
