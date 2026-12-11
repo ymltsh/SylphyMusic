@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../core/models.dart';
 import '../plugins/plugin_service.dart';
+import '../plugins/plugin_endpoints.dart';
 import '../plugins/plugin_store.dart';
 
 class PluginSettingsPage extends StatefulWidget {
@@ -78,17 +80,19 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
 
   String _permissionLabel(String id) => switch (id) {
     'sources.read' => '读取音乐源名称、类型、启用状态及远程地址',
+    'sources.endpoint.probe' => '使用已授权音乐源凭据探测单独批准的地址，不读取凭据内容',
     'storage.readwrite' => '读写此插件独立的本地数据（非加密）',
     'network.access' => '访问任意 HTTP / HTTPS 地址（包括局域网），可发送插件获得的数据',
     _ => id,
   };
 
   Future<void> _install() async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.any,
-      allowMultiple: false,
-    );
-    final path = result?.files.single.path;
+    final result = await FilePicker.pickFiles(type: FileType.any);
+    if (result.isEmpty) return;
+    if (result.length != 1) {
+      throw const FormatException('请一次选择一个插件包');
+    }
+    final path = result.single.path;
     if (path == null || !mounted) return;
     final package = await PluginPackage.read(path);
     if (!mounted) return;
@@ -116,6 +120,116 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
       '授权并安装',
     );
     if (approved && mounted) await service.install(package);
+  }
+
+  Future<void> _addEndpoint(InstalledPlugin plugin) async {
+    final sources = await service.endpointSources(plugin.id);
+    if (!mounted || !service.enabled) return;
+    if (sources.isEmpty) {
+      throw StateError('没有已启用的远程音乐源');
+    }
+    final source = await showDialog<SourceProfile>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('选择音乐源'),
+        children: [
+          for (final source in sources)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, source),
+              child: Text(source.name + ' · ' + source.kind.name),
+            ),
+        ],
+      ),
+    );
+    if (source == null || !mounted || !service.enabled) return;
+    var address = '';
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('授权连接地址'),
+        content: TextField(
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          autocorrect: false,
+          enableSuggestions: false,
+          onChanged: (value) => address = value,
+          decoration: const InputDecoration(
+            labelText: '完整 HTTP / HTTPS 地址',
+            hintText: 'https://example.com/music',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, address),
+            child: const Text('下一步'),
+          ),
+        ],
+      ),
+    );
+    if (raw == null || !mounted || !service.enabled) return;
+    final uri = parsePluginEndpoint(raw);
+    final weakIdentity = source.kind == SourceKind.webdav ||
+        source.kind == SourceKind.subsonic;
+    final approved = await _confirm(
+      '允许使用音乐源凭据？',
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('插件：' + plugin.manifest.name),
+          Text('音乐源：' + source.name),
+          const Text('原地址：'),
+          SelectableText(source.url),
+          const Text('授权地址：'),
+          SelectableText(uri.toString()),
+          const SizedBox(height: 12),
+          const Text('允许此插件请求应用使用该音乐源当前及后续更新的凭据访问上述地址。请确认它属于你信任的服务。插件不会获得密码或令牌内容。'),
+          if (weakIdentity)
+            const Text('此协议无法证明服务器稳定身份。你必须确认两个地址对应同一账号及音乐目录。'),
+          if (uri.scheme == 'http')
+            const Text('此地址使用明文 HTTP，网络中间方可能读取认证信息。'),
+        ],
+      ),
+      '确认授权',
+    );
+    if (approved && mounted && service.enabled) {
+      await service.grantEndpoint(plugin.id, source, uri);
+    }
+  }
+
+  Future<void> _manageEndpoints(InstalledPlugin plugin) async {
+    final grants = await service.endpointGrants(plugin.id);
+    if (!mounted || !service.enabled) return;
+    final choice = await showDialog<EndpointGrant>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('端点授权'),
+        children: [
+          if (grants.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('尚无授权地址。'),
+            ),
+          for (final grant in grants)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, grant),
+              child: Text(grant.endpoint.toString() + '\n点击撤销'),
+            ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted || !service.enabled) return;
+    if (await _confirm(
+      '撤销端点授权',
+      SelectableText(choice.endpoint.toString()),
+      '撤销',
+    ) && mounted && service.enabled) {
+      await service.revokeEndpoint(plugin.id, choice);
+    }
   }
 
   Future<void> _run(InstalledPlugin plugin, String command) async {
@@ -214,6 +328,21 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                               padding: const EdgeInsets.symmetric(horizontal: 16),
                               child: Text(_permissionLabel(permission)),
                             ),
+                          if (plugin.manifest.permissions.contains(endpointProbePermission)) ...[
+                            ListTile(
+                              title: const Text('添加端点授权'),
+                              subtitle: const Text('授权指定音乐源使用凭据访问指定地址'),
+                              onTap: _busy ? null : () => _act(
+                                () => _addEndpoint(plugin),
+                              ),
+                            ),
+                            ListTile(
+                              title: const Text('查看和撤销端点授权'),
+                              onTap: _busy ? null : () => _act(
+                                () => _manageEndpoints(plugin),
+                              ),
+                            ),
+                          ],
                           if (service.running(plugin.id))
                             for (final command in plugin.manifest.commands.entries)
                               ListTile(

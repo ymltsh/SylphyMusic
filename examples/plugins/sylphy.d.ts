@@ -22,6 +22,14 @@ interface SylphySource {
   enabled: boolean;
   url?: string;
 }
+interface SylphyEndpointGrant {
+  sourceId: string;
+  url: string;
+  identity: "user_trusted" | "server_verified_required";
+}
+type SylphyProbeResult =
+  | {ok: true; identity: "user_trusted" | "server_and_token_validated" | "server_and_account_validated"}
+  | {ok: false; reason: string};
 interface SylphyApi {
   on(name: string, handler: SylphyHandler): void;
   command(name: string, handler: SylphyHandler): void;
@@ -33,5 +41,7 @@ interface SylphyApi {
   call(method: "storage.keys", args?: Record<string, never>): Promise<string[]>;
   call(method: "storage.clear", args?: Record<string, never>): Promise<boolean>;
   call(method: "network.request", args: SylphyHttpRequest): Promise<SylphyHttpResponse>;
+  call(method: "sources.endpoint.list", args?: Record<string, never>): Promise<SylphyEndpointGrant[]>;
+  call(method: "sources.endpoint.probe", args: {sourceId: string; url: string}): Promise<SylphyProbeResult>;
 }
 declare const sylphy: SylphyApi;

@@ -5,16 +5,22 @@ import 'package:flutter/foundation.dart';
 import 'package:synchronized/synchronized.dart';
 
 import '../data/app_db.dart';
+import '../core/models.dart';
+import '../services/sources.dart';
 import 'plugin_manager.dart';
 import 'plugin_capabilities.dart';
 import 'plugin_store.dart';
+import 'plugin_endpoints.dart';
 
 /// The global switch is an execution gate, separate from each approved
 /// plugin's saved preference. No package discovery or engine startup when off.
 class PluginService extends ChangeNotifier {
-  PluginService(this._db, Directory root, this._manager)
-      : _store = PluginStore(root), _capabilities = PluginCapabilities(_db) {
+  PluginService(this._db, Directory root, this._manager, AuthVault vault)
+      : _store = PluginStore(root),
+        _capabilities = PluginCapabilities(_db),
+        _endpoints = PluginEndpoints(_db, vault) {
     _capabilities.register(_manager.host);
+    _endpoints.register(_manager.host);
   }
 
   static const _globalKey = 'plugins.enabled.v1';
@@ -24,6 +30,7 @@ class PluginService extends ChangeNotifier {
   final PluginStore _store;
   final PluginManager _manager;
   final PluginCapabilities _capabilities;
+  final PluginEndpoints _endpoints;
   final _lock = Lock();
   final _errors = <String, String>{};
   List<InstalledPlugin> _records = [];
@@ -190,6 +197,7 @@ class PluginService extends ChangeNotifier {
     _store.encode(next);
     // A fresh installation never inherits orphaned data from a removed ID.
     await _capabilities.clearStorage(record.id);
+    await _endpoints.clear(record.id);
     await _store.write(record, package);
     if (!enabled) {
       await _store.remove(record);
@@ -230,6 +238,7 @@ class PluginService extends ChangeNotifier {
     await _save(_records.where((item) => item.id != id).toList());
     _errors.remove(id);
     try {
+      await _endpoints.clear(id);
       await _capabilities.clearStorage(id);
       await _store.remove(record);
     } catch (_) {
@@ -238,6 +247,40 @@ class PluginService extends ChangeNotifier {
     }
     _notify();
   });
+
+  void _requireEndpointPermission(String id) {
+    _requireEnabled();
+    final plugin = _records.where((item) => item.id == id).firstOrNull;
+    if (plugin == null ||
+        !plugin.manifest.permissions.contains(endpointProbePermission)) {
+      throw StateError('插件未获得端点探测权限');
+    }
+  }
+
+  Future<List<SourceProfile>> endpointSources(String id) =>
+      _lock.synchronized(() async {
+        _requireEndpointPermission(id);
+        return _endpoints.eligibleSources();
+      });
+
+  Future<List<EndpointGrant>> endpointGrants(String id) =>
+      _lock.synchronized(() async {
+        _requireEndpointPermission(id);
+        return _endpoints.grants(id);
+      });
+
+  Future<void> grantEndpoint(
+    String id, SourceProfile source, Uri endpoint,
+  ) => _lock.synchronized(() async {
+    _requireEndpointPermission(id);
+    await _endpoints.grant(id, source, endpoint);
+  });
+
+  Future<void> revokeEndpoint(String id, EndpointGrant grant) =>
+      _lock.synchronized(() async {
+        _requireEndpointPermission(id);
+        await _endpoints.revoke(id, grant);
+      });
 
   Future<Object?> runCommand(String id, String command) async {
     _requireEnabled();

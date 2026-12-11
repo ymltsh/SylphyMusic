@@ -82,7 +82,7 @@ class SylphyApp extends ChangeNotifier {
   final AuthVault vault;
   final _pluginManager = PluginManager();
   late final plugins = PluginService(
-    db, Directory(p.join(root.path, 'plugins')), _pluginManager,
+    db, Directory(p.join(root.path, 'plugins')), _pluginManager, vault,
   );
   final CacheManager cache;
   final DiagnosticLogs diagnostics;

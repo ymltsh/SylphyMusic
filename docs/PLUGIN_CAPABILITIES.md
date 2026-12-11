@@ -34,8 +34,8 @@ manifest.permissions 申请 network.access。明确授权范围为任意 HTTP / 
 
 ## 后续音源动态端点接入
 
-此轮没有实施实际地址切换。现有 SourceConnections.validate 流程以已保存 SourceProfile 为准，AdapterFactory.create 根据 profile 构造协议适配器，Emby/Jellyfin 需要服务端及账号身份验证，Subsonic/WebDAV 等不能仅通过可达性证明身份。后续通用 API 应将用户对指定端点的认证使用授权、身份验证、会话级地址覆盖分开；不允许插件直接修改 SourceProfile 或复用未获授权的原始凭据；为媒体代理、原生播放 URL、同步及写操作审核端点使用时机。不在核心引入主备地址、网络环境判断和切换策略。全局关闭时撤销地址覆盖，原始地址保留。
+目前已新增真实端点授权及协议探测 API，详见 [端点 API](PLUGIN_ENDPOINTS.md)；未实施实际地址切换。现有 SourceConnections.validate 流程以已保存 SourceProfile 为准，AdapterFactory.create 根据 profile 构造协议适配器，Emby/Jellyfin 需要服务端及账号身份验证，Subsonic/WebDAV 等不能仅通过可达性证明身份。后续通用 API 应将用户对指定端点的认证使用授权、身份验证、会话级地址覆盖分开；不允许插件直接修改 SourceProfile 或复用未获授权的原始凭据；为媒体代理、原生播放 URL、同步及写操作审核端点使用时机。不在核心引入主备地址、网络环境判断和切换策略。全局关闭时撤销地址覆盖，原始地址保留。
 
 ## 云编译
 
-上一轮 Build #418 Linux 编译失败原因为 FilePicker.platform 在项目依赖版本中不存在，本轮改为与现有导入代码一致的 FilePicker.pickFiles。新提交需重新云编译，未运行 analyze/test 或设备验收。Windows/Linux 的 Build #416 曾成功，Android 当时 Gradle 依赖解析失败，未到 QuickJS 编译阶段。
+上一轮 Build #418 Linux 编译失败原因为 FilePicker.platform 在项目依赖版本中不存在，随后 Build #420 仍因 file_picker 13.3.0 不支持 allowMultiple 参数而失败；本轮改为与现有导入代码一致的 FilePicker.pickFiles，并处理 List<PlatformFile> 返回值。Android #420 在 Gradle 阶段遇到 Maven HTTP 429。新提交需重新云编译，未运行 analyze/test 或设备验收。Windows/Linux 的 Build #416 曾成功，Android 当时 Gradle 依赖解析失败，未到 QuickJS 编译阶段。

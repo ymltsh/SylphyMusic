@@ -13,6 +13,7 @@ const supportedPluginPermissions = {
   'sources.read',
   'storage.readwrite',
   'network.access',
+  'sources.endpoint.probe',
 };
 const _maxPlugins = 32;
 
