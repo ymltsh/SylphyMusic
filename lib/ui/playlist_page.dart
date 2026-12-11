@@ -47,7 +47,7 @@ class _PlaylistGridCardState extends State<PlaylistGridCard> {
   @override
   void initState() {
     super.initState();
-    widget.app.addListener(_refresh);
+    widget.app.playlistDataListenable.addListener(_refresh);
   }
 
   void _refresh() {
@@ -61,8 +61,8 @@ class _PlaylistGridCardState extends State<PlaylistGridCard> {
   void didUpdateWidget(covariant PlaylistGridCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.app != widget.app) {
-      oldWidget.app.removeListener(_refresh);
-      widget.app.addListener(_refresh);
+      oldWidget.app.playlistDataListenable.removeListener(_refresh);
+      widget.app.playlistDataListenable.addListener(_refresh);
     }
     if (oldWidget.playlist.id != widget.playlist.id ||
         oldWidget.app != widget.app) {
@@ -72,7 +72,7 @@ class _PlaylistGridCardState extends State<PlaylistGridCard> {
 
   @override
   void dispose() {
-    widget.app.removeListener(_refresh);
+    widget.app.playlistDataListenable.removeListener(_refresh);
     super.dispose();
   }
 
@@ -226,7 +226,7 @@ class _PlaylistCoverFlowArtState extends State<PlaylistCoverFlowArt> {
   @override
   void initState() {
     super.initState();
-    widget.app.addListener(_refresh);
+    widget.app.playlistDataListenable.addListener(_refresh);
   }
 
   void _refresh() {
@@ -238,8 +238,8 @@ class _PlaylistCoverFlowArtState extends State<PlaylistCoverFlowArt> {
   void didUpdateWidget(covariant PlaylistCoverFlowArt oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.app != widget.app) {
-      oldWidget.app.removeListener(_refresh);
-      widget.app.addListener(_refresh);
+      oldWidget.app.playlistDataListenable.removeListener(_refresh);
+      widget.app.playlistDataListenable.addListener(_refresh);
     }
     if (oldWidget.app != widget.app ||
         oldWidget.playlist.id != widget.playlist.id) {
@@ -249,7 +249,7 @@ class _PlaylistCoverFlowArtState extends State<PlaylistCoverFlowArt> {
 
   @override
   void dispose() {
-    widget.app.removeListener(_refresh);
+    widget.app.playlistDataListenable.removeListener(_refresh);
     super.dispose();
   }
 
@@ -388,13 +388,13 @@ class _PlaylistPageState extends State<PlaylistPage> {
   }
 
   Future<_PlaylistTracks> _load() async {
-    final entries = await widget.app.db.playlistEntries(widget.id);
+    final entries = await widget.app.db.playlistTrackSnapshot(widget.id);
     final items = <Track>[];
     for (final entry in entries) {
       items.add(
-        await widget.app.db.track(TrackRef.parse(entry.key)) ??
+        entry.track ??
             Track(
-              ref: TrackRef.parse(entry.key),
+              ref: entry.ref,
               title: '不可用歌曲',
               artist: '来源已移除',
               album: '',
@@ -408,7 +408,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
   @override
   void initState() {
     super.initState();
-    widget.app.addListener(_refresh);
+    widget.app.playlistDataListenable.addListener(_refresh);
     _selection.addListener(_selectionChanged);
   }
 
@@ -416,8 +416,8 @@ class _PlaylistPageState extends State<PlaylistPage> {
   void didUpdateWidget(covariant PlaylistPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.app != widget.app) {
-      oldWidget.app.removeListener(_refresh);
-      widget.app.addListener(_refresh);
+      oldWidget.app.playlistDataListenable.removeListener(_refresh);
+      widget.app.playlistDataListenable.addListener(_refresh);
     }
     if (oldWidget.id != widget.id || oldWidget.app != widget.app) {
       tracks = _load();
@@ -433,7 +433,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
 
   @override
   void dispose() {
-    widget.app.removeListener(_refresh);
+    widget.app.playlistDataListenable.removeListener(_refresh);
     _selection.removeListener(_selectionChanged);
     _selection.dispose();
     super.dispose();

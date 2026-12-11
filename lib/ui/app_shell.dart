@@ -1418,7 +1418,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           : () => unawaited(
               _act(() async {
                 await app.cloud.syncAll();
-                await app.reload();
+                await app.reload(domains: {RefreshDomain.playlists});
               }),
             ),
       child: const Text('同步云歌单'),
@@ -1477,7 +1477,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     ? null
                     : () => _act(() async {
                         await app.cloud.syncAll();
-                        await app.reload();
+                        await app.reload(domains: {RefreshDomain.playlists});
                       }),
                 icon: const Icon(Icons.cloud_sync_outlined),
               ),
@@ -1696,7 +1696,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       if (accepted == true) {
         await _act(() async {
           await app.cloud.renameLocal(p.id, name.text);
-          await app.reload();
+          await app.reload(domains: {RefreshDomain.playlists});
         });
       }
       name.dispose();
@@ -1776,7 +1776,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     if (choice != null) {
       await _act(() async {
         await app.cloud.resolveConflict(p.id, useLocal: choice == 'local');
-        await app.reload();
+        await app.reload(domains: {RefreshDomain.playlists});
       });
     }
   }

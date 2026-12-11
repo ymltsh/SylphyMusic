@@ -139,15 +139,18 @@ class LibrarySync extends ChangeNotifier {
       _publish(source.id, run, 'failed', count, '索引未完成，已保留原数据；可重试');
       throw StateError('索引同步失败，已保留原数据；请检查连接或重新登录后重试');
     } finally {
-      run.pendingReadingNotice?.cancel();
-      run.adapter.close();
-      await db.discardIndex(id);
-      await db.db.delete(
-        'index_runs',
-        where: 'source_id=? AND run_id=?',
-        whereArgs: [source.id, id],
-      );
-      _runs.remove(source.id);
+      try {
+        run.pendingReadingNotice?.cancel();
+        run.adapter.close();
+        await db.discardIndex(id);
+        await db.db.delete(
+          'index_runs',
+          where: 'source_id=? AND run_id=?',
+          whereArgs: [source.id, id],
+        );
+      } finally {
+        _runs.remove(source.id);
+      }
     }
   }
 

@@ -730,6 +730,29 @@ class AppDb {
   }
 
   Future<void> close() => db.close();
+  Future<({
+    List<SourceProfile>? sources,
+    List<PlaylistModel>? playlists,
+    Set<String>? blacklist,
+  })> readAppSnapshot({
+    bool includeSources = true,
+    bool includePlaylists = true,
+    bool includeBlacklist = true,
+  }) => db.transaction((tx) async {
+    final sources = includeSources
+        ? (await tx.query('sources', orderBy: 'name'))
+            .map(SourceProfile.fromRow)
+            .toList()
+        : null;
+    final playlists = includePlaylists ? await _orderedPlaylists(tx) : null;
+    final blacklist = includeBlacklist
+        ? (await tx.query('blacklist'))
+            .map((row) => row['track_key'] as String)
+            .toSet()
+        : null;
+    return (sources: sources, playlists: playlists, blacklist: blacklist);
+  });
+
   Future<List<SourceProfile>> sources() async => (await db.query(
     'sources',
     orderBy: 'name',
@@ -1042,6 +1065,30 @@ class AppDb {
     return a.isEmpty ? null : Track.fromRow(a.first);
   }
 
+  /// Read full track rows in bounded batches, without collapsing playlist entries.
+  Future<Map<TrackRef, Track>> _tracksByRefs(
+    DatabaseExecutor executor,
+    Iterable<TrackRef> refs,
+  ) async {
+    final unique = refs.toSet().toList();
+    final result = <TrackRef, Track>{};
+    for (var offset = 0; offset < unique.length; offset += 400) {
+      final batch = unique.skip(offset).take(400).toList();
+      final pairs = List.filled(batch.length, '(?, ?)').join(', ');
+      final rows = await executor.rawQuery(
+        'WITH requested(source_id, id) AS (VALUES $pairs) '
+        'SELECT t.* FROM requested r JOIN tracks t '
+        'ON t.source_id = r.source_id AND t.id = r.id',
+        [for (final ref in batch) ...[ref.sourceId, ref.id]],
+      );
+      for (final row in rows) {
+        final track = Track.fromRow(row);
+        result[track.ref] = track;
+      }
+    }
+    return result;
+  }
+
   /// Fetches the metadata needed to publish a batch of queue entries.
   Future<Map<TrackRef, PlaybackTrackMetadata>> playbackQueueMetadata(
     List<TrackRef> refs,
@@ -1127,6 +1174,28 @@ class AppDb {
     return r.isEmpty ? null : PlaylistModel.fromRow(r.first);
   }
 
+  Future<PlaylistModel?> cloudPlaylistByRemote(
+    String sourceId,
+    String remoteId,
+  ) async {
+    final rows = await db.query(
+      'playlists',
+      where: 'kind=? AND source_id=? AND remote_id=?',
+      whereArgs: [PlaylistKind.cloud.name, sourceId, remoteId],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : PlaylistModel.fromRow(rows.single);
+  }
+
+  Future<bool> hasPlaylistSyncIntent(String id) async =>
+      (await db.query(
+        'sync_intents',
+        columns: ['playlist_id'],
+        where: 'playlist_id=?',
+        whereArgs: [id],
+        limit: 1,
+      )).isNotEmpty;
+
   Future<void> putPlaylist(PlaylistModel p) async => db.insert(
     'playlists',
     p.toRow(),
@@ -1196,7 +1265,14 @@ class AppDb {
 
   /// Set membership of the device-local favorites list, not cloud favorites.
   /// Preserve unrelated entries and do not implement a read-then-toggle.
+  Future<void> toggleLocalFavorite(TrackRef ref) async {
+    await _updateLocalFavorite(ref, null);
+  }
+
   Future<bool> setLocalFavorite(TrackRef ref, bool selected) =>
+      _updateLocalFavorite(ref, selected);
+
+  Future<bool> _updateLocalFavorite(TrackRef ref, bool? selection) =>
       db.transaction((tx) async {
         const id = 'favorites';
         final rows = await tx.query('playlists', columns: ['kind', 'source_id'],
@@ -1207,6 +1283,7 @@ class AppDb {
         }
         final existing = await tx.query('playlist_items', columns: ['entry_id'],
             where: 'playlist_id=? AND track_key=?', whereArgs: [id, ref.key], limit: 1);
+        final selected = selection ?? existing.isEmpty;
         if (selected == existing.isNotEmpty) return false;
         if (!selected) {
           await tx.delete('playlist_items', where: 'playlist_id=? AND track_key=?',
@@ -1232,6 +1309,44 @@ class AppDb {
   Future<void> replacePlaylistKeys(String id, List<String> keys) async {
     await db.transaction((tx) => _replacePlaylistKeys(tx, id, keys));
   }
+
+  Future<Set<String>> playlistSyncIntentIds() async =>
+      (await db.query('sync_intents', columns: ['playlist_id']))
+          .map((row) => row['playlist_id'] as String)
+          .toSet();
+
+  Future<void> beginPlaylistSync(
+    PlaylistModel playlist,
+    Map<String, Object?> intent,
+  ) => db.transaction((tx) async {
+    await tx.insert(
+      'playlists',
+      playlist.copyWith(status: SyncStatus.syncing).toRow(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    await tx.insert(
+      'sync_intents',
+      intent,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  });
+
+  Future<void> commitPlaylistSync(
+    PlaylistModel playlist,
+    List<String> keys,
+  ) => db.transaction((tx) async {
+    await tx.insert(
+      'playlists',
+      playlist.toRow(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    await _replacePlaylistKeys(tx, playlist.id, keys);
+    await tx.delete(
+      'sync_intents',
+      where: 'playlist_id=?',
+      whereArgs: [playlist.id],
+    );
+  });
 
   Future<void> savePlaylistSnapshot(
     PlaylistModel playlist,
@@ -1301,6 +1416,31 @@ class AppDb {
             ),
           )
           .toList();
+
+  /// One consistent read of ordered entry identities and their track metadata.
+  Future<List<({String id, TrackRef ref, Track? track})>> playlistTrackSnapshot(
+    String id,
+  ) => db.transaction((tx) async {
+    final entries = await tx.query(
+      'playlist_items',
+      columns: ['entry_id', 'track_key'],
+      where: 'playlist_id=?',
+      whereArgs: [id],
+      orderBy: 'position',
+    );
+    final refs = entries
+        .map((entry) => TrackRef.parse(entry['track_key'] as String))
+        .toList();
+    final metadata = await _tracksByRefs(tx, refs);
+    return [
+      for (var i = 0; i < entries.length; i++)
+        (
+          id: entries[i]['entry_id'] as String,
+          ref: refs[i],
+          track: metadata[refs[i]],
+        ),
+    ];
+  });
 
   Future<void> removePlaylistEntry(
     PlaylistModel playlist,
