@@ -6,6 +6,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import 'plugin_configuration.dart';
+
 const pluginApiVersion = '0.1.0';
 const pluginPackageLimit = 2 * 1024 * 1024;
 const pluginScriptLimit = 1024 * 1024;
@@ -32,11 +34,13 @@ class PluginManifest {
     required this.version,
     required this.permissions,
     required this.commands,
+    required this.configuration,
   });
 
   final String id, name, version;
   final Set<String> permissions;
   final Map<String, String> commands;
+  final List<PluginConfigField> configuration;
 
   factory PluginManifest.parse(Object? raw) {
     if (raw is! Map || raw['apiVersion'] != pluginApiVersion) {
@@ -74,6 +78,7 @@ class PluginManifest {
       version: version,
       permissions: Set.unmodifiable(requested.cast<String>()),
       commands: Map.unmodifiable(commands),
+      configuration: PluginConfigField.parseList(raw['configuration']),
     );
   }
 
@@ -84,6 +89,8 @@ class PluginManifest {
     'apiVersion': pluginApiVersion,
     'permissions': permissions.toList(),
     'commands': commands,
+    if (configuration.isNotEmpty)
+      'configuration': configuration.map((field) => field.toJson()).toList(),
   };
 }
 
@@ -132,22 +139,38 @@ class InstalledPlugin {
     required this.manifest,
     required this.digest,
     required this.enabled,
-  });
+    Map<String, Object?> values = const {},
+    this.previous,
+  }) : values = Map.unmodifiable(values);
   final PluginManifest manifest;
   final String digest;
   final bool enabled;
+  final Map<String, Object?> values;
+  final InstalledPlugin? previous;
   String get id => manifest.id;
 
-  factory InstalledPlugin.parse(Object? raw) {
+  factory InstalledPlugin.parse(Object? raw, {bool allowPrevious = true}) {
     if (raw is! Map || raw['digest'] is! String ||
         !RegExp(r'^[a-f0-9]{64}$').hasMatch(raw['digest'] as String) ||
         raw['enabled'] is! bool) {
       throw const FormatException('插件安装记录无效');
     }
+    final manifest = PluginManifest.parse(raw['manifest']);
+    final previousRaw = raw['previous'];
+    if (!allowPrevious && previousRaw != null) {
+      throw const FormatException('插件版本记录无效');
+    }
+    final previous = previousRaw == null ? null :
+        InstalledPlugin.parse(previousRaw, allowPrevious: false);
+    if (previous != null && (previous.id != manifest.id || previous.enabled)) {
+      throw const FormatException('插件版本记录无效');
+    }
     return InstalledPlugin(
-      manifest: PluginManifest.parse(raw['manifest']),
+      manifest: manifest,
       digest: raw['digest'] as String,
       enabled: raw['enabled'] as bool,
+      values: PluginConfigField.resolve(manifest.configuration, raw['values']),
+      previous: previous,
     );
   }
 
@@ -155,12 +178,25 @@ class InstalledPlugin {
     manifest: manifest,
     digest: digest,
     enabled: value,
+    values: values,
+    previous: previous,
+  );
+
+  InstalledPlugin withValues(Map<String, Object?> value) => InstalledPlugin(
+    manifest: manifest, digest: digest, enabled: enabled,
+    values: value, previous: previous,
+  );
+
+  InstalledPlugin snapshot() => InstalledPlugin(
+    manifest: manifest, digest: digest, enabled: false, values: values,
   );
 
   Map<String, Object?> toJson() => {
     'manifest': manifest.toJson(),
     'digest': digest,
     'enabled': enabled,
+    'values': values,
+    if (previous != null) 'previous': previous!.toJson(),
   };
 }
 
@@ -210,7 +246,13 @@ class PluginStore {
     await file.parent.create(recursive: true);
     final temporary = File(file.path + '.tmp');
     await temporary.writeAsBytes(bytes, flush: true);
-    if (await file.exists()) await file.delete();
+    if (await file.exists()) {
+      // Content-addressed files may be referenced by the current/rollback
+      // record. Reuse identical bytes, never delete a live approved script.
+      await verifiedSource(record);
+      await temporary.delete();
+      return;
+    }
     await temporary.rename(file.path);
   }
 

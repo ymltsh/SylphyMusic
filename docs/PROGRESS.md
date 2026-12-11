@@ -2378,3 +2378,8 @@ dart format 已执行；tool/build_review.ps1 成功完成 Android 三 ABI Relea
 按用户要求，将 SylphyMusic_Immersive_Four_Edge_Feather.zip 同步应用到 main 与 feature/android-openlist-lite。两工作区 git apply --check 与应用成功，保留原有改动。CoverFadeDirection 新增 all，沉浸封面通过水平与垂直两轴 dstIn 蒙版使四边及四角透明；编辑器新增“四周羽化”，复用 coverFadeStart 并显示“中心清晰范围”。单向渐隐继续原行为，布局保持 v4，保存 / 导入导出使用现有字段，无迁移或数据清理。
 
 补丁附带模型及 widget 测试文件已保留但未运行，相关 Dart 文件已格式化。普通版 tool/build_review.ps1 完成三 ABI Android、Windows Release 与内部打包（build/internal-review/）；OpenList 三 ABI Android Release 编译成功（build/app/outputs/flutter-apk/）。两工作区日志 build/test_logs/immersive-four-edge-build.log。本轮未使用测试凭据，未运行 analyze、测试、启动或设备检查，实际羽化效果及性能由用户验收。未提交、推送或发布。
+
+
+## 2026-12-11 插件平台：配置与版本
+
+开发分支新增声明式配置表单、config.get / config.changed、显式本地版本替换与单版本回滚。保留默认关闭，不更改音乐源路由、原生播放、缓存和数据库表。配置随注册表持久化；升级保留兼容字段与私有数据，回滚恢复脚本和声明配置快照，不回滚私有存储或外部操作。#424 Linux 编译成功、Android Maven 429，Windows 状态需以 Actions 为准。新提交待云编译；无 analyze/test 或设备验收，不发布。

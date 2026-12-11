@@ -21,6 +21,10 @@ api.describe 返回方法名与实验 API 版本，不授予新权限，不代�
 - Provider：宿主显式选择一个 pluginId/name，传入 JSON payload 并校验返回值；缺失、失败、无效返回时报错，而非伪造原生结果。具体协议、数据结构和是否存在回退由使用该扩展点的业务模块定义。
 - 目前只提供通用调度方法，没有接入实际业务 Hook/Provider；不能仅凭注册就宣称能改动推荐、播放或网络。下一步可为宿主扩展点建立可发现契约并按真实需求开放。
 
+## 声明式配置
+
+插件清单可声明配置字段；宿主渲染表单，用户保存后通过 config.get 读取，运行中的插件可以订阅 config.changed。详见 [配置与版本](PLUGIN_CONFIGURATION.md)。
+
 ## 诊断
 
     await sylphy.call('log.write', {level: 'info', message: 'initialized'});

@@ -279,3 +279,8 @@ Windows 官方字体目录仅内置元数据；DesktopFontDownload 在用户选�
 ### Android 13 SQLite 目录与艺术家兼容
 
 音乐库 SQL 不依赖 JSON1：艺术家代表曲目以 hex 编码传递身份，文件夹键在 Dart 编码。打开数据库时幂等创建 track_folder_paths 和 index_folder_paths 附属表，保持 user_version；不回填旧 remote_json。已有来源需重新同步后恢复目录，未同步时显示“未提供目录”。全量替换及远程渐进扫描在歌曲快照同一事务中切换目录索引，失败 / 取消不替换现有目录。
+
+
+## 可选插件平台（开发分支实验实现）
+
+插件全局默认关闭；原生音乐业务不依赖插件。PluginService 管理安装、权限确认、声明式用户配置、版本替换与回滚；PluginManager 调度独立 QuickJS worker，PluginHost 验证会话及 API 权限。通过 JSON 契约而非内部 Dart 类型向插件开放能力。禁用时不读取插件清单、不加载脚本动态库、不执行插件任务。现有通用 Hook/Provider 尚无业务接入，本阶段不开发网络切换策略。参见 [插件基础设施](PLUGIN_FOUNDATION.md)、[扩展平台](PLUGIN_EXTENSIONS.md)、[配置与版本](PLUGIN_CONFIGURATION.md)。

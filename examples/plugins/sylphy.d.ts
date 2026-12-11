@@ -31,6 +31,8 @@ type SylphyProbeResult =
   | {ok: true; identity: "user_trusted" | "server_and_token_validated" | "server_and_account_validated"}
   | {ok: false; reason: string};
 interface SylphyApi {
+  /** Current user-approved declared configuration, not private storage. */
+  call(method: "config.get", args?: Record<string, never>): Promise<Record<string, string | number | boolean>>;
   on(name: string, handler: SylphyHandler): void;
   command(name: string, handler: SylphyHandler): void;
   /** Optional transform hook. Registration does not guarantee a host point exists. */

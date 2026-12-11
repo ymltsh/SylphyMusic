@@ -13,6 +13,7 @@ import 'plugin_store.dart';
 import 'plugin_endpoints.dart';
 import 'plugin_diagnostics.dart';
 import 'plugin_host.dart';
+import 'plugin_configuration.dart';
 
 /// The global switch is an execution gate, separate from each approved
 /// plugin's saved preference. No package discovery or engine startup when off.
@@ -33,6 +34,11 @@ class PluginService extends ChangeNotifier {
       }
       _manager.diagnostics.add(call.session.id, level, message, guest: true);
       return true;
+    });
+    _manager.host.register('config.get', (call, arguments) async {
+      call.checkActive();
+      final record = _records.firstWhere((item) => item.id == call.session.id);
+      return PluginConfigField.resolve(record.manifest.configuration, record.values);
     });
     _manager.host.register('api.describe', (call, arguments) async {
       call.checkActive();
@@ -233,7 +239,9 @@ class PluginService extends ChangeNotifier {
       digest: package.digest,
       enabled: false,
     );
-    final next = [..._records, record];
+    final next = [..._records, record.withValues(
+      PluginConfigField.resolve(record.manifest.configuration, null),
+    )];
     _store.encode(next);
     // A fresh installation never inherits orphaned data from a removed ID.
     await _capabilities.clearStorage(record.id);
@@ -248,6 +256,81 @@ class PluginService extends ChangeNotifier {
     } catch (_) {
       await _store.remove(record);
       rethrow;
+    }
+  });
+
+  /// User-approved replacement. Both releases stay disabled until the user
+  /// explicitly enables one. Registry replacement is the commit point.
+  Future<void> replace(InstalledPlugin expected, PluginPackage package) =>
+      _lock.synchronized(() async {
+    _requireEnabled();
+    final current = _records.firstWhere((item) => item.id == expected.id);
+    if (!identical(current, expected) || package.manifest.id != current.id ||
+        package.manifest.version == current.manifest.version) {
+      throw StateError('插件版本已变化或版本号相同');
+    }
+    final next = InstalledPlugin(
+      manifest: package.manifest,
+      digest: package.digest,
+      enabled: false,
+      values: PluginConfigField.resolve(package.manifest.configuration, current.values),
+      previous: current.snapshot(),
+    );
+    final records = [for (final item in _records) item.id == current.id ? next : item];
+    _store.encode(records);
+    await _store.write(next, package);
+    _requireEnabled();
+    await _manager.stop(current.id);
+    _requireEnabled();
+    await _save(records);
+    _errors.remove(current.id);
+    _manager.diagnostics.clear(current.id);
+    final obsolete = current.previous;
+    if (obsolete != null && obsolete.digest != current.digest &&
+        obsolete.digest != next.digest) {
+      try { await _store.remove(obsolete); } catch (_) {}
+    }
+    _notify();
+  });
+
+  /// Restore the saved release and its declared configuration. Private
+  /// storage and other external effects are not versioned or rolled back.
+  Future<void> rollback(InstalledPlugin expected) => _lock.synchronized(() async {
+    _requireEnabled();
+    final current = _records.firstWhere((item) => item.id == expected.id);
+    final previous = current.previous;
+    if (!identical(current, expected) || previous == null) {
+      throw StateError('没有可回滚版本');
+    }
+    await _store.verifiedSource(previous);
+    await _manager.stop(current.id);
+    _requireEnabled();
+    final restored = InstalledPlugin(
+      manifest: previous.manifest, digest: previous.digest, enabled: false,
+      values: previous.values, previous: current.snapshot(),
+    );
+    await _save([for (final item in _records) item.id == current.id ? restored : item]);
+    _errors.remove(current.id);
+    _manager.diagnostics.clear(current.id);
+    _notify();
+  });
+
+  Future<void> saveConfiguration(
+    InstalledPlugin expected, Map<String, Object?> values,
+  ) => _lock.synchronized(() async {
+    _requireEnabled();
+    final current = _records.firstWhere((item) => item.id == expected.id);
+    if (!identical(current, expected)) throw StateError('插件配置已变化');
+    final checked = PluginConfigField.resolve(
+      current.manifest.configuration, values, strict: true,
+    );
+    await _save([
+      for (final item in _records)
+        item.id == current.id ? current.withValues(checked) : item,
+    ]);
+    if (enabled && _manager.hasHandler(current.id, 'event', 'config.changed')) {
+      unawaited(_manager.request(current.id, 'event', 'config.changed', null)
+          .then<void>((_) {}, onError: (Object _, StackTrace __) {}));
     }
   });
 
@@ -282,6 +365,7 @@ class PluginService extends ChangeNotifier {
       await _endpoints.clear(id);
       await _capabilities.clearStorage(id);
       await _store.remove(record);
+      if (record.previous != null) await _store.remove(record.previous!);
     } catch (_) {
       // No registry entry remains, so orphan bytes cannot be activated.
       _notice = '插件已卸载，但本地数据清理失败。';

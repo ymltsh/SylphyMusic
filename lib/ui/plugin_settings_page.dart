@@ -7,6 +7,7 @@ import '../core/models.dart';
 import '../plugins/plugin_service.dart';
 import '../plugins/plugin_endpoints.dart';
 import '../plugins/plugin_store.dart';
+import 'plugin_configuration_dialog.dart';
 
 class PluginSettingsPage extends StatefulWidget {
   const PluginSettingsPage({super.key, required this.service});
@@ -97,8 +98,9 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     final package = await PluginPackage.read(path);
     if (!mounted) return;
     final manifest = package.manifest;
+    final existing = service.installed.where((item) => item.id == manifest.id).firstOrNull;
     final approved = await _confirm(
-      '安装并授权插件',
+      existing == null ? '安装并授权插件' : '替换并重新授权插件',
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -106,6 +108,10 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           Text(manifest.name),
           Text('ID：' + manifest.id),
           Text('版本：' + manifest.version),
+          if (existing != null) ...[
+            Text('原版本：' + existing.manifest.version),
+            const Text('替换后停用，保留上一版本。此 ID 的私有数据及既有资源授权将保留；请确认新代码可信。'),
+          ],
           const SizedBox(height: 12),
           const Text('申请权限：'),
           if (manifest.permissions.isEmpty) const Text('无额外权限'),
@@ -117,9 +123,46 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           SelectableText('SHA-256：' + package.digest),
         ],
       ),
-      '授权并安装',
+      existing == null ? '授权并安装' : '授权并替换',
     );
-    if (approved && mounted) await service.install(package);
+    if (approved && mounted && service.enabled) {
+      if (existing == null) {
+        await service.install(package);
+      } else {
+        await service.replace(existing, package);
+      }
+    }
+  }
+
+  Future<void> _configure(InstalledPlugin plugin) async {
+    final values = await showDialog<Map<String, Object?>>(
+      context: context,
+      builder: (_) => PluginConfigurationDialog(plugin: plugin),
+    );
+    if (values != null && mounted && service.enabled) {
+      await service.saveConfiguration(plugin, values);
+    }
+  }
+
+  Future<void> _rollback(InstalledPlugin plugin) async {
+    final previous = plugin.previous;
+    if (previous == null) return;
+    final approved = await _confirm(
+      '回滚插件',
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('恢复版本：' + previous.manifest.version),
+          const Text('恢复旧脚本、旧声明配置及以下权限；回滚后保持停用。私有存储和外部操作不会回滚。'),
+          for (final permission in previous.manifest.permissions)
+            Text('• ' + _permissionLabel(permission)),
+          SelectableText('SHA-256：' + previous.digest),
+        ],
+      ),
+      '确认回滚',
+    );
+    if (approved && mounted && service.enabled) await service.rollback(plugin);
   }
 
   Future<void> _addEndpoint(InstalledPlugin plugin) async {
@@ -326,7 +369,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                   FilledButton.icon(
                     onPressed: _busy ? null : () => _act(_install),
                     icon: const Icon(Icons.add),
-                    label: const Text('安装本地插件'),
+                    label: const Text('安装或更新本地插件'),
                   ),
                   const SizedBox(height: 8),
                   const Text('支持 .sylphyplugin JSON 包；当前仅提供实验 API。'),
@@ -361,6 +404,17 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 16),
                               child: Text(_permissionLabel(permission)),
+                            ),
+                          if (plugin.manifest.configuration.isNotEmpty)
+                            ListTile(
+                              title: const Text('插件配置'),
+                              onTap: _busy ? null : () => _act(() => _configure(plugin)),
+                            ),
+                          if (plugin.previous != null)
+                            ListTile(
+                              title: const Text('回滚版本'),
+                              subtitle: Text(plugin.previous!.manifest.version),
+                              onTap: _busy ? null : () => _act(() => _rollback(plugin)),
                             ),
                           if (plugin.manifest.permissions.contains(endpointProbePermission)) ...[
                             ListTile(
