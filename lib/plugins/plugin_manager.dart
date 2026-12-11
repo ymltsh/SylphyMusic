@@ -61,7 +61,7 @@ class PluginManager {
       if (!session.active) throw const PluginException('cancelled');
       slot.ready = true;
     } catch (_) {
-      await stop(id);
+      if (identical(_plugins[id], slot)) await stop(id);
       throw const PluginException('activation_failed');
     }
   }
@@ -106,7 +106,9 @@ class PluginManager {
       }
     });
     slot.tail = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
-    return result.whenComplete(() => slot.queued--);
+    return result.whenComplete(() {
+      slot.queued--;
+    });
   }
 
   /// Best-effort notifications do not block app operations. A full mailbox
@@ -129,9 +131,12 @@ class PluginManager {
     host.revoke(slot.session);
     final task = Future<void>.microtask(() async {
       // A close failure leaves a revoked slot quarantined, not reusable.
-      await slot.runtime.close();
-      await slot.tail;
-      await host.drain(slot.session);
+      try {
+        await slot.runtime.close();
+      } finally {
+        await slot.tail;
+        await host.drain(slot.session);
+      }
       if (identical(_plugins[id], slot)) _plugins.remove(id);
     });
     slot.stopping = task;
