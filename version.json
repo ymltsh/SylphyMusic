@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.0.97",
-    "build": 110,
-    "name": "风灵音乐 v1.0.97",
+    "version": "1.0.98",
+    "build": 111,
+    "name": "风灵音乐 v1.0.98",
     "date": "2026-12-11",
-    "notes": "### 插件与音乐源\n\n- 插件系统默认关闭，可手动安装本地插件、HTTPS 链接或第三方仓库中的插件，自主确认权限，配置、启停、更新与回滚。\n- 支持第三方插件提供独立工具页面、歌词补充与展示处理、播放页文本组件，以及第三方只读音乐库、封面和歌词。\n- 音源增强插件现在可以在「编辑音乐源」内提供独立设置和操作；每个音乐源可分别配置。支持直接管理逐地址授权和查看本插件的临时读取路由。\n- 第三方音源可以从普通「添加音乐源」页面选择，填写插件声明的连接参数并验证、同步；已有插件音源停用后可重新编辑并验证连接。更换账号或音乐库请新增来源。\n- 支持已授权插件为同一原生音源选择临时读取地址，保留原服务器配置、曲库身份、歌单与缓存。正在播放的连接不保证立即切换。\n- 插件接口仍处于实验阶段，仅安装信任来源的插件。关闭插件系统后原生播放器仍可使用。\n\n### 播放、曲库与歌单\n\n- 重构播放页编辑器，统一组件颜色、透明度、字号、字重、对齐、按钮间距和位置尺寸等设置，支持图层调整以及独立竖屏、宽屏画布。\n- 音乐库歌曲支持按「添加时间」排序，默认最近添加的在前。更新后同步一次来源，即可读取服务器提供的日期。\n- 艺术家页新增「网格」及「紧凑网格」视图。\n- 歌单详情的「更多」可定位当前播放歌曲，也可在歌单内按歌名、艺术家或专辑搜索。\n- 优化每日精选和音乐来信。\n\n### 升级提示\n\n- 从旧版播放页布局升级时，旧模板不再加载，需要重新布置；音乐源、曲库、歌单及收藏等音乐数据不因布局重构而清除。\n- 插件配置普通字段不适合存储密码或令牌。\n- Android 和 Windows 可在应用内检查更新；Linux 与 macOS 实验性安装包以本版本 GitHub 发布页实际提供的附件为准。\n",
+    "notes": "### 插件与音源\n\n- 插件管理改为紧凑卡片，开关和运行状态一目了然，权限、诊断和回滚可在「更多」查看。右下角「＋」可从本地、链接或插件仓库安装。\n- 插件可提供独立音乐源、工具、歌词和播放页组件。音源插件的设置、检测和地址授权集中在「编辑音乐源」，可为同一音乐库配置已授权的备用读取地址。\n- 插件默认关闭，可在「插件管理」手动开启。\n\n### 曲库、歌单与播放\n\n- 曲库可按「添加时间」排序。更新后同步一次音乐源，即可读取服务器提供的添加日期。\n- 艺术家可按列表、网格或紧凑网格浏览；歌单「更多」可搜索歌名、艺术家或专辑，也可定位当前播放。\n- 播放页编辑器支持独立的竖屏和宽屏布局。旧版自定义布局需重新布置，曲库、歌单和收藏不受影响。\n- 优化每日精选和音乐来信。\n\nAndroid 和 Windows 可在应用内检查更新；Linux amd64 DEB 和 macOS 通用 ZIP（Apple Silicon / Intel）可在 GitHub 发布页下载。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.97%2B110/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.97%2B110/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.97%2B110/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.97%2B110/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.97%2B110/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.98%2B111/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.98%2B111/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.98%2B111/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.98%2B111/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.98%2B111/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.97+110"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.98+111"
   },
   "history": [
+    {
+      "version": "1.0.97",
+      "build": 110,
+      "name": "风灵音乐 v1.0.97",
+      "date": "2026-12-11",
+      "notes": "### 插件与音乐源\n\n- 插件系统默认关闭，可手动安装本地插件、HTTPS 链接或第三方仓库中的插件，自主确认权限，配置、启停、更新与回滚。\n- 支持第三方插件提供独立工具页面、歌词补充与展示处理、播放页文本组件，以及第三方只读音乐库、封面和歌词。\n- 音源增强插件现在可以在「编辑音乐源」内提供独立设置和操作；每个音乐源可分别配置。支持直接管理逐地址授权和查看本插件的临时读取路由。\n- 第三方音源可以从普通「添加音乐源」页面选择，填写插件声明的连接参数并验证、同步；已有插件音源停用后可重新编辑并验证连接。更换账号或音乐库请新增来源。\n- 支持已授权插件为同一原生音源选择临时读取地址，保留原服务器配置、曲库身份、歌单与缓存。正在播放的连接不保证立即切换。\n- 插件接口仍处于实验阶段，仅安装信任来源的插件。关闭插件系统后原生播放器仍可使用。\n\n### 播放、曲库与歌单\n\n- 重构播放页编辑器，统一组件颜色、透明度、字号、字重、对齐、按钮间距和位置尺寸等设置，支持图层调整以及独立竖屏、宽屏画布。\n- 音乐库歌曲支持按「添加时间」排序，默认最近添加的在前。更新后同步一次来源，即可读取服务器提供的日期。\n- 艺术家页新增「网格」及「紧凑网格」视图。\n- 歌单详情的「更多」可定位当前播放歌曲，也可在歌单内按歌名、艺术家或专辑搜索。\n- 优化每日精选和音乐来信。\n\n### 升级提示\n\n- 从旧版播放页布局升级时，旧模板不再加载，需要重新布置；音乐源、曲库、歌单及收藏等音乐数据不因布局重构而清除。\n- 插件配置普通字段不适合存储密码或令牌。\n- Android 和 Windows 可在应用内检查更新；Linux 与 macOS 实验性安装包以本版本 GitHub 发布页实际提供的附件为准。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.97%2B110/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.97%2B110/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.97%2B110/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.97%2B110/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.97%2B110/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.97+110"
+    },
     {
       "version": "1.0.96",
       "build": 109,
