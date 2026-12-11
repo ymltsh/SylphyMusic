@@ -1066,13 +1066,16 @@ class AppDb {
   }
 
   /// Read full track rows in bounded batches, without collapsing playlist entries.
-  Future<Map<TrackRef, Track>> tracksByRefs(Iterable<TrackRef> refs) async {
+  Future<Map<TrackRef, Track>> _tracksByRefs(
+    DatabaseExecutor executor,
+    Iterable<TrackRef> refs,
+  ) async {
     final unique = refs.toSet().toList();
     final result = <TrackRef, Track>{};
     for (var offset = 0; offset < unique.length; offset += 400) {
       final batch = unique.skip(offset).take(400).toList();
       final pairs = List.filled(batch.length, '(?, ?)').join(', ');
-      final rows = await db.rawQuery(
+      final rows = await executor.rawQuery(
         'WITH requested(source_id, id) AS (VALUES $pairs) '
         'SELECT t.* FROM requested r JOIN tracks t '
         'ON t.source_id = r.source_id AND t.id = r.id',
@@ -1170,6 +1173,28 @@ class AppDb {
     );
     return r.isEmpty ? null : PlaylistModel.fromRow(r.first);
   }
+
+  Future<PlaylistModel?> cloudPlaylistByRemote(
+    String sourceId,
+    String remoteId,
+  ) async {
+    final rows = await db.query(
+      'playlists',
+      where: 'kind=? AND source_id=? AND remote_id=?',
+      whereArgs: [PlaylistKind.cloud.name, sourceId, remoteId],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : PlaylistModel.fromRow(rows.single);
+  }
+
+  Future<bool> hasPlaylistSyncIntent(String id) async =>
+      (await db.query(
+        'sync_intents',
+        columns: ['playlist_id'],
+        where: 'playlist_id=?',
+        whereArgs: [id],
+        limit: 1,
+      )).isNotEmpty;
 
   Future<void> putPlaylist(PlaylistModel p) async => db.insert(
     'playlists',
@@ -1391,6 +1416,31 @@ class AppDb {
             ),
           )
           .toList();
+
+  /// One consistent read of ordered entry identities and their track metadata.
+  Future<List<({String id, TrackRef ref, Track? track})>> playlistTrackSnapshot(
+    String id,
+  ) => db.transaction((tx) async {
+    final entries = await tx.query(
+      'playlist_items',
+      columns: ['entry_id', 'track_key'],
+      where: 'playlist_id=?',
+      whereArgs: [id],
+      orderBy: 'position',
+    );
+    final refs = entries
+        .map((entry) => TrackRef.parse(entry['track_key'] as String))
+        .toList();
+    final metadata = await _tracksByRefs(tx, refs);
+    return [
+      for (var i = 0; i < entries.length; i++)
+        (
+          id: entries[i]['entry_id'] as String,
+          ref: refs[i],
+          track: metadata[refs[i]],
+        ),
+    ];
+  });
 
   Future<void> removePlaylistEntry(
     PlaylistModel playlist,

@@ -388,15 +388,13 @@ class _PlaylistPageState extends State<PlaylistPage> {
   }
 
   Future<_PlaylistTracks> _load() async {
-    final entries = await widget.app.db.playlistEntries(widget.id);
-    final refs = entries.map((entry) => TrackRef.parse(entry.key)).toList();
-    final metadata = await widget.app.db.tracksByRefs(refs);
+    final entries = await widget.app.db.playlistTrackSnapshot(widget.id);
     final items = <Track>[];
-    for (final ref in refs) {
+    for (final entry in entries) {
       items.add(
-        metadata[ref] ??
+        entry.track ??
             Track(
-              ref: ref,
+              ref: entry.ref,
               title: '不可用歌曲',
               artist: '来源已移除',
               album: '',

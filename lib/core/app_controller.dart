@@ -106,6 +106,7 @@ class SylphyApp extends ChangeNotifier {
   // Playlist data changes, unlike operation progress, require database reads.
   final ValueNotifier<int> playlistDataListenable = ValueNotifier<int>(0);
   Future<void>? _reloadTask;
+  Future<void>? _disposeTask;
   final Set<RefreshDomain> _reloadDomains = {};
   final ValueNotifier<int> recommendationListenable = ValueNotifier<int>(0);
   Future<void>? _backgroundResumeTask;
@@ -532,11 +533,15 @@ class SylphyApp extends ChangeNotifier {
         final blacklistChanged = domains.contains(RefreshDomain.blacklist);
         final catalogChanged = sourceChanged || blacklistChanged ||
             domains.contains(RefreshDomain.catalog);
+        // If reading fails, keep the dirty domains for the next request.
         final snapshot = await db.readAppSnapshot(
           includeSources: sourceChanged,
           includePlaylists: playlistsChanged,
           includeBlacklist: blacklistChanged,
-        );
+        ).catchError((Object error, StackTrace stack) {
+          _reloadDomains.addAll(domains);
+          Error.throwWithStackTrace(error, stack);
+        });
         if (_disposed) return;
         sources = snapshot.sources ?? sources;
         playlists = snapshot.playlists ?? playlists;
@@ -665,13 +670,16 @@ class SylphyApp extends ChangeNotifier {
     final id = _foregroundSourceId;
     final task = _foregroundSyncTask;
     _interruptForegroundSync();
-    if (id != null) {
-      await Future.wait([
-        index.cancelAndWait(id),
-        metadataEnricher.cancelAndWait(id),
-      ]);
+    try {
+      if (id != null) {
+        await Future.wait([
+          index.cancelAndWait(id),
+          metadataEnricher.cancelAndWait(id),
+        ]);
+      }
+    } finally {
+      await task?.catchError((Object _) {});
     }
-    await task?.catchError((Object _) {});
   }
 
   void cancelActiveSync(String sourceId) {
@@ -1562,17 +1570,22 @@ class SylphyApp extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> disposeAsync() async {
-    if (_disposed) return;
+  Future<void> disposeAsync() {
+    final existing = _disposeTask;
+    if (existing != null) return existing;
     _disposed = true;
+    return _disposeTask = Future<void>.microtask(_disposeAsync);
+  }
+
+  Future<void> _disposeAsync() async {
     _autoSyncTimer?.cancel();
     _catalogRefreshTimer?.cancel();
     // Revoke guest access and drain host operations before closing services.
     _pluginMusicEvents?.dispose();
     _pluginMusicEvents = null;
-    await plugins.shutdown().catchError((Object _) {});
     _interruptForegroundSync();
     final cloudStopped = cloud.shutdown();
+    await plugins.shutdown().catchError((Object _) {});
     final metadataStopped = metadataEnricher.shutdown();
     _sleepLifecycle?.dispose();
     await sleepTimer.shutdown();

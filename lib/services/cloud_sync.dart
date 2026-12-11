@@ -94,6 +94,10 @@ class PlaylistSyncService {
         final lock = sourceId == null ? _localLock : _sourceLock(sourceId);
         return lock.synchronized(() async {
           if (_closed) throw StateError('歌单服务已关闭');
+          final current = await db.playlist(id);
+          if (current != null && current.sourceId != sourceId) {
+            throw StateError('歌单已变更，请重试');
+          }
           return await work();
         });
       });
@@ -101,9 +105,9 @@ class PlaylistSyncService {
   Future<void> drainSource(String id) =>
       _sourceLock(id).synchronized(() async {});
 
-  Future<void> removeSourceData(String id) =>
+  Future<void> removeSourceData(String id) => _track(() =>
       _sourceLock(id).synchronized(() =>
-          _localLock.synchronized(() => db.removeSourceData(id)));
+          _localLock.synchronized(() => db.removeSourceData(id))));
 
   Future<void> shutdown() async {
     _closed = true;
@@ -171,7 +175,7 @@ class PlaylistSyncService {
 
   Future<void> refreshCloudForSource(SourceProfile source) {
     final epoch = _refreshEpochs[source.id] ?? 0;
-    return _withSource(source.id, () => _refreshCloudForSource(source, epoch));
+    return _track(() => _refreshCloudForSource(source, epoch));
   }
 
   Future<void> _refreshCloudForSource(SourceProfile source, int epoch) async {
@@ -182,56 +186,57 @@ class PlaylistSyncService {
     try {
       final remote = await adapter.fetchPlaylists();
       if (!await _refreshValid(source, epoch)) return;
-      final current = await db.playlists();
-      final intents = await db.playlistSyncIntentIds();
       for (final meta in remote) {
         if (!await _refreshValid(source, epoch)) return;
-        final found = current.where(
-          (p) =>
-              p.kind == PlaylistKind.cloud &&
-              p.sourceId == source.id &&
-              p.remoteId == meta.id,
-        );
-        final existing = found.isEmpty ? null : found.first;
-        if (existing != null && intents.contains(existing.id)) continue;
-        final detail = await adapter.fetchPlaylist(meta.id);
-        if (!await _refreshValid(source, epoch)) return;
-        if (existing == null) {
-          final model = PlaylistModel(
-            id: const Uuid().v4(),
-            name: detail.name,
-            kind: PlaylistKind.cloud,
-            sourceId: source.id,
-            remoteId: meta.id,
-            base: detail.tracks,
-            status: detail.readonly ? SyncStatus.readonly : SyncStatus.synced,
-          );
-          await db.savePlaylistSnapshot(model, detail.tracks);
-        } else if (!busy.contains(existing.id) &&
-            (existing.status == SyncStatus.synced ||
-                existing.status == SyncStatus.readonly) &&
-            existing.name == (existing.baseName.isEmpty ? existing.name : existing.baseName) &&
-            listEqualsExact(
-              await db.playlistKeys(existing.id),
-              existing.base,
-            )) {
-          await db.savePlaylistSnapshot(
-            existing.copyWith(
+        // Release the source lock between remote playlists so a full refresh
+        // does not keep every user edit waiting behind the whole collection.
+        await _sourceLock(source.id).synchronized(() async {
+          if (!await _refreshValid(source, epoch)) return;
+          final existing = await db.cloudPlaylistByRemote(source.id, meta.id);
+          if (existing != null && await db.hasPlaylistSyncIntent(existing.id)) {
+            return;
+          }
+          final detail = await adapter.fetchPlaylist(meta.id);
+          if (!await _refreshValid(source, epoch)) return;
+          if (existing == null) {
+            final model = PlaylistModel(
+              id: const Uuid().v4(),
               name: detail.name,
-              baseName: detail.name,
+              kind: PlaylistKind.cloud,
+              sourceId: source.id,
+              remoteId: meta.id,
               base: detail.tracks,
               status: detail.readonly ? SyncStatus.readonly : SyncStatus.synced,
-            ),
-            detail.tracks,
-          );
-        } else if (detail.readonly && existing.status != SyncStatus.conflict && existing.status != SyncStatus.syncing) {
-          await db.putPlaylist(
-            existing.copyWith(
-              status: SyncStatus.readonly,
-              message: '服务器歌单只读，本地编辑已保留',
-            ),
-          );
-        }
+            );
+            await db.savePlaylistSnapshot(model, detail.tracks);
+          } else if ((existing.status == SyncStatus.synced ||
+                  existing.status == SyncStatus.readonly) &&
+              existing.name ==
+                  (existing.baseName.isEmpty ? existing.name : existing.baseName) &&
+              listEqualsExact(
+                await db.playlistKeys(existing.id),
+                existing.base,
+              )) {
+            await db.savePlaylistSnapshot(
+              existing.copyWith(
+                name: detail.name,
+                baseName: detail.name,
+                base: detail.tracks,
+                status: detail.readonly ? SyncStatus.readonly : SyncStatus.synced,
+              ),
+              detail.tracks,
+            );
+          } else if (detail.readonly &&
+              existing.status != SyncStatus.conflict &&
+              existing.status != SyncStatus.syncing) {
+            await db.putPlaylist(
+              existing.copyWith(
+                status: SyncStatus.readonly,
+                message: '服务器歌单只读，本地编辑已保留',
+              ),
+            );
+          }
+        });
       }
     } finally {
       _refreshAdapters[source.id]?.remove(adapter);
