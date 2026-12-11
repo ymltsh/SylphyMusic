@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import 'package:xml/xml.dart';
 
 import '../core/models.dart';
+import 'library_added_time.dart';
 import 'local_library.dart' show audioExtensions;
 import 'lyric_encoding.dart';
 import 'lyrics.dart';
@@ -378,6 +379,7 @@ class EmbyAdapter extends MusicAdapter {
       year: (x['ProductionYear'] as num?)?.toInt() ?? 0,
       number: (x['IndexNumber'] as num?)?.toInt() ?? 0,
       disc: (x['ParentIndexNumber'] as num?)?.toInt() ?? 0,
+      addedAtMs: libraryAddedIsoMillis(x['DateCreated']),
       coverId: (x['ImageTags'] as Map?)?['Primary'] != null
           ? x['Id'].toString()
           : x['AlbumPrimaryImageTag'] != null
@@ -798,6 +800,7 @@ class SubsonicAdapter extends MusicAdapter {
     year: (x['year'] as num?)?.toInt() ?? 0,
     number: (x['track'] as num?)?.toInt() ?? 0,
     disc: (x['discNumber'] as num?)?.toInt() ?? 0,
+    addedAtMs: libraryAddedIsoMillis(x['created']),
     remote: {
       ...x,
       'format': x['suffix']?.toString().toUpperCase(),

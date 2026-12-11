@@ -295,8 +295,12 @@ class AppDb {
     }
   }
 
+  static const _catalogAddedIndex =
+      'CREATE INDEX idx_catalog_visible_added ON '
+      'tracks(missing,(added_at_ms IS NULL),added_at_ms DESC,source_id,id)';
+
   static const _trackColumns =
-      'source_id,id,title,artist,album,album_artist,duration_ms,cover_id,year,disc,number,remote_json,missing';
+      'source_id,id,title,artist,album,album_artist,duration_ms,cover_id,year,disc,number,remote_json,missing,added_at_ms';
   static const _stageTable = '''CREATE TABLE index_tracks AS
     SELECT CAST('' AS TEXT) AS run_id, tracks.*,
       CAST('' AS TEXT) AS resource_version FROM tracks WHERE 0''';
@@ -349,7 +353,7 @@ class AppDb {
     await root.create(recursive: true);
     db = await openDatabase(
       p.join(root.path, 'sylphy.sqlite'),
-      version: 28,
+      version: 29,
       onUpgrade: (database, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await database.execute(
@@ -630,11 +634,22 @@ class AppDb {
         if (oldVersion < 28) {
           await _catalogPerformanceIndexes(database);
         }
+        if (oldVersion < 29) {
+          // A normal source sync fills these dates; don't substitute file or
+          // scan times for missing source-reported addition dates.
+          await database.execute(
+            'ALTER TABLE tracks ADD COLUMN added_at_ms INTEGER',
+          );
+          await database.execute(
+            'ALTER TABLE index_tracks ADD COLUMN added_at_ms INTEGER',
+          );
+          await database.execute(_catalogAddedIndex);
+        }
       },
       onCreate: (d, v) async {
         for (final sql in <String>[
           '''CREATE TABLE sources(id TEXT PRIMARY KEY, name TEXT NOT NULL,kind TEXT NOT NULL,url TEXT NOT NULL,username TEXT NOT NULL,remote_user_id TEXT NOT NULL DEFAULT '',enabled INTEGER NOT NULL DEFAULT 1,last_sync INTEGER NOT NULL DEFAULT 0,webdav_base_path TEXT NOT NULL DEFAULT '',webdav_max_depth INTEGER NOT NULL DEFAULT -1)''',
-          '''CREATE TABLE tracks(source_id TEXT NOT NULL,id TEXT NOT NULL,title TEXT,artist TEXT,album TEXT,album_artist TEXT,duration_ms INTEGER,cover_id TEXT,year INTEGER,disc INTEGER,number INTEGER,remote_json TEXT,missing INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(source_id,id))''',
+          '''CREATE TABLE tracks(source_id TEXT NOT NULL,id TEXT NOT NULL,title TEXT,artist TEXT,album TEXT,album_artist TEXT,duration_ms INTEGER,cover_id TEXT,year INTEGER,disc INTEGER,number INTEGER,remote_json TEXT,missing INTEGER NOT NULL DEFAULT 0,added_at_ms INTEGER,PRIMARY KEY(source_id,id))''',
           '''CREATE TABLE playlists(id TEXT PRIMARY KEY,name TEXT NOT NULL,kind TEXT NOT NULL,source_id TEXT,remote_id TEXT,status TEXT NOT NULL DEFAULT 'synced',base_json TEXT NOT NULL DEFAULT '[]',message TEXT NOT NULL DEFAULT '')''',
           '''CREATE TABLE playlist_items(playlist_id TEXT NOT NULL,entry_id TEXT NOT NULL,position INTEGER NOT NULL,track_key TEXT NOT NULL,PRIMARY KEY(playlist_id,entry_id))''',
           '''CREATE INDEX idx_playlist_pos ON playlist_items(playlist_id,position)''',
@@ -661,6 +676,7 @@ class AppDb {
         }
         await _catalogSchema(d);
         await _catalogPerformanceIndexes(d);
+        await d.execute(_catalogAddedIndex);
         for (final sql in _recommendationSchema) {
           await d.execute(sql);
         }
@@ -873,7 +889,7 @@ class AppDb {
           COALESCE(m.year,i.year),
           COALESCE(m.disc,i.disc),
           COALESCE(m.number,i.number),
-          i.remote_json,i.missing
+          i.remote_json,i.missing,i.added_at_ms
         FROM index_tracks i
         LEFT JOIN webdav_track_tags m
           ON m.source_id=i.source_id AND m.track_id=i.id

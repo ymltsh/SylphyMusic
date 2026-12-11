@@ -179,6 +179,7 @@ class PlexAdapter extends MusicAdapter {
       year: (item['year'] as num?)?.toInt() ?? 0,
       disc: (item['parentIndex'] as num?)?.toInt() ?? 0,
       number: (item['index'] as num?)?.toInt() ?? 0,
+      addedAtMs: libraryAddedUnixSecondsMillis(item['addedAt']),
       coverId: cover,
       remote: {
         'plexPartKey': partKey,

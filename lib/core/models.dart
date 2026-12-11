@@ -111,12 +111,16 @@ class Track {
     this.year = 0,
     this.disc = 0,
     this.number = 0,
+    this.addedAtMs,
     this.remote = const {},
     this.missing = false,
   });
   final TrackRef ref;
   final String title, artist, album, albumArtist, coverId;
   final int durationMs, year, disc, number;
+
+  /// Library addition timestamp reported by the source, not the sync time.
+  final int? addedAtMs;
   final Map<String, dynamic> remote;
   final bool missing;
   ({String id, String? tag}) get primaryArtwork {
@@ -174,6 +178,7 @@ class Track {
     'year': year,
     'disc': disc,
     'number': number,
+    'added_at_ms': addedAtMs,
     'remote_json': jsonEncode(remote),
     'missing': missing ? 1 : 0,
   };
@@ -188,6 +193,7 @@ class Track {
     year: row['year'] as int? ?? 0,
     disc: row['disc'] as int? ?? 0,
     number: row['number'] as int? ?? 0,
+    addedAtMs: row['added_at_ms'] as int?,
     remote: jsonDecode(
       row['remote_json'] as String? ?? '{}',
     ) as Map<String, dynamic>,

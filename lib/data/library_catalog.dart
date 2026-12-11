@@ -242,6 +242,10 @@ class LibraryCatalog {
   }
 
   String _order(CatalogQuery query) {
+    if (query.view == 0 && query.sort == 'added') {
+      final direction = query.descending ? 'DESC' : 'ASC';
+      return '(t.added_at_ms IS NULL),t.added_at_ms $direction,t.source_id,t.id';
+    }
     final grouped = query.view != 0;
     final expression = switch (query.sort) {
       'year' => grouped ? 'MAX(t.year)' : 't.year',
