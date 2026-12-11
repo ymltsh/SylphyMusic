@@ -1269,6 +1269,44 @@ class AppDb {
     await db.transaction((tx) => _replacePlaylistKeys(tx, id, keys));
   }
 
+  Future<Set<String>> playlistSyncIntentIds() async =>
+      (await db.query('sync_intents', columns: ['playlist_id']))
+          .map((row) => row['playlist_id'] as String)
+          .toSet();
+
+  Future<void> beginPlaylistSync(
+    PlaylistModel playlist,
+    Map<String, Object?> intent,
+  ) => db.transaction((tx) async {
+    await tx.insert(
+      'playlists',
+      playlist.copyWith(status: SyncStatus.syncing).toRow(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    await tx.insert(
+      'sync_intents',
+      intent,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  });
+
+  Future<void> commitPlaylistSync(
+    PlaylistModel playlist,
+    List<String> keys,
+  ) => db.transaction((tx) async {
+    await tx.insert(
+      'playlists',
+      playlist.toRow(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    await _replacePlaylistKeys(tx, playlist.id, keys);
+    await tx.delete(
+      'sync_intents',
+      where: 'playlist_id=?',
+      whereArgs: [playlist.id],
+    );
+  });
+
   Future<void> savePlaylistSnapshot(
     PlaylistModel playlist,
     List<String> keys,

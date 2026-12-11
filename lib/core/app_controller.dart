@@ -461,7 +461,7 @@ class SylphyApp extends ChangeNotifier {
         }
       }
       if (!_disposed) {
-        await cloud.syncAll();
+        await cloud.syncAll(isCancelled: () => _disposed);
         await reload();
         if (autoSyncNotice) {
           final message = failed == 0
@@ -986,6 +986,7 @@ class SylphyApp extends ChangeNotifier {
     await index.cancelAndWait(source.id);
     await metadataEnricher.cancelAndWait(source.id);
     await _sourceSyncs[source.id]?.catchError((Object _) {});
+    await cloud.drainSource(source.id);
   }
 
   Future<void> deleteSource(SourceProfile source) async {
@@ -1004,7 +1005,7 @@ class SylphyApp extends ChangeNotifier {
     await cache.clear(sourceId: source.id);
     await listeningAnalytics.forgetSource(source.id);
     await history.forgetSource(source.id);
-    await db.removeSourceData(source.id);
+    await cloud.removeSourceData(source.id);
     await artwork.clearSource(source.id);
     await lyrics.clearSource(source.id);
     await vault.delete(source.id);
@@ -1170,7 +1171,7 @@ class SylphyApp extends ChangeNotifier {
     if (remote) {
       await cloud.deleteRemoteOnline(playlist);
     } else {
-      await db.removePlaylist(playlist.id);
+      await cloud.deleteLocal(playlist.id);
     }
     await reload();
   }
@@ -1577,6 +1578,7 @@ class SylphyApp extends ChangeNotifier {
     _pluginMusicEvents = null;
     await plugins.shutdown().catchError((Object _) {});
     _interruptForegroundSync();
+    final cloudStopped = cloud.shutdown();
     final metadataStopped = metadataEnricher.shutdown();
     _sleepLifecycle?.dispose();
     await sleepTimer.shutdown();
@@ -1607,6 +1609,7 @@ class SylphyApp extends ChangeNotifier {
     await _foregroundSyncTask?.catchError((Object _) {});
     await _autoSyncTask?.catchError((Object _) {});
     await _reloadTask?.catchError((Object _) {});
+    await cloudStopped;
     await connections.shutdown();
     await jobs.shutdown();
     await desktopLyrics.shutdown();
