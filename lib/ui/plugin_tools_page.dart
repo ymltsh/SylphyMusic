@@ -65,7 +65,7 @@ class _PluginToolsPageState extends State<PluginToolsPage> {
               Card(
                 child: Column(
                   children: [
-                    ListTile(title: Text(plugin.manifest.name), subtitle: Text(plugin.id)),
+                    ListTile(title: Text(plugin.manifest.name)),
                     for (final page in plugin.manifest.ui.pages.entries)
                       ListTile(
                         leading: const Icon(Icons.extension_outlined),
