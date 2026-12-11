@@ -52,11 +52,75 @@ class PluginUiContributions {
   Map<String, Object?> toJson() => {'pages': pages, 'shortcuts': shortcuts};
 }
 
+/// Read-only, bounded presentation primitives. No callbacks, URLs, or code.
+class PluginUiBlock {
+  const PluginUiBlock._(this.type, this.label, this.value, this.tone, this.progress);
+  final String type, label, value, tone;
+  final double? progress;
+
+  static List<PluginUiBlock> parseList(Object? raw) {
+    if (raw == null) return const [];
+    if (raw is! List || raw.length > 24) {
+      throw const FormatException('插件页面组件无效');
+    }
+    var size = 0;
+    final result = <PluginUiBlock>[];
+    String read(Object? value, int max, {bool required = false}) {
+      if (value == null && !required) return '';
+      if (value is! String || value.length > max ||
+          (required && value.trim().isEmpty)) {
+        throw const FormatException('插件页面组件文本无效');
+      }
+      size += value.length;
+      if (size > 8192) throw const FormatException('插件页面组件文本过长');
+      return value;
+    }
+    for (final item in raw) {
+      if (item is! Map) throw const FormatException('插件页面组件无效');
+      final type = item['type'];
+      if (type is! String || !const {
+        'section', 'status', 'notice', 'keyValue', 'progress', 'divider',
+      }.contains(type)) {
+        throw const FormatException('未知插件页面组件');
+      }
+      final allowed = switch (type) {
+        'section' => {'type', 'label'},
+        'status' => {'type', 'label', 'value', 'tone'},
+        'notice' => {'type', 'value', 'tone'},
+        'keyValue' => {'type', 'label', 'value'},
+        'progress' => {'type', 'label', 'progress'},
+        _ => {'type'},
+      };
+      if (item.keys.any((key) => !allowed.contains(key))) {
+        throw const FormatException('插件页面组件字段无效');
+      }
+      final label = read(item['label'], 100,
+          required: const {'section', 'status', 'keyValue', 'progress'}.contains(type));
+      final value = read(item['value'], 1024,
+          required: const {'status', 'notice', 'keyValue'}.contains(type));
+      final tone = item['tone'] ?? 'neutral';
+      if (tone is! String ||
+          !const {'neutral', 'success', 'warning', 'error'}.contains(tone)) {
+        throw const FormatException('插件页面组件状态无效');
+      }
+      final rawProgress = item['progress'];
+      if (type == 'progress' && (rawProgress is! num || !rawProgress.isFinite ||
+          rawProgress < 0 || rawProgress > 1)) {
+        throw const FormatException('插件页面进度无效');
+      }
+      result.add(PluginUiBlock._(type, label, value, tone,
+          rawProgress is num ? rawProgress.toDouble() : null));
+    }
+    return List.unmodifiable(result);
+  }
+}
+
 /// Bounded dynamic page model returned by a provider. No executable widgets,
 /// native objects or implicit actions. The host owns all rendering.
 class PluginPageModel {
-  const PluginPageModel._(this.text, this.fields, this.actions);
+  const PluginPageModel._(this.text, this.fields, this.actions, this.blocks);
   final List<String> text;
+  final List<PluginUiBlock> blocks;
   final List<PluginConfigField> fields;
   final Map<String, String> actions;
 
@@ -80,6 +144,7 @@ class PluginPageModel {
       List.unmodifiable(text),
       PluginConfigField.parseList(raw['fields']),
       _labels(raw['actions'], 12),
+      PluginUiBlock.parseList(raw['blocks']),
     );
   }
 }

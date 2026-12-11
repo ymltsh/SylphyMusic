@@ -7,81 +7,7 @@ import '../plugins/plugin_configuration.dart';
 import '../plugins/plugin_endpoints.dart';
 import '../plugins/plugin_service.dart';
 import '../plugins/plugin_store.dart';
-
-/// Reusable bounded host-owned fields. Values are non-secret.
-class _SourceFields extends StatelessWidget {
-  const _SourceFields({
-    required this.fields,
-    required this.values,
-    required this.busy,
-    required this.changed,
-  });
-  final List<PluginConfigField> fields;
-  final Map<String, Object?> values;
-  final bool busy;
-  final VoidCallback changed;
-
-  Widget _field(PluginConfigField field) {
-    final current = values[field.key];
-    if (field.type == 'boolean') {
-      return SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(field.label),
-        value: current as bool,
-        onChanged: busy
-            ? null
-            : (v) {
-                values[field.key] = v;
-                changed();
-              },
-      );
-    }
-    if (field.type == 'select') {
-      return DropdownButtonFormField<String>(
-        initialValue: current as String,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: field.label),
-        items: [
-          for (final entry in field.options.entries)
-            DropdownMenuItem(value: entry.key, child: Text(entry.value)),
-        ],
-        onChanged: busy
-            ? null
-            : (v) {
-                if (v != null) {
-                  values[field.key] = v;
-                  changed();
-                }
-              },
-      );
-    }
-    final integer = field.type == 'integer';
-    return TextFormField(
-      initialValue: current.toString(),
-      enabled: !busy,
-      decoration: InputDecoration(labelText: field.label, counterText: ''),
-      maxLength: integer ? 11 : 2048,
-      keyboardType: integer
-          ? const TextInputType.numberWithOptions(signed: true)
-          : TextInputType.text,
-      validator: (v) =>
-          field.accepts(integer ? int.tryParse(v ?? '') : v) ? null : '无效值',
-      onChanged: (_) => changed(),
-      onSaved: (v) => values[field.key] = integer ? int.tryParse(v ?? '') : v,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      for (final field in fields)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: _field(field),
-        ),
-    ],
-  );
-}
+import 'plugin_ui_components.dart';
 
 class PluginSourceOptions extends StatelessWidget {
   const PluginSourceOptions({
@@ -260,7 +186,7 @@ class _ProviderState extends State<PluginProviderConnectionPage> {
                             validator: (v) =>
                                 v == null || v.trim().isEmpty ? '请填写名称' : null,
                           ),
-                          _SourceFields(
+                          PluginSettingFields(
                             fields: _fields,
                             values: values,
                             busy: _busy,
@@ -629,12 +555,11 @@ class _EditorState extends State<_SourceEditorCard> {
               ),
             ),
             const SizedBox(height: 12),
-            Row(children: [
-              const Text('当前使用'),
-              const Spacer(),
-              Text(status, style: TextStyle(color: route != null && widget.source.enabled
-                  ? Theme.of(context).colorScheme.primary : null)),
-            ]),
+            PluginStatusRow(
+              label: '当前使用', value: status,
+              tone: route != null && widget.source.enabled ? 'success' : 'neutral',
+              showIcon: false,
+            ),
           ],
           if (_busy) const LinearProgressIndicator(),
           if (_message != null) Text(_message!),
@@ -670,7 +595,7 @@ class _EditorState extends State<_SourceEditorCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _SourceFields(
+                    PluginSettingFields(
                       fields: editor.fields,
                       values: values,
                       busy: busy,

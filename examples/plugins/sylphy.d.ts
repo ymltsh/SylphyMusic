@@ -39,8 +39,17 @@ type SylphyConfigField =
 type SylphyPageEvent =
   | {event: "open"; values: Record<string, never>}
   | {event: "action"; action: string; values: Record<string, string | number | boolean>};
+type SylphyUiTone = "neutral" | "success" | "warning" | "error";
+type SylphyUiBlock =
+  | {type: "section"; label: string}
+  | {type: "status"; label: string; value: string; tone?: SylphyUiTone}
+  | {type: "notice"; value: string; tone?: SylphyUiTone}
+  | {type: "keyValue"; label: string; value: string}
+  | {type: "progress"; label: string; progress: number}
+  | {type: "divider"};
 type SylphyPageModel = {
   text?: string[];
+  blocks?: SylphyUiBlock[];
   fields?: SylphyConfigField[];
   actions?: Record<string, string>;
 };

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../plugins/plugin_configuration.dart';
 import '../plugins/plugin_service.dart';
 import '../plugins/plugin_ui.dart';
+import 'plugin_ui_components.dart';
 
 class PluginToolsPage extends StatefulWidget {
   const PluginToolsPage({super.key, required this.service});
@@ -160,41 +161,6 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
     }
   }
 
-  Widget _field(PluginConfigField field) {
-    final current = _values[field.key];
-    switch (field.type) {
-      case 'boolean':
-        return SwitchListTile(
-          title: Text(field.label), value: current as bool,
-          onChanged: _busy ? null : (value) => setState(() => _values[field.key] = value),
-        );
-      case 'select':
-        return DropdownButtonFormField<String>(
-          initialValue: current as String,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: field.label),
-          items: [
-            for (final entry in field.options.entries)
-              DropdownMenuItem(value: entry.key, child: Text(entry.value)),
-          ],
-          onChanged: _busy ? null : (value) {
-            if (value != null) _values[field.key] = value;
-          },
-        );
-      default:
-        final integer = field.type == 'integer';
-        return TextFormField(
-          enabled: !_busy,
-          initialValue: current.toString(),
-          decoration: InputDecoration(labelText: field.label),
-          keyboardType: integer ? const TextInputType.numberWithOptions(signed: true) : TextInputType.text,
-          maxLength: integer ? 11 : 2048,
-          validator: (value) => field.accepts(integer ? int.tryParse(value ?? '') : value) ? null : '无效值',
-          onSaved: (value) => _values[field.key] = integer ? int.tryParse(value ?? '') : value,
-        );
-    }
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.service,
@@ -230,11 +196,17 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
                                     padding: const EdgeInsets.symmetric(vertical: 8),
                                     child: SelectableText(text),
                                   ),
-                                for (final field in model.fields)
+                                for (final block in model.blocks)
                                   Padding(
                                     padding: const EdgeInsets.only(bottom: 12),
-                                    child: _field(field),
+                                    child: PluginPresentationBlock(block: block),
                                   ),
+                                PluginSettingFields(
+                                  fields: model.fields,
+                                  values: _values,
+                                  busy: _busy || _error,
+                                  changed: () => setState(() {}),
+                                ),
                                 for (final action in model.actions.entries)
                                   Padding(
                                     padding: const EdgeInsets.only(top: 8),

@@ -29,6 +29,35 @@ Provider 收到 open 或 action 事件。open 的 values 是空对象；action �
 
 页面绑定不可复用的运行会话身份。关闭、停用、更新或重启插件后旧页面失效，异步过期结果不能用于新会话。页面调用沿用宿主权限、邮箱和预算；界面贡献不会授予额外业务能力。宿主不执行返回的 HTML、Dart、原生 Widget 或任意链接，不隐式执行操作。插件已提交的宿主/外部操作仍遵循原有取消语义。
 
+## 通用预制组件
+
+动态页面可选 `blocks` 数组，由宿主统一渲染并继承 Material 主题；无需额外权限。已有 text、fields、actions 继续有效。渲染顺序：text → blocks（按声明顺序）→ fields → actions。
+
+| type | 字段 | 用途 |
+|---|---|---|
+| section | label | 分组标题 |
+| status | label, value, tone? | 带语义状态的键值行 |
+| keyValue | label, value | 普通信息行 |
+| notice | value, tone? | 信息、成功、警告、错误提示 |
+| progress | label, progress | 0–1 的进度 |
+| divider | 无 | 分隔线 |
+
+`tone` 可为 neutral（默认）、success、warning、error。每页最多 24 个组件；label 最长 100 字符，value 最长 1024，组件文字合计最多 8192。未知组件或字段、非法进度均拒绝。组件只是插件返回的数据快照，不执行代码、链接或动作，不触发轮询；用户点击已有 action 后返回完整新模型以更新状态。配置、音源设置和动态页共享宿主表单控件；音源主备模式共享状态行渲染，但真实路由状态仍由宿主决定。
+
+    return {
+      blocks: [
+        {type:"section", label:"连接状态"},
+        {type:"status", label:"当前使用", value:"主地址", tone:"success"},
+        {type:"notice", value:"原地址作为备用"},
+        {type:"progress", label:"同步进度", progress:0.5},
+        {type:"divider"}
+      ],
+      fields: [{key:"address",label:"地址",type:"text",default:""}],
+      actions: {save:"保存"}
+    };
+
+普通文本字段不是凭据授权入口；原生音源切换仍使用 [音源界面](PLUGIN_SOURCE_UI.md) 中的安全授权模式。
+
 ## 开放性与范围
 
 当前先提供简单跨平台原生渲染协议，不把它作为永久唯一界面能力。以后可独立增加更自由的页面渲染后端（例如专属 WebView）及更多通用贡献位置，不要求重写现有 SDK 或让第三方依赖私有 Flutter 类型。此轮不实现 HTML/WebView、任意页面注入、播放页按钮、复杂布局或后台刷新。
