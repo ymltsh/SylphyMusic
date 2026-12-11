@@ -95,7 +95,7 @@ class ApiSettings extends ChangeNotifier {
   static const defaultLlmUserPrompt =
       '像一位相识已久但有分寸的笔友写信：开头自然地问候，'
       '讲讲今天翻阅我的曲库时注意到什么、为何挑了这些歌，'
-      '结尾留一句不刻意的祝福。可以从每日一言和有证据的公开热度寻找灵感，'
+      '可以从每日一言和有证据的公开热度寻找灵感，'
       '但不生硬引用，不写排行榜报告；愿意介绍些我平时不常听的歌。';
   static const fallbackQuote = '音乐随心，聆听自在。';
   final AppDb db;
