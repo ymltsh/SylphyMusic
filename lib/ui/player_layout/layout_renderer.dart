@@ -161,10 +161,18 @@ class PlayerWidgetRegistry {
     BuildContext context,
     PlayerElement element,
     PlayerWidgetContext data,
-  ) => Opacity(
-    opacity: element.opacity,
-    child: ClipRect(child: builders[element.type]!(context, element, data)),
-  );
+  ) {
+    final child = builders[element.type]!(context, element, data);
+    final isVinylCover =
+        element.type == PlayerPart.cover &&
+        element.coverStyle == PlayerCoverStyle.vinyl;
+    // The disc and its artwork are bounded by PlayerCover. Let only its soft
+    // shadow extend past the element frame instead of cutting it into a box.
+    return Opacity(
+      opacity: element.opacity,
+      child: isVinylCover ? child : ClipRect(child: child),
+    );
+  }
 
   static Color? lyricHighlightColor(BuildContext context, PlayerElement e) => elementColor(context, e);
 
