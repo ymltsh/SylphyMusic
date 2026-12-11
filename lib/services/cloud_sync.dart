@@ -75,7 +75,9 @@ class PlaylistSyncService {
     final task = Future<T>.microtask(work);
     final done = task.then<void>((_) {}, onError: (Object _, StackTrace __) {});
     _active.add(done);
-    unawaited(done.whenComplete(() => _active.remove(done)));
+    unawaited(done.whenComplete(() {
+      _active.remove(done);
+    }));
     return task;
   }
 
@@ -100,7 +102,8 @@ class PlaylistSyncService {
       _sourceLock(id).synchronized(() async {});
 
   Future<void> removeSourceData(String id) =>
-      _sourceLock(id).synchronized(() => db.removeSourceData(id));
+      _sourceLock(id).synchronized(() =>
+          _localLock.synchronized(() => db.removeSourceData(id)));
 
   Future<void> shutdown() async {
     _closed = true;
@@ -135,12 +138,13 @@ class PlaylistSyncService {
 
   // Server favorites are distinct from playlists. Keep a source-scoped local
   // mirror so server favorites never overwrite cross-source local favorites.
-  Future<void> refreshStarredForSource(SourceProfile source) =>
-      _withSource(source.id, () => _refreshStarredForSource(source));
-
-  Future<void> _refreshStarredForSource(SourceProfile source) async {
-    if (!source.enabled || !source.kind.cloudFavorites) return;
+  Future<void> refreshStarredForSource(SourceProfile source) {
     final epoch = _refreshEpochs[source.id] ?? 0;
+    return _withSource(source.id, () => _refreshStarredForSource(source, epoch));
+  }
+
+  Future<void> _refreshStarredForSource(SourceProfile source, int epoch) async {
+    if (!source.enabled || !source.kind.cloudFavorites) return;
     if (!await _refreshValid(source, epoch)) return;
     final adapter = factory.create(source);
     (_refreshAdapters[source.id] ??= {}).add(adapter);
@@ -165,21 +169,23 @@ class PlaylistSyncService {
     }
   }
 
-  Future<void> refreshCloudForSource(SourceProfile source) =>
-      _withSource(source.id, () => _refreshCloudForSource(source));
-
-  Future<void> _refreshCloudForSource(SourceProfile source) async {
-    if (!source.enabled || !source.kind.cloudPlaylists) return;
+  Future<void> refreshCloudForSource(SourceProfile source) {
     final epoch = _refreshEpochs[source.id] ?? 0;
+    return _withSource(source.id, () => _refreshCloudForSource(source, epoch));
+  }
+
+  Future<void> _refreshCloudForSource(SourceProfile source, int epoch) async {
+    if (!source.enabled || !source.kind.cloudPlaylists) return;
     if (!await _refreshValid(source, epoch)) return;
     final adapter = factory.create(source);
     (_refreshAdapters[source.id] ??= {}).add(adapter);
     try {
       final remote = await adapter.fetchPlaylists();
       if (!await _refreshValid(source, epoch)) return;
+      final current = await db.playlists();
+      final intents = await db.playlistSyncIntentIds();
       for (final meta in remote) {
         if (!await _refreshValid(source, epoch)) return;
-        final current = await db.playlists();
         final found = current.where(
           (p) =>
               p.kind == PlaylistKind.cloud &&
@@ -187,6 +193,7 @@ class PlaylistSyncService {
               p.remoteId == meta.id,
         );
         final existing = found.isEmpty ? null : found.first;
+        if (existing != null && intents.contains(existing.id)) continue;
         final detail = await adapter.fetchPlaylist(meta.id);
         if (!await _refreshValid(source, epoch)) return;
         if (existing == null) {
@@ -235,6 +242,45 @@ class PlaylistSyncService {
     }
   }
 
+  Future<void> toggleFavorite(TrackRef ref, {required bool cloud}) {
+    if (!cloud) {
+      return _track(() => _localLock.synchronized(() => db.toggleLocalFavorite(ref)));
+    }
+    return _withSource(ref.sourceId, () async {
+      final source = await db.source(ref.sourceId);
+      if (source == null || !source.enabled || !source.kind.cloudFavorites) {
+        throw StateError('音乐源已停用，无法修改云端收藏');
+      }
+      final epoch = _refreshEpochs[source.id] ?? 0;
+      final id = cloudFavoriteId(source.id);
+      final keys = await db.playlistKeys(id);
+      final starred = !keys.contains(ref.key);
+      if (!await _refreshValid(source, epoch)) {
+        throw StateError('音乐源已停用或变更');
+      }
+      final adapter = factory.create(source);
+      try {
+        await adapter.setStarred(ref.id, starred);
+      } finally {
+        adapter.close();
+      }
+      if (starred) {
+        keys.add(ref.key);
+      } else {
+        keys.removeWhere((key) => key == ref.key);
+      }
+      await db.savePlaylistSnapshot(
+        PlaylistModel(
+          id: id,
+          name: '${source.name} · 云端收藏',
+          kind: PlaylistKind.favorites,
+          sourceId: source.id,
+        ),
+        keys,
+      );
+    });
+  }
+
   Future<void> editLocal(String playlistId, List<String> trackKeys) =>
       _withPlaylist(playlistId, () => _editLocal(playlistId, trackKeys));
 
@@ -278,6 +324,25 @@ class PlaylistSyncService {
         throw StateError('服务器只读；请先复制为本地歌单');
       }
     }
+    if (playlist.kind == PlaylistKind.favorites && playlist.sourceId != null) {
+      final entries = await db.playlistEntries(playlist.id);
+      final key = entries.where((entry) => entry.id == entryId).firstOrNull?.key;
+      if (key == null) return;
+      final source = await db.source(playlist.sourceId!);
+      if (source == null || !source.enabled) {
+        throw StateError('音乐源已停用，无法修改云端收藏');
+      }
+      final epoch = _refreshEpochs[source.id] ?? 0;
+      if (!await _refreshValid(source, epoch)) {
+        throw StateError('音乐源已停用或变更');
+      }
+      final adapter = factory.create(source);
+      try {
+        await adapter.setStarred(TrackRef.parse(key).id, false);
+      } finally {
+        adapter.close();
+      }
+    }
     await db.removePlaylistEntry(playlist, entryId);
   }
 
@@ -309,7 +374,9 @@ class PlaylistSyncService {
   Future<PlaylistModel> newLocal(
     String name, {
     List<String> keys = const [],
-  }) async {
+  }) => _track(() => _localLock.synchronized(() => _newLocal(name, keys)));
+
+  Future<PlaylistModel> _newLocal(String name, List<String> keys) async {
     final p = PlaylistModel(
       id: const Uuid().v4(),
       name: name,
@@ -358,17 +425,15 @@ class PlaylistSyncService {
     }
   }
 
-  Future<PlaylistModel> copyToLocal(PlaylistModel source, String name) async {
-    return newLocal(name, keys: await db.playlistKeys(source.id));
-  }
+  Future<PlaylistModel> copyToLocal(PlaylistModel source, String name) =>
+      _track(() async => newLocal(name, keys: await db.playlistKeys(source.id)));
 
   Future<PlaylistModel> copyToCloud(
     PlaylistModel from,
     SourceProfile to,
     String name,
-  ) async {
-    return createCloud(to, name, keys: await db.playlistKeys(from.id));
-  }
+  ) => _track(() async =>
+      createCloud(to, name, keys: await db.playlistKeys(from.id)));
 
   Future<void> syncOne(String id) =>
       _withPlaylist(id, () => _syncOne(id));
@@ -522,7 +587,10 @@ class PlaylistSyncService {
     }
   }
 
-  Future<void> syncAll({bool Function()? isCancelled}) async {
+  Future<void> syncAll({bool Function()? isCancelled}) =>
+      _track(() => _syncAll(isCancelled));
+
+  Future<void> _syncAll(bool Function()? isCancelled) async {
     if (_closed) return;
     final intents = await db.playlistSyncIntentIds();
     for (final p in await db.playlists()) {
@@ -533,7 +601,9 @@ class PlaylistSyncService {
               p.status == SyncStatus.failed ||
               p.status == SyncStatus.syncing ||
               intents.contains(p.id))) {
-        await syncOne(p.id);
+        await _withPlaylist(p.id, () async {
+          if (isCancelled?.call() != true) await _syncOne(p.id);
+        });
       }
     }
   }

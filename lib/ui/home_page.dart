@@ -63,10 +63,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    revision = widget.app.catalogRevision;
+    revision = widget.app.recommendationListenable.value;
     albums = _albums();
     dailyMix = widget.app.recommendations.daily();
-    widget.app.catalogListenable.addListener(_catalogChanged);
+    widget.app.recommendationListenable.addListener(_catalogChanged);
     _lastLlmRevision = widget.app.apiSettings.llmRevision;
     widget.app.apiSettings.addListener(_llmSettingsChanged);
   }
@@ -103,8 +103,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void _catalogChanged() {
-    if (!mounted || revision == widget.app.catalogRevision) return;
-    revision = widget.app.catalogRevision;
+    if (!mounted || revision == widget.app.recommendationListenable.value) return;
+    revision = widget.app.recommendationListenable.value;
     final epoch = ++_albumRefreshEpoch;
     _catalogRefreshDelay?.cancel();
     _catalogRefreshDelay = Timer(const Duration(milliseconds: 350), () {
@@ -140,18 +140,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void didUpdateWidget(HomePage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.app, widget.app)) {
-      oldWidget.app.catalogListenable.removeListener(_catalogChanged);
+      oldWidget.app.recommendationListenable.removeListener(_catalogChanged);
       oldWidget.app.apiSettings.removeListener(_llmSettingsChanged);
       _catalogRefreshDelay?.cancel();
       ++_albumRefreshEpoch;
-      widget.app.catalogListenable.addListener(_catalogChanged);
+      widget.app.recommendationListenable.addListener(_catalogChanged);
       widget.app.apiSettings.addListener(_llmSettingsChanged);
       _lastLlmRevision = widget.app.apiSettings.llmRevision;
-      revision = widget.app.catalogRevision;
+      revision = widget.app.recommendationListenable.value;
       _albumReasons.clear();
       albums = _albums();
       dailyMix = widget.app.recommendations.daily();
-    } else if (revision != widget.app.catalogRevision) {
+    } else if (revision != widget.app.recommendationListenable.value) {
       _catalogChanged();
     }
   }
@@ -168,7 +168,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _catalogRefreshDelay?.cancel();
     ++_albumRefreshEpoch;
-    widget.app.catalogListenable.removeListener(_catalogChanged);
+    widget.app.recommendationListenable.removeListener(_catalogChanged);
     widget.app.apiSettings.removeListener(_llmSettingsChanged);
     super.dispose();
   }

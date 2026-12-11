@@ -67,6 +67,8 @@ import '../services/recommendation_service.dart';
 import '../services/llm_recommendations.dart';
 import 'player_layout_store.dart';
 
+enum RefreshDomain { sources, catalog, playlists, blacklist, recommendations }
+
 class SylphyApp extends ChangeNotifier {
   SylphyApp._(
     this.root,
@@ -104,7 +106,8 @@ class SylphyApp extends ChangeNotifier {
   // Playlist data changes, unlike operation progress, require database reads.
   final ValueNotifier<int> playlistDataListenable = ValueNotifier<int>(0);
   Future<void>? _reloadTask;
-  bool _reloadRequested = false;
+  final Set<RefreshDomain> _reloadDomains = {};
+  final ValueNotifier<int> recommendationListenable = ValueNotifier<int>(0);
   Future<void>? _backgroundResumeTask;
   late final catalog = LibraryCatalog(db);
   late final appearance = Appearance(db);
@@ -326,7 +329,10 @@ class SylphyApp extends ChangeNotifier {
       catalog: app.catalog,
       playback: app.playback,
       cloud: app.cloud,
-      reload: app.reload,
+      reload: () => app.reload(domains: {
+        RefreshDomain.playlists,
+        RefreshDomain.recommendations,
+      }),
       playlists: () => app.playlists,
     ).register(app._pluginManager.host);
     PluginMediaApi(
@@ -506,28 +512,48 @@ class SylphyApp extends ChangeNotifier {
       // Only catalog consumers need to react to background tag enrichment.
       catalogListenable.value = catalogRevision;
       playlistDataListenable.value++;
+      recommendationListenable.value++;
     });
   }
 
-  Future<void> reload() {
+  Future<void> reload({Set<RefreshDomain>? domains}) {
     if (_disposed) return Future<void>.value();
-    _reloadRequested = true;
+    _reloadDomains.addAll(domains ?? RefreshDomain.values);
     return _reloadTask ??= Future<void>.microtask(_drainReloads);
   }
 
   Future<void> _drainReloads() async {
     try {
-      while (_reloadRequested && !_disposed) {
-        _reloadRequested = false;
-        final snapshot = await db.readAppSnapshot();
+      while (_reloadDomains.isNotEmpty && !_disposed) {
+        final domains = Set<RefreshDomain>.of(_reloadDomains);
+        _reloadDomains.clear();
+        final sourceChanged = domains.contains(RefreshDomain.sources);
+        final playlistsChanged = domains.contains(RefreshDomain.playlists);
+        final blacklistChanged = domains.contains(RefreshDomain.blacklist);
+        final catalogChanged = sourceChanged || blacklistChanged ||
+            domains.contains(RefreshDomain.catalog);
+        final snapshot = await db.readAppSnapshot(
+          includeSources: sourceChanged,
+          includePlaylists: playlistsChanged,
+          includeBlacklist: blacklistChanged,
+        );
         if (_disposed) return;
-        sources = snapshot.sources;
-        playlists = snapshot.playlists;
-        blacklist = snapshot.blacklist;
-        catalogRevision++;
-        catalogListenable.value = catalogRevision;
-        playlistDataListenable.value++;
-        _pluginMusicEvents?.playlistsInvalidated(catalogRevision);
+        sources = snapshot.sources ?? sources;
+        playlists = snapshot.playlists ?? playlists;
+        blacklist = snapshot.blacklist ?? blacklist;
+        if (catalogChanged) {
+          catalogRevision++;
+          catalogListenable.value = catalogRevision;
+        }
+        if (playlistsChanged || catalogChanged) {
+          playlistDataListenable.value++;
+        }
+        if (catalogChanged || domains.contains(RefreshDomain.recommendations)) {
+          recommendationListenable.value++;
+        }
+        if (playlistsChanged) {
+          _pluginMusicEvents?.playlistsInvalidated(playlistDataListenable.value);
+        }
         notifyListeners();
       }
     } finally {
@@ -637,6 +663,7 @@ class SylphyApp extends ChangeNotifier {
 
   Future<void> _pauseForegroundSync() async {
     final id = _foregroundSourceId;
+    final task = _foregroundSyncTask;
     _interruptForegroundSync();
     if (id != null) {
       await Future.wait([
@@ -644,7 +671,7 @@ class SylphyApp extends ChangeNotifier {
         metadataEnricher.cancelAndWait(id),
       ]);
     }
-    await _foregroundSyncTask?.catchError((Object _) {});
+    await task?.catchError((Object _) {});
   }
 
   void cancelActiveSync(String sourceId) {
@@ -1029,8 +1056,8 @@ class SylphyApp extends ChangeNotifier {
   }
 
   Future<void> toggleBlacklist(Track ref) async {
-    await db.setBlocked(ref.ref, !blacklist.contains(ref.ref.key));
-    await reload();
+    await db.setBlocked(ref.ref, !await db.blocked(ref.ref));
+    await reload(domains: {RefreshDomain.blacklist});
   }
 
   String favoritePlaylistId(Track track) {
@@ -1042,40 +1069,16 @@ class SylphyApp extends ChangeNotifier {
 
   Future<void> toggleFavorite(Track track) async {
     final id = favoritePlaylistId(track);
-    final keys = await db.playlistKeys(id);
-    final starred = !keys.contains(track.ref.key);
-    if (id != 'favorites') {
-      final source = sources.where((s) => s.id == track.ref.sourceId).first;
-      if (!source.enabled) throw StateError('音乐源已停用，无法修改云端收藏');
-      final adapter = factory.create(source);
-      try {
-        await adapter.setStarred(track.ref.id, starred);
-      } finally {
-        adapter.close();
-      }
-      if (await db.playlist(id) == null) {
-        await db.putPlaylist(
-          PlaylistModel(
-            id: id,
-            name: '${source.name} · 云端收藏',
-            kind: PlaylistKind.favorites,
-            sourceId: source.id,
-          ),
-        );
-      }
-    }
-    if (starred) {
-      keys.add(track.ref.key);
-    } else {
-      keys.removeWhere((key) => key == track.ref.key);
-    }
-    await db.replacePlaylistKeys(id, keys);
-    await reload();
+    await cloud.toggleFavorite(track.ref, cloud: id != 'favorites');
+    await reload(domains: {
+      RefreshDomain.playlists,
+      RefreshDomain.recommendations,
+    });
   }
 
   Future<void> movePlaylistDisplay(String id, String targetId) async {
     await db.movePlaylistDisplay(id, targetId);
-    await reload();
+    await reload(domains: {RefreshDomain.playlists});
   }
 
   Future<void> addPlaylist(String name, {SourceProfile? cloudSource}) async {
@@ -1084,7 +1087,7 @@ class SylphyApp extends ChangeNotifier {
     } else {
       await cloud.createCloud(cloudSource, name);
     }
-    await reload();
+    await reload(domains: {RefreshDomain.playlists});
   }
 
   Future<int> importPlaylistJson(Stream<List<int>> bytes) async {
@@ -1094,7 +1097,7 @@ class SylphyApp extends ChangeNotifier {
       playlist.name,
       keys: [for (final track in playlist.tracks) track.key],
     );
-    await reload();
+    await reload(domains: {RefreshDomain.playlists});
     return playlist.tracks.length;
   }
 
@@ -1113,10 +1116,13 @@ class SylphyApp extends ChangeNotifier {
     List<String> keys,
   ) async {
     await cloud.editLocal(playlist.id, keys);
-    await reload();
+    await reload(domains: {
+      RefreshDomain.playlists,
+      if (playlist.kind == PlaylistKind.favorites) RefreshDomain.recommendations,
+    });
     if (playlist.kind == PlaylistKind.cloud) {
       await cloud.syncOne(playlist.id);
-      await reload();
+      await reload(domains: {RefreshDomain.playlists});
     }
   }
 
@@ -1124,32 +1130,20 @@ class SylphyApp extends ChangeNotifier {
     PlaylistModel playlist,
     String entryId,
   ) async {
-    if (playlist.kind == PlaylistKind.favorites && playlist.sourceId != null) {
-      final entries = await db.playlistEntries(playlist.id);
-      final key = entries.where((e) => e.id == entryId).firstOrNull?.key;
-      if (key == null) return;
-      final source = await db.source(playlist.sourceId!);
-      if (source == null || !source.enabled) {
-        throw StateError('音乐源已停用，无法修改云端收藏');
-      }
-      final adapter = factory.create(source);
-      try {
-        await adapter.setStarred(TrackRef.parse(key).id, false);
-      } finally {
-        adapter.close();
-      }
-    }
     await cloud.removeEntry(playlist.id, entryId);
-    await reload();
+    await reload(domains: {
+      RefreshDomain.playlists,
+      if (playlist.kind == PlaylistKind.favorites) RefreshDomain.recommendations,
+    });
     if (playlist.kind == PlaylistKind.cloud) {
       await cloud.syncOne(playlist.id);
-      await reload();
+      await reload(domains: {RefreshDomain.playlists});
     }
   }
 
   Future<void> syncPlaylist(PlaylistModel playlist) async {
     await cloud.syncOne(playlist.id);
-    await reload();
+    await reload(domains: {RefreshDomain.playlists});
   }
 
   Future<void> copyPlaylist(
@@ -1161,7 +1155,7 @@ class SylphyApp extends ChangeNotifier {
     } else {
       await cloud.copyToCloud(playlist, target, '${playlist.name} · 云端副本');
     }
-    await reload();
+    await reload(domains: {RefreshDomain.playlists});
   }
 
   Future<void> deletePlaylist(
@@ -1173,7 +1167,7 @@ class SylphyApp extends ChangeNotifier {
     } else {
       await cloud.deleteLocal(playlist.id);
     }
-    await reload();
+    await reload(domains: {RefreshDomain.playlists});
   }
 
   Future<int> enqueuePlaylist(PlaylistModel playlist) async {
@@ -1630,5 +1624,6 @@ class SylphyApp extends ChangeNotifier {
     syncForeground.dispose();
     catalogListenable.dispose();
     playlistDataListenable.dispose();
+    recommendationListenable.dispose();
   }
 }

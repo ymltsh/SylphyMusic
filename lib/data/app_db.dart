@@ -731,17 +731,25 @@ class AppDb {
 
   Future<void> close() => db.close();
   Future<({
-    List<SourceProfile> sources,
-    List<PlaylistModel> playlists,
-    Set<String> blacklist,
-  })> readAppSnapshot() => db.transaction((tx) async {
-    final sources = (await tx.query('sources', orderBy: 'name'))
-        .map(SourceProfile.fromRow)
-        .toList();
-    final playlists = await _orderedPlaylists(tx);
-    final blacklist = (await tx.query('blacklist'))
-        .map((row) => row['track_key'] as String)
-        .toSet();
+    List<SourceProfile>? sources,
+    List<PlaylistModel>? playlists,
+    Set<String>? blacklist,
+  })> readAppSnapshot({
+    bool includeSources = true,
+    bool includePlaylists = true,
+    bool includeBlacklist = true,
+  }) => db.transaction((tx) async {
+    final sources = includeSources
+        ? (await tx.query('sources', orderBy: 'name'))
+            .map(SourceProfile.fromRow)
+            .toList()
+        : null;
+    final playlists = includePlaylists ? await _orderedPlaylists(tx) : null;
+    final blacklist = includeBlacklist
+        ? (await tx.query('blacklist'))
+            .map((row) => row['track_key'] as String)
+            .toSet()
+        : null;
     return (sources: sources, playlists: playlists, blacklist: blacklist);
   });
 
@@ -1232,7 +1240,14 @@ class AppDb {
 
   /// Set membership of the device-local favorites list, not cloud favorites.
   /// Preserve unrelated entries and do not implement a read-then-toggle.
+  Future<void> toggleLocalFavorite(TrackRef ref) async {
+    await _updateLocalFavorite(ref, null);
+  }
+
   Future<bool> setLocalFavorite(TrackRef ref, bool selected) =>
+      _updateLocalFavorite(ref, selected);
+
+  Future<bool> _updateLocalFavorite(TrackRef ref, bool? selection) =>
       db.transaction((tx) async {
         const id = 'favorites';
         final rows = await tx.query('playlists', columns: ['kind', 'source_id'],
@@ -1243,6 +1258,7 @@ class AppDb {
         }
         final existing = await tx.query('playlist_items', columns: ['entry_id'],
             where: 'playlist_id=? AND track_key=?', whereArgs: [id, ref.key], limit: 1);
+        final selected = selection ?? existing.isEmpty;
         if (selected == existing.isNotEmpty) return false;
         if (!selected) {
           await tx.delete('playlist_items', where: 'playlist_id=? AND track_key=?',
