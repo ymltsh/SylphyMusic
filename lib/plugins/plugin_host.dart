@@ -50,6 +50,7 @@ class PluginHost {
   final _methods = <String, _Method>{};
   final _sessions = <String, PluginSession>{};
   final _calls = <PluginSession, Set<PluginCall>>{};
+  final _running = <PluginCall, Future<void>>{};
   bool _closed = false;
 
   void register(
@@ -111,10 +112,14 @@ class PluginHost {
       pending.remove(call);
       if (pending.isEmpty) _calls.remove(session);
     }
-    unawaited(work.then<void>((_) {
+    final completion = work.then<void>((_) {
       release();
     }, onError: (Object _, StackTrace __) {
       release();
+    });
+    _running[call] = completion;
+    unawaited(completion.then<void>((_) {
+      _running.remove(call);
     }));
     try {
       final value = await work.timeout(entry.timeout);
@@ -129,6 +134,15 @@ class PluginHost {
       // Do not propagate private host exception details across the bridge.
       throw const PluginException('handler_failed');
     }
+  }
+
+  /// After revocation, wait for real host work to settle before disposing
+  /// dependencies. Handlers must implement cooperative cancellation.
+  Future<void> drain(PluginSession session) async {
+    await Future.wait<void>([
+      for (final entry in _running.entries)
+        if (identical(entry.key.session, session)) entry.value,
+    ]);
   }
 
   void close() {
