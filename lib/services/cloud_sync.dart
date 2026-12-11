@@ -445,8 +445,9 @@ class PlaylistSyncService {
     }
   }
 
-  Future<void> syncAll() async {
+  Future<void> syncAll({bool Function()? isCancelled}) async {
     for (final p in await db.playlists()) {
+      if (isCancelled?.call() == true) break;
       if (p.kind == PlaylistKind.cloud &&
           (p.status == SyncStatus.pending || p.status == SyncStatus.failed)) {
         await syncOne(p.id);

@@ -730,6 +730,21 @@ class AppDb {
   }
 
   Future<void> close() => db.close();
+  Future<({
+    List<SourceProfile> sources,
+    List<PlaylistModel> playlists,
+    Set<String> blacklist,
+  })> readAppSnapshot() => db.transaction((tx) async {
+    final sources = (await tx.query('sources', orderBy: 'name'))
+        .map(SourceProfile.fromRow)
+        .toList();
+    final playlists = await _orderedPlaylists(tx);
+    final blacklist = (await tx.query('blacklist'))
+        .map((row) => row['track_key'] as String)
+        .toSet();
+    return (sources: sources, playlists: playlists, blacklist: blacklist);
+  });
+
   Future<List<SourceProfile>> sources() async => (await db.query(
     'sources',
     orderBy: 'name',
@@ -1040,6 +1055,27 @@ class AppDb {
       limit: 1,
     );
     return a.isEmpty ? null : Track.fromRow(a.first);
+  }
+
+  /// Read full track rows in bounded batches, without collapsing playlist entries.
+  Future<Map<TrackRef, Track>> tracksByRefs(Iterable<TrackRef> refs) async {
+    final unique = refs.toSet().toList();
+    final result = <TrackRef, Track>{};
+    for (var offset = 0; offset < unique.length; offset += 400) {
+      final batch = unique.skip(offset).take(400).toList();
+      final pairs = List.filled(batch.length, '(?, ?)').join(', ');
+      final rows = await db.rawQuery(
+        'WITH requested(source_id, id) AS (VALUES $pairs) '
+        'SELECT t.* FROM requested r JOIN tracks t '
+        'ON t.source_id = r.source_id AND t.id = r.id',
+        [for (final ref in batch) ...[ref.sourceId, ref.id]],
+      );
+      for (final row in rows) {
+        final track = Track.fromRow(row);
+        result[track.ref] = track;
+      }
+    }
+    return result;
   }
 
   /// Fetches the metadata needed to publish a batch of queue entries.

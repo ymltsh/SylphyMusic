@@ -101,6 +101,11 @@ class SylphyApp extends ChangeNotifier {
   int catalogRevision = 0;
   // WebDAV metadata updates must not rebuild the entire app shell.
   final ValueNotifier<int> catalogListenable = ValueNotifier<int>(0);
+  // Playlist data changes, unlike operation progress, require database reads.
+  final ValueNotifier<int> playlistDataListenable = ValueNotifier<int>(0);
+  Future<void>? _reloadTask;
+  bool _reloadRequested = false;
+  Future<void>? _backgroundResumeTask;
   late final catalog = LibraryCatalog(db);
   late final appearance = Appearance(db);
   late final desktopPreferences = DesktopPreferences(db);
@@ -373,7 +378,10 @@ class SylphyApp extends ChangeNotifier {
     );
     // Read the opt-in switch and activate plugins independently of playback.
     unawaited(app.plugins.startup());
-    if (resumeBackground) unawaited(app._backgroundResume());
+    if (resumeBackground) {
+      app._backgroundResumeTask = app._backgroundResume();
+      unawaited(app._backgroundResumeTask!);
+    }
     return app;
   }
 
@@ -382,6 +390,7 @@ class SylphyApp extends ChangeNotifier {
       unawaited(jobs.run());
       final interrupted = await index.interruptedSources();
       for (final source in [...sources]) {
+        if (_disposed) return;
         if (source.kind != SourceKind.local &&
             plugins.sourceProviderAvailable(source) &&
             source.enabled &&
@@ -394,8 +403,11 @@ class SylphyApp extends ChangeNotifier {
           } catch (_) {}
         }
       }
-      await cloud.syncAll();
+      if (_disposed) return;
+      await cloud.syncAll(isCancelled: () => _disposed);
+      if (_disposed) return;
       await reload();
+      if (_disposed) return;
       for (final source in sources) {
         if (source.enabled && source.kind == SourceKind.webdav) {
           metadataEnricher.start(source);
@@ -493,18 +505,34 @@ class SylphyApp extends ChangeNotifier {
       catalogRevision++;
       // Only catalog consumers need to react to background tag enrichment.
       catalogListenable.value = catalogRevision;
+      playlistDataListenable.value++;
     });
   }
 
-  Future<void> reload() async {
-    if (_disposed) return;
-    sources = await db.sources();
-    playlists = await db.playlists();
-    blacklist = await db.blacklist();
-    catalogRevision++;
-    catalogListenable.value = catalogRevision;
-    _pluginMusicEvents?.playlistsInvalidated(catalogRevision);
-    notifyListeners();
+  Future<void> reload() {
+    if (_disposed) return Future<void>.value();
+    _reloadRequested = true;
+    return _reloadTask ??= Future<void>.microtask(_drainReloads);
+  }
+
+  Future<void> _drainReloads() async {
+    try {
+      while (_reloadRequested && !_disposed) {
+        _reloadRequested = false;
+        final snapshot = await db.readAppSnapshot();
+        if (_disposed) return;
+        sources = snapshot.sources;
+        playlists = snapshot.playlists;
+        blacklist = snapshot.blacklist;
+        catalogRevision++;
+        catalogListenable.value = catalogRevision;
+        playlistDataListenable.value++;
+        _pluginMusicEvents?.playlistsInvalidated(catalogRevision);
+        notifyListeners();
+      }
+    } finally {
+      _reloadTask = null;
+    }
   }
 
   void _indexChanged() {
@@ -705,19 +733,26 @@ class SylphyApp extends ChangeNotifier {
       if (includeCloud && !_foregroundSyncCancelled && !_disposed) {
         _foregroundSourceId = null;
         await syncForeground.update('风灵音乐 · 同步歌单', '正在同步远程歌单', force: true);
-        await cloud.syncAll();
+        await cloud.syncAll(isCancelled: () => _foregroundSyncCancelled || _disposed);
       }
     } finally {
-      final interruptedSource = _foregroundSourceId;
-      if (_foregroundSyncCancelled && interruptedSource != null) {
-        await metadataEnricher.cancelAndWait(interruptedSource);
-      }
-      _foregroundSourceId = null;
-      _foregroundSyncRunning = false;
       try {
-        if (!_disposed) await reload();
+        final interruptedSource = _foregroundSourceId;
+        if (_foregroundSyncCancelled && interruptedSource != null) {
+          await metadataEnricher.cancelAndWait(interruptedSource);
+        }
       } finally {
-        await syncForeground.stop();
+        _foregroundSourceId = null;
+        try {
+          if (!_disposed) await reload();
+        } finally {
+          try {
+            await syncForeground.stop();
+          } finally {
+            _foregroundSyncRunning = false;
+            if (!_disposed) notifyListeners();
+          }
+        }
       }
     }
   }
@@ -1535,14 +1570,14 @@ class SylphyApp extends ChangeNotifier {
   Future<void> disposeAsync() async {
     if (_disposed) return;
     _disposed = true;
+    _autoSyncTimer?.cancel();
+    _catalogRefreshTimer?.cancel();
     // Revoke guest access and drain host operations before closing services.
     _pluginMusicEvents?.dispose();
     _pluginMusicEvents = null;
     await plugins.shutdown().catchError((Object _) {});
     _interruptForegroundSync();
     final metadataStopped = metadataEnricher.shutdown();
-    _autoSyncTimer?.cancel();
-    _catalogRefreshTimer?.cancel();
     _sleepLifecycle?.dispose();
     await sleepTimer.shutdown();
     desktop?.dispose();
@@ -1568,6 +1603,10 @@ class SylphyApp extends ChangeNotifier {
         (task) => task.catchError((Object _) {}),
       ),
     );
+    await _backgroundResumeTask?.catchError((Object _) {});
+    await _foregroundSyncTask?.catchError((Object _) {});
+    await _autoSyncTask?.catchError((Object _) {});
+    await _reloadTask?.catchError((Object _) {});
     await connections.shutdown();
     await jobs.shutdown();
     await desktopLyrics.shutdown();
@@ -1576,8 +1615,6 @@ class SylphyApp extends ChangeNotifier {
     await cache.shutdown();
     await webDavTags.shutdown();
     await metadataStopped;
-    await _foregroundSyncTask?.catchError((Object _) {});
-    await _autoSyncTask?.catchError((Object _) {});
     await artwork.shutdown();
     await lyrics.shutdown();
     await assets.shutdown();
@@ -1589,5 +1626,6 @@ class SylphyApp extends ChangeNotifier {
     await syncForeground.stop();
     syncForeground.dispose();
     catalogListenable.dispose();
+    playlistDataListenable.dispose();
   }
 }
