@@ -16,6 +16,8 @@ const _maxResultBytes = 1024 * 1024;
 /// isolate. No Flutter/native objects or operating-system modules are exposed.
 /// Native engine faults are NOT isolated from the application process.
 class QuickJsRuntime implements PluginRuntime {
+  QuickJsRuntime({String? verifiedSource}) : _verifiedSource = verifiedSource;
+  final String? _verifiedSource;
   ReceivePort? _port;
   SendPort? _commands;
   Future<String> Function(String)? _callHost;
@@ -38,15 +40,24 @@ class QuickJsRuntime implements PluginRuntime {
     _started = true;
     // The trusted installer will supply the verified entry file. Read with a
     // hard size cap even if the file is replaced during the read.
-    final bytes = BytesBuilder(copy: false);
-    await for (final chunk in File(entry).openRead()) {
-      if (_closing) throw const PluginException('cancelled');
-      if (bytes.length + chunk.length > _maxEntryBytes) {
+    final String source;
+    final approved = _verifiedSource;
+    if (approved != null) {
+      if (utf8.encode(approved).length > _maxEntryBytes) {
         throw const PluginException('entry_too_large');
       }
-      bytes.add(chunk);
+      source = approved;
+    } else {
+      final bytes = BytesBuilder(copy: false);
+      await for (final chunk in File(entry).openRead()) {
+        if (_closing) throw const PluginException('cancelled');
+        if (bytes.length + chunk.length > _maxEntryBytes) {
+          throw const PluginException('entry_too_large');
+        }
+        bytes.add(chunk);
+      }
+      source = utf8.decode(bytes.takeBytes());
     }
-    final source = utf8.decode(bytes.takeBytes());
     if (_closing) throw const PluginException('cancelled');
     final port = ReceivePort();
     _port = port;

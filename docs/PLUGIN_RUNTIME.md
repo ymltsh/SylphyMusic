@@ -17,9 +17,9 @@
       return await sylphy.call("sources.list", {});
     });
 
-入口同步注册处理器。sylphy.call 返回 Promise，异步宿主操作通过 JSON 请求 / 应答而非 FFI 回调执行，权限仍由 PluginHost 校验。注册支持 event / command / hook 三类消息；目前是 guest 侧注册和宿主主动 request 的执行机制，尚未开放公共 UI 命令与 Hook 发现 / 仲裁。没有定时器或后台常驻 Promise，处理器只能等待宿主调用或内部 Promise；独立事件在 worker 中串行处理，其他插件独立运行。每个 dispatch 至多 256 次宿主调用、32 个同时等待 Promise；这些是初始实验预算，不是长期能力限制。
+入口同步注册处理器。sylphy.call 返回 Promise，异步宿主操作通过 JSON 请求 / 应答而非 FFI 回调执行，权限仍由 PluginHost 校验。注册支持 event / command / hook 三类消息；目前是 guest 侧注册和宿主主动 request 的执行机制，已可在插件管理页执行 manifest 中声明的命令；通用菜单扩展及 Hook 发现 / 仲裁仍待实现。没有定时器或后台常驻 Promise，处理器只能等待宿主调用或内部 Promise；独立事件在 worker 中串行处理，其他插件独立运行。每个 dispatch 至多 256 次宿主调用、32 个同时等待 Promise；这些是初始实验预算，不是长期能力限制。
 
-受信任 Dart 调用示例（实际安装与授权 UI 待实现）：
+受信任 Dart 调用示例（实际安装入口通过已校验、已授权的脚本内容启动，参见 [插件安装与授权](PLUGIN_INSTALLATION.md)）：
 
     await manager.startScript(
       id: 'demo',
@@ -35,8 +35,8 @@
 
 每个 worker 的 VM 堆 64 MiB，JS 栈 256 KiB；每次 C eval / Promise job drain 250ms 时间预算、最多 1024 个微任务，使用 JS_SetInterruptHandler，并禁止阻塞 Atomics。单次输入 4 MiB（含协议转义），输出 1 MiB；宿主仍使用自己的 JSON 大小 / 深度 / 节点限制。调度预算仍由 PluginManager 管理（默认 5s）。正常停止发送 close，退出 worker 后才确认释放 VM；如果 native 执行无法返回，close 在 4s 后报错并隔离该会话，不强杀可能持有 native 资源的 isolate。宿主 I/O 仍需合作取消并排空。限制值需要实机调优。
 
-JS 解释器是 C 原生依赖，工作 isolate 不等于操作系统进程沙箱，不能保证抵御引擎漏洞、原生崩溃或所有不可中断 builtin。此阶段不自动运行任何第三方代码，未声称安全生产可用。未来如果需要强隔离，在不变更公共消息协议的前提下替换独立进程后端。
+JS 解释器是 C 原生依赖，工作 isolate 不等于操作系统进程沙箱，不能保证抵御引擎漏洞、原生崩溃或所有不可中断 builtin。仅在用户明确开启全局开关、安装授权并单独启用插件后运行相应代码，未声称安全生产可用。未来如果需要强隔离，在不变更公共消息协议的前提下替换独立进程后端。
 
 ## 交付状态
 
-本轮提交了原生桥、工作 isolate 和三平台 CMake 包装，待 GitHub Actions Build 实际编译确认；未运行 analyze/test、设备检查或功能验收。没有安装入口、持久授权、插件自动加载、真实端点切换或 SDK 稳定性承诺。Build 成功也不能证明脚本执行、死循环中断或 native 加载已经通过功能验证。用户可待安装入口开放后进行验收。保持开发分支，不发布。
+本轮提交了原生桥、工作 isolate 和三平台 CMake 包装，待 GitHub Actions Build 实际编译确认；未运行 analyze/test、设备检查或功能验收。当前已有默认关闭的本地插件安装入口、持久授权及显式启用后加载；真实端点切换或 SDK 稳定性承诺仍未实现。Build 成功也不能证明脚本执行、死循环中断或 native 加载已经通过功能验证。安装管理及脚本实际运行仍需设备验收。保持开发分支，不发布。

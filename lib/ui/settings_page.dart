@@ -29,6 +29,7 @@ import 'recommendation_letters_page.dart';
 import 'recommendation_settings_page.dart';
 import 'settings_cache_overview.dart';
 import 'settings_controls.dart';
+import 'plugin_settings_page.dart';
 import 'theme_color_dialog.dart';
 
 part 'settings_directory.dart';
@@ -94,6 +95,7 @@ class _SettingsPageState extends State<SettingsPage> {
         builder: (_) => switch (destination) {
           _Destination.transfer => DeviceTransferPage(app: app),
           _Destination.desktop => DesktopSettingsPage(app: app),
+          _Destination.plugins => PluginSettingsPage(service: app.plugins),
           _Destination.recommendation => RecommendationSettingsPage(app: app),
           _Destination.letters => RecommendationLettersPage(app: app),
           _Destination.cacheStorage => CacheStoragePage(app: app),

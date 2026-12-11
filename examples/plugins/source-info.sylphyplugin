@@ -1,0 +1,16 @@
+{
+  "format": "sylphy.plugin.v1",
+  "manifest": {
+    "id": "org.sylphy.sourceinfo",
+    "name": "音源信息示例",
+    "version": "0.1.0",
+    "apiVersion": "0.1.0",
+    "permissions": [
+      "sources.read"
+    ],
+    "commands": {
+      "sourceinfo.inspect": "查看音乐源"
+    }
+  },
+  "script": "sylphy.command('sourceinfo.inspect', async () => await sylphy.call('sources.list', {}));\n"
+}

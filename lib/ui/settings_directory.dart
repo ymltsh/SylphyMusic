@@ -21,6 +21,7 @@ enum _Destination {
   llmConnection('模型连接'),
   llmModels('模型管理'),
   llmUsage('模型用途'),
+  plugins('插件管理'),
   diagnostics('诊断与反馈'),
   about('关于风灵音乐');
 
@@ -253,6 +254,12 @@ const _settingsGroups = [
   (
     title: '应用与帮助',
     entries: [
+      _SettingEntry(
+        _Destination.plugins,
+        Icons.extension_outlined,
+        '可选插件系统，默认关闭',
+        '插件 扩展 安装 权限 javascript quickjs',
+      ),
       _SettingEntry(
         _Destination.diagnostics,
         Icons.bug_report_outlined,

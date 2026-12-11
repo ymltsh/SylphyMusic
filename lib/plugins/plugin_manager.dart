@@ -45,12 +45,13 @@ class PluginManager {
   Future<void> startScript({
     required String id,
     required String entry,
+    String? verifiedSource,
     required Set<String> grantedPermissions,
   }) => start(
     id: id,
     entry: entry,
     grantedPermissions: grantedPermissions,
-    runtime: QuickJsRuntime(),
+    runtime: QuickJsRuntime(verifiedSource: verifiedSource),
   );
 
   /// The caller is trusted host code and has already verified the package,
@@ -160,6 +161,10 @@ class PluginManager {
     slot.stopping = task;
     return task;
   }
+
+  Future<void> stopAll() => Future.wait<void>(
+    _plugins.keys.toList().map(stop),
+  ).then<void>((_) {});
 
   Future<void> shutdown() {
     if (_shutdown != null) return _shutdown!;

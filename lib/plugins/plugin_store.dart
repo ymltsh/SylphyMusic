@@ -1,0 +1,224 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+
+const pluginApiVersion = '0.1.0';
+const pluginPackageLimit = 2 * 1024 * 1024;
+const pluginScriptLimit = 1024 * 1024;
+const supportedPluginPermissions = {'sources.read'};
+const _maxPlugins = 32;
+
+String _field(Object? value, int max) {
+  if (value is! String || value.trim().isEmpty || value.length > max ||
+      value.contains(RegExp(r'[\x00-\x1f\x7f]'))) {
+    throw const FormatException('插件清单字段无效');
+  }
+  return value;
+}
+
+class PluginManifest {
+  PluginManifest._({
+    required this.id,
+    required this.name,
+    required this.version,
+    required this.permissions,
+    required this.commands,
+  });
+
+  final String id, name, version;
+  final Set<String> permissions;
+  final Map<String, String> commands;
+
+  factory PluginManifest.parse(Object? raw) {
+    if (raw is! Map || raw['apiVersion'] != pluginApiVersion) {
+      throw const FormatException('插件 API 版本不兼容');
+    }
+    final id = _field(raw['id'], 96);
+    if (!RegExp(r'^[a-z0-9][a-z0-9_-]*(\.[a-z0-9][a-z0-9_-]*)+$').hasMatch(id)) {
+      throw const FormatException('插件 ID 无效');
+    }
+    final version = _field(raw['version'], 40);
+    if (!RegExp(r'^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?$').hasMatch(version)) {
+      throw const FormatException('插件版本无效');
+    }
+    final requested = raw['permissions'];
+    if (requested is! List || requested.length > 32 ||
+        requested.any((item) => item is! String ||
+            !supportedPluginPermissions.contains(item))) {
+      throw const FormatException('插件请求了当前版本不支持的权限');
+    }
+    final commands = <String, String>{};
+    final entries = raw['commands'] ?? const <String, Object?>{};
+    if (entries is! Map || entries.length > 16) {
+      throw const FormatException('插件命令清单无效');
+    }
+    for (final item in entries.entries) {
+      final key = _field(item.key, 96);
+      if (!RegExp(r'^[a-zA-Z0-9_.-]+$').hasMatch(key)) {
+        throw const FormatException('插件命令 ID 无效');
+      }
+      commands[key] = _field(item.value, 80);
+    }
+    return PluginManifest._(
+      id: id,
+      name: _field(raw['name'], 80),
+      version: version,
+      permissions: Set.unmodifiable(requested.cast<String>()),
+      commands: Map.unmodifiable(commands),
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'version': version,
+    'apiVersion': pluginApiVersion,
+    'permissions': permissions.toList(),
+    'commands': commands,
+  };
+}
+
+class PluginPackage {
+  PluginPackage._(this.manifest, this.script, this.digest);
+  final PluginManifest manifest;
+  final String script, digest;
+
+  /// Parse off the UI isolate. This first format is a bounded, single-file
+  /// JSON package, not a ZIP; no arbitrary archive extraction is involved.
+  static Future<PluginPackage> read(String path) => compute(_readPackage, path);
+}
+
+Future<Uint8List> _boundedRead(File file, int limit) async {
+  final buffer = BytesBuilder(copy: false);
+  await for (final bytes in file.openRead()) {
+    if (buffer.length + bytes.length > limit) {
+      throw const FormatException('插件文件过大');
+    }
+    buffer.add(bytes);
+  }
+  return buffer.takeBytes();
+}
+
+Future<PluginPackage> _readPackage(String path) async {
+  final raw = jsonDecode(utf8.decode(
+    await _boundedRead(File(path), pluginPackageLimit),
+  ));
+  if (raw is! Map || raw['format'] != 'sylphy.plugin.v1') {
+    throw const FormatException('不支持的插件包格式');
+  }
+  final manifest = PluginManifest.parse(raw['manifest']);
+  final script = raw['script'];
+  if (script is! String || script.isEmpty || script.length > pluginScriptLimit) {
+    throw const FormatException('插件脚本无效');
+  }
+  final bytes = utf8.encode(script);
+  if (bytes.length > pluginScriptLimit) {
+    throw const FormatException('插件脚本过大');
+  }
+  return PluginPackage._(manifest, script, sha256.convert(bytes).toString());
+}
+
+class InstalledPlugin {
+  InstalledPlugin({
+    required this.manifest,
+    required this.digest,
+    required this.enabled,
+  });
+  final PluginManifest manifest;
+  final String digest;
+  final bool enabled;
+  String get id => manifest.id;
+
+  factory InstalledPlugin.parse(Object? raw) {
+    if (raw is! Map || raw['digest'] is! String ||
+        !RegExp(r'^[a-f0-9]{64}$').hasMatch(raw['digest'] as String) ||
+        raw['enabled'] is! bool) {
+      throw const FormatException('插件安装记录无效');
+    }
+    return InstalledPlugin(
+      manifest: PluginManifest.parse(raw['manifest']),
+      digest: raw['digest'] as String,
+      enabled: raw['enabled'] as bool,
+    );
+  }
+
+  InstalledPlugin withEnabled(bool value) => InstalledPlugin(
+    manifest: manifest,
+    digest: digest,
+    enabled: value,
+  );
+
+  Map<String, Object?> toJson() => {
+    'manifest': manifest.toJson(),
+    'digest': digest,
+    'enabled': enabled,
+  };
+}
+
+/// Registry stores only metadata in settings; immutable approved script
+/// bytes live in the private app directory. No directory enumeration.
+class PluginStore {
+  PluginStore(this.root);
+  final Directory root;
+
+  File _script(InstalledPlugin plugin) =>
+      File(p.join(root.path, plugin.id, plugin.digest + '.js'));
+
+  List<InstalledPlugin> decode(String? value) {
+    if (value == null) return [];
+    if (value.length > 256 * 1024) {
+      throw const FormatException('插件安装记录过大');
+    }
+    final raw = jsonDecode(value);
+    if (raw is! List || raw.length > _maxPlugins) {
+      throw const FormatException('插件安装记录无效');
+    }
+    final records = raw.map(InstalledPlugin.parse).toList();
+    if (records.map((item) => item.id).toSet().length != records.length) {
+      throw const FormatException('插件安装记录重复');
+    }
+    return records;
+  }
+
+  String encode(List<InstalledPlugin> records) {
+    if (records.length > _maxPlugins) {
+      throw const FormatException('已达到当前插件数量上限');
+    }
+    final result = jsonEncode(records.map((item) => item.toJson()).toList());
+    if (result.length > 256 * 1024) {
+      throw const FormatException('插件安装记录过大');
+    }
+    return result;
+  }
+
+  Future<void> write(InstalledPlugin record, PluginPackage package) async {
+    final file = _script(record);
+    final bytes = utf8.encode(package.script);
+    if (bytes.length > pluginScriptLimit ||
+        sha256.convert(bytes).toString() != record.digest) {
+      throw const FormatException('插件内容校验失败');
+    }
+    await file.parent.create(recursive: true);
+    final temporary = File(file.path + '.tmp');
+    await temporary.writeAsBytes(bytes, flush: true);
+    if (await file.exists()) await file.delete();
+    await temporary.rename(file.path);
+  }
+
+  Future<String> verifiedSource(InstalledPlugin plugin) async {
+    final bytes = await _boundedRead(_script(plugin), pluginScriptLimit);
+    if (sha256.convert(bytes).toString() != plugin.digest) {
+      throw const FormatException('插件内容已改变，请重新安装');
+    }
+    return utf8.decode(bytes);
+  }
+
+  Future<void> remove(InstalledPlugin plugin) async {
+    final file = _script(plugin);
+    if (await file.exists()) await file.delete();
+  }
+}

@@ -39,6 +39,7 @@ import '../services/webdav_metadata_enricher.dart';
 import '../services/library_sync.dart';
 import '../services/source_connections.dart';
 import '../plugins/plugin_manager.dart';
+import '../plugins/plugin_service.dart';
 import 'models.dart';
 import 'penpal_song_reference.dart';
 import 'appearance.dart';
@@ -79,7 +80,10 @@ class SylphyApp extends ChangeNotifier {
   final AppDb db;
   final AdapterFactory factory;
   final AuthVault vault;
-  final plugins = PluginManager();
+  final _pluginManager = PluginManager();
+  late final plugins = PluginService(
+    db, Directory(p.join(root.path, 'plugins')), _pluginManager,
+  );
   final CacheManager cache;
   final DiagnosticLogs diagnostics;
   final MediaProxy proxy;
@@ -300,7 +304,7 @@ class SylphyApp extends ChangeNotifier {
         int.tryParse(await db.setting('auto_sync_minutes') ?? '') ?? 360;
     app.autoSyncNotice = await db.setting('auto_sync_notice') == 'true';
     await app.reload();
-    app.plugins.host.register(
+    app._pluginManager.host.register(
       'sources.list',
       (call, arguments) async {
         call.checkActive();
@@ -339,7 +343,8 @@ class SylphyApp extends ChangeNotifier {
       app.desktop = DesktopControls(playback, app.disposeAsync);
       await app.desktop!.initialize();
     }
-    app.plugins.emit('app.started');
+    // Read the opt-in switch and activate plugins independently of playback.
+    unawaited(app.plugins.startup());
     if (resumeBackground) unawaited(app._backgroundResume());
     return app;
   }
