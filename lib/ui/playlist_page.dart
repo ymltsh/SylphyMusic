@@ -631,12 +631,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                   if (widget.buildEntryTracks != null)
                     const PopupMenuItem(
                       value: 'locate_current',
-                      child: ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.gps_fixed_rounded),
-                        title: Text('定位当前播放歌曲'),
-                        dense: true,
-                      ),
+                      child: Text('定位当前播放'),
                     ),
                   if (widget.onAction != null)
                     ...playlistMenuItems(widget.app, playlist)
