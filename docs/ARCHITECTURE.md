@@ -284,3 +284,8 @@ Windows 官方字体目录仅内置元数据；DesktopFontDownload 在用户选�
 ## 可选插件平台（开发分支实验实现）
 
 插件全局默认关闭；原生音乐业务不依赖插件。PluginService 管理安装、权限确认、声明式用户配置、版本替换与回滚；PluginManager 调度独立 QuickJS worker，PluginHost 验证会话及 API 权限。通过 JSON 契约而非内部 Dart 类型向插件开放能力。禁用时不读取插件清单、不加载脚本动态库、不执行插件任务。现有通用 Hook/Provider 尚无业务接入，本阶段不开发网络切换策略。参见 [插件基础设施](PLUGIN_FOUNDATION.md)、[扩展平台](PLUGIN_EXTENSIONS.md)、[配置与版本](PLUGIN_CONFIGURATION.md)。
+
+
+## 插件音源与原生读取路由
+
+新增 SourceKind.plugin，源 UUID 由宿主生成，url 字段保存非网络的 sylphy-plugin:插件ID/ProviderID 绑定，remote_user_id 保存 Provider 返回的非秘密稳定库/账号身份。原有 SQLite 表结构不变。插件适配器调用经授权的会话 Provider，分页索引沿用原子暂存，媒体 URL/headers 不落入曲目元数据。原生音源的可撤销路由仅在 createRead 使用授权并验证的只读凭据快照，保持原始 SourceProfile、写入与云歌单/收藏操作不变。详见 [Provider](PLUGIN_SOURCE_PROVIDER.md) 与 [路由](PLUGIN_ENDPOINTS.md)。

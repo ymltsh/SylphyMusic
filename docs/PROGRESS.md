@@ -2433,3 +2433,8 @@ dart format 已执行；tool/build_review.ps1 成功完成 Android 三 ABI Relea
 ## 2026-12-11 普通版 1.0.95+108 发布准备
 
 按用户推送更新要求，基于插件开发分支 a80e004（Build #444 Android/Windows/Linux Debug 全部通过）准备普通版 1.0.95+108。新增面向用户的发布说明并更新 README。插件默认关闭，播放页旧布局不迁移。通过 main 的既有 Publish standard release 手动工作流发布；本次准备提交不更新 version.json，必须在正式签名附件成功发布并核对后由既有发布流程推送清单。未进行额外测试或设备验收。
+
+
+## 2026-12-11 插件平台：通用音源与真实读取路由
+
+基于 main 8eb19a5（#446 三平台 Debug 成功），新增独立 sources.provide 权限、manifest.sourceProviders、source.provider.<id> 和 SourceKind.plugin；在插件管理手动添加、验证身份、同步分页索引，复用原生媒体解析、缓存、封面、歌词与本地歌单。新增 sources.endpoint.route、逐地址重新授权、验证后会话 TTL 租约、所有权/CAS/取消与实际 AdapterFactory.createRead 接入。原生源地址、曲目身份、数据库 schema、云歌单及收藏读写不变；不内置路由策略或具体音源插件。已发出的原生媒体地址/HTTP 流不保证立即撤销；用户可停用来源。插件源停用或失效保留已索引数据/缓存，自动同步跳过不可用提供者。源码待本轮云编译，不额外运行 analyze/test 或设备验收，不发布。

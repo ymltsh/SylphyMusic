@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-enum SourceKind { emby, subsonic, local, webdav, fnMusic, jellyfin, plex }
+enum SourceKind { emby, subsonic, local, webdav, fnMusic, jellyfin, plex, plugin }
 
 extension SourceCapabilities on SourceKind {
   bool get cloudFavorites =>

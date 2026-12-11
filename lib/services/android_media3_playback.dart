@@ -299,7 +299,7 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
         };
       }
       if (track.missing) throw StateError('Missing remote audio');
-      final adapter = proxy.factory.create(source);
+      final adapter = proxy.factory.createRead(source);
       _adapters[adapter] = source.id;
       try {
         final uri = await adapter.mediaUrl(track);

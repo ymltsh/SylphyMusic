@@ -84,6 +84,8 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
 
   String _permissionLabel(String id) => switch (id) {
     'sources.read' => '读取音乐源名称、类型、启用状态及远程地址',
+    'sources.endpoint.route' => '在逐地址授权后切换原生音乐源的读取连接',
+    'sources.provide' => '提供独立的音乐源、曲库及媒体地址',
     'sources.endpoint.probe' => '使用已授权音乐源凭据探测单独批准的地址，不读取凭据内容',
     'library.read' => '读取曲库歌曲及其元数据',
     'player.components' => '在用户添加的播放页组件中提供内容',
@@ -129,6 +131,8 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           Text(manifest.name),
           Text('ID：' + manifest.id),
           Text('版本：' + manifest.version),
+          if (manifest.sourceProviders.isNotEmpty)
+            Text('音源提供者：' + manifest.sourceProviders.values.join('、')),
           if (manifest.playerComponents.isNotEmpty) ...[
             Text('播放页组件：' + manifest.playerComponents.values.map((item) => item.label).join('、')),
             const Text('启用后，引用相同插件 ID 和组件 ID 的布局可调用此版本。'),
@@ -267,6 +271,28 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     await service.selectExtension(point, candidate);
   }
 
+  Future<void> _addProviderSource(InstalledPlugin plugin, String id, String label) async {
+    var name = label;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('添加音源 · ' + label),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('由 ' + plugin.manifest.name + ' 提供曲库及媒体地址。请确认插件可信。更换账号或音乐库时请新建音源。停用插件后，已索引歌曲和缓存仍保留，在线读取不可用。'),
+          TextFormField(initialValue: label, maxLength: 80,
+            decoration: const InputDecoration(labelText: '音源名称'),
+            onChanged: (value) => name = value),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, name), child: const Text('添加并同步')),
+        ],
+      ),
+    );
+    if (result == null || !mounted || !service.enabled) return;
+    await service.addPluginSource(plugin, id, result);
+  }
+
   Future<void> _configure(InstalledPlugin plugin) async {
     final values = await showDialog<Map<String, Object?>>(
       context: context,
@@ -350,8 +376,9 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     final uri = parsePluginEndpoint(raw);
     final weakIdentity = source.kind == SourceKind.webdav ||
         source.kind == SourceKind.subsonic;
+    final routing = plugin.manifest.permissions.contains(endpointRoutePermission);
     final approved = await _confirm(
-      '允许使用音乐源凭据？',
+      routing ? '允许使用凭据及临时读取路由？' : '允许使用音乐源凭据？',
       Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,6 +391,8 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           SelectableText(uri.toString()),
           const SizedBox(height: 12),
           const Text('允许此插件请求应用使用该音乐源当前及后续更新的凭据访问上述地址。请确认它属于你信任的服务。插件不会获得密码或令牌内容。'),
+          if (routing)
+            const Text('允许插件将该来源的后续索引、播放、下载、封面与歌词读取临时指向此地址。写操作仍使用原地址。'),
           if (weakIdentity)
             const Text('此协议无法证明服务器稳定身份。你必须确认两个地址对应同一账号及音乐目录。'),
           if (uri.scheme == 'http')
@@ -373,7 +402,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
       '确认授权',
     );
     if (approved && mounted && service.enabled) {
-      await service.grantEndpoint(plugin.id, source, uri);
+      await service.grantEndpoint(plugin.id, source, uri, allowRouting: routing);
     }
   }
 
@@ -393,7 +422,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           for (final grant in grants)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(dialogContext, grant),
-              child: Text(grant.endpoint.toString() + '\n点击撤销'),
+              child: Text(grant.endpoint.toString() + (grant.allowRouting ? ' · 可路由' : ' · 仅探测') + '\n点击撤销'),
             ),
         ],
       ),
@@ -593,6 +622,13 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                             ),
                           ],
                           if (service.running(plugin.id)) ...[
+                            for (final provider in plugin.manifest.sourceProviders.entries)
+                              ListTile(
+                                leading: const Icon(Icons.library_music_outlined),
+                                title: Text('添加音源 · ' + provider.value),
+                                subtitle: const Text('使用此插件的音乐库'),
+                                onTap: _busy ? null : () => _act(() => _addProviderSource(plugin, provider.key, provider.value)),
+                              ),
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 16),
                               child: Text('事件：' + service.registeredEvents(plugin.id).length.toString() +

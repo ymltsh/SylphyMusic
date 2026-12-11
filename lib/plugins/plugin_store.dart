@@ -10,6 +10,7 @@ import 'plugin_configuration.dart';
 import 'plugin_ui.dart';
 import 'plugin_extension_points.dart';
 import 'plugin_player_components.dart';
+import 'plugin_source_adapter.dart';
 
 const pluginApiVersion = '0.1.0';
 const pluginPackageLimit = 2 * 1024 * 1024;
@@ -19,6 +20,8 @@ const supportedPluginPermissions = {
   'storage.readwrite',
   'network.access',
   'sources.endpoint.probe',
+  'sources.endpoint.route',
+  'sources.provide',
   'library.read',
   'player.read',
   'player.components',
@@ -54,6 +57,7 @@ class PluginManifest {
     required this.configuration,
     required this.ui,
     required this.playerComponents,
+    required this.sourceProviders,
   });
 
   final String id, name, version;
@@ -62,6 +66,7 @@ class PluginManifest {
   final List<PluginConfigField> configuration;
   final PluginUiContributions ui;
   final Map<String, PluginPlayerComponent> playerComponents;
+  final Map<String, String> sourceProviders;
 
   factory PluginManifest.parse(Object? raw) {
     if (raw is! Map || raw['apiVersion'] != pluginApiVersion) {
@@ -102,6 +107,7 @@ class PluginManifest {
       configuration: PluginConfigField.parseList(raw['configuration']),
       ui: PluginUiContributions.parse(raw['ui'], commands),
       playerComponents: parsePlayerComponents(raw['playerComponents'], requested.cast<String>().toSet()),
+      sourceProviders: parseSourceProviders(raw['sourceProviders'], requested.cast<String>().toSet()),
     );
   }
 
@@ -113,6 +119,7 @@ class PluginManifest {
     'permissions': permissions.toList(),
     'commands': commands,
     if (!ui.isEmpty) 'ui': ui.toJson(),
+    if (sourceProviders.isNotEmpty) 'sourceProviders': sourceProviders,
     if (playerComponents.isNotEmpty) 'playerComponents': {
       for (final item in playerComponents.entries) item.key: item.value.toJson(),
     },

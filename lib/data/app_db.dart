@@ -848,6 +848,7 @@ class AppDb {
           current.url != original.url ||
           current.username != original.username ||
           current.kind != original.kind ||
+          current.remoteUserId != original.remoteUserId ||
           current.webdavBasePath != original.webdavBasePath ||
           current.webdavMaxDepth != original.webdavMaxDepth) {
         throw StateError('来源连接已变更或停用，已丢弃过期索引结果');

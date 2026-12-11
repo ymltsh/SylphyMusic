@@ -1,28 +1,21 @@
-# 插件端点 API（实验阶段）
+# 原生音源临时读取路由（实验 API 0.1.0）
 
-本阶段只提供授权与真实协议探测，不提交运行时地址覆盖。核心没有 LAN/WAN、主备选择、定时探测或自动切换策略。全局默认关闭；关闭时不读取端点授权，不访问网络，不加载脚本运行时。
+插件系统只提供授权、验证和生效边界，不内置任何 LAN/WAN、测速、故障切换或自动重试策略。插件开发者自行决定调用时机、端点与 TTL。原生音源配置、TrackRef、缓存键、歌单引用不因路由改变。
 
-## 用户授权
+## 授权
 
-安装插件时确认 sources.endpoint.probe 权限，再在插件管理页为该插件逐个批准「音乐源 + 完整 HTTP(S) 地址」。授权是持久的，绑定插件 ID、音乐源 ID、已配置 URL、协议、用户名、远端账号标识和 WebDAV 目录范围；配置不再匹配或音乐源停用时拒绝探测。仅允许直接使用已批准的地址，不跟随重定向。卸载、重新安装清空授权，单独停用或全局关闭保留配置。可随时通过插件管理页撤销授权。用户授权包括该源当前及后续更新的凭据，源配置变化需重新授权；原配置恢复时仍可能匹配旧授权，故可手动撤销不用的地址。每插件最多 16 个授权地址。
+申请 sources.endpoint.probe 才能探测地址；另申请 sources.endpoint.route 才能激活读取路由。用户在插件管理中选择特定已启用原生音源，并批准确切的 HTTP(S) 地址（含反向代理路径）使用该源的当前及后续凭据。旧探测授权默认 allowRouting=false，必须重新明确批准读取路由。WebDAV 与 OpenSubsonic 无法证明稳定服务器身份，用户须确认是同一音乐库、同一账号及目录。其他原生协议沿用既有服务器与账号验证。HTTP 明文风险在授权时展示。插件不获得凭据内容；路由读取使用验证时的只读凭据快照。新版本依旧需用户安装并启用，已有逐地址授权保留，可在管理页撤销。
 
-插件无法调用 grant/revoke，也无法获得原始密码、Token、账号凭据快照或授权记录中的内部绑定字段。HTTP 明文风险与弱身份协议的同源确认在授权 UI 明确提示。
+## 宿主 API
 
-## API
+- sources.endpoint.list({})：已授权且当前来源配置仍匹配的地址，含 sourceId、url、identity、allowRouting。
+- sources.endpoint.probe({sourceId,url})：只验证，不改变路由。
+- sources.endpoint.activate({sourceId,url,ttlMs})：重新验证同一授权地址及当前来源/凭据，成功后原子创建当前运行会话的临时租约；返回与 probe 一样的 {ok,identity} 或 {ok:false,reason}。TTL 1 秒至 1 小时，最多 32 个同时生效租约。其他会话已占用时拒绝，不能覆盖；同会话更新会替换旧租约。失败保留仍有效的旧租约，无自动重试。
+- sources.endpoint.active({})：本会话有效租约的 sourceId、url、remainingMs。
+- sources.endpoint.deactivate({sourceId})：只撤销本会话租约，返回是否撤销。
 
-- sources.endpoint.list({}) 返回当前有效授权的 [{sourceId,url,identity}]。
-- sources.endpoint.probe({sourceId,url}) 对已授权地址执行现有 MusicAdapter.validateConnection；成功返回 {ok:true,identity}，常见验证失败返回 {ok:false,reason}；未授权、权限撤销、超时等拒绝 Promise。
+新读取通过 AdapterFactory.createRead 解析当前租约：音乐索引、Android 原生媒体解析、Windows/Linux 回环代理、整曲缓存、预取、歌词及封面（含艺术家图片）。首次使用、探测、登录、重新启用验证、云歌单及云收藏的读写仍使用原配置。没有租约时不增加网络请求、脚本调用或定时器。没有替代地址时不会猜测或自动切换。路由不适用于本地或插件自有音源。
 
-使用独立适配器和只读内存凭据快照，不登录或修改原凭据，不写原音源、播放队列、曲库或缓存。Emby/Jellyfin/fnOS 要求原服务器 ID、用户 ID、Token；Plex 要求服务器 ID 和原 Token，结果标记服务器及令牌验证；OpenSubsonic/WebDAV 缺少稳定身份，只能依靠用户明确确认，再进行协议连通性/认证验证，成功结果明确标记 user_trusted。校验前后检查当前源和凭据快照；调用超时/撤销关闭适配器，底层不可中断操作仍可能需要等待。默认探测宿主预算 12 秒，完整插件任务预算 30 秒；沿用现有协议网络限制。
+租约到期、授权撤销、来源编辑/停用/删除、插件停止/故障/关闭、应用退出时释放；已取消租约的适配器关闭并拒绝进一步读取，过期探测不能提交新租约。已经交付原生引擎的媒体地址或已发出的 HTTP 流不保证立即中断，不主动切歌、重播或刷新当前 native stream。正在提交的完整索引事务仍遵守原有原子性。正在读取的索引可能失败并保留旧库，不在原地址自动重试。已完成的缓存不因路由切换而清除。用户要求停止某来源的全部现有传输时，应使用来源停用入口。
 
-## 示例
-
-[endpoint-probe.sylphyplugin](../examples/plugins/endpoint-probe.sylphyplugin)：本地安装，单独启用，批准一个或两个地址，手动点击探测；不主动发网络请求，不切换地址。
-
-## 路由后续边界
-
-AdapterFactory 是通用连接创建入口，但直接替换 profile.url 仍不足以安全切换。MediaProxy 的票据当前保存原 SourceProfile，Range 请求可复用预读字节；Android 原生播放器则取得 URL 与认证头。下一阶段必须让新连接选择已验证端点、旧票据保持固定端点或明确失效，预读/分片不得跨未经确认的端点拼接；同步与云写入固定操作端点，不盲目重放。授权撤销、源编辑、禁用、删除、插件关闭需清理路由及未提交结果。不能将探测成功等同于已实现切换。本阶段未改原生播放、媒体代理、缓存或数据库表结构。
-
-## 云开发
-
-Build #420 Linux 报 file_picker 13.3.0 无 allowMultiple 参数，Windows 也失败；Android Gradle 下载 Kotlin 依赖时 Maven 429。改为项目已有 FilePicker.pickFiles API 并读取 List<PlatformFile>。本轮源码待云编译；未运行分析、测试、功能或实机验收。
+插件配置与业务策略不由宿主解释。开发者可使用既有 app.started/app.resumed、任务、诊断、HTTP 能力安排选择策略。SDK 见 examples/plugins/sylphy.d.ts。没有实现具体网络切换插件；当前仅编译验证，未完成设备或实际服务器验收。

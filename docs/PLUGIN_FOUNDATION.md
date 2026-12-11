@@ -50,3 +50,6 @@ API 独立版本化，先标 experimental。增强插件异常回退原生行为
 首批实际音乐业务扩展点：缺失歌词 Provider、歌词展示 Hook，具备独立权限、用户显式选择、原生降级及会话/配置代次失效。参见 [歌词扩展契约](PLUGIN_LYRICS_EXTENSIONS.md)。
 
 新增播放页声明式组件扩展，使用 v5 统一属性和独立授权、稳定组件引用、静态编辑预览、会话绑定与有界内容提供，参见 [播放页组件扩展](PLUGIN_PLAYER_COMPONENTS.md)。
+
+
+原生音源临时读取路由与独立插件音源已接入现有适配器、索引、缓存和播放服务，见 [音源 Provider](PLUGIN_SOURCE_PROVIDER.md) / [读取路由](PLUGIN_ENDPOINTS.md)。仅提供通用契约，具体选择策略及第三方协议由插件实现。

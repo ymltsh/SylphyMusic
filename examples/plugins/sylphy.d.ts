@@ -26,6 +26,7 @@ interface SylphyEndpointGrant {
   sourceId: string;
   url: string;
   identity: "user_trusted" | "server_verified_required";
+  allowRouting: boolean;
 }
 type SylphyProbeResult =
   | {ok: true; identity: "user_trusted" | "server_and_token_validated" | "server_and_account_validated"}
@@ -61,7 +62,25 @@ interface SylphyPlaylist {
   sourceId: string | null; status: string;
 }
 interface SylphyLyricsContext { ref: SylphyTrackRef; title: string; artist: string; album: string; durationMs: number }
+type SylphySourceRequest = {sourceId: string} & (
+  {operation: "validate"} |
+  {operation: "library"; cursor: string | null; limit: number} |
+  {operation: "media" | "lyrics" | "cover"; id: string}
+);
+interface SylphySourceTrack {
+  id: string; title: string; artist?: string; album?: string; albumArtist?: string;
+  durationMs?: number; year?: number; disc?: number; number?: number;
+  size?: number; revision?: string; contentType?: string; coverId?: string;
+}
+type SylphySourceResponse = {identity: string} & (
+  {items: SylphySourceTrack[]; nextCursor: string | null} |
+  {url: string | null; headers?: Record<string, string>} |
+  {text: string | null} | {items?: never; url?: never; text?: never}
+);
 interface SylphyApi {
+  call(method: "sources.endpoint.activate", args: {sourceId: string; url: string; ttlMs: number}): Promise<SylphyProbeResult>;
+  call(method: "sources.endpoint.deactivate", args: {sourceId: string}): Promise<boolean>;
+  call(method: "sources.endpoint.active", args?: Record<string, never>): Promise<{sourceId: string; url: string; remainingMs: number}[]>;
   call(method: "library.search", args?: {query?: string; sourceId?: string; offset?: number; limit?: number; sort?: "name" | "artist" | "album" | "year" | "duration"; descending?: boolean}): Promise<SylphyPage<SylphyTrack> & {total: number}>;
   call(method: "library.get", args: {ref: SylphyTrackRef}): Promise<SylphyTrack | null>;
   call(method: "player.state", args?: Record<string, never>): Promise<SylphyPlayerState>;
@@ -90,6 +109,7 @@ interface SylphyApi {
   hook(name: "lyrics.display.transform", handler: (input: {value: string; context: SylphyLyricsContext}) => string | null | Promise<string | null>): void;
   hook(name: string, handler: SylphyHandler): void;
   /** Provider contracts are defined by the host extension point. */
+  provider(name: `source.provider.${string}`, handler: (input: SylphySourceRequest) => SylphySourceResponse | Promise<SylphySourceResponse>): void;
   provider(name: `player.component.${string}`, handler: (input: {instanceId: string; event: "open" | "refresh" | "trackChanged"}) => string | null | Promise<string | null>): void;
   provider(name: `ui.page.${string}`, handler: (event: SylphyPageEvent) => SylphyPageModel | Promise<SylphyPageModel>): void;
   provider(name: "lyrics.missing", handler: (input: SylphyLyricsContext) => string | null | Promise<string | null>): void;

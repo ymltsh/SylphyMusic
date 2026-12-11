@@ -141,6 +141,7 @@ class MusicSourcesPanel extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: _SourceCard(
                     source: source,
+                    providerAvailable: app.plugins.sourceProviderAvailable(source),
                     progress:
                         app.sourceSyncMessages[source.id] ??
                         app.index.progress[source.id]?.message,
@@ -162,6 +163,7 @@ class MusicSourcesPanel extends StatelessWidget {
 class _SourceCard extends StatelessWidget {
   const _SourceCard({
     required this.source,
+    required this.providerAvailable,
     required this.progress,
     required this.syncing,
     required this.changing,
@@ -173,7 +175,7 @@ class _SourceCard extends StatelessWidget {
   final SourceProfile source;
   final String? progress;
   final bool syncing;
-  final bool changing, canStartSync;
+  final bool changing, canStartSync, providerAvailable;
   final VoidCallback onOpen;
   final ValueChanged<String> onAction;
 
@@ -191,7 +193,9 @@ class _SourceCard extends StatelessWidget {
         : '';
     final detail = source.kind == SourceKind.local
         ? '本地音乐'
-        : '${source.url}${source.url.startsWith('http:') ? ' · 未加密连接' : ''}$scanScope';
+        : source.kind == SourceKind.plugin
+            ? '插件音源 · ' + (providerAvailable ? '提供者可用' : '提供者未启用')
+            : '${source.url}${source.url.startsWith('http:') ? ' · 未加密连接' : ''}$scanScope';
     return Card.outlined(
       margin: EdgeInsets.zero,
       child: Column(
@@ -224,7 +228,7 @@ class _SourceCard extends StatelessWidget {
                     value: 'cancel_sync',
                     child: Text('取消同步'),
                   ),
-                if (!changing && !syncing && source.kind != SourceKind.local)
+                if (!changing && !syncing && source.kind != SourceKind.local && source.kind != SourceKind.plugin)
                   const PopupMenuItem(
                     value: 'edit',
                     child: Text('编辑连接 / 重新登录'),

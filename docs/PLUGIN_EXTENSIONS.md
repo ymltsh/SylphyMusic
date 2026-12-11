@@ -41,3 +41,6 @@ api.describe 返回方法名与实验 API 版本，不授予新权限，不代�
 api.describe 另返回已获授权的 events 列表。业务事件按注册与权限投递，仅在订阅存在时挂接相关业务监听器。进程内任务使用独立 tasks.schedule 权限，参见 [事件与任务](PLUGIN_TASKS.md)。
 
 api.describe 同时返回 extensions（name/kind），仅列出当前会话获准的公开业务扩展点；注册和用户选择仍是独立条件。
+
+
+新增独立源贡献 manifest.sourceProviders 与 source.provider.<id>，通过原生 MusicAdapter 接入真实索引及媒体读取；另有明确授权的原生音源读取路由 API。参见 [音源 Provider](PLUGIN_SOURCE_PROVIDER.md) / [读取路由](PLUGIN_ENDPOINTS.md)。

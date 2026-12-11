@@ -301,6 +301,10 @@ class FnMusicAdapter extends MusicAdapter {
   }
 
   @override
+  Stream<List<Track>> libraryPagesWithBudget(Future<void> Function()? beforeRequest) =>
+      libraryPages(beforeRequest: beforeRequest);
+
+  @override
   Stream<List<Track>> libraryPages({
     Future<void> Function()? beforeRequest,
   }) async* {

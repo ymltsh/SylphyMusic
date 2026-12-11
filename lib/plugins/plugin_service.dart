@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:synchronized/synchronized.dart';
+import 'package:uuid/uuid.dart';
 
 import '../data/app_db.dart';
 import '../core/models.dart';
@@ -19,6 +20,7 @@ import 'plugin_distribution.dart';
 import 'plugin_event_contract.dart';
 import 'plugin_extension_points.dart';
 import 'plugin_player_components.dart';
+import 'plugin_source_adapter.dart';
 
 /// The global switch is an execution gate, separate from each approved
 /// plugin's saved preference. No package discovery or engine startup when off.
@@ -109,6 +111,85 @@ class PluginService extends ChangeNotifier {
       ? (_manager.registrations(id)?.events.toList() ?? []) : [];
   List<String> registeredHooks(String id) => enabled
       ? (_manager.registrations(id)?.hooks.toList() ?? []) : [];
+
+  /// Application owns reload/sync; registration never executes a plugin by itself.
+  Future<void> Function(SourceProfile)? onPluginSourceAdded;
+
+  InstalledPlugin? _sourceProvider(String pluginId, String providerId) {
+    if (!enabled) return null;
+    final record = _records.where((item) => item.id == pluginId).firstOrNull;
+    if (record == null || !record.enabled ||
+        !record.manifest.sourceProviders.containsKey(providerId) ||
+        !_manager.canUseSourceProvider(pluginId, sourceProviderHandler(providerId))) return null;
+    return record;
+  }
+
+  bool sourceProviderAvailable(SourceProfile profile) {
+    if (profile.kind != SourceKind.plugin) return true;
+    if (!enabled) return false;
+    try {
+      final binding = parseSourceProviderBinding(profile.url);
+      return _sourceProvider(binding.pluginId, binding.providerId) != null;
+    } catch (_) { return false; }
+  }
+
+  MusicAdapter createSourceAdapter(SourceProfile profile) {
+    final binding = parseSourceProviderBinding(profile.url);
+    final record = _sourceProvider(binding.pluginId, binding.providerId);
+    final session = uiSession(binding.pluginId);
+    bool valid() => record != null && session != null &&
+        identical(uiSession(binding.pluginId), session) &&
+        identical(_sourceProvider(binding.pluginId, binding.providerId), record);
+    return PluginSourceAdapter(profile, (operation, arguments, isCurrent) async {
+      var expired = false;
+      bool current() => !expired && valid() && isCurrent();
+      if (!current()) throw const PluginException('source_provider_unavailable');
+      try {
+        final result = await _manager.request(binding.pluginId, 'provider',
+          sourceProviderHandler(binding.providerId),
+          {'operation': operation, 'sourceId': profile.id, ...arguments},
+          executionBudget: const Duration(seconds: 20), stillValid: current,
+        ).timeout(const Duration(seconds: 25));
+        if (!current()) throw const PluginException('cancelled');
+        return result;
+      } on TimeoutException {
+        throw const PluginException('source_provider_timeout');
+      } finally {
+        expired = true;
+      }
+    }, valid);
+  }
+
+  /// Called only by trusted UI after the user selects a declared provider.
+  Future<void> addPluginSource(InstalledPlugin expected, String providerId, String name) async {
+    final profile = await _lock.synchronized(() async {
+      _requireEnabled();
+      final record = _sourceProvider(expected.id, providerId);
+      if (!identical(record, expected)) throw const PluginException('source_provider_unavailable');
+      name = name.trim();
+      if (name.isEmpty || name.length > 80) throw const PluginException('invalid_argument');
+      final candidate = SourceProfile(
+        id: const Uuid().v4(), name: name, kind: SourceKind.plugin,
+        url: sourceProviderBinding(expected.id, providerId), username: '',
+      );
+      final adapter = createSourceAdapter(candidate) as PluginSourceAdapter;
+      try {
+        final identity = await adapter.validateIdentity();
+        if (!identical(_sourceProvider(expected.id, providerId), expected)) {
+          throw const PluginException('cancelled');
+        }
+        final source = SourceProfile(
+          id: candidate.id, name: candidate.name, kind: candidate.kind,
+          url: candidate.url, username: '', remoteUserId: identity,
+        );
+        await _db.putSource(source);
+        return source;
+      } finally {
+        adapter.close();
+      }
+    });
+    await onPluginSourceAdded?.call(profile);
+  }
 
   final playerComponentRevision = ValueNotifier<int>(0);
   List<({InstalledPlugin record, Object session})> _activeComponents = [];
@@ -213,6 +294,7 @@ class PluginService extends ChangeNotifier {
 
   void _notify() {
     if (_closed) return;
+    _endpoints.pruneRoutes();
     final active = [for (final point in PluginExtensionPoint.values) _activeExtension(point)];
     // Initial empty state and unrelated management changes do not invalidate UI.
     final changed = _activeExtensions.isEmpty
@@ -278,6 +360,7 @@ class PluginService extends ChangeNotifier {
     if (!value) {
       // Revoke access before waiting for a queued settings write.
       _enabled = false;
+      _endpoints.clearRoutes();
       _generation++;
       _distribution.cancel();
       _notify();
@@ -406,6 +489,11 @@ class PluginService extends ChangeNotifier {
       for (final component in plugin.manifest.playerComponents.values) {
         if (!_manager.hasHandler(plugin.id, 'provider', component.handler)) {
           throw const PluginException('manifest_component_missing');
+        }
+      }
+      for (final id in plugin.manifest.sourceProviders.keys) {
+        if (!_manager.hasHandler(plugin.id, 'provider', sourceProviderHandler(id))) {
+          throw const PluginException('manifest_source_provider_missing');
         }
       }
       await _manager.request(plugin.id, 'event', 'app.started', null);
@@ -618,11 +706,20 @@ class PluginService extends ChangeNotifier {
         return _endpoints.grants(id);
       });
 
+  MusicAdapter? routedRead(SourceProfile source) => enabled ? _endpoints.routedRead(source) : null;
+  void invalidateSourceRoute(String id) => _endpoints.invalidateSource(id);
+  void beginSourceChange(String id) => _endpoints.beginSourceChange(id);
+  void endSourceChange(String id) => _endpoints.endSourceChange(id);
+
   Future<void> grantEndpoint(
-    String id, SourceProfile source, Uri endpoint,
+    String id, SourceProfile source, Uri endpoint, {bool allowRouting = false},
   ) => _lock.synchronized(() async {
     _requireEndpointPermission(id);
-    await _endpoints.grant(id, source, endpoint);
+    if (allowRouting && !_records.any((item) => item.id == id &&
+        item.manifest.permissions.contains(endpointRoutePermission))) {
+      throw const PluginException('permission_denied');
+    }
+    await _endpoints.grant(id, source, endpoint, allowRouting: allowRouting);
   });
 
   Future<void> revokeEndpoint(String id, EndpointGrant grant) =>
@@ -747,8 +844,10 @@ class PluginService extends ChangeNotifier {
   Future<void> _shutdown() async {
     _closed = true;
     _enabled = false;
+    _endpoints.clearRoutes();
     _manager.onStateChanged = null;
     _manager.onFault = null;
+    onPluginSourceAdded = null;
     _distribution.cancel();
     try {
       await _manager.shutdown();

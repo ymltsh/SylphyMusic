@@ -163,7 +163,7 @@ class DeviceTransferConfig {
   Future<TransferBundle> export(TransferScope scope) async {
     final sources = <Map<String, dynamic>>[];
     for (final profile in app.sources) {
-      if (profile.kind == SourceKind.local) continue;
+      if (profile.kind == SourceKind.local || profile.kind == SourceKind.plugin) continue;
       final secrets = <String, String>{};
       for (final field in ['token', 'password', 'userId', 'serverId']) {
         final value = await app.vault.read(profile.id, field);
@@ -285,8 +285,8 @@ class DeviceTransferConfig {
     }
 
     final kind = SourceKind.values.byName(require('kind', max: 30));
-    if (kind == SourceKind.local) {
-      throw const FormatException('本地音乐需要在新设备重新选取目录');
+    if (kind == SourceKind.local || kind == SourceKind.plugin) {
+      throw const FormatException('本地或插件音源需要在新设备重新添加');
     }
     final url = require('url');
     final uri = Uri.tryParse(url);

@@ -279,6 +279,12 @@ class SylphyApp extends ChangeNotifier {
       jobs,
       diagnostics,
     );
+    factory.readRoute = app.plugins.routedRead;
+    factory.pluginAdapter = app.plugins.createSourceAdapter;
+    app.plugins.onPluginSourceAdded = (source) async {
+      await app.reload();
+      if (!app._disposed) await app.syncSourceForeground(source);
+    };
     await app.assets.initialize();
     app.index.addListener(app._indexChanged);
     app._sleepLifecycle = AppLifecycleListener(
@@ -376,6 +382,7 @@ class SylphyApp extends ChangeNotifier {
       final interrupted = await index.interruptedSources();
       for (final source in [...sources]) {
         if (source.kind != SourceKind.local &&
+            plugins.sourceProviderAvailable(source) &&
             source.enabled &&
             (interrupted.contains(source.id) ||
                 (autoSyncMinutes > 0 &&
@@ -418,6 +425,7 @@ class SylphyApp extends ChangeNotifier {
         .where(
           (source) =>
               source.kind != SourceKind.local &&
+              plugins.sourceProviderAvailable(source) &&
               source.enabled &&
               !sourceChanging(source.id) &&
               !sourceSyncing(source.id) &&
@@ -791,6 +799,7 @@ class SylphyApp extends ChangeNotifier {
     String? webdavBasePath,
     int? webdavMaxDepth,
   }) async {
+    if (source.kind == SourceKind.plugin) throw StateError('插件音源请通过插件管理配置');
     final target = url.trim();
     final basePath = webdavBasePath ?? source.webdavBasePath;
     final maxDepth = webdavMaxDepth ?? source.webdavMaxDepth;
@@ -864,6 +873,7 @@ class SylphyApp extends ChangeNotifier {
       if (scopeChanged) await metadataEnricher.cancelAndWait(source.id);
       if (playback.currentRef?.sourceId == source.id) await playback.pause();
       playback.invalidateSource(source.id);
+      plugins.beginSourceChange(source.id);
       for (final key in ['token', 'password', 'userId', 'serverId']) {
         final value = await vault.read(candidate.id, key);
         if (value != null) await vault.write(source.id, key, value);
@@ -889,6 +899,7 @@ class SylphyApp extends ChangeNotifier {
         if (updated != null) await syncSourceForeground(updated);
       }
     } finally {
+      plugins.endSourceChange(source.id);
       adapter.close();
       await vault.delete(candidate.id);
     }
@@ -922,6 +933,7 @@ class SylphyApp extends ChangeNotifier {
   }
 
   Future<void> _suspendSource(SourceProfile source) async {
+    plugins.invalidateSourceRoute(source.id);
     if (_foregroundSourceId == source.id) _interruptForegroundSync();
     _cancelledSourceSyncs.add(source.id);
     cloud.cancelRefresh(source.id);

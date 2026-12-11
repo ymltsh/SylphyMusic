@@ -49,7 +49,7 @@ class LibrarySync extends ChangeNotifier {
     if (_stopped) throw StateError('索引服务已关闭');
     final existing = _runs[source.id];
     if (existing != null) return existing.future;
-    final run = _IndexRun(factory.create(source));
+    final run = _IndexRun(factory.createRead(source));
     _runs[source.id] = run;
     run.future = _scan(source, run);
     return run.future;
@@ -106,10 +106,8 @@ class LibrarySync extends ChangeNotifier {
         if (run.cancelled || _stopped) throw StateError('已取消飞牛音乐同步');
       }
 
-      final gated = adapter is FnMusicAdapter && shouldDefer != null;
-      final pages = gated
-          ? adapter.libraryPages(beforeRequest: waitForFnMusicBudget)
-          : adapter.libraryPages();
+      final gated = source.kind == SourceKind.fnMusic && shouldDefer != null;
+      final pages = adapter.libraryPagesWithBudget(gated ? waitForFnMusicBudget : null);
       await for (final page in pages) {
         if (run.cancelled) break;
         if (gated) await waitForFnMusicBudget();
@@ -129,6 +127,7 @@ class LibrarySync extends ChangeNotifier {
         _publish(source.id, run, 'cancelled', count, '已取消，保留原索引');
         return;
       }
+      adapter.checkReadActive();
       _publish(source.id, run, 'committing', count, '正在提交完整索引');
       await db.commitIndex(id, source);
       _publish(source.id, run, 'completed', count, '已同步 $count 首');

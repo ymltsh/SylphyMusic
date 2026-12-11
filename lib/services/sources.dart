@@ -42,6 +42,8 @@ abstract class MusicAdapter {
   }
 
   Future<List<Track>> fetchLibrary();
+  void checkReadActive() {}
+  Stream<List<Track>> libraryPagesWithBudget(Future<void> Function()? beforeRequest) => libraryPages();
   Stream<List<Track>> libraryPages() async* {
     yield await fetchLibrary();
   }
@@ -1080,6 +1082,12 @@ class SubsonicAdapter extends MusicAdapter {
 class AdapterFactory {
   AdapterFactory(this.vault);
   final AuthVault vault;
+  MusicAdapter? Function(SourceProfile)? readRoute;
+  MusicAdapter Function(SourceProfile)? pluginAdapter;
+
+  /// Read operations only. Login, validation and cloud writes use create().
+  MusicAdapter createRead(SourceProfile profile) => readRoute?.call(profile) ?? create(profile);
+
   MusicAdapter create(SourceProfile profile) => switch (profile.kind) {
     SourceKind.emby => EmbyAdapter(profile, vault),
     SourceKind.jellyfin => JellyfinAdapter(profile, vault),
@@ -1088,5 +1096,6 @@ class AdapterFactory {
     SourceKind.webdav => WebDavAdapter(profile, vault),
     SourceKind.fnMusic => FnMusicAdapter(profile, vault),
     SourceKind.local => throw UnsupportedError('本地音乐使用直接文件路径'),
+    SourceKind.plugin => pluginAdapter?.call(profile) ?? (throw StateError('插件音源不可用')),
   };
 }

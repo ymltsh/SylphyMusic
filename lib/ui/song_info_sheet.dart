@@ -229,6 +229,7 @@ class SongInfoSheet extends StatelessWidget {
       SourceKind.local: '本地音乐',
       SourceKind.webdav: 'WebDAV',
       SourceKind.fnMusic: '飞牛音乐',
+      SourceKind.plugin: '插件音源',
     };
     final origin = <_InfoEntry>[];
     _add(origin, '音源名称', source?.name);

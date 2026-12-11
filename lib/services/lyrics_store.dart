@@ -159,7 +159,7 @@ class LyricsStore {
         }
         if (_stopped || epoch != (_epochs[source.id] ?? 0)) return null;
         if (source.kind != SourceKind.local) {
-          final adapter = factory.create(source);
+          final adapter = factory.createRead(source);
           _adapters[adapter] = source.id;
           try {
             final text = await adapter.lyrics(track);
