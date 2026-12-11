@@ -232,6 +232,40 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     }
   }
 
+  Future<void> _showDiagnostics(InstalledPlugin plugin) async {
+    final entries = service.diagnostics(plugin.id);
+    final events = service.registeredEvents(plugin.id);
+    final hooks = service.registeredHooks(plugin.id);
+    final providers = service.registeredProviders(plugin.id);
+    final lines = [
+      '事件：' + events.join(', '),
+      'Hook：' + hooks.join(', '),
+      'Provider：' + providers.join(', '),
+      '',
+      for (final entry in entries)
+        '${entry.time.toLocal()} [${entry.level}] '
+        '${entry.guest ? 'plugin' : 'host'}: ${entry.message}',
+    ];
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(plugin.manifest.name + ' · 诊断'),
+        content: SizedBox(
+          width: 560,
+          child: SingleChildScrollView(
+            child: Text(lines.join('\n')),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _run(InstalledPlugin plugin, String command) async {
     final result = await service.runCommand(plugin.id, command);
     if (!mounted || !service.enabled) return;
@@ -343,8 +377,15 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                               ),
                             ),
                           ],
-                          if (service.running(plugin.id))
+                          if (service.running(plugin.id)) ...[
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                              child: Text('事件：' + service.registeredEvents(plugin.id).length.toString() +
+                                  ' · Hook：' + service.registeredHooks(plugin.id).length.toString() +
+                                  ' · Provider：' + service.registeredProviders(plugin.id).length.toString()),
+                            ),
                             for (final command in plugin.manifest.commands.entries)
+                              if (service.hasCommand(plugin.id, command.key))
                               ListTile(
                                 title: Text(command.value),
                                 trailing: const Icon(Icons.play_arrow),
@@ -352,6 +393,13 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                                   () => _run(plugin, command.key),
                                 ),
                               ),
+                          ],
+                          ListTile(
+                            title: const Text('诊断与扩展注册'),
+                            onTap: _busy ? null : () => _act(
+                              () => _showDiagnostics(plugin),
+                            ),
+                          ),
                           Align(
                             alignment: Alignment.centerRight,
                             child: TextButton(

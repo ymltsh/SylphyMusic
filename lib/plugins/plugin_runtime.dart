@@ -20,6 +20,55 @@ abstract interface class PluginRuntime {
   Future<void> close();
 }
 
+/// Optional inventory protocol for engines that discover guest registrations.
+/// The returned JSON is untrusted and must be validated by the manager.
+abstract interface class PluginRuntimeInventory {
+  String get registrationJson;
+}
+
+/// Immutable registration snapshot for one running session.
+class PluginRegistrations {
+  PluginRegistrations._(this.events, this.commands, this.hooks, this.providers);
+  final Set<String> events, commands, hooks, providers;
+
+  factory PluginRegistrations.parse(Object? value) {
+    if (value is! Map || value.length != 4) {
+      throw const PluginException('invalid_registration');
+    }
+    Set<String> names(String kind) {
+      final items = value[kind];
+      if (items is! List || items.length > 256) {
+        throw const PluginException('invalid_registration');
+      }
+      final result = <String>{};
+      for (final item in items) {
+        if (item is! String || item.isEmpty || item.length > 256 ||
+            !RegExp(r'^[A-Za-z0-9_.-]+$').hasMatch(item) ||
+            !result.add(item)) {
+          throw const PluginException('invalid_registration');
+        }
+      }
+      return Set.unmodifiable(result);
+    }
+    final events = names('event');
+    final commands = names('command');
+    final hooks = names('hook');
+    final providers = names('provider');
+    if (events.length + commands.length + hooks.length + providers.length > 256) {
+      throw const PluginException('invalid_registration');
+    }
+    return PluginRegistrations._(events, commands, hooks, providers);
+  }
+
+  bool contains(String kind, String name) => switch (kind) {
+    'event' => events.contains(name),
+    'command' => commands.contains(name),
+    'hook' => hooks.contains(name),
+    'provider' => providers.contains(name),
+    _ => false,
+  };
+}
+
 /// Engine-independent JSON boundary, never an object/FFI bridge.
 class PluginWireCodec {
   const PluginWireCodec({

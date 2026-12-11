@@ -31,7 +31,7 @@
 
 ## 当前能力
 
-sources.read：读取音乐源 ID、名称、类型、启用状态和远程地址，不提供密码或 Token。新增 storage.readwrite（每插件独立 JSON 数据）和 network.access（用户显式授权任意 HTTP / HTTPS，包括局域网；不共享原生音源凭据）。详见 [插件能力 API](PLUGIN_CAPABILITIES.md)。插件可以注册 app.started / app.resumed 与手动命令。声明的命令在插件管理页可执行并显示有限长度 JSON 结果；插件故障不改变原生连接策略。新增 sources.endpoint.probe 权限及单独地址授权；详见 [端点 API](PLUGIN_ENDPOINTS.md)。真实协议探测已接入，宿主 Hook 仲裁、地址覆盖提交、插件更新/商店均未实现。
+sources.read：读取音乐源 ID、名称、类型、启用状态和远程地址，不提供密码或 Token。新增 storage.readwrite（每插件独立 JSON 数据）和 network.access（用户显式授权任意 HTTP / HTTPS，包括局域网；不共享原生音源凭据）。详见 [插件能力 API](PLUGIN_CAPABILITIES.md)。插件可以注册 app.started / app.resumed 与手动命令。声明的命令在插件管理页可执行并显示有限长度 JSON 结果；插件故障不改变原生连接策略。新增 sources.endpoint.probe 权限及单独地址授权；详见 [端点 API](PLUGIN_ENDPOINTS.md)。真实协议探测已接入，已新增通用扩展注册、可选 Hook/Provider 调度及内存诊断，尚未接入业务扩展点；地址覆盖与具体网络插件开发不在本阶段范围。插件更新/商店尚未实现。
 
 ## 验证
 

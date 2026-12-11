@@ -15,9 +15,14 @@ const _maxResultBytes = 1024 * 1024;
 /// A bundled classic script runs in a private QuickJS context on a worker
 /// isolate. No Flutter/native objects or operating-system modules are exposed.
 /// Native engine faults are NOT isolated from the application process.
-class QuickJsRuntime implements PluginRuntime {
+class QuickJsRuntime implements PluginRuntime, PluginRuntimeInventory {
   QuickJsRuntime({String? verifiedSource}) : _verifiedSource = verifiedSource;
   final String? _verifiedSource;
+  String? _registrationJson;
+
+  @override
+  String get registrationJson => _registrationJson ??
+      (throw const PluginException('runtime_unavailable'));
   ReceivePort? _port;
   SendPort? _commands;
   Future<String> Function(String)? _callHost;
@@ -115,6 +120,11 @@ class QuickJsRuntime implements PluginRuntime {
         if (_closing) {
           _fail('cancelled');
         } else if (!_ready.isCompleted) {
+          if (message.length != 2 || message[1] is! String) {
+            _fail('invalid_registration');
+            break;
+          }
+          _registrationJson = message[1] as String;
           _active = true;
           _ready.complete();
         }
@@ -194,7 +204,8 @@ Future<void> _runQuickJsWorker(List<Object?> input) async {
     vm = engine;
     engine.evaluate(_guestBootstrap);
     engine.evaluate(source);
-    output.send(['ready']);
+    final registrationJson = engine.evaluate('__sylphyRuntime.seal()');
+    output.send(['ready', registrationJson]);
     var requestId = 0;
     while (await iterator.moveNext()) {
       final command = iterator.current as List;
@@ -336,12 +347,14 @@ const _guestBootstrap = r'''
   const waiting = new Map();
   const queue = [];
   let active = false;
+  let sealed = false;
   let settled = null;
   let nextId = 0;
   const key = (kind, name) => kind + ":" + name;
   const register = (kind, name, fn) => {
-    if (typeof name !== "string" || !name || name.length > 256 ||
-        typeof fn !== "function" || handlers.size >= 256) {
+    if (sealed || typeof name !== "string" || !name || name.length > 256 ||
+        !/^[A-Za-z0-9_.-]+$/.test(name) || typeof fn !== "function" ||
+        handlers.size >= 256 || handlers.has(key(kind, name))) {
       throw new Error("invalid registration");
     }
     handlers.set(key(kind, name), fn);
@@ -364,10 +377,21 @@ const _guestBootstrap = r'''
     call,
     on: (name, fn) => register("event", name, fn),
     command: (name, fn) => register("command", name, fn),
-    hook: (name, fn) => register("hook", name, fn)
+    hook: (name, fn) => register("hook", name, fn),
+    provider: (name, fn) => register("provider", name, fn)
   });
   const control = Object.freeze({
+    seal() {
+      sealed = true;
+      const inventory = {event: [], command: [], hook: [], provider: []};
+      for (const entry of handlers.keys()) {
+        const split = entry.indexOf(":");
+        inventory[entry.slice(0, split)].push(entry.slice(split + 1));
+      }
+      return JSON.stringify(inventory);
+    },
     begin(message) {
+      if (!sealed) throw new Error("runtime not initialized");
       if (active) throw new Error("dispatch already active");
       const input = JSON.parse(message);
       active = true;

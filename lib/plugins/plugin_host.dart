@@ -69,6 +69,18 @@ class PluginHost {
     if (maxConcurrentCalls < 1) throw ArgumentError.value(maxConcurrentCalls);
   }
   final int maxConcurrentCalls;
+
+  /// Only methods visible to this active, host-issued session are advertised.
+  List<String> availableMethods(PluginSession session) {
+    if (_closed || !identical(_sessions[session.id], session)) {
+      throw const PluginException('inactive_session');
+    }
+    return [
+      for (final entry in _methods.entries)
+        if (entry.value.permission == null ||
+            session.permissions.contains(entry.value.permission)) entry.key,
+    ]..sort();
+  }
   final _methods = <String, _Method>{};
   final _sessions = <String, PluginSession>{};
   final _calls = <PluginSession, Set<PluginCall>>{};

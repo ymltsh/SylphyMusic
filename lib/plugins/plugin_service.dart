@@ -11,6 +11,8 @@ import 'plugin_manager.dart';
 import 'plugin_capabilities.dart';
 import 'plugin_store.dart';
 import 'plugin_endpoints.dart';
+import 'plugin_diagnostics.dart';
+import 'plugin_host.dart';
 
 /// The global switch is an execution gate, separate from each approved
 /// plugin's saved preference. No package discovery or engine startup when off.
@@ -21,6 +23,24 @@ class PluginService extends ChangeNotifier {
         _endpoints = PluginEndpoints(_db, vault) {
     _capabilities.register(_manager.host);
     _endpoints.register(_manager.host);
+    _manager.host.register('log.write', (call, arguments) async {
+      call.checkActive();
+      final level = arguments['level'];
+      final message = arguments['message'];
+      if (level is! String || !['info', 'warn', 'error'].contains(level) ||
+          message is! String || message.length > 1024) {
+        throw const PluginException('invalid_argument');
+      }
+      _manager.diagnostics.add(call.session.id, level, message, guest: true);
+      return true;
+    });
+    _manager.host.register('api.describe', (call, arguments) async {
+      call.checkActive();
+      return {
+        'version': pluginApiVersion,
+        'methods': _manager.host.availableMethods(call.session),
+      };
+    });
   }
 
   static const _globalKey = 'plugins.enabled.v1';
@@ -37,6 +57,7 @@ class PluginService extends ChangeNotifier {
   bool _enabled = false;
   bool _ready = false;
   bool _closed = false;
+  int _generation = 0;
   String? _notice;
 
   bool get enabled => _enabled && !_closed;
@@ -45,6 +66,16 @@ class PluginService extends ChangeNotifier {
   List<InstalledPlugin> get installed => List.unmodifiable(_records);
   bool running(String id) => enabled && _manager.isRunning(id);
   String? failure(String id) => _errors[id];
+  List<PluginLogEntry> diagnostics(String id) => enabled
+      ? _manager.diagnostics.entries(id) : [];
+  List<String> registeredProviders(String id) => enabled
+      ? (_manager.registrations(id)?.providers.toList() ?? []) : [];
+  bool hasCommand(String id, String name) =>
+      enabled && _manager.hasHandler(id, 'command', name);
+  List<String> registeredEvents(String id) => enabled
+      ? (_manager.registrations(id)?.events.toList() ?? []) : [];
+  List<String> registeredHooks(String id) => enabled
+      ? (_manager.registrations(id)?.hooks.toList() ?? []) : [];
 
   void _notify() {
     if (!_closed) notifyListeners();
@@ -86,6 +117,7 @@ class PluginService extends ChangeNotifier {
     if (!value) {
       // Revoke access before waiting for a queued settings write.
       _enabled = false;
+      _generation++;
       _notify();
       final stopped = _manager.stopAll().then<bool>(
         (_) => true,
@@ -97,6 +129,7 @@ class PluginService extends ChangeNotifier {
         final clean = await stopped;
         _records = [];
         _errors.clear();
+        _manager.diagnostics.clearAll();
         _notice = clean ? null : '部分插件未正常结束，请重启应用。';
         _notify();
       });
@@ -160,6 +193,13 @@ class PluginService extends ChangeNotifier {
       if (!enabled) {
         await _manager.stop(plugin.id);
         return;
+      }
+      // Manifest commands are public contributions. Detect typos at activation
+      // instead of displaying buttons that silently do nothing.
+      for (final name in plugin.manifest.commands.keys) {
+        if (!_manager.hasHandler(plugin.id, 'command', name)) {
+          throw StateError('manifest_command_missing');
+        }
       }
       await _manager.request(plugin.id, 'event', 'app.started', null);
     } catch (_) {
@@ -237,6 +277,7 @@ class PluginService extends ChangeNotifier {
     await _manager.stop(id);
     await _save(_records.where((item) => item.id != id).toList());
     _errors.remove(id);
+    _manager.diagnostics.clear(id);
     try {
       await _endpoints.clear(id);
       await _capabilities.clearStorage(id);
@@ -285,7 +326,8 @@ class PluginService extends ChangeNotifier {
   Future<Object?> runCommand(String id, String command) async {
     _requireEnabled();
     final record = _records.firstWhere((item) => item.id == id);
-    if (!record.manifest.commands.containsKey(command) || !running(id)) {
+    if (!record.manifest.commands.containsKey(command) ||
+        !hasCommand(id, command)) {
       throw StateError('插件命令不可用');
     }
     try {
@@ -295,8 +337,49 @@ class PluginService extends ChangeNotifier {
     }
   }
 
-  void emit(String name) {
-    if (enabled) _manager.emit(name);
+  void emit(String name, [Object? payload]) {
+    if (enabled) _manager.emit(name, payload);
+  }
+
+  /// Optional transforms only; the application owns point-specific semantics.
+  /// With the global switch off, no guest invocation or allocation of a
+  /// worker occurs and the original value is returned.
+  Future<Object?> transform({
+    required String name,
+    required Object? value,
+    required Object? context,
+    required Iterable<String> orderedPluginIds,
+    required bool Function(Object?) accepts,
+    Duration budget = const Duration(milliseconds: 750),
+  }) async {
+    if (!enabled) return value;
+    final generation = _generation;
+    final result = await _manager.transform(
+      name: name,
+      value: value,
+      context: context,
+      orderedPluginIds: orderedPluginIds,
+      accepts: accepts,
+      budget: budget,
+    );
+    return enabled && generation == _generation ? result : value;
+  }
+
+  Future<Object?> invokeProvider({
+    required String pluginId,
+    required String name,
+    required Object? payload,
+    required bool Function(Object?) accepts,
+  }) async {
+    _requireEnabled();
+    final generation = _generation;
+    final result = await _manager.invokeProvider(
+      pluginId: pluginId, name: name, payload: payload, accepts: accepts,
+    );
+    if (!enabled || generation != _generation) {
+      throw const PluginException('cancelled');
+    }
+    return result;
   }
 
   Future<void> shutdown() async {

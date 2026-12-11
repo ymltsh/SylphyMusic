@@ -1,0 +1,17 @@
+{
+  "format": "sylphy.plugin.v1",
+  "manifest": {
+    "id": "org.sylphy.platformdemo",
+    "name": "插件平台示例",
+    "version": "0.1.0",
+    "apiVersion": "0.1.0",
+    "permissions": [
+      "storage.readwrite"
+    ],
+    "commands": {
+      "platform.inspect": "查看可用能力",
+      "platform.count": "增加计数"
+    }
+  },
+  "script": "sylphy.on('app.started', async () => {});\nsylphy.command('platform.inspect', async () => await sylphy.call('api.describe', {}));\nsylphy.command('platform.count', async () => {\n  const n = (await sylphy.call('storage.get', {key: 'count'})) ?? 0;\n  await sylphy.call('storage.set', {key: 'count', value: n + 1});\n  return n + 1;\n});\n"
+}

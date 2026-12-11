@@ -33,7 +33,12 @@ type SylphyProbeResult =
 interface SylphyApi {
   on(name: string, handler: SylphyHandler): void;
   command(name: string, handler: SylphyHandler): void;
+  /** Optional transform hook. Registration does not guarantee a host point exists. */
   hook(name: string, handler: SylphyHandler): void;
+  /** Provider contracts are defined by the host extension point. */
+  provider(name: string, handler: SylphyHandler): void;
+  call(method: "log.write", args: {level: "info" | "warn" | "error"; message: string}): Promise<boolean>;
+  call(method: "api.describe", args?: Record<string, never>): Promise<{version: string; methods: string[]}>;
   call(method: "sources.list", args?: Record<string, never>): Promise<SylphySource[]>;
   call(method: "storage.get", args: {key: string}): Promise<SylphyJson>;
   call(method: "storage.set", args: {key: string; value: SylphyJson}): Promise<boolean>;
