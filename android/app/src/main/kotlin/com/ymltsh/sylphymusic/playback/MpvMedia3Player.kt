@@ -315,6 +315,90 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
         .put("eqCanUndo", previousEqProfile != null)
         .put("usbAudioConnected", usbOutputConnected()).toString()
 
+    private fun queueItems(data: JSONObject): List<JSONObject> {
+        val array = data.getJSONArray("items")
+        val items = (0 until array.length()).map { array.getJSONObject(it) }
+        require(items.all { it.optString("entryId").isNotEmpty() && it.optString("key").isNotEmpty() })
+        require(items.map { it.getString("entryId") }.toSet().size == items.size)
+        return items
+    }
+
+    // These edits run on the MediaSession application looper. No Dart
+    // snapshot, asynchronous source resolution or decoder command is needed
+    // when the currently playing entry survives the edit.
+    private fun insertQueueItems(additions: List<JSONObject>, next: Boolean) {
+        if (additions.isEmpty()) return
+        val existingIds = queue.map { it.getString("entryId") }.toHashSet()
+        require(additions.none { it.getString("entryId") in existingIds })
+        if (queue.isEmpty()) {
+            // Adding to an empty Android queue prepares a paused first item.
+            custom("queue", JSONObject().put("items", JSONArray(additions)).put("play", false))
+            return
+        }
+
+        val previousSize = queue.size
+        if (next && !shuffled) {
+            val insertion = index + 1
+            queue.addAll(insertion, additions)
+            history = history.map { if (it >= insertion) it + additions.size else it }.toMutableList()
+            order = queue.indices.toMutableList()
+        } else {
+            queue.addAll(additions)
+            val added = (previousSize until queue.size).toList()
+            if (next) {
+                // The physical queue is stable in shuffle mode. Insert the
+                // requested batch into the actual play order immediately next.
+                order.addAll(order.indexOf(index) + 1, added)
+            } else {
+                order.addAll(added)
+            }
+        }
+        revision++
+        rebuildPlaylist()
+        notifyState()
+        saveCheckpoint()
+    }
+
+    private fun removeQueueItem(entryId: String) {
+        val removed = queue.indexOfFirst { it.optString("entryId") == entryId }
+        if (removed < 0) return // Already removed or replaced by another controller.
+        val wasCurrent = removed == index
+        val wasPlaying = core.desiredPlay
+        if (queue.size == 1) {
+            clearQueueItems()
+            return
+        }
+
+        queue.removeAt(removed)
+        fun remap(indices: List<Int>) =
+            indices.filter { it != removed }.map { if (it > removed) it - 1 else it }.toMutableList()
+        order = remap(order)
+        history = remap(history)
+        index = (if (removed < index) index - 1 else index).coerceIn(queue.indices)
+        revision++
+        rebuildPlaylist()
+        // Match the existing removal behavior: the following physical entry,
+        // or the previous one at the end, becomes current only if needed.
+        if (wasCurrent) {
+            boundary = "replaced"
+            open(index, 0, wasPlaying)
+        }
+        notifyState()
+        saveCheckpoint()
+    }
+
+    private fun clearQueueItems() {
+        queue.clear()
+        index = 0
+        order.clear()
+        history.clear()
+        revision++
+        rebuildPlaylist()
+        boundary = "stopped"
+        stopOutput(clear = true)
+        saveCheckpoint()
+    }
+
     fun custom(action: String, data: JSONObject) {
         when (action) {
             "mixWithOthers" -> {
@@ -368,21 +452,24 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
                 if (enabled) trace("native_diagnostics_enabled")
             }
             "queue" -> {
-                val array = data.getJSONArray("items")
-                val next = (0 until array.length()).map { array.getJSONObject(it) }.toMutableList()
-                require(next.all { it.optString("entryId").isNotEmpty() && it.optString("key").isNotEmpty() })
-                require(next.map { it.getString("entryId") }.toSet().size == next.size)
-                val sameEntry = queue.getOrNull(index)?.optString("entryId")
-                val target = data.optInt("index").coerceIn(0, (next.size - 1).coerceAtLeast(0))
-                val keepOutput = data.optBoolean("keepOutput") && next.getOrNull(target)?.optString("entryId") == sameEntry
-                queue = next; index = target; revision++
-                order = queue.indices.toMutableList()
-                if (shuffled && order.isNotEmpty()) { order.remove(index); order.shuffle(); order.add(0, index) }
-                history.clear(); rebuildPlaylist()
-                if (queue.isEmpty()) stopOutput(clear = true)
-                else if (!keepOutput) { boundary = "replaced"; open(index, data.optLong("position").coerceAtLeast(0), data.optBoolean("play")) }
-                notifyState(); saveCheckpoint()
+                val next = queueItems(data).toMutableList()
+                if (next.isEmpty()) {
+                    clearQueueItems()
+                } else {
+                    val target = data.optInt("index").coerceIn(next.indices)
+                    queue = next; index = target; revision++
+                    order = queue.indices.toMutableList()
+                    if (shuffled) { order.remove(index); order.shuffle(); order.add(0, index) }
+                    history.clear(); rebuildPlaylist()
+                    boundary = "replaced"
+                    open(index, data.optLong("position").coerceAtLeast(0), data.optBoolean("play"))
+                    notifyState(); saveCheckpoint()
+                }
             }
+            "queue.append" -> insertQueueItems(queueItems(data), next = false)
+            "queue.insertNext" -> insertQueueItems(queueItems(data), next = true)
+            "queue.remove" -> removeQueueItem(data.getString("entryId"))
+            "queue.clear" -> clearQueueItems()
             "gain" -> { gain = data.getString("value").takeIf { it in listOf("no", "track", "album") } ?: "no"; engine.execute(nativeEpoch) { property("replaygain", gain) } }
             "art" -> {
                 val key = data.getString("key"); val uri = data.optString("uri")

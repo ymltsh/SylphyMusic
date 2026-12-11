@@ -87,7 +87,8 @@ class FlutterMediaControllerBridge(private val app: SylphyApplication, engine: F
                                 override fun notImplemented() { result.notImplemented() }
                             })
                         }
-                        "queue", "gain", "art", "invalidate", "retry", "mixWithOthers",
+                        "queue", "queue.append", "queue.insertNext", "queue.remove", "queue.clear",
+                        "gain", "art", "invalidate", "retry", "mixWithOthers",
                         "eqEnabled", "eqPreset", "eqBand", "eqUndo", "audioDiagnostics" -> custom(value, call.method, args, result)
                         else -> result.notImplemented()
                     }
