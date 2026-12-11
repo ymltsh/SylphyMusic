@@ -63,6 +63,53 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   bool? onboarding;
   bool descending = false;
   String sort = 'name';
+  bool _songsByAdded = false;
+  bool _addedDescending = true;
+  bool get _usingAddedSort => libraryView == 0 && _songsByAdded;
+  String get _librarySort => _usingAddedSort ? 'added' : sort;
+  bool get _libraryDescending =>
+      _usingAddedSort ? _addedDescending : descending;
+
+  List<(String, String)> get _librarySortOptions => [
+    ('name', '名称'),
+    ('artist', '艺术家'),
+    ('album', '专辑'),
+    ('duration', '时长'),
+    ('year', '年份'),
+    if (libraryView == 0) ('added', '添加时间'),
+  ];
+
+  static const _artistLayoutOptions = [
+    (ArtistLibraryLayout.list, '列表', Icons.view_list_rounded),
+    (ArtistLibraryLayout.grid, '网格', Icons.grid_view_rounded),
+    (ArtistLibraryLayout.compact, '紧凑网格', Icons.apps_rounded),
+  ];
+
+  void _setLibrarySort(String value, {bool resetToolbar = false}) {
+    _librarySelection.clear();
+    setState(() {
+      if (libraryView == 0) _songsByAdded = value == 'added';
+      if (value != 'added') sort = value;
+      if (resetToolbar) _resetToolbar();
+    });
+  }
+
+  void _reverseLibrarySort({bool resetToolbar = false}) {
+    _librarySelection.clear();
+    setState(() {
+      if (_usingAddedSort) {
+        _addedDescending = !_addedDescending;
+      } else {
+        descending = !descending;
+      }
+      if (resetToolbar) _resetToolbar();
+    });
+  }
+
+  void _setArtistLayout(ArtistLibraryLayout layout) {
+    unawaited(_act(() => app.appearance.setArtistLibraryLayout(layout)));
+  }
+
   final SylphyToolbarScrollTracker _toolbarScroll =
       SylphyToolbarScrollTracker();
   final ValueNotifier<LibraryCollapsedActions?> _libraryToolbarActions =
@@ -660,21 +707,43 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
             selectedIcon: const Icon(Icons.view_list_rounded),
           ),
         ),
+      if (libraryView == 2 && !_librarySelection.active)
+        SizedBox.square(
+          dimension: 48,
+          child: PopupMenuButton<ArtistLibraryLayout>(
+            key: const ValueKey('library-artist-layout'),
+            tooltip: '艺术家布局',
+            icon: Icon(
+              _artistLayoutOptions
+                  .firstWhere(
+                    (entry) => entry.$1 == app.appearance.artistLibraryLayout,
+                  )
+                  .$3,
+            ),
+            onSelected: _setArtistLayout,
+            itemBuilder: (_) => [
+              for (final (layout, label, _) in _artistLayoutOptions)
+                CheckedPopupMenuItem(
+                  value: layout,
+                  checked: app.appearance.artistLibraryLayout == layout,
+                  child: Text(label),
+                ),
+            ],
+          ),
+        ),
       SizedBox.square(
         dimension: 48,
         child: PopupMenuButton<String>(
           tooltip: '排序',
           icon: const Icon(Icons.sort),
-          onSelected: (v) {
-            _librarySelection.clear();
-            setState(() => sort = v);
-          },
-          itemBuilder: (ctx) => const [
-            PopupMenuItem(value: 'name', child: Text('名称')),
-            PopupMenuItem(value: 'artist', child: Text('艺术家')),
-            PopupMenuItem(value: 'album', child: Text('专辑')),
-            PopupMenuItem(value: 'duration', child: Text('时长')),
-            PopupMenuItem(value: 'year', child: Text('年份')),
+          onSelected: (v) => _setLibrarySort(v),
+          itemBuilder: (_) => [
+            for (final (value, label) in _librarySortOptions)
+              CheckedPopupMenuItem(
+                value: value,
+                checked: _librarySort == value,
+                child: Text(label),
+              ),
           ],
         ),
       ),
@@ -682,11 +751,10 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         dimension: 48,
         child: IconButton(
           tooltip: '升序 / 降序',
-          onPressed: () {
-            _librarySelection.clear();
-            setState(() => descending = !descending);
-          },
-          icon: Icon(descending ? Icons.arrow_downward : Icons.arrow_upward),
+          onPressed: _reverseLibrarySort,
+          icon: Icon(
+            _libraryDescending ? Icons.arrow_downward : Icons.arrow_upward,
+          ),
         ),
       ),
     ],
@@ -797,24 +865,12 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         animated: !MediaQuery.disableAnimationsOf(context),
         leadingIcon: const Icon(Icons.sort_rounded),
         menuChildren: [
-          for (final (value, label) in const [
-            ('name', '名称'),
-            ('artist', '艺术家'),
-            ('album', '专辑'),
-            ('duration', '时长'),
-            ('year', '年份'),
-          ])
+          for (final (value, label) in _librarySortOptions)
             MenuItemButton(
-              trailingIcon: sort == value
+              trailingIcon: _librarySort == value
                   ? const Icon(Icons.check_rounded)
                   : null,
-              onPressed: () {
-                _librarySelection.clear();
-                setState(() {
-                  sort = value;
-                  _resetToolbar();
-                });
-              },
+              onPressed: () => _setLibrarySort(value, resetToolbar: true),
               child: Text(label),
             ),
         ],
@@ -822,19 +878,30 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       ),
       MenuItemButton(
         leadingIcon: Icon(
-          descending
+          _libraryDescending
               ? Icons.arrow_downward_rounded
               : Icons.arrow_upward_rounded,
         ),
-        onPressed: () {
-          _librarySelection.clear();
-          setState(() {
-            descending = !descending;
-            _resetToolbar();
-          });
-        },
-        child: Text(descending ? '改为升序' : '改为降序'),
+        onPressed: () => _reverseLibrarySort(resetToolbar: true),
+        child: Text(_libraryDescending ? '改为升序' : '改为降序'),
       ),
+      if (libraryView == 2 && !batchActive)
+        SubmenuButton(
+          animated: !MediaQuery.disableAnimationsOf(context),
+          leadingIcon: const Icon(Icons.grid_view_rounded),
+          menuChildren: [
+            for (final (layout, label, icon) in _artistLayoutOptions)
+              MenuItemButton(
+                leadingIcon: Icon(icon),
+                trailingIcon: app.appearance.artistLibraryLayout == layout
+                    ? const Icon(Icons.check_rounded)
+                    : null,
+                onPressed: () => _setArtistLayout(layout),
+                child: Text(label),
+              ),
+          ],
+          child: const Text('艺术家布局'),
+        ),
       if (libraryView == 1 && !batchActive)
         MenuItemButton(
           leadingIcon: const Icon(Icons.view_carousel_rounded),
@@ -875,8 +942,8 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
             app: app,
             query: CatalogQuery(
               view: libraryView,
-              sort: sort,
-              descending: descending,
+              sort: _librarySort,
+              descending: _libraryDescending,
             ),
             onAction: _trackAction,
             batchSelection: _librarySelection,
@@ -891,6 +958,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                 : null,
             coverFlow:
                 libraryView == 1 && albumCoverFlow && !_librarySelection.active,
+            artistLayout: app.appearance.artistLibraryLayout,
             viewControls: _libraryFilterBar(),
             songActions: _sortControls(),
             compactToolbar: toolbarFolded,
@@ -1262,8 +1330,8 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     final selection = _librarySelection;
     final query = CatalogQuery(
       view: libraryView,
-      sort: sort,
-      descending: descending,
+      sort: _librarySort,
+      descending: _libraryDescending,
     );
     final all = selection.all;
     final chosen = selection.selectedKeys;

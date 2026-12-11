@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 
 import '../core/app_controller.dart';
+import '../core/appearance.dart';
 import '../core/models.dart';
 import '../data/library_catalog.dart';
 import 'batch_selection.dart';
@@ -65,6 +66,7 @@ class LibraryBrowser extends StatefulWidget {
     this.drawBehindHeader = false,
     this.onToolbarActionsChanged,
     this.coverFlow = false,
+    this.artistLayout = ArtistLibraryLayout.list,
     this.bottomPadding,
     this.bottomOverlayPadding = 0,
     this.batchSelection,
@@ -81,6 +83,7 @@ class LibraryBrowser extends StatefulWidget {
   final bool drawBehindHeader;
   final ValueChanged<LibraryCollapsedActions>? onToolbarActionsChanged;
   final bool coverFlow;
+  final ArtistLibraryLayout artistLayout;
 
   /// Space owned by an overlay; a docked route player needs no extra reserve.
   final double? bottomPadding;
@@ -129,6 +132,10 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
     pending.clear();
     failed.clear();
     page = _load();
+    _rewindAfterLayout();
+  }
+
+  void _rewindAfterLayout() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _scrollController.hasClients) {
         _scrollController.jumpTo(0);
@@ -184,13 +191,14 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
       14;
 
   // Virtual rows keep only six SQL batches of metadata, even in a huge library.
-  Widget _virtualRow(int index) {
+  Widget _virtualRow(int index, {Widget Function(CatalogRow)? artistCard}) {
     final start = index ~/ 100 * 100;
     final rows = batches.remove(start);
     if (rows != null) {
       batches[start] = rows;
       final at = index - start;
       if (at < rows.length) {
+        if (artistCard != null) return artistCard(rows[at]);
         final tile = _row(rows[at]);
         // Each scrolling group owns and clips its own ink. Drawing on the
         // Scaffold material can leave a wide highlight between visible rows.
@@ -205,16 +213,23 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
       return const SizedBox.shrink();
     }
     if (failed.contains(start)) {
+      void retry() => setState(() {
+        failed.remove(start);
+        _request(start);
+      });
+      if (artistCard != null) {
+        return Center(
+          child: IconButton(
+            tooltip: '重试加载',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: retry,
+          ),
+        );
+      }
       return SizedBox(
         height: _rowExtent,
         child: Center(
-          child: TextButton(
-            onPressed: () => setState(() {
-              failed.remove(start);
-              _request(start);
-            }),
-            child: const Text('加载失败，点击重试'),
-          ),
+          child: TextButton(onPressed: retry, child: const Text('加载失败，点击重试')),
         ),
       );
     }
@@ -309,6 +324,9 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
     } else if (oldWidget.query.signature != widget.query.signature) {
       _detailSelection.clear();
       _reset();
+    } else if (widget.query.view == 2 &&
+        oldWidget.artistLayout != widget.artistLayout) {
+      _rewindAfterLayout();
     }
   }
 
@@ -647,6 +665,123 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
     );
   }
 
+  Widget _artistGridCard(CatalogRow row, double size, double fontSize) {
+    final selection = _batchSelection;
+    final selecting = selection?.active == true;
+    final selected = selecting && selection!.contains(row.key);
+    final label = row.track.artist.trim().isEmpty ? '未知艺术家' : row.track.artist;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Semantics(
+      selected: selecting ? selected : null,
+      child: Material(
+        color: selected ? colors.secondaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: selecting
+              ? () => selection!.toggle(row.key)
+              : () => _group(row),
+          onLongPress: selection == null
+              ? null
+              : () => selection.toggle(row.key),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(3, 4, 3, 0),
+            child: Column(
+              children: [
+                Stack(
+                  children: [
+                    CoverArt(
+                      app: widget.app,
+                      track: row.portraitTrack,
+                      artist: true,
+                      size: size,
+                      borderRadius: size / 2,
+                    ),
+                    if (selecting)
+                      PositionedDirectional(
+                        end: 0,
+                        bottom: 0,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: selected ? colors.primary : colors.surface,
+                            shape: BoxShape.circle,
+                          ),
+                          child: SizedBox.square(
+                            dimension: 22,
+                            child: Icon(
+                              selected
+                                  ? Icons.check_rounded
+                                  : Icons.circle_outlined,
+                              size: 16,
+                              color: selected
+                                  ? colors.onPrimary
+                                  : colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontSize: fontSize,
+                    height: 1.25,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _artistGrid(
+    BuildContext context,
+    double width,
+    int total,
+    EdgeInsets padding,
+  ) {
+    final dense = widget.artistLayout == ArtistLibraryLayout.compact;
+    const horizontalInset = 12.0;
+    final spacing = dense ? 6.0 : 10.0;
+    final font = dense ? 12.0 : 14.0;
+    final scaled = MediaQuery.textScalerOf(context).scale(font);
+    final minimumCell =
+        (dense ? 69.0 : 108.0) + (scaled - font).clamp(0, 100) * 3;
+    final available = (width - 2 * horizontalInset).clamp(1.0, double.infinity);
+    final columns = ((available + spacing) / (minimumCell + spacing))
+        .floor()
+        .clamp(1, dense ? 9 : 7);
+    final cellWidth = (available - (columns - 1) * spacing) / columns;
+    final size = (cellWidth - 12).clamp(1.0, dense ? 55.0 : 92.0);
+    return GridView.builder(
+      key: ValueKey(
+        '${widget.query.signature}:$generation:${widget.artistLayout.name}',
+      ),
+      controller: _scrollController,
+      cacheExtent: 0,
+      padding: padding.copyWith(left: horizontalInset, right: horizontalInset),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
+        crossAxisSpacing: spacing,
+        mainAxisSpacing: spacing,
+        mainAxisExtent: size + 14 + scaled * 2.5,
+      ),
+      itemCount: total,
+      itemBuilder: (_, index) => _virtualRow(
+        index,
+        artistCard: (row) => _artistGridCard(row, size, font),
+      ),
+    );
+  }
+
   Widget _coverFlowCover(BuildContext context, int index, double size) {
     final row = _coverFlowRow(index);
     if (row == null) {
@@ -770,6 +905,11 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                 )
               : LayoutBuilder(
                   builder: (context, viewport) {
+                    final showArtistGrid =
+                        widget.query.view == 2 &&
+                        widget.artistLayout != ArtistLibraryLayout.list &&
+                        widget.selected == null &&
+                        !widget.query.blocked;
                     final compactGrid =
                         useWideCardRatio(
                           context,
@@ -777,6 +917,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                         ) &&
                         viewport.maxWidth >= 620 &&
                         widget.query.view != 0 &&
+                        widget.query.view != 2 &&
                         widget.selected == null &&
                         !widget.query.blocked;
                     final miuix = SylphyMiuixStyle.enabled(context);
@@ -784,6 +925,14 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                         ? SylphyAdaptiveCard(cornerRadius: 18, child: row)
                         : Card.outlined(margin: EdgeInsets.zero, child: row);
 
+                    final padding = EdgeInsets.only(
+                      top: listBehindHeader ? _headerPadding : 0,
+                      bottom: libraryListBottomPadding(
+                        viewportWidth: MediaQuery.sizeOf(context).width,
+                        basePadding: widget.bottomPadding,
+                        overlayPadding: widget.bottomOverlayPadding,
+                      ),
+                    );
                     return RawScrollbar(
                       controller: _scrollController,
                       thumbVisibility: true,
@@ -797,50 +946,60 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                                 .withValues(alpha: .38)
                           : Theme.of(context).colorScheme.onSurfaceVariant
                                 .withValues(alpha: .38),
-                      child: ListView.builder(
-                        key: ValueKey('${widget.query.signature}:$generation'),
-                        controller: _scrollController,
-                        cacheExtent: 0,
-                        clipBehavior: Clip.hardEdge,
-                        padding: EdgeInsets.only(
-                          top: listBehindHeader ? _headerPadding : 0,
-                          bottom: libraryListBottomPadding(
-                            viewportWidth: MediaQuery.sizeOf(context).width,
-                            basePadding: widget.bottomPadding,
-                            overlayPadding: widget.bottomOverlayPadding,
-                          ),
-                        ),
-                        itemExtent: compactGrid
-                            ? 92 *
-                                  MediaQuery.textScalerOf(context).scale(14) /
-                                  14
-                            : widget.query.view == 0
-                            ? _rowExtent
-                            : null,
-                        itemCount: compactGrid
-                            ? (result.total + 1) ~/ 2
-                            : result.total,
-                        itemBuilder: (_, i) {
-                          if (!compactGrid) return _virtualRow(i);
-                          final first = i * 2;
-                          return Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: compactCard(_virtualRow(first)),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: first + 1 < result.total
-                                      ? compactCard(_virtualRow(first + 1))
-                                      : const SizedBox.shrink(),
-                                ),
-                              ],
+                      child: showArtistGrid
+                          ? _artistGrid(
+                              context,
+                              viewport.maxWidth,
+                              result.total,
+                              padding,
+                            )
+                          : ListView.builder(
+                              key: ValueKey(
+                                '${widget.query.signature}:$generation',
+                              ),
+                              controller: _scrollController,
+                              cacheExtent: 0,
+                              clipBehavior: Clip.hardEdge,
+                              padding: padding,
+                              itemExtent: compactGrid
+                                  ? 92 *
+                                        MediaQuery.textScalerOf(context)
+                                            .scale(14) /
+                                        14
+                                  : widget.query.view == 0
+                                  ? _rowExtent
+                                  : null,
+                              itemCount: compactGrid
+                                  ? (result.total + 1) ~/ 2
+                                  : result.total,
+                              itemBuilder: (_, i) {
+                                if (!compactGrid) return _virtualRow(i);
+                                final first = i * 2;
+                                return Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    4,
+                                    12,
+                                    4,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: compactCard(_virtualRow(first)),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: first + 1 < result.total
+                                            ? compactCard(
+                                                _virtualRow(first + 1),
+                                              )
+                                            : const SizedBox.shrink(),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
                             ),
-                          );
-                        },
-                      ),
                     );
                   },
                 ),
