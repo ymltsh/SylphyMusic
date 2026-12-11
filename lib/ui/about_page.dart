@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/app_updates.dart';
@@ -25,6 +26,7 @@ class AboutPage extends StatefulWidget {
 }
 
 class _AboutPageState extends State<AboutPage> {
+  static const _qqGroup = '1130281898';
   late final Future<AppVersion> _version;
 
   @override
@@ -45,6 +47,21 @@ class _AboutPageState extends State<AboutPage> {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('无法打开链接，请检查设备上的浏览器')));
       }
+    }
+  }
+
+  Future<void> _copyQqGroup() async {
+    try {
+      await Clipboard.setData(const ClipboardData(text: _qqGroup));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('已复制群号，可在 QQ 中搜索加入')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('复制失败，请手动搜索群号 1130281898')),
+      );
     }
   }
 
@@ -184,7 +201,7 @@ class _AboutPageState extends State<AboutPage> {
                         ),
                         const SizedBox(height: 10),
                         const Text(
-                          '风灵音乐是一款基于 Flutter 与 Material 3 的多音源音乐播放器。你可以连接 Emby、Navidrome、OpenSubsonic、WebDAV 或本地音乐，在同一个音乐库里浏览、管理歌单与聆听收藏。',
+                          '风灵音乐是一款免费、开源的私人音乐播放器，支持 Emby、Jellyfin、Plex、Navidrome / OpenSubsonic、WebDAV、飞牛音乐、本地音乐及第三方插件音源。你可以统一浏览音乐库、管理歌单，并通过可选的音乐笔友功能与喜欢的角色交流音乐。',
                           style: TextStyle(height: 1.65),
                         ),
                         const SizedBox(height: 10),
@@ -205,7 +222,7 @@ class _AboutPageState extends State<AboutPage> {
                     children: [
                       _AboutSectionHeader(
                         title: '项目与社区',
-                        subtitle: '了解项目、查看源码或获取更新',
+                        subtitle: '了解项目、获取更新与交流反馈',
                       ),
                       _linkTile(
                         icon: Icons.public_rounded,
@@ -226,6 +243,20 @@ class _AboutPageState extends State<AboutPage> {
                         title: '版本发布与下载',
                         url: AppUpdates.releasePage,
                         subtitle: '查看最新版本与更新说明',
+                      ),
+                      const Divider(height: 1, indent: 72, endIndent: 16),
+                      ListTile(
+                        leading: const _AboutLeadingIcon(
+                          icon: Icons.groups_outlined,
+                        ),
+                        title: const Text('QQ 交流群'),
+                        subtitle: const Text('群号：$_qqGroup'),
+                        trailing: IconButton(
+                          tooltip: '复制 QQ 群号',
+                          icon: const Icon(Icons.copy_rounded, size: 20),
+                          onPressed: _copyQqGroup,
+                        ),
+                        onTap: _copyQqGroup,
                       ),
                     ],
                   ),

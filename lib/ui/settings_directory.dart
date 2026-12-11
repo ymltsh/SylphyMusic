@@ -269,8 +269,8 @@ const _settingsGroups = [
       _SettingEntry(
         _Destination.about,
         Icons.info_outline_rounded,
-        '查看应用信息、检查更新与开源许可证',
-        '版本号 关于 版权 开源许可 检查更新 更新 升级 版本更新',
+        '查看应用信息、社区交流、检查更新与开源许可证',
+        '版本号 关于 版权 开源许可 检查更新 更新 升级 版本更新 QQ 群 群聊 交流群 社区 反馈',
       ),
     ],
   ),
