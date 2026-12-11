@@ -14,6 +14,7 @@ import 'plugin_endpoints.dart';
 import 'plugin_diagnostics.dart';
 import 'plugin_host.dart';
 import 'plugin_configuration.dart';
+import 'plugin_ui.dart';
 
 /// The global switch is an execution gate, separate from each approved
 /// plugin's saved preference. No package discovery or engine startup when off.
@@ -76,6 +77,13 @@ class PluginService extends ChangeNotifier {
       ? _manager.diagnostics.entries(id) : [];
   List<String> registeredProviders(String id) => enabled
       ? (_manager.registrations(id)?.providers.toList() ?? []) : [];
+  Object? uiSession(String id) => enabled ? _manager.sessionIdentity(id) : null;
+
+  List<InstalledPlugin> get uiPlugins => enabled
+      ? List.unmodifiable(_records.where((item) =>
+          running(item.id) && !item.manifest.ui.isEmpty))
+      : const [];
+
   bool hasCommand(String id, String name) =>
       enabled && _manager.hasHandler(id, 'command', name);
   List<String> registeredEvents(String id) => enabled
@@ -205,6 +213,11 @@ class PluginService extends ChangeNotifier {
       for (final name in plugin.manifest.commands.keys) {
         if (!_manager.hasHandler(plugin.id, 'command', name)) {
           throw StateError('manifest_command_missing');
+        }
+      }
+      for (final page in plugin.manifest.ui.pages.keys) {
+        if (!_manager.hasHandler(plugin.id, 'provider', 'ui.page.' + page)) {
+          throw const PluginException('manifest_page_missing');
         }
       }
       await _manager.request(plugin.id, 'event', 'app.started', null);
@@ -406,6 +419,56 @@ class PluginService extends ChangeNotifier {
         _requireEndpointPermission(id);
         await _endpoints.revoke(id, grant);
       });
+
+  Future<PluginPageModel> loadPage({
+    required String pluginId,
+    required String pageId,
+    required Object session,
+    PluginPageModel? previous,
+    String? action,
+    Map<String, Object?> values = const {},
+  }) async {
+    _requireEnabled();
+    final record = _records.firstWhere((item) => item.id == pluginId);
+    if (!identical(uiSession(pluginId), session) ||
+        !record.manifest.ui.pages.containsKey(pageId)) {
+      throw const PluginException('page_unavailable');
+    }
+    if (action != null) {
+      if (previous == null || !previous.actions.containsKey(action)) {
+        throw const PluginException('invalid_ui_action');
+      }
+      values = PluginConfigField.resolve(previous.fields, values, strict: true);
+    } else if (previous != null || values.isNotEmpty) {
+      throw const PluginException('invalid_ui_action');
+    }
+    PluginPageModel? model;
+    try {
+      await invokeProvider(
+        pluginId: pluginId,
+        name: 'ui.page.' + pageId,
+        payload: {
+          'event': action == null ? 'open' : 'action',
+          if (action != null) 'action': action,
+          'values': values,
+        },
+        accepts: (result) {
+          try {
+            model = PluginPageModel.parse(result);
+            return true;
+          } catch (_) {
+            return false;
+          }
+        },
+      );
+      if (!identical(uiSession(pluginId), session)) {
+        throw const PluginException('cancelled');
+      }
+      return model!;
+    } finally {
+      _notify();
+    }
+  }
 
   Future<Object?> runCommand(String id, String command) async {
     _requireEnabled();

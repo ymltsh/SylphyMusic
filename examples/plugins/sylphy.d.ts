@@ -30,6 +30,19 @@ interface SylphyEndpointGrant {
 type SylphyProbeResult =
   | {ok: true; identity: "user_trusted" | "server_and_token_validated" | "server_and_account_validated"}
   | {ok: false; reason: string};
+type SylphyConfigField =
+  | {key: string; label: string; type: "text"; default: string}
+  | {key: string; label: string; type: "boolean"; default: boolean}
+  | {key: string; label: string; type: "integer"; default: number}
+  | {key: string; label: string; type: "select"; default: string; options: Record<string,string>};
+type SylphyPageEvent =
+  | {event: "open"; values: Record<string, never>}
+  | {event: "action"; action: string; values: Record<string, string | number | boolean>};
+type SylphyPageModel = {
+  text?: string[];
+  fields?: SylphyConfigField[];
+  actions?: Record<string, string>;
+};
 interface SylphyApi {
   /** Current user-approved declared configuration, not private storage. */
   call(method: "config.get", args?: Record<string, never>): Promise<Record<string, string | number | boolean>>;
@@ -38,6 +51,7 @@ interface SylphyApi {
   /** Optional transform hook. Registration does not guarantee a host point exists. */
   hook(name: string, handler: SylphyHandler): void;
   /** Provider contracts are defined by the host extension point. */
+  provider(name: `ui.page.${string}`, handler: (event: SylphyPageEvent) => SylphyPageModel | Promise<SylphyPageModel>): void;
   provider(name: string, handler: SylphyHandler): void;
   call(method: "log.write", args: {level: "info" | "warn" | "error"; message: string}): Promise<boolean>;
   call(method: "api.describe", args?: Record<string, never>): Promise<{version: string; methods: string[]}>;

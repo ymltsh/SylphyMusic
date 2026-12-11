@@ -1,0 +1,22 @@
+{
+  "format": "sylphy.plugin.v1",
+  "manifest": {
+    "id": "org.sylphy.uidemo",
+    "name": "界面扩展示例",
+    "version": "0.1.0",
+    "apiVersion": "0.1.0",
+    "permissions": [],
+    "commands": {
+      "demo.about": "关于示例"
+    },
+    "ui": {
+      "pages": {
+        "greeting": "问候工具"
+      },
+      "shortcuts": [
+        "demo.about"
+      ]
+    }
+  },
+  "script": "sylphy.command('demo.about', () => ({message:'A standalone plugin UI demo'}));\nsylphy.provider('ui.page.greeting', ({event, action, values}) => {\n  const name = event === 'action' ? values.name : 'Sylphy';\n  return {text: [event === 'action' && action === 'greet' ? '你好，' + name : '填写名称并点击问候。'], fields: [{key:'name',label:'名称',type:'text',default:name}], actions: {greet:'问候'}};\n});\n"
+}

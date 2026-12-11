@@ -64,7 +64,7 @@ class PluginConfigField {
   }
 
   static Map<String, Object?> resolve(
-    List<PluginConfigField> fields, Object? raw, {bool strict = false},
+    List<PluginConfigField> fields, Object? raw, {bool strict = false}
   ) {
     final values = raw is Map ? raw : const {};
     if (strict && (raw is! Map || values.length != fields.length)) {

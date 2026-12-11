@@ -4,7 +4,7 @@
 
 | 文档 | 用途 |
 |---|---|
-| [插件基础设施](PLUGIN_FOUNDATION.md) / [QuickJS 运行时](PLUGIN_RUNTIME.md) / [安装与授权](PLUGIN_INSTALLATION.md) / [能力 API](PLUGIN_CAPABILITIES.md) / [扩展平台契约](PLUGIN_EXTENSIONS.md) / [配置与版本](PLUGIN_CONFIGURATION.md) | 实验性插件契约、执行后端、默认关闭、安装权限及云构建边界 |
+| [插件基础设施](PLUGIN_FOUNDATION.md) / [QuickJS 运行时](PLUGIN_RUNTIME.md) / [安装与授权](PLUGIN_INSTALLATION.md) / [能力 API](PLUGIN_CAPABILITIES.md) / [扩展平台契约](PLUGIN_EXTENSIONS.md) / [配置与版本](PLUGIN_CONFIGURATION.md) / [界面扩展](PLUGIN_UI.md) | 实验性插件契约、执行后端、默认关闭、安装权限及云构建边界 |
 | [模型管理与用途](LLM_MODELS.md) | 添加、测试和选用模型、备用与重试、升级兼容 |
 | [听歌报告](LISTENING_REPORT.md) | 日 / 周 / 月 / 年统计、长期汇总、旧数据范围与图片分享 |
 | [分层长期记忆 V25](RP_LAYERED_V25.md) | 日记 / 周记 / 月记、互动证据、摘要撤回与 v24 迁移 |

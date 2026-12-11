@@ -43,6 +43,12 @@ class PluginManager {
 
   bool isRunning(String id) => _plugins[id]?.ready == true;
 
+  /// Opaque identity of one active session, for revoking open UI surfaces.
+  Object? sessionIdentity(String id) {
+    final slot = _plugins[id];
+    return slot != null && slot.ready && slot.session.active ? slot : null;
+  }
+
   PluginRegistrations? registrations(String id) {
     final slot = _plugins[id];
     return slot != null && slot.ready && slot.session.active

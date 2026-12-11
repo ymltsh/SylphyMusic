@@ -30,6 +30,7 @@ import 'recommendation_settings_page.dart';
 import 'settings_cache_overview.dart';
 import 'settings_controls.dart';
 import 'plugin_settings_page.dart';
+import 'plugin_tools_page.dart';
 import 'theme_color_dialog.dart';
 
 part 'settings_directory.dart';
@@ -137,6 +138,7 @@ class _SettingsPageState extends State<SettingsPage> {
       app.playback.viewState,
       app.playerLayouts,
       app.apiSettings,
+      app.plugins,
     ]),
     builder: (context, _) {
       final destination = widget._destination;
@@ -168,7 +170,17 @@ class _SettingsPageState extends State<SettingsPage> {
   );
 
   List<Widget> _pageContent(_Destination? destination) => switch (destination) {
-    null => _directory(),
+    null => [
+      ..._directory(),
+      if (app.plugins.uiPlugins.isNotEmpty)
+        ListTile(
+          leading: const Icon(Icons.extension_outlined),
+          title: const Text('插件工具'),
+          onTap: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(builder: (_) => PluginToolsPage(service: app.plugins)),
+          ),
+        ),
+    ],
     _Destination.library => _libraryCards(),
     _Destination.playback => _playbackCards(),
     _Destination.lyrics => _lyricCards(),

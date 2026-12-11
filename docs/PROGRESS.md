@@ -2383,3 +2383,8 @@ dart format 已执行；tool/build_review.ps1 成功完成 Android 三 ABI Relea
 ## 2026-12-11 插件平台：配置与版本
 
 开发分支新增声明式配置表单、config.get / config.changed、显式本地版本替换与单版本回滚。保留默认关闭，不更改音乐源路由、原生播放、缓存和数据库表。配置随注册表持久化；升级保留兼容字段与私有数据，回滚恢复脚本和声明配置快照，不回滚私有存储或外部操作。#424 Linux 编译成功、Android Maven 429，Windows 状态需以 Actions 为准。新提交待云编译；无 analyze/test 或设备验收，不发布。
+
+
+## 2026-12-11 插件平台：界面贡献
+
+新增 manifest.ui.pages / shortcuts、独立插件工具入口、基于 Provider 的动态文本/表单/操作页面。宿主校验页面模型和输入，打开页面绑定独立运行会话，停止或替换后旧页面不再调用插件。默认关闭时不显示插件贡献。不改变音乐业务、源路由、播放器、缓存或数据库结构。#426 三平台均因 plugin_configuration.dart 命名参数后多余逗号导致 Dart 编译失败；Android 此次已进入 Flutter 编译。已修复，待新提交云编译确认。不额外运行 analyze/test，不发布。

@@ -8,6 +8,7 @@ import '../plugins/plugin_service.dart';
 import '../plugins/plugin_endpoints.dart';
 import '../plugins/plugin_store.dart';
 import 'plugin_configuration_dialog.dart';
+import 'plugin_tools_page.dart';
 
 class PluginSettingsPage extends StatefulWidget {
   const PluginSettingsPage({super.key, required this.service});
@@ -108,6 +109,8 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           Text(manifest.name),
           Text('ID：' + manifest.id),
           Text('版本：' + manifest.version),
+          if (!manifest.ui.isEmpty)
+            Text('工具入口：' + [...manifest.ui.pages.values, for (final id in manifest.ui.shortcuts) manifest.commands[id]!].join('、')),
           if (existing != null) ...[
             Text('原版本：' + existing.manifest.version),
             const Text('替换后停用，保留上一版本。此 ID 的私有数据及既有资源授权将保留；请确认新代码可信。'),
@@ -365,6 +368,14 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                   ),
                 if (!service.ready || _busy || _switchBusy) const LinearProgressIndicator(),
                 if (service.enabled) ...[
+                  if (service.uiPlugins.isNotEmpty)
+                    ListTile(
+                      leading: const Icon(Icons.extension_outlined),
+                      title: const Text('插件工具'),
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(builder: (_) => PluginToolsPage(service: service)),
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: _busy ? null : () => _act(_install),

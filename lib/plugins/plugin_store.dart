@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'plugin_configuration.dart';
+import 'plugin_ui.dart';
 
 const pluginApiVersion = '0.1.0';
 const pluginPackageLimit = 2 * 1024 * 1024;
@@ -35,12 +36,14 @@ class PluginManifest {
     required this.permissions,
     required this.commands,
     required this.configuration,
+    required this.ui,
   });
 
   final String id, name, version;
   final Set<String> permissions;
   final Map<String, String> commands;
   final List<PluginConfigField> configuration;
+  final PluginUiContributions ui;
 
   factory PluginManifest.parse(Object? raw) {
     if (raw is! Map || raw['apiVersion'] != pluginApiVersion) {
@@ -79,6 +82,7 @@ class PluginManifest {
       permissions: Set.unmodifiable(requested.cast<String>()),
       commands: Map.unmodifiable(commands),
       configuration: PluginConfigField.parseList(raw['configuration']),
+      ui: PluginUiContributions.parse(raw['ui'], commands),
     );
   }
 
@@ -89,6 +93,7 @@ class PluginManifest {
     'apiVersion': pluginApiVersion,
     'permissions': permissions.toList(),
     'commands': commands,
+    if (!ui.isEmpty) 'ui': ui.toJson(),
     if (configuration.isNotEmpty)
       'configuration': configuration.map((field) => field.toJson()).toList(),
   };
