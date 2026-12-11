@@ -211,6 +211,9 @@ class PluginService extends ChangeNotifier {
   String? sourceEditorRoute(InstalledPlugin plugin, SourceProfile source) =>
       enabled ? _endpoints.activeRouteAddress(plugin.id, source) : null;
 
+  bool sourceEditorOtherRoute(InstalledPlugin plugin, SourceProfile source) =>
+      enabled && _endpoints.hasOtherActiveRoute(plugin.id, source);
+
   Future<String?> runSourceEditorAction(InstalledPlugin expected, SourceProfile source,
       Object session, String action) async {
     _checkEditor(expected, source, session);
@@ -891,14 +894,19 @@ class PluginService extends ChangeNotifier {
   void endSourceChange(String id) => _endpoints.endSourceChange(id);
 
   Future<void> grantEndpoint(
-    String id, SourceProfile source, Uri endpoint, {bool allowRouting = false}
+    String id, SourceProfile source, Uri endpoint, {bool allowRouting = false, bool replaceRouting = false}
   ) => _lock.synchronized(() async {
     _requireEndpointPermission(id);
     if (allowRouting && !_records.any((item) => item.id == id &&
         item.manifest.permissions.contains(endpointRoutePermission))) {
       throw const PluginException('permission_denied');
     }
-    await _endpoints.grant(id, source, endpoint, allowRouting: allowRouting);
+    await _endpoints.grant(id, source, endpoint, allowRouting: allowRouting,
+        replaceRouting: replaceRouting);
+    if (replaceRouting && _manager.hasHandler(id, 'event', 'sources.config.changed')) {
+      unawaited(_manager.request(id, 'event', 'sources.config.changed',
+        {'sourceId': source.id}).then<void>((_) {}, onError: (Object _, StackTrace __) {}));
+    }
   });
 
   Future<void> revokeEndpoint(String id, EndpointGrant grant) =>

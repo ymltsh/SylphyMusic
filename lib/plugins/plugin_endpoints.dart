@@ -178,6 +178,12 @@ class PluginEndpoints {
         route.binding == _binding(source) ? route.profile.url : null;
   }
 
+  bool hasOtherActiveRoute(String pluginId, SourceProfile source) {
+    final route = _routes[source.id];
+    return route != null && route.active && route.session.id != pluginId &&
+        route.binding == _binding(source);
+  }
+
   MusicAdapter? routedRead(SourceProfile source) {
     if (_routes.isEmpty || !source.enabled || _changing.contains(source.id)) return null;
     final route = _routes[source.id];
@@ -270,7 +276,7 @@ class PluginEndpoints {
   Future<void> grant(
     String pluginId,
     SourceProfile approvedSource,
-    Uri endpoint, {bool allowRouting = false}
+    Uri endpoint, {bool allowRouting = false, bool replaceRouting = false}
   ) => _lock.synchronized(() async {
     endpoint = parsePluginEndpoint(endpoint.toString());
     final current = await _db.source(approvedSource.id);
@@ -281,7 +287,8 @@ class PluginEndpoints {
     }
     final grants = await _read(pluginId);
     grants.removeWhere((grant) =>
-        grant.sourceId == current.id && grant.endpoint == endpoint);
+        grant.sourceId == current.id &&
+        (grant.endpoint == endpoint || (replaceRouting && allowRouting && grant.allowRouting)));
     grants.add(EndpointGrant(
       sourceId: current.id,
       endpoint: endpoint,

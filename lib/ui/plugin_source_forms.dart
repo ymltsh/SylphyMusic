@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/models.dart';
@@ -343,6 +345,15 @@ class _EditorState extends State<_SourceEditorCard> {
   List<EndpointGrant> _grants = [];
   bool _busy = false, _saved = false, _error = false;
   String? _message;
+  final _endpoint = TextEditingController();
+  Timer? _routeTimer;
+  bool get _compact => widget.plugin.manifest.sourceEditor!.preferredEndpoint;
+  List<EndpointGrant> get _routingGrants =>
+      _grants.where((g) => g.allowRouting).toList();
+  void _syncEndpoint() {
+    final grants = _routingGrants;
+    _endpoint.text = grants.length == 1 ? grants.single.endpoint.toString() : '';
+  }
   bool get _active =>
       identical(widget.service.uiSession(widget.plugin.id), widget.session);
   bool get _routing =>
@@ -352,6 +363,18 @@ class _EditorState extends State<_SourceEditorCard> {
   void initState() {
     super.initState();
     _load();
+    if (_compact) {
+      _routeTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+        if (mounted && _active) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _routeTimer?.cancel();
+    _endpoint.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -377,6 +400,7 @@ class _EditorState extends State<_SourceEditorCard> {
               .where((g) => g.sourceId == widget.source.id)
               .toList();
           _error = false;
+          if (_compact) _syncEndpoint();
         });
     } catch (_) {
       if (mounted) setState(() => _error = true);
@@ -419,9 +443,9 @@ class _EditorState extends State<_SourceEditorCard> {
     );
     if (mounted) setState(() => _message = result ?? '操作完成。');
   });
-  Future<void> _grant() => _work(() async {
+  Future<void> _grant([String? entered]) => _work(() async {
     var address = '';
-    final raw = await showDialog<String>(
+    final raw = entered ?? await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('授权连接地址'),
@@ -447,6 +471,11 @@ class _EditorState extends State<_SourceEditorCard> {
     );
     if (raw == null || !mounted || !_active) return;
     final uri = parsePluginEndpoint(raw);
+    if (_compact && uri.toString().replaceFirst(RegExp(r'/+$'), '') ==
+        widget.source.url.replaceFirst(RegExp(r'/+$'), '')) {
+      if (mounted) setState(() => _message = '主地址不能与原地址相同。');
+      return;
+    }
     final weak =
         widget.source.kind == SourceKind.webdav ||
         widget.source.kind == SourceKind.subsonic;
@@ -487,14 +516,17 @@ class _EditorState extends State<_SourceEditorCard> {
       widget.source,
       uri,
       allowRouting: true,
+      replaceRouting: _compact,
     );
     final grants = await widget.service.endpointGrants(widget.plugin.id);
     if (mounted)
-      setState(
-        () => _grants = grants
-            .where((g) => g.sourceId == widget.source.id)
-            .toList(),
-      );
+      setState(() {
+        _grants = grants.where((g) => g.sourceId == widget.source.id).toList();
+        if (_compact) {
+          _syncEndpoint();
+          _message = null;
+        }
+      });
   });
   Future<void> _revoke(EndpointGrant grant) => _work(() async {
     final ok = await showDialog<bool>(
@@ -518,16 +550,104 @@ class _EditorState extends State<_SourceEditorCard> {
     await widget.service.revokeEndpoint(widget.plugin.id, grant);
     final grants = await widget.service.endpointGrants(widget.plugin.id);
     if (mounted)
-      setState(
-        () => _grants = grants
-            .where((g) => g.sourceId == widget.source.id)
-            .toList(),
-      );
+      setState(() {
+        _grants = grants.where((g) => g.sourceId == widget.source.id).toList();
+        if (_compact) {
+          _syncEndpoint();
+          _message = null;
+        }
+      });
   });
+  Future<void> _saveEndpoint() async {
+    if (_busy || widget.disabled || !_active || !widget.source.enabled ||
+        _values == null || _error) return;
+    final value = _endpoint.text.trim();
+    final grants = _routingGrants;
+    if (value.isNotEmpty) {
+      if (grants.length == 1 && grants.single.endpoint.toString() == value) return;
+      await _grant(value);
+      return;
+    }
+    if (grants.isEmpty) return;
+    await _work(() async {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('移除主地址？'),
+          content: const Text('移除后将使用原音源地址。'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('移除')),
+          ],
+        ),
+      );
+      if (ok != true || !mounted || !_active) return;
+      for (final grant in grants) {
+        await widget.service.revokeEndpoint(widget.plugin.id, grant);
+      }
+      final remaining = await widget.service.endpointGrants(widget.plugin.id);
+      if (mounted && _active) setState(() {
+        _grants = remaining.where((g) => g.sourceId == widget.source.id).toList();
+        _syncEndpoint();
+        _message = null;
+      });
+    });
+  }
+
+  Widget _compactCard(BuildContext context, bool busy) {
+    final route = widget.service.sourceEditorRoute(widget.plugin, widget.source);
+    final other = widget.service.sourceEditorOtherRoute(widget.plugin, widget.source);
+    final status = !widget.source.enabled ? '已停用'
+        : other ? '其他插件' : route != null ? '主地址' : '备用地址';
+    return Card.outlined(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.plugin.manifest.name, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 16),
+          if (_error) const Text('无法加载配置，请重新打开。')
+          else if (_values == null) const LinearProgressIndicator()
+          else ...[
+            TextField(
+              controller: _endpoint,
+              enabled: !busy && widget.source.enabled,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              enableSuggestions: false,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _saveEndpoint(),
+              decoration: InputDecoration(
+                labelText: '主地址',
+                hintText: 'http://192.168.1.10:8096',
+                helperText: _routingGrants.length > 1 ? '请重新设置一个主地址' : '原音源地址自动作为备用',
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  tooltip: '保存主地址',
+                  onPressed: busy || !widget.source.enabled ? null : _saveEndpoint,
+                  icon: const Icon(Icons.check),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(children: [
+              const Text('当前使用'),
+              const Spacer(),
+              Text(status, style: TextStyle(color: route != null && widget.source.enabled
+                  ? Theme.of(context).colorScheme.primary : null)),
+            ]),
+          ],
+          if (_busy) const LinearProgressIndicator(),
+          if (_message != null) Text(_message!),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final values = _values;
     final busy = _busy || widget.disabled || !_active;
+    if (_compact) return _compactCard(context, busy);
     final editor = widget.plugin.manifest.sourceEditor!;
     return Card.outlined(
       child: Padding(

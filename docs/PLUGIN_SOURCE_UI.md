@@ -21,6 +21,10 @@ kinds 为支持的原生远程类型子集。fields 复用既有配置类型（t
 
 同时取得 sources.endpoint.probe 和 sources.endpoint.route 权限的扩展会显示宿主自己的端点授权/撤销入口及当前本插件租约地址（手动刷新）。逐地址确认仍是必要条件，不能从表单值隐式获得凭据授权。授权可在这里或插件管理中完成。插件停用后贡献隐藏、路由失效，配置保留；卸载或删除来源清理对应配置。没有应用内无缝切换现有媒体流保证。
 
+### 精简主备地址模式
+
+同时声明 `sources.configure`、`sources.endpoint.probe`、`sources.endpoint.route` 的插件可设置 `sourceEditor.endpointMode: "preferred"`；此模式不允许额外 fields 或 actions。宿主仅显示一个主地址输入框与当前读取路由状态。原生配置地址作为备用，首次添加或更改主地址仍须明确确认凭据使用权限；确认新地址后替换该来源旧的路由授权，清空并保存则撤销该来源路由授权。插件依据授权列表自行检测、激活、续租、回退；宿主不内置切换策略。状态每两秒读取宿主租约，不代表已经交付的媒体流立即切换。多个历史授权须重新选定一个主地址。其他插件保留常规表单。示例：`examples/plugins/auto-endpoint-switch.sylphyplugin`。
+
 ## 第三方来源
 
 既有 manifest.sourceProviders 保持兼容。可增加：

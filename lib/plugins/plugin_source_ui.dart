@@ -3,7 +3,9 @@ import 'plugin_configuration.dart';
 /// Static, source-scoped UI declaration. No original login credentials are
 /// exposed to guests. The initial contract stores non-secret fields only.
 class PluginSourceEditor {
-  const PluginSourceEditor(this.kinds,this.fields,this.actions);
+  const PluginSourceEditor(this.kinds,this.fields,this.actions,
+      {this.preferredEndpoint = false});
+  final bool preferredEndpoint;
   final Set<String> kinds;
   final List<PluginConfigField> fields;
   final Map<String,String> actions;
@@ -31,11 +33,23 @@ class PluginSourceEditor {
       }
       actions[id] = label;
     }
-    return PluginSourceEditor(Set.unmodifiable(kinds.cast<String>()),fields,Map.unmodifiable(actions));
+    final mode = raw['endpointMode'];
+    if (mode != null && mode != 'preferred') {
+      throw const FormatException('音源端点模式无效');
+    }
+    final preferred = mode == 'preferred';
+    if (preferred && (fields.isNotEmpty || actions.isNotEmpty ||
+        !permissions.contains('sources.endpoint.probe') ||
+        !permissions.contains('sources.endpoint.route'))) {
+      throw const FormatException('主备地址模式声明无效');
+    }
+    return PluginSourceEditor(Set.unmodifiable(kinds.cast<String>()),fields,
+        Map.unmodifiable(actions),preferredEndpoint: preferred);
   }
 
   Map<String,Object?> toJson() => {
     'kinds':kinds.toList(),'fields':fields.map((f)=>f.toJson()).toList(),'actions':actions,
+    if (preferredEndpoint) 'endpointMode':'preferred',
   };
 }
 
