@@ -1,0 +1,42 @@
+# QuickJS-NG 运行时（实验阶段）
+
+此轮在原有 PluginRuntime SPI 后接入实际 JavaScript 解释器，不依赖 Node、WebView 或动态 Dart AOT 模块。上游固定为 QuickJS-NG v0.16.2 的提交 1ab8676f4b6d6d669baeb5f21790fb9734636a20；通过 CMake FetchContent 获取，构建静态 qjs 并链接自有 sylphy_qjs 动态库。首次原生配置需访问 GitHub。Windows 安装到 exe 同目录，Linux 安装到 lib，Android 由现有 externalNativeBuild 按 ABI 打包。MIT 原文随 assets/native_licenses 分发。不修改 pubspec、lockfile、音频引擎或数据库。
+
+## 调用链
+
+受信任宿主 -> PluginManager.startScript -> QuickJsRuntime -> Dart 工作 isolate -> C ABI -> 独立 JSRuntime / JSContext。
+
+只有启动已批准插件时才加载动态库。入口是 UTF-8 单文件 classic script（最大 1 MiB）；TypeScript / ES module / npm 依赖应先打包为单个 IIFE。没有文件系统模块加载器、quickjs-libc、std/os、FFI 或 Flutter 对象。后续可以通过正式 Host API 授权网络、存储等能力，不在此处硬编码业务策略。现有 smart-endpoint/main.mjs 是策略示例而非当前可加载入口。
+
+### Guest API（实验契约）
+
+    sylphy.on("app.started", async () => {
+      return await sylphy.call("sources.list", {});
+    });
+    sylphy.command("demo.inspect", async () => {
+      return await sylphy.call("sources.list", {});
+    });
+
+入口同步注册处理器。sylphy.call 返回 Promise，异步宿主操作通过 JSON 请求 / 应答而非 FFI 回调执行，权限仍由 PluginHost 校验。注册支持 event / command / hook 三类消息；目前是 guest 侧注册和宿主主动 request 的执行机制，尚未开放公共 UI 命令与 Hook 发现 / 仲裁。没有定时器或后台常驻 Promise，处理器只能等待宿主调用或内部 Promise；独立事件在 worker 中串行处理，其他插件独立运行。每个 dispatch 至多 256 次宿主调用、32 个同时等待 Promise；这些是初始实验预算，不是长期能力限制。
+
+受信任 Dart 调用示例（实际安装与授权 UI 待实现）：
+
+    await manager.startScript(
+      id: 'demo',
+      entry: verifiedEntryPath,
+      grantedPermissions: {'sources.read'},
+    );
+    final result = await manager.request(
+      'demo', 'command', 'demo.inspect', null,
+    );
+    await manager.stop('demo');
+
+## 资源与异常边界
+
+每个 worker 的 VM 堆 64 MiB，JS 栈 256 KiB；每次 C eval / Promise job drain 250ms 时间预算、最多 1024 个微任务，使用 JS_SetInterruptHandler，并禁止阻塞 Atomics。单次输入 4 MiB（含协议转义），输出 1 MiB；宿主仍使用自己的 JSON 大小 / 深度 / 节点限制。调度预算仍由 PluginManager 管理（默认 5s）。正常停止发送 close，退出 worker 后才确认释放 VM；如果 native 执行无法返回，close 在 4s 后报错并隔离该会话，不强杀可能持有 native 资源的 isolate。宿主 I/O 仍需合作取消并排空。限制值需要实机调优。
+
+JS 解释器是 C 原生依赖，工作 isolate 不等于操作系统进程沙箱，不能保证抵御引擎漏洞、原生崩溃或所有不可中断 builtin。此阶段不自动运行任何第三方代码，未声称安全生产可用。未来如果需要强隔离，在不变更公共消息协议的前提下替换独立进程后端。
+
+## 交付状态
+
+本轮提交了原生桥、工作 isolate 和三平台 CMake 包装，待 GitHub Actions Build 实际编译确认；未运行 analyze/test、设备检查或功能验收。没有安装入口、持久授权、插件自动加载、真实端点切换或 SDK 稳定性承诺。Build 成功也不能证明脚本执行、死循环中断或 native 加载已经通过功能验证。用户可待安装入口开放后进行验收。保持开发分支，不发布。

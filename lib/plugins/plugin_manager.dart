@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'plugin_host.dart';
 import 'plugin_runtime.dart';
+import 'quickjs_runtime.dart';
 
 class _RunningPlugin {
   _RunningPlugin(this.session, this.runtime);
@@ -38,6 +39,19 @@ class PluginManager {
   Future<void>? _shutdown;
 
   bool isRunning(String id) => _plugins[id]?.ready == true;
+
+  /// Starts a bundled classic JS script through the real worker backend.
+  /// Trusted installation code must validate the package and approved grants.
+  Future<void> startScript({
+    required String id,
+    required String entry,
+    required Set<String> grantedPermissions,
+  }) => start(
+    id: id,
+    entry: entry,
+    grantedPermissions: grantedPermissions,
+    runtime: QuickJsRuntime(),
+  );
 
   /// The caller is trusted host code and has already verified the package,
   /// entry path and user grants. Ownership transfers once the slot is created.
@@ -99,7 +113,11 @@ class PluginManager {
         // Revoke immediately; close must actually interrupt the engine.
         unawaited(stop(id).catchError((Object _) {}));
         throw const PluginException('timeout');
-      } on PluginException {
+      } on PluginException catch (error) {
+        if (error.code == 'runtime_failed' || error.code == 'runtime_timeout' ||
+            error.code == 'runtime_unsupported_platform') {
+          unawaited(stop(id).catchError((Object _) {}));
+        }
         rethrow;
       } catch (_) {
         throw const PluginException('dispatch_failed');
