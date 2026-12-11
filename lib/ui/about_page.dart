@@ -66,7 +66,7 @@ class _AboutPageState extends State<AboutPage> {
   }
 
   Future<void> _showConstellation() async {
-    var releaseLine = '1.0';
+    var releaseLine = '1.1';
     try {
       final version = await _version;
       releaseLine = version.version.split('.').take(2).join('.');
@@ -81,7 +81,7 @@ class _AboutPageState extends State<AboutPage> {
       barrierLabel: '风灵音乐版本星图',
       transitionDuration: const Duration(milliseconds: 320),
       pageBuilder: (context, animation, secondaryAnimation) =>
-          _LyraConstellationDialog(releaseLine: releaseLine),
+          _VersionConstellationDialog(releaseLine: releaseLine),
       transitionBuilder: (context, animation, secondaryAnimation, child) =>
           FadeTransition(opacity: animation, child: child),
     );
@@ -515,20 +515,22 @@ class _AboutLeadingIcon extends StatelessWidget {
   }
 }
 
-class _LyraConstellationDialog extends StatefulWidget {
-  const _LyraConstellationDialog({required this.releaseLine});
+class _VersionConstellationDialog extends StatefulWidget {
+  const _VersionConstellationDialog({required this.releaseLine});
 
   final String releaseLine;
 
   @override
-  State<_LyraConstellationDialog> createState() =>
-      _LyraConstellationDialogState();
+  State<_VersionConstellationDialog> createState() =>
+      _VersionConstellationDialogState();
 }
 
-class _LyraConstellationDialogState extends State<_LyraConstellationDialog>
+class _VersionConstellationDialogState extends State<_VersionConstellationDialog>
     with TickerProviderStateMixin {
   late final AnimationController _revealController;
   late final AnimationController _ambientController;
+
+  bool get _isCygnus => widget.releaseLine != '1.0';
 
   @override
   void initState() {
@@ -571,9 +573,10 @@ class _LyraConstellationDialogState extends State<_LyraConstellationDialog>
             ),
           ),
           CustomPaint(
-            painter: _LyraConstellationPainter(
+            painter: _VersionConstellationPainter(
               starProgress: _reveal(.24, .52),
               lineProgress: _reveal(.48, .76),
+              isCygnus: _isCygnus,
             ),
           ),
           SafeArea(
@@ -611,20 +614,20 @@ class _LyraConstellationDialogState extends State<_LyraConstellationDialog>
                                 const SizedBox(height: 12),
                                 _FadeUp(
                                   progress: _reveal(.81, .9),
-                                  child: const Column(
+                                  child: Column(
                                     children: [
                                       Text(
-                                        'LYRA',
-                                        style: TextStyle(
+                                        _isCygnus ? 'CYGNUS' : 'LYRA',
+                                        style: const TextStyle(
                                           color: Colors.white54,
                                           fontSize: 12,
                                           letterSpacing: 8,
                                         ),
                                       ),
-                                      SizedBox(height: 4),
+                                      const SizedBox(height: 4),
                                       Text(
-                                        '天琴座',
-                                        style: TextStyle(
+                                        _isCygnus ? '天鹅座' : '天琴座',
+                                        style: const TextStyle(
                                           color: Colors.white,
                                           fontSize: 40,
                                           fontWeight: FontWeight.w300,
@@ -637,10 +640,12 @@ class _LyraConstellationDialogState extends State<_LyraConstellationDialog>
                                 const SizedBox(height: 14),
                                 _FadeUp(
                                   progress: _reveal(.87, .96),
-                                  child: const Text(
-                                    '让每一段旋律，都拥有自己的星轨。',
+                                  child: Text(
+                                    _isCygnus
+                                        ? '循着星光与风声，让旋律飞向更辽阔的夜空。'
+                                        : '让每一段旋律，都拥有自己的星轨。',
                                     textAlign: TextAlign.center,
-                                    style: TextStyle(
+                                    style: const TextStyle(
                                       color: Color(0xD9FFFFFF),
                                       fontSize: 15,
                                       height: 1.7,
@@ -776,16 +781,18 @@ class _StarPoint {
   final double depth;
 }
 
-class _LyraConstellationPainter extends CustomPainter {
-  const _LyraConstellationPainter({
+class _VersionConstellationPainter extends CustomPainter {
+  const _VersionConstellationPainter({
     required this.starProgress,
     required this.lineProgress,
+    required this.isCygnus,
   });
 
   final double starProgress;
   final double lineProgress;
+  final bool isCygnus;
 
-  static const _stars = <Offset>[
+  static const _lyraStars = <Offset>[
     Offset(.72, .07),
     Offset(.53, .25),
     Offset(.30, .36),
@@ -794,13 +801,37 @@ class _LyraConstellationPainter extends CustomPainter {
     Offset(.55, .35),
   ];
 
-  static const _links = <(int, int)>[
+  static const _lyraLinks = <(int, int)>[
     (0, 1),
     (1, 2),
     (2, 3),
     (3, 4),
     (4, 5),
     (5, 1),
+  ];
+
+  // Stylized Northern Cross with the wings of Cygnus; not a sky chart.
+  static const _cygnusStars = <Offset>[
+    Offset(.50, .08),
+    Offset(.48, .40),
+    Offset(.46, .62),
+    Offset(.43, .91),
+    Offset(.24, .32),
+    Offset(.07, .17),
+    Offset(.72, .48),
+    Offset(.93, .28),
+    Offset(.84, .16),
+  ];
+
+  static const _cygnusLinks = <(int, int)>[
+    (0, 1),
+    (1, 2),
+    (2, 3),
+    (1, 4),
+    (4, 5),
+    (1, 6),
+    (6, 7),
+    (7, 8),
   ];
 
   @override
@@ -814,7 +845,9 @@ class _LyraConstellationPainter extends CustomPainter {
       width: math.min(size.width * (wide ? .44 : .78), 560).toDouble(),
       height: math.min(size.height * (wide ? .78 : .35), 310).toDouble(),
     );
-    final points = _stars
+    final stars = isCygnus ? _cygnusStars : _lyraStars;
+    final links = isCygnus ? _cygnusLinks : _lyraLinks;
+    final points = stars
         .map(
           (star) => Offset(
             field.left + star.dx * field.width,
@@ -842,15 +875,15 @@ class _LyraConstellationPainter extends CustomPainter {
       );
     }
 
-    final scaledLines = lineProgress * _links.length;
+    final scaledLines = lineProgress * links.length;
     final linePaint = Paint()
       ..color = const Color(0xCC8BD5FF)
       ..strokeWidth = 1.2
       ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < _links.length; i++) {
+    for (var i = 0; i < links.length; i++) {
       final progress = (scaledLines - i).clamp(0.0, 1.0).toDouble();
       if (progress == 0) continue;
-      final (from, to) = _links[i];
+      final (from, to) = links[i];
       canvas.drawLine(
         points[from],
         Offset.lerp(points[from], points[to], progress)!,
@@ -860,7 +893,8 @@ class _LyraConstellationPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _LyraConstellationPainter oldDelegate) =>
+  bool shouldRepaint(covariant _VersionConstellationPainter oldDelegate) =>
+      isCygnus != oldDelegate.isCygnus ||
       starProgress != oldDelegate.starProgress ||
       lineProgress != oldDelegate.lineProgress;
 }
