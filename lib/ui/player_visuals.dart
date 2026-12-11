@@ -16,12 +16,13 @@ class PlayerBackdrop extends StatelessWidget {
     this.background = PlayerBackground.album,
     this.opacity = .65,
     this.showAmbientBlur = true,
+    this.layoutOwnsBlur = false,
   });
   final SylphyApp app;
   final Track? track;
   final PlayerBackground background;
   final double opacity;
-  final bool showAmbientBlur;
+  final bool showAmbientBlur, layoutOwnsBlur;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +34,7 @@ class PlayerBackdrop extends StatelessWidget {
     final coverBlur =
         showAmbientBlur &&
         background == PlayerBackground.album &&
-        app.appearance.ambient &&
+        (layoutOwnsBlur || app.appearance.ambient) &&
         track != null;
     return Stack(
       fit: StackFit.expand,
@@ -46,9 +47,9 @@ class PlayerBackdrop extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  scheme.primaryContainer.withValues(alpha: .88),
+                  scheme.primaryContainer.withValues(alpha: opacity),
                   scheme.surface,
-                  scheme.secondaryContainer.withValues(alpha: .82),
+                  scheme.secondaryContainer.withValues(alpha: opacity),
                 ],
                 stops: const [0, .52, 1],
               ),

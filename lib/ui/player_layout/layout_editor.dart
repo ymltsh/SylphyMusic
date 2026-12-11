@@ -4,14 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/app_controller.dart';
-import '../../core/appearance.dart';
 import '../../core/models.dart';
 import '../../core/player_layout.dart';
-import '../settings_controls.dart';
 import '../system_bars.dart';
 import 'layout_editing.dart';
 import 'layout_renderer.dart';
 import '../design_system/adaptive_collapsing_chrome.dart';
+
+enum _CanvasMode { current, portrait, wide }
 
 class PlayerLayoutEditor extends StatefulWidget {
   const PlayerLayoutEditor({
@@ -35,6 +35,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
   late final draft = PlayerLayoutDraft(widget.initial);
   bool snapping = true, preview = false, saving = false;
   int divisions = 4;
+  _CanvasMode canvasMode = _CanvasMode.current;
   String? error;
   Rect? gestureFrame;
   Offset gestureDelta = Offset.zero;
@@ -87,7 +88,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('放弃未保存的布局？'),
-        content: const Text('未保存的组件布局将被丢弃，已自动保存的外观设置会保留。'),
+        content: const Text('未保存的布局和样式将被丢弃。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -109,6 +110,8 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
   /// Matches playback: the canvas reaches behind the status bar, retaining
   /// side/bottom safe insets and the 1200 dp content cap.
   Size _playerCanvas(BuildContext context) {
+    if (canvasMode == _CanvasMode.portrait) return const Size(390, 844);
+    if (canvasMode == _CanvasMode.wide) return const Size(1100, 700);
     final screen = MediaQuery.sizeOf(context);
     final padding = MediaQuery.paddingOf(context);
     return Size(
@@ -193,18 +196,16 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
             ListTile(
               title: Text(partLabels[type]!),
               onTap: () {
-                final canvas = _playerCanvas(context);
                 Navigator.pop(context);
                 if (draft.value.elements.length >= PlayerLayout.maxElements) {
                   setState(() => error = '最多支持 33 个组件');
                   return;
                 }
-                final element = PlayerElement(
+                final element = PlayerElement.create(
                   id: const Uuid().v4(),
                   type: type,
-                  frame: _defaultFrame(type, canvas),
-                  wideFrame: _defaultFrame(type, canvas),
-                  fontSize: type == PlayerPart.artist ? 14 : 22,
+                  frame: _defaultFrame(type, const Size(390,844)),
+                  wideFrame: _defaultFrame(type, const Size(1100,700)),
                 );
                 draft.change(
                   draft.value.copyWith(
@@ -220,7 +221,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
   );
 
   PlayerElement _withFrame(PlayerElement e, Rect frame, Size canvas) =>
-      canvas.width > 850
+      canvas.width > PlayerLayout.wideBreakpoint
       ? e.copyWith(wideFrame: frame)
       : e.copyWith(frame: frame);
 
@@ -242,9 +243,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
     final before = gestureFrame;
     if (e.locked || before == null) return;
     gestureDelta += delta / scale;
-    final square =
-        e.type == PlayerPart.cover &&
-        e.coverStyle != PlayerCoverStyle.immersive;
+    final square = e.square;
     final proposed = resize
         ? Rect.fromLTWH(
             before.left,
@@ -270,9 +269,9 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
       enabled: snapping,
       resize: resize,
       square: square,
-      minSize: square ? 48 : 24,
+      minimum: e.minimumSize,
     );
-    final frame = _normalised(result.frame, size);
+    final frame = _normalised(constrainPlayerBounds(e, result.frame, size), size);
     draft.update(_withFrame(e, frame, size));
     setState(() {
       vertical = result.vertical;
@@ -323,6 +322,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
             ),
           for (final e in draft.value.elements.where((e) => !e.hidden))
             Positioned.fromRect(
+              key: ValueKey('editor-element/${e.id}'),
               rect: draft.value.bounds(e, size),
               child: Stack(
                 clipBehavior: Clip.none,
@@ -518,88 +518,142 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
     ),
   );
 
-  Widget _lyricStyleControls(PlayerElement element) {
-    final labelStyle = Theme.of(context).textTheme.labelMedium;
-    final selectedWeight = element.lyricFontWeight;
-    const weights = LyricPageWeight.values;
-    const defaultWeight = FontWeight.w600;
-    final currentWeight = selectedWeight ?? defaultWeight;
-    int distance(LyricPageWeight weight) =>
-        (currentWeight.value - (weight.fontWeight ?? defaultWeight).value)
-            .abs();
-    final nearestWeight = weights.reduce(
-      (a, b) => distance(a) <= distance(b) ? a : b,
+  void _updateProperty(PlayerElement element, PlayerProperty property, Object? value) {
+    final current = draft.selected;
+    if (current == null || current.id != element.id || current.locked) return;
+    draft.update(property.write(current, value));
+  }
+
+  Widget _section(String title) => Padding(
+    padding: const EdgeInsets.only(top: 16, bottom: 8),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+    ),
+  );
+
+  Widget _choices(Map<Object, String> choices, Object? current, ValueChanged<Object> update) =>
+      Wrap(
+        spacing: 8, runSpacing: 8,
+        children: [
+          for (final option in choices.entries)
+            _pill(label: Text(option.value), selected: current == option.key,
+                onSelected: (_) => update(option.key)),
+        ],
+      );
+
+  Future<void> _customColor(PlayerElement e, PlayerProperty property) async {
+    final current = property.read(e);
+    final controller = TextEditingController(
+      text: current is int ? current.toRadixString(16).padLeft(8, '0') : 'ffffffff',
     );
-    final weightLabel = nearestWeight.fontWeight == selectedWeight
-        ? nearestWeight.label
-        : '${currentWeight.value}';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('歌词字号', style: labelStyle),
-        LyricFontSizeSlider(appearance: widget.app.appearance, preview: true),
-        const SizedBox(height: 8),
-        _slider(
-          '字重',
-          nearestWeight.index.toDouble(),
-          0,
-          (weights.length - 1).toDouble(),
-          (step) {
-            final weight = weights[step.round()].fontWeight;
-            draft.update(
-              element.copyWith(
-                lyricFontWeight: weight,
-                clearLyricFontWeight: weight == null,
-              ),
-            );
-          },
-          steps: weights.length - 1,
-          valueLabel: weightLabel,
-          semanticLabel: (step) => weights[step.round()].label,
-          sliderKey: const ValueKey('editor-lyric-weight'),
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final option in const {
-              'left': '靠左',
-              'center': '居中',
-              'right': '靠右',
-            }.entries)
-              _pill(
-                width: 76,
-                label: Text(option.value),
-                selected: element.align == option.key,
-                onSelected: (_) =>
-                    draft.update(element.copyWith(align: option.key)),
-              ),
+    final result = await showDialog<int>(
+      context: context,
+      builder: (context) {
+        String? error;
+        return StatefulBuilder(builder: (context, setState) => AlertDialog(
+          title: Text(property.label),
+          content: TextField(
+            controller: controller,
+            decoration: InputDecoration(labelText: 'ARGB 十六进制（8 位）', errorText: error),
+            maxLength: 8,
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+            FilledButton(onPressed: () {
+              final text = controller.text.trim();
+              final color = int.tryParse(text, radix: 16);
+              if (text.length != 8 || color == null || color < 0 || color > 0xffffffff) {
+                setState(() => error = '请输入 8 位十六进制颜色');
+                return;
+              }
+              Navigator.pop(context, color);
+            }, child: const Text('应用')),
           ],
-        ),
-        _slider(
-          '歌词行距',
-          element.lyricLineHeight,
-          1,
-          2.5,
-          (value) => draft.update(element.copyWith(lyricLineHeight: value)),
-          steps: 30,
-          sliderKey: const ValueKey('editor-lyric-line-height'),
-          valueLabel: '${element.lyricLineHeight.toStringAsFixed(2)}×',
-        ),
-      ],
+        ));
+      },
     );
+    controller.dispose();
+    if (mounted && result != null) _updateProperty(e, property, result);
+  }
+
+  Widget _property(PlayerElement e, PlayerProperty property) {
+    final value = property.read(e);
+    void update(Object? next) => _updateProperty(e, property, next);
+    switch (property.kind) {
+      case PlayerPropertyKind.number:
+        return _slider(property.label, (value as num).toDouble(), property.min, property.max,
+          update, steps: property.steps,
+          valueLabel: property.format((value as num).toDouble()));
+      case PlayerPropertyKind.spacing:
+        return Column(children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('自动均分'),
+            value: value == null,
+            onChanged: (automatic) => update(automatic ? null : 12.0),
+          ),
+          if (value != null)
+            _slider(property.label, (value as num).toDouble(), property.min, property.max,
+              update, steps: property.steps, valueLabel: property.format((value as num).toDouble())),
+        ]);
+      case PlayerPropertyKind.flag:
+        return SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(property.label),
+          value: value as bool, onChanged: update);
+      case PlayerPropertyKind.choice:
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(property.label), const SizedBox(height: 6),
+          _choices(property.choices, value, update),
+        ]);
+      case PlayerPropertyKind.color:
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(property.label), const SizedBox(height: 6),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final option in property.choices.entries)
+              _pill(label: Text(option.value), selected: option.key == value,
+                onSelected: (_) => update(option.key)),
+            for (final color in const [0xffffffff, 0xff000000, 0xff82c7e4, 0xffe8bca3, 0xffb3d6a6])
+              _pill(width: 48, label: Icon(Icons.circle, color: Color(color)),
+                selected: color == value, onSelected: (_) => update(color)),
+            _pill(label: const Text('自定义'), selected: value is int &&
+                !property.choices.containsKey(value) &&
+                !(const [0xffffffff, 0xff000000, 0xff82c7e4, 0xffe8bca3, 0xffb3d6a6]).contains(value),
+                onSelected: (_) => _customColor(e, property)),
+          ]),
+        ]);
+    }
+  }
+
+  Widget _geometry(PlayerElement e, Size canvas) {
+    final rect = draft.value.bounds(e, canvas);
+    void change(Rect proposed) {
+      final current = draft.selected;
+      if (current == null || current.id != e.id || current.locked) return;
+      final adjusted = constrainPlayerBounds(current, proposed, canvas);
+      draft.update(_withFrame(current, _normalised(adjusted, canvas), canvas));
+    }
+    Widget dimension(String label, double value, double min, double max, ValueChanged<double> update) {
+      if (max <= min) return ListTile(title: Text(label), trailing: Text('${value.round()} dp'));
+      return _slider(label, value, min, max, update, valueLabel: '${value.round()} dp');
+    }
+    final min = e.minimumSize;
+    return Column(children: [
+      dimension('X', rect.left, 0, canvas.width - rect.width, (v) => change(rect.shift(Offset(v-rect.left, 0)))),
+      dimension('Y', rect.top, 0, canvas.height - rect.height, (v) => change(rect.shift(Offset(0, v-rect.top)))),
+      if (e.square)
+        dimension('尺寸', rect.width, math.min(min.width, math.min(canvas.width,canvas.height)),
+          math.min(canvas.width,canvas.height), (v) => change(Rect.fromCenter(center: rect.center,width:v,height:v)))
+      else ...[
+        dimension('宽度', rect.width, math.min(min.width,canvas.width), canvas.width,
+          (v) => change(Rect.fromLTWH(rect.left,rect.top,v,rect.height))),
+        dimension('高度', rect.height, math.min(min.height,canvas.height), canvas.height,
+          (v) => change(Rect.fromLTWH(rect.left,rect.top,rect.width,v))),
+      ],
+    ]);
   }
 
   Widget _inspector(Size canvas, {bool wide = false}) {
     final e = draft.selected;
-    final frame = e == null ? Rect.zero : draft.value.frameFor(e, canvas);
-    PlayerElement setFrame(PlayerElement value, Rect next) {
-      final left = next.left.clamp(0.0, 1 - next.width);
-      final top = next.top.clamp(0.0, 1 - next.height);
-      final adjusted = Rect.fromLTWH(left, top, next.width, next.height);
-      return _withFrame(value, adjusted, canvas);
-    }
-
     return ListView(
       key: const ValueKey('player-inspector'),
       padding: const EdgeInsets.all(16),
@@ -608,7 +662,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
           children: [
             Expanded(
               child: Text(
-                '组件与样式',
+                '组件',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
@@ -666,383 +720,34 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
           ),
           AbsorbPointer(
             absorbing: e.locked,
-            child: Opacity(
-              opacity: e.locked ? .4 : 1,
-              child: Column(
-                children: [
-                  if (e.type == PlayerPart.lyrics) _lyricStyleControls(e),
-                  if (e.type == PlayerPart.cover) ...[
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final style in const {
-                          PlayerCoverStyle.rounded: '圆角封面',
-                          PlayerCoverStyle.vinyl: '黑胶唱片',
-                          PlayerCoverStyle.immersive: '沉浸封面',
-                        }.entries)
-                          _pill(
-                            key: ValueKey('editor-cover-${style.key.name}'),
-                            label: Text(style.value),
-                            selected: e.coverStyle == style.key,
-                            onSelected: (_) {
-                              if (e.coverStyle == style.key) return;
-                              const initial = Rect.fromLTWH(0, 0, 1, .5);
-                              // Immersive is still a normal movable element;
-                              // the top half is only its initial frame.
-                              draft.update(
-                                e.copyWith(
-                                  coverStyle: style.key,
-                                  frame: style.key == PlayerCoverStyle.immersive
-                                      ? initial
-                                      : null,
-                                  wideFrame:
-                                      style.key == PlayerCoverStyle.immersive
-                                      ? initial
-                                      : null,
-                                  coverFadeDirection:
-                                      style.key == PlayerCoverStyle.immersive
-                                      ? CoverFadeDirection.bottom
-                                      : null,
-                                ),
-                              );
-                            },
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
+            child: Opacity(opacity: e.locked ? .4 : 1, child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _section('位置与尺寸'),
+                _geometry(e, canvas),
+                _section('图层'),
+                Wrap(spacing: 8, children: [
+                  TextButton.icon(onPressed: () => draft.moveLayer(-1), icon: const Icon(Icons.arrow_downward), label: const Text('下移')),
+                  TextButton.icon(onPressed: () => draft.moveLayer(1), icon: const Icon(Icons.arrow_upward), label: const Text('上移')),
+                  TextButton(onPressed: () => draft.update(PlayerElement.create(id:e.id,type:e.type,frame:e.frame,wideFrame:e.wideFrame).copyWith(hidden:e.hidden)), child: const Text('重置样式')),
+                ]),
+                for (final group in PlayerPropertyGroup.values)
+                  if (playerProperties(e.type).any((p) => p.group == group && p.visible(e))) ...[
+                    _section(group.label),
+                    for (final property in playerProperties(e.type).where((p) => p.group == group && p.visible(e)))
+                      Padding(padding: const EdgeInsets.only(bottom: 8), child: _property(e, property)),
                   ],
-                  if (e.type == PlayerPart.cover &&
-                      e.coverStyle != PlayerCoverStyle.immersive) ...[
-                    _slider(
-                      '大小',
-                      draft.value.bounds(e, canvas).width,
-                      48,
-                      math.min(canvas.width, canvas.height),
-                      (v) {
-                        final bounds = draft.value.bounds(e, canvas);
-                        final left = (bounds.center.dx - v / 2)
-                            .clamp(0.0, math.max(0.0, canvas.width - v))
-                            .toDouble();
-                        final top = (bounds.center.dy - v / 2)
-                            .clamp(0.0, math.max(0.0, canvas.height - v))
-                            .toDouble();
-                        draft.update(
-                          _withFrame(
-                            e,
-                            _normalised(Rect.fromLTWH(left, top, v, v), canvas),
-                            canvas,
-                          ),
-                        );
-                      },
-                    ),
-                    if (e.coverStyle == PlayerCoverStyle.vinyl)
-                      SwitchListTile(
-                        key: const ValueKey('editor-cover-rotation'),
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('唱片旋转'),
-                        value: e.coverRotation,
-                        onChanged: (v) =>
-                            draft.update(e.copyWith(coverRotation: v)),
-                      ),
-                  ] else ...[
-                    _slider(
-                      '宽度',
-                      frame.width,
-                      .01,
-                      1,
-                      (v) => draft.update(
-                        setFrame(
-                          e,
-                          Rect.fromLTWH(
-                            frame.left.clamp(0.0, 1 - v),
-                            frame.top,
-                            v,
-                            frame.height,
-                          ),
-                        ),
-                      ),
-                    ),
-                    _slider(
-                      '高度',
-                      frame.height,
-                      .01,
-                      1,
-                      (v) => draft.update(
-                        setFrame(
-                          e,
-                          Rect.fromLTWH(
-                            frame.left,
-                            frame.top.clamp(0.0, 1 - v),
-                            frame.width,
-                            v,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (e.type == PlayerPart.cover &&
-                      e.coverStyle == PlayerCoverStyle.immersive) ...[
-                    _slider(
-                      e.coverFadeDirection == CoverFadeDirection.all
-                          ? '中心清晰范围'
-                          : '渐隐起点',
-                      e.coverFadeStart,
-                      0,
-                      .95,
-                      (v) => draft.update(e.copyWith(coverFadeStart: v)),
-                    ),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final direction in const {
-                          CoverFadeDirection.right: '向右渐隐',
-                          CoverFadeDirection.left: '向左渐隐',
-                          CoverFadeDirection.bottom: '向下渐隐',
-                          CoverFadeDirection.top: '向上渐隐',
-                          CoverFadeDirection.all: '四周羽化',
-                        }.entries)
-                          _pill(
-                            key: ValueKey(
-                              'editor-cover-fade-${direction.key.name}',
-                            ),
-                            label: Text(direction.value),
-                            selected: e.coverFadeDirection == direction.key,
-                            onSelected: (_) => draft.update(
-                              e.copyWith(coverFadeDirection: direction.key),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                  if ([PlayerPart.title, PlayerPart.artist].contains(e.type))
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final align in const {
-                            'left': '左对齐',
-                            'center': '居中',
-                            'right': '右对齐',
-                          }.entries)
-                            _pill(
-                              label: Text(align.value),
-                              selected: e.align == align.key,
-                              onSelected: (_) =>
-                                  draft.update(e.copyWith(align: align.key)),
-                            ),
-                        ],
-                      ),
-                    ),
-                  if ([PlayerPart.title, PlayerPart.artist].contains(e.type))
-                    _slider(
-                      '字号',
-                      e.fontSize,
-                      12,
-                      40,
-                      (v) => draft.update(e.copyWith(fontSize: v)),
-                    ),
-                  if (e.type == PlayerPart.quickActions) ...[
-                    _pill(
-                      label: const Text('自动均分'),
-                      selected: e.quickActionSpacing == null,
-                      onSelected: (_) => draft.update(
-                        e.copyWith(clearQuickActionSpacing: true),
-                      ),
-                    ),
-                    _slider(
-                      '按钮间距',
-                      e.quickActionSpacing ?? 12,
-                      0,
-                      64,
-                      (v) => draft.update(e.copyWith(quickActionSpacing: v)),
-                      valueLabel: e.quickActionSpacing == null
-                          ? '自动'
-                          : '${e.quickActionSpacing!.round()} dp',
-                    ),
-                  ],
-                  if (e.type == PlayerPart.progress) ...[
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final style in const {
-                          PlayerProgressStyle.classic: '经典',
-                          PlayerProgressStyle.wave: '波浪',
-                          PlayerProgressStyle.segmented: '分段',
-                        }.entries)
-                          _pill(
-                            label: Text(style.value),
-                            selected: e.progressStyle == style.key,
-                            onSelected: (_) => draft.update(
-                              e.copyWith(progressStyle: style.key),
-                            ),
-                          ),
-                      ],
-                    ),
-                    _slider(
-                      '进度条粗细',
-                      e.progressThickness,
-                      1,
-                      8,
-                      (v) => draft.update(e.copyWith(progressThickness: v)),
-                    ),
-                    if (e.progressStyle == PlayerProgressStyle.wave) ...[
-                      _slider(
-                        '波浪振幅',
-                        e.waveAmplitude,
-                        0,
-                        8,
-                        (v) => draft.update(e.copyWith(waveAmplitude: v)),
-                      ),
-                      _slider(
-                        '波浪长度',
-                        e.waveLength,
-                        12,
-                        64,
-                        (v) => draft.update(e.copyWith(waveLength: v)),
-                      ),
-                    ],
-                  ],
-                  _slider(
-                    '透明度',
-                    e.opacity,
-                    .1,
-                    1,
-                    (v) => draft.update(e.copyWith(opacity: v)),
-                  ),
-                  if (e.type == PlayerPart.decoration ||
-                      e.type == PlayerPart.controls ||
-                      (e.type == PlayerPart.cover &&
-                          e.coverStyle == PlayerCoverStyle.rounded))
-                    _slider(
-                      '圆角',
-                      e.radius,
-                      0,
-                      64,
-                      (v) => draft.update(e.copyWith(radius: v)),
-                    ),
-                  if (e.type == PlayerPart.controls)
-                    _slider(
-                      '播放键宽',
-                      e.playWidth,
-                      56,
-                      96,
-                      (v) => draft.update(e.copyWith(playWidth: v)),
-                    ),
-                  if (e.type == PlayerPart.controls) ...[
-                    _slider(
-                      '播放键高',
-                      e.playHeight,
-                      48,
-                      96,
-                      (v) => draft.update(e.copyWith(playHeight: v)),
-                    ),
-                    _slider(
-                      '按钮间距',
-                      e.controlSpacing,
-                      0,
-                      32,
-                      (v) => draft.update(e.copyWith(controlSpacing: v)),
-                    ),
-                  ],
-                  if (e.type != PlayerPart.cover &&
-                      e.type != PlayerPart.favorite) ...[
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        if (e.type == PlayerPart.lyrics)
-                          _pill(
-                            key: const ValueKey('editor-lyric-default-color'),
-                            label: const Text('跟随系统'),
-                            selected:
-                                e.color == null && e.lyricFollowSystemColor,
-                            onSelected: (_) => draft.update(
-                              e.copyWith(
-                                clearColor: true,
-                                lyricFollowSystemColor: true,
-                              ),
-                            ),
-                          ),
-                        for (final c in <int?>[
-                          null,
-                          if (e.type == PlayerPart.controls) 0x00000000,
-                          0xffffffff,
-                          0xff82c7e4,
-                          0xffe8bca3,
-                          0xffb3d6a6,
-                        ])
-                          _pill(
-                            label: c == null
-                                ? const Text('主题')
-                                : c == 0x00000000
-                                ? const Text('透明')
-                                : Icon(Icons.circle, color: Color(c), size: 18),
-                            selected: c == null
-                                ? e.color == null &&
-                                      (e.type != PlayerPart.lyrics ||
-                                          !e.lyricFollowSystemColor)
-                                : e.color == c,
-                            onSelected: (_) => draft.update(
-                              e.copyWith(
-                                color: c,
-                                clearColor: c == null,
-                                lyricFollowSystemColor: false,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
+              ],
+            )),
           ),
         ],
         const Divider(height: 32),
-        Text('页面', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final item in const {
-              PlayerBackground.album: '封面模糊',
-              PlayerBackground.gradient: '主题渐变',
-              PlayerBackground.solid: '纯色',
-            }.entries)
-              _pill(
-                label: Text(item.value),
-                selected: draft.value.background == item.key,
-                onSelected: (_) =>
-                    draft.change(draft.value.copyWith(background: item.key)),
-              ),
-          ],
-        ),
-        _slider(
-          '背景浓度',
-          draft.value.backgroundOpacity,
-          .1,
-          1,
-          (v) => draft.change(draft.value.copyWith(backgroundOpacity: v)),
-        ),
-        if (draft.value.background == PlayerBackground.album)
-          SwitchListTile(
-            key: const ValueKey('editor-ambient'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('封面模糊背景'),
-            value: widget.app.appearance.ambient,
-            onChanged: saving
-                ? null
-                : (value) => _run(
-                    () => widget.app.appearance.update(background: value),
-                  ),
-          ),
-        const Text('拖动移动，右下角缩放。', style: TextStyle(fontSize: 12)),
+        _section('页面背景'),
+        _choices({for (final entry in const {PlayerBackground.album:'封面模糊',PlayerBackground.gradient:'主题渐变',PlayerBackground.solid:'纯色'}.entries) entry.key:entry.value},
+          draft.value.background, (value) => draft.change(draft.value.copyWith(background: value as PlayerBackground))),
+        if (draft.value.background != PlayerBackground.solid)
+          _slider('浓度',draft.value.backgroundOpacity,.1,1,(v) => draft.change(draft.value.copyWith(backgroundOpacity:v))),
+        const Text('拖动移动，右下角缩放。', style: TextStyle(fontSize:12)),
       ],
     );
   }
@@ -1115,6 +820,24 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
           isSelected: snapping,
           onPressed: () => setState(() => snapping = !snapping),
           icon: const Icon(Icons.grid_4x4),
+        ),
+        PopupMenuButton<_CanvasMode>(
+          tooltip: '选择编辑画布',
+          initialValue: canvasMode,
+          onSelected: (value) => setState(() => canvasMode = value),
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: _CanvasMode.current, child: Text('当前窗口')),
+            PopupMenuItem(value: _CanvasMode.portrait, child: Text('竖屏画布')),
+            PopupMenuItem(value: _CanvasMode.wide, child: Text('宽屏画布')),
+          ],
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(switch(canvasMode) {
+              _CanvasMode.current => '当前窗口',
+              _CanvasMode.portrait => '竖屏',
+              _CanvasMode.wide => '宽屏',
+            }),
+          ),
         ),
         PopupMenuButton<int>(
           tooltip: '选择宫格',

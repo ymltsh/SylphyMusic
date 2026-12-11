@@ -223,11 +223,6 @@ class _SettingsPageState extends State<SettingsPage> {
           trailing: const SettingsIcon(Icons.chevron_right),
           onTap: () => _open(_Destination.playerEditor),
         ),
-        SwitchListTile(
-          title: const Text('封面模糊背景'),
-          value: app.appearance.ambient,
-          onChanged: (v) => _act(() => app.appearance.update(background: v)),
-        ),
       ],
     ),
     SettingsGroup(
@@ -622,16 +617,6 @@ class _SettingsPageState extends State<SettingsPage> {
           onTap: () => _pickLyricsColor(desktop: false),
           trailing: const SettingsIcon(Icons.chevron_right),
         ),
-    ]),
-    _group('播放页迷你歌词', [
-      ListTile(
-        leading: const SettingsIcon(Icons.text_fields_rounded),
-        title: const Text('迷你歌词字号'),
-        subtitle: LyricFontSizeSlider(
-          appearance: app.appearance,
-          preview: true,
-        ),
-      ),
     ]),
     if (app.desktopLyrics.supported)
       _group('桌面歌词', [

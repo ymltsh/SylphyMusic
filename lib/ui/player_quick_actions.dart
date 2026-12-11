@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_controller.dart';
 import '../core/models.dart';
 import 'player_favorite.dart';
+import 'player_action_row.dart';
 import 'track_actions.dart';
 
 class PlayerQuickActions extends StatelessWidget {
@@ -12,6 +13,7 @@ class PlayerQuickActions extends StatelessWidget {
     this.track,
     this.preview = false,
     this.spacing,
+    this.foregroundColor,
     this.onOpenLyrics,
     this.onOpenEditor,
     this.onQuality,
@@ -20,6 +22,7 @@ class PlayerQuickActions extends StatelessWidget {
   final Track? track;
   final bool preview;
   final double? spacing;
+  final Color? foregroundColor;
   final VoidCallback? onOpenLyrics, onOpenEditor, onQuality;
 
   Future<void> _toggleDesktopLyrics(BuildContext context) async {
@@ -103,7 +106,7 @@ class PlayerQuickActions extends StatelessWidget {
           icon: const Icon(Icons.favorite_border_rounded),
         )
       else
-        PlayerFavorite(app: app, track: track!),
+        PlayerFavorite(app: app, track: track!, color: foregroundColor),
       if (preview)
         IconButton(
           tooltip: '更多',
@@ -113,6 +116,7 @@ class PlayerQuickActions extends StatelessWidget {
       else
         PopupMenuButton<String>(
           tooltip: '更多',
+          iconColor: foregroundColor,
           onSelected: (value) async {
             if (value == 'edit') {
               onOpenEditor?.call();
@@ -169,40 +173,9 @@ class PlayerQuickActions extends StatelessWidget {
     ]),
   );
 
-  Widget _layout(List<Widget> actions) => LayoutBuilder(
-    builder: (context, constraints) {
-      if (spacing == null) {
-        return Row(
-          key: const ValueKey('player-quick-actions'),
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: actions,
-        );
-      }
-      final available = constraints.maxWidth.isFinite
-          ? constraints.maxWidth
-          : 480.0;
-      final gap = spacing!.clamp(
-        0.0,
-        ((available - actions.length * 48) / (actions.length - 1)).clamp(
-          0.0,
-          64.0,
-        ),
-      );
-      return Center(
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            key: const ValueKey('player-quick-actions'),
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < actions.length; i++) ...[
-                if (i > 0) SizedBox(width: gap),
-                SizedBox(width: 48, height: 48, child: actions[i]),
-              ],
-            ],
-          ),
-        ),
-      );
-    },
+  Widget _layout(List<Widget> actions) => PlayerActionRow(
+    spacing: spacing,
+    foregroundColor: foregroundColor,
+    items: [for (final action in actions) PlayerActionItem(48,48,action)],
   );
 }

@@ -15,9 +15,10 @@ Future<void> _act(BuildContext context, Future<void> Function() action) async {
 }
 
 class PlayerFavorite extends StatefulWidget {
-  const PlayerFavorite({super.key, required this.app, required this.track});
+  const PlayerFavorite({super.key, required this.app, required this.track, this.color});
   final SylphyApp app;
   final Track track;
+  final Color? color;
   @override
   State<PlayerFavorite> createState() => _PlayerFavoriteState();
 }
@@ -66,6 +67,7 @@ class _PlayerFavoriteState extends State<PlayerFavorite> {
     builder: (context, snapshot) {
       final selected = snapshot.data?.contains(widget.track.ref.key) ?? false;
       return IconButton(
+        color: widget.color,
         tooltip: selected ? '取消收藏' : '收藏',
         icon: Icon(
           selected ? Icons.favorite_rounded : Icons.favorite_border_rounded,

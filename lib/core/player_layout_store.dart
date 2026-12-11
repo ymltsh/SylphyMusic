@@ -13,8 +13,8 @@ class PlayerLayoutStore extends ChangeNotifier {
   final AppDb db;
 
   // New key deliberately ignores all previous player layout data.
-  static const settingsKey = 'player_layouts_v2';
-  static const storageVersion = 3;
+  static const settingsKey = 'player_layouts_v3';
+  static const storageVersion = 4;
   List<PlayerLayout> _templates = [];
   List<PlayerLayout> get templates => List.unmodifiable(_templates);
   String? _activeId;

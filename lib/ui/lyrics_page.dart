@@ -24,7 +24,7 @@ class LyricsPage extends StatefulWidget {
     required this.track,
     required this.theme,
     required this.lyrics,
-    this.background = PlayerBackground.album,
+    this.background = PlayerBackground.solid,
     this.backgroundOpacity = .65,
   });
   final SylphyApp app;
@@ -379,7 +379,7 @@ class _LyricsPageState extends State<LyricsPage> {
               child: PlayerControls(
                 app: widget.app,
                 radius: _playControls?.radius ?? 24,
-                color: _playControls?.color,
+                color: _playControls?.buttonColor,
               ),
             ),
           ],
@@ -432,6 +432,7 @@ class _LyricsPageState extends State<LyricsPage> {
                 track: track,
                 background: widget.background,
                 opacity: widget.backgroundOpacity,
+                layoutOwnsBlur: true,
               ),
             ),
           ),

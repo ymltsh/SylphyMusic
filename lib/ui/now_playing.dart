@@ -292,6 +292,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                           track: track,
                           background: layout.background,
                           opacity: layout.backgroundOpacity,
+                          layoutOwnsBlur: true,
                           // Defer loading the cover backdrop until the
                           // entry transition finishes.
                           showAmbientBlur: _entryReady,

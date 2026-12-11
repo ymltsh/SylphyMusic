@@ -77,15 +77,14 @@ class PlayerWidgetRegistry {
           : TextAlign.center,
       style: TextStyle(
         fontSize: e.fontSize,
-        color: e.color == null
-            ? Theme.of(context).colorScheme.onSurface.withValues(alpha: .68)
-            : Color(e.color!),
+        fontWeight: e.lyricFontWeight ?? FontWeight.w400,
+        color: elementColor(context, e) ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: .68),
       ),
     ),
     PlayerPart.lyrics: (context, e, data) => _lyrics(context, e, data),
     PlayerPart.progress: (context, e, data) => Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
+        constraints: const BoxConstraints(),
         child: PlayerProgress(
           style: e.progressStyle,
           thickness: e.progressThickness,
@@ -93,15 +92,16 @@ class PlayerWidgetRegistry {
           waveLength: e.waveLength,
           app: data.app,
           preview: data.preview,
-          color: e.color,
+          color: elementColor(context, e)?.toARGB32(),
         ),
       ),
     ),
     PlayerPart.quickActions: (context, e, data) => Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
+        constraints: const BoxConstraints(),
         child: PlayerQuickActions(
           spacing: e.quickActionSpacing,
+          foregroundColor: elementColor(context, e),
           app: data.app,
           track: data.track,
           preview: data.preview,
@@ -113,22 +113,23 @@ class PlayerWidgetRegistry {
     ),
     PlayerPart.controls: (context, e, data) => Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
+        constraints: const BoxConstraints(),
         child: PlayerControls(
           app: data.app,
           preview: data.preview,
-          color: e.color,
+          color: e.buttonColor,
+          foregroundColor: elementColor(context, e),
           radius: e.radius,
           playWidth: e.playWidth,
           playHeight: e.playHeight,
-          spacing: e.controlSpacing,
+          spacing: e.controlSpacing < 0 ? null : e.controlSpacing,
         ),
       ),
     ),
     PlayerPart.queue: (context, e, data) => Center(
       child: IconButton(
         tooltip: '播放队列',
-        color: e.color == null ? null : Color(e.color!),
+        color: elementColor(context, e),
         onPressed: data.preview
             ? () {}
             : () => PlayerBar(app: data.app).showQueue(context),
@@ -137,17 +138,13 @@ class PlayerWidgetRegistry {
     ),
     PlayerPart.favorite: (context, e, data) => Center(
       child: data.preview || data.track == null
-          ? Icon(
-              Icons.favorite_border_rounded,
-              color: e.color == null ? null : Color(e.color!),
-            )
-          : PlayerFavorite(app: data.app, track: data.track!),
+          ? IconButton(tooltip: '收藏', onPressed: data.preview ? () {} : null,
+              icon: const Icon(Icons.favorite_border_rounded), color: elementColor(context,e))
+          : PlayerFavorite(app: data.app, track: data.track!, color: elementColor(context,e)),
     ),
     PlayerPart.decoration: (context, e, data) => DecoratedBox(
       decoration: BoxDecoration(
-        color: e.color == null
-            ? Theme.of(context).colorScheme.primaryContainer
-            : Color(e.color!),
+        color: elementColor(context,e) ?? Theme.of(context).colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(e.radius),
       ),
     ),
@@ -159,10 +156,12 @@ class PlayerWidgetRegistry {
     PlayerWidgetContext data,
   ) => Opacity(
     opacity: element.opacity,
-    child: builders[element.type]!(context, element, data),
+    child: ClipRect(child: builders[element.type]!(context, element, data)),
   );
 
-  static Color? lyricHighlightColor(BuildContext context, PlayerElement e) {
+  static Color? lyricHighlightColor(BuildContext context, PlayerElement e) => elementColor(context, e);
+
+  static Color? elementColor(BuildContext context, PlayerElement e) {
     if (e.color != null) return Color(e.color!);
     if (!e.lyricFollowSystemColor) return null;
     return MediaQuery.platformBrightnessOf(context) == Brightness.dark
@@ -222,7 +221,7 @@ class PlayerWidgetRegistry {
                   key: ValueKey('lyrics-preview/${e.id}'),
                   text: text,
                   position: data.app.playback.position,
-                  fontSize: data.app.appearance.miniLyricFontSize,
+                  fontSize: e.fontSize,
                   lineHeight: e.lyricLineHeight,
                   fontWeight: e.lyricFontWeight,
                   textAlign: switch (e.align) {
@@ -273,11 +272,8 @@ class PlayerWidgetRegistry {
         : TextAlign.center,
     style: TextStyle(
       fontSize: e.fontSize,
-      fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
-      color: e.color == null
-          ? Theme.of(context).colorScheme.onSurface
-                .withValues(alpha: bold ? 1 : .68)
-          : Color(e.color!),
+      fontWeight: e.lyricFontWeight ?? (bold ? FontWeight.w700 : FontWeight.w400),
+      color: elementColor(context,e) ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: bold ? 1 : .68),
     ),
   );
 }
@@ -297,6 +293,7 @@ class PlayerLayoutBackground extends StatelessWidget {
       track: data.track,
       background: layout.background,
       opacity: layout.backgroundOpacity,
+      layoutOwnsBlur: true,
     );
   }
 }

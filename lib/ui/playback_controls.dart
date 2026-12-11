@@ -7,6 +7,7 @@ import '../core/player_layout.dart';
 import 'player_progress_track.dart';
 import 'playback_mode_button.dart';
 import 'player_bar.dart';
+import 'player_action_row.dart';
 
 Future<void> _act(BuildContext context, Future<void> Function() action) async {
   try {
@@ -25,6 +26,7 @@ class PlayerControls extends StatelessWidget {
     required this.app,
     this.preview = false,
     this.color,
+    this.foregroundColor,
     this.radius = 24,
     this.playWidth = 64,
     this.playHeight = 64,
@@ -33,7 +35,9 @@ class PlayerControls extends StatelessWidget {
   final SylphyApp app;
   final bool preview;
   final int? color;
-  final double radius, playWidth, playHeight, spacing;
+  final Color? foregroundColor;
+  final double radius, playWidth, playHeight;
+  final double? spacing;
   @override
   Widget build(BuildContext context) {
     final p = app.playback;
@@ -44,31 +48,19 @@ class PlayerControls extends StatelessWidget {
         : preview
         ? () {}
         : () => _act(context, task);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const sideWidth = 40.0;
-        final gap = spacing.clamp(
-          0.0,
-          math.max(0.0, (constraints.maxWidth - sideWidth * 4 - playWidth) / 4),
-        );
-        Widget side(Widget child) =>
-            SizedBox(width: sideWidth, height: 48, child: child);
-        return Center(
-          child: SizedBox(
-            width: sideWidth * 4 + playWidth + gap * 4,
-            height: playHeight,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                side(PlaybackModeButton(playback: p, preview: preview)),
-                side(
+    return PlayerActionRow(
+      spacing: spacing,
+      foregroundColor: foregroundColor,
+      items: [
+                PlayerActionItem(40,48,PlaybackModeButton(playback: p, preview: preview)),
+                PlayerActionItem(40,48,
                   IconButton(
                     tooltip: '上一首',
                     onPressed: action(p.previous),
                     icon: const Icon(Icons.skip_previous),
                   ),
                 ),
-                IconButton.filled(
+                PlayerActionItem(playWidth,playHeight,IconButton.filled(
                   tooltip: !preview && p.playing ? '暂停' : '播放',
                   style: IconButton.styleFrom(
                     minimumSize: Size(playWidth, playHeight),
@@ -84,7 +76,7 @@ class PlayerControls extends StatelessWidget {
                         ? Colors.transparent
                         : null,
                     foregroundColor: transparent
-                        ? Theme.of(context).colorScheme.onSurface
+                        ? foregroundColor ?? Theme.of(context).colorScheme.onSurface
                         : color == null
                         ? Theme.of(context).colorScheme.onPrimary
                         : ThemeData.estimateBrightnessForColor(Color(color!)) ==
@@ -98,15 +90,15 @@ class PlayerControls extends StatelessWidget {
                         ? Icons.pause_rounded
                         : Icons.play_arrow_rounded,
                   ),
-                ),
-                side(
+                )),
+                PlayerActionItem(40,48,
                   IconButton(
                     tooltip: '下一首',
                     onPressed: action(p.next),
                     icon: const Icon(Icons.skip_next),
                   ),
                 ),
-                side(
+                PlayerActionItem(40,48,
                   IconButton(
                     tooltip: '播放队列',
                     onPressed: preview
@@ -115,11 +107,7 @@ class PlayerControls extends StatelessWidget {
                     icon: const Icon(Icons.queue_music_rounded),
                   ),
                 ),
-              ],
-            ),
-          ),
-        );
-      },
+      ],
     );
   }
 }
