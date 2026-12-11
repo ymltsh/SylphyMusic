@@ -1406,6 +1406,9 @@ class AppDb {
       ]) {
         await tx.delete(table, where: 'source_id=?', whereArgs: [id]);
       }
+      final pluginPrefix = 'plugins.source.v1.' + Uri.encodeComponent(id) + '/';
+      await tx.delete('settings', where: 'substr(key,1,?)=?',
+        whereArgs: [pluginPrefix.length, pluginPrefix]);
       await tx.delete('sources', where: 'id=?', whereArgs: [id]);
       await tx.delete('tracks', where: 'source_id=?', whereArgs: [id]);
       await tx.delete(

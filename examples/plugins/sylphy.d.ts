@@ -62,7 +62,8 @@ interface SylphyPlaylist {
   sourceId: string | null; status: string;
 }
 interface SylphyLyricsContext { ref: SylphyTrackRef; title: string; artist: string; album: string; durationMs: number }
-type SylphySourceRequest = {sourceId: string} & (
+type SylphySourceConfig = Record<string, string | number | boolean>;
+type SylphySourceRequest = {sourceId: string; configuration: SylphySourceConfig} & (
   {operation: "validate"} |
   {operation: "library"; cursor: string | null; limit: number} |
   {operation: "media" | "lyrics" | "cover"; id: string}
@@ -78,6 +79,9 @@ type SylphySourceResponse = {identity: string} & (
   {text: string | null} | {items?: never; url?: never; text?: never}
 );
 interface SylphyApi {
+  call(method: "sources.config.get", args: {sourceId: string}): Promise<SylphySourceConfig | null>;
+  on(name: "sources.config.changed", handler: (payload: {sourceId: string}) => SylphyJson | void | Promise<SylphyJson | void>): void;
+  provider(name: "ui.source.action", handler: (input: {sourceId: string; action: string; values: SylphySourceConfig}) => string | null | Promise<string | null>): void;
   call(method: "sources.endpoint.activate", args: {sourceId: string; url: string; ttlMs: number}): Promise<SylphyProbeResult>;
   call(method: "sources.endpoint.deactivate", args: {sourceId: string}): Promise<boolean>;
   call(method: "sources.endpoint.active", args?: Record<string, never>): Promise<{sourceId: string; url: string; remainingMs: number}[]>;

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:synchronized/synchronized.dart';
@@ -21,6 +22,7 @@ import 'plugin_event_contract.dart';
 import 'plugin_extension_points.dart';
 import 'plugin_player_components.dart';
 import 'plugin_source_adapter.dart';
+import 'plugin_source_ui.dart';
 
 /// The global switch is an execution gate, separate from each approved
 /// plugin's saved preference. No package discovery or engine startup when off.
@@ -49,6 +51,18 @@ class PluginService extends ChangeNotifier {
       final record = _records.firstWhere((item) => item.id == call.session.id);
       return PluginConfigField.resolve(record.manifest.configuration, record.values);
     });
+    _manager.host.register('sources.config.get', (call, arguments) async {
+      final id = arguments['sourceId'];
+      if (id is! String || id.length > 256) throw const PluginException('invalid_argument');
+      final record = _records.where((item) => item.id == call.session.id).firstOrNull;
+      final source = await _db.source(id);
+      call.checkActive();
+      if (record == null || source == null ||
+          record.manifest.sourceEditor?.kinds.contains(source.kind.name) != true) return null;
+      final values = await _readSourceValues(record.id, id, 'editor', record.manifest.sourceEditor!.fields);
+      call.checkActive();
+      return values;
+    }, permission: 'sources.configure');
     _manager.host.register('api.describe', (call, arguments) async {
       call.checkActive();
       return {
@@ -114,6 +128,7 @@ class PluginService extends ChangeNotifier {
 
   /// Application owns reload/sync; registration never executes a plugin by itself.
   Future<void> Function(SourceProfile)? onPluginSourceAdded;
+  Future<void> Function()? onPluginSourceEdited;
 
   InstalledPlugin? _sourceProvider(String pluginId, String providerId) {
     if (!enabled) return null;
@@ -122,6 +137,116 @@ class PluginService extends ChangeNotifier {
         !record.manifest.sourceProviders.containsKey(providerId) ||
         !_manager.canUseSourceProvider(pluginId, sourceProviderHandler(providerId))) return null;
     return record;
+  }
+
+  List<({InstalledPlugin plugin, String id, String label})> get sourceProviderOptions => [
+    if (enabled)
+      for (final plugin in _records)
+        for (final entry in plugin.manifest.sourceProviders.entries)
+          if (_sourceProvider(plugin.id, entry.key) != null)
+            (plugin: plugin, id: entry.key, label: entry.value),
+  ];
+
+  bool matchesProviderSource(InstalledPlugin plugin,String id,SourceProfile source) =>
+      source.kind == SourceKind.plugin && source.url == sourceProviderBinding(plugin.id,id);
+
+  List<InstalledPlugin> sourceEditors(SourceProfile source) => enabled
+      ? List.unmodifiable(_records.where((record) => record.enabled &&
+          record.manifest.sourceEditor?.kinds.contains(source.kind.name) == true &&
+          _manager.canUseSourceEditor(record.id))) : const [];
+
+  String _sourceKey(String pluginId, String sourceId, String scope) =>
+      'plugins.source.v1.' + Uri.encodeComponent(sourceId) + '/' + pluginId + '/' + scope;
+
+  Future<Map<String, Object?>?> _readSourceValues(String pluginId, String sourceId,
+      String scope, List<PluginConfigField> fields) async {
+    final raw = await _db.setting(_sourceKey(pluginId, sourceId, scope));
+    if (raw == null) return null;
+    return PluginConfigField.resolve(fields, jsonDecode(raw));
+  }
+
+  bool _sameSource(SourceProfile a, SourceProfile b) => a.id == b.id &&
+      a.kind == b.kind && a.url == b.url && a.username == b.username &&
+      a.remoteUserId == b.remoteUserId && a.enabled == b.enabled &&
+      a.webdavBasePath == b.webdavBasePath && a.webdavMaxDepth == b.webdavMaxDepth;
+
+  void _checkEditor(InstalledPlugin expected, SourceProfile source, Object session) {
+    if (!sourceEditors(source).any((item) => identical(item, expected)) ||
+        !identical(uiSession(expected.id), session)) {
+      throw const PluginException('source_editor_unavailable');
+    }
+  }
+
+  Future<Map<String, Object?>?> loadSourceEditor(InstalledPlugin expected,
+      SourceProfile source, Object session) async {
+    _checkEditor(expected, source, session);
+    final current = await _db.source(source.id);
+    if (current == null || !_sameSource(current, source)) throw const PluginException('source_changed');
+    final values = await _readSourceValues(expected.id, source.id, 'editor', expected.manifest.sourceEditor!.fields);
+    _checkEditor(expected, source, session);
+    return values;
+  }
+
+  Future<void> saveSourceEditor(InstalledPlugin expected, SourceProfile source,
+      Object session, Map<String,Object?> values) => _lock.synchronized(() async {
+    _checkEditor(expected, source, session);
+    final checked = PluginConfigField.resolve(expected.manifest.sourceEditor!.fields, values, strict: true);
+    await _db.db.transaction((tx) async {
+      final rows = await tx.query('sources', where: 'id=?', whereArgs: [source.id]);
+      _checkEditor(expected, source, session);
+      if (rows.isEmpty || !_sameSource(SourceProfile.fromRow(rows.single), source)) {
+        throw const PluginException('source_changed');
+      }
+      await tx.rawInsert('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)',
+        [_sourceKey(expected.id,source.id,'editor'),jsonEncode(checked)]);
+    });
+    _endpoints.invalidateOwnedRoute(expected.id,source.id);
+    if (identical(uiSession(expected.id), session) &&
+        _manager.hasHandler(expected.id, 'event', 'sources.config.changed')) {
+      unawaited(_manager.request(expected.id, 'event', 'sources.config.changed',
+        {'sourceId': source.id}).then<void>((_) {}, onError: (Object _, StackTrace __) {}));
+    }
+  });
+
+  String? sourceEditorRoute(InstalledPlugin plugin, SourceProfile source) =>
+      enabled ? _endpoints.activeRouteAddress(plugin.id, source) : null;
+
+  Future<String?> runSourceEditorAction(InstalledPlugin expected, SourceProfile source,
+      Object session, String action) async {
+    _checkEditor(expected, source, session);
+    if (!expected.manifest.sourceEditor!.actions.containsKey(action)) {
+      throw const PluginException('invalid_ui_action');
+    }
+    final values = await loadSourceEditor(expected, source, session);
+    if (values == null) throw const PluginException('source_config_required');
+    var expired = false;
+    bool valid() => !expired && identical(uiSession(expected.id),session) &&
+        sourceEditors(source).any((item) => identical(item,expected));
+    try {
+      final result = await _manager.request(expected.id, 'provider', 'ui.source.action',
+        {'sourceId':source.id,'action':action,'values':values},
+        executionBudget: const Duration(seconds:20), stillValid: valid,
+      ).timeout(const Duration(seconds:25));
+      final current = await _db.source(source.id);
+      if (!valid() || current == null || !_sameSource(current,source)) {
+        throw const PluginException('cancelled');
+      }
+      if (result == null) return null;
+      if (result is! String || result.length > 4096) throw const PluginException('invalid_ui_result');
+      return result;
+    } finally { expired = true; }
+  }
+
+  Future<Map<String,Object?>> loadProviderConfig(InstalledPlugin expected, String providerId,
+      SourceProfile source) async {
+    if (!identical(_sourceProvider(expected.id,providerId),expected) ||
+        source.kind != SourceKind.plugin ||
+        source.url != sourceProviderBinding(expected.id,providerId)) {
+      throw const PluginException('source_provider_unavailable');
+    }
+    final fields = expected.manifest.sourceConfiguration[providerId] ?? const <PluginConfigField>[];
+    return await _readSourceValues(expected.id,source.id,'provider.'+providerId,fields) ??
+        PluginConfigField.resolve(fields,null);
   }
 
   bool sourceProviderAvailable(SourceProfile profile) {
@@ -133,7 +258,7 @@ class PluginService extends ChangeNotifier {
     } catch (_) { return false; }
   }
 
-  MusicAdapter createSourceAdapter(SourceProfile profile) {
+  MusicAdapter createSourceAdapter(SourceProfile profile, {Map<String,Object?>? draftConfiguration}) {
     final binding = parseSourceProviderBinding(profile.url);
     final record = _sourceProvider(binding.pluginId, binding.providerId);
     final session = uiSession(binding.pluginId);
@@ -145,9 +270,13 @@ class PluginService extends ChangeNotifier {
       bool current() => !expired && valid() && isCurrent();
       if (!current()) throw const PluginException('source_provider_unavailable');
       try {
+        final fields = record!.manifest.sourceConfiguration[binding.providerId] ?? const <PluginConfigField>[];
+        final configuration = draftConfiguration ?? (fields.isEmpty ? const <String,Object?>{} :
+          await _readSourceValues(binding.pluginId,profile.id,'provider.'+binding.providerId,fields) ?? PluginConfigField.resolve(fields,null));
+        if (!current()) throw const PluginException('cancelled');
         final result = await _manager.request(binding.pluginId, 'provider',
           sourceProviderHandler(binding.providerId),
-          {'operation': operation, 'sourceId': profile.id, ...arguments},
+          {'operation': operation, 'sourceId': profile.id, 'configuration':configuration, ...arguments},
           executionBudget: const Duration(seconds: 20), stillValid: current,
         ).timeout(const Duration(seconds: 25));
         if (!current()) throw const PluginException('cancelled');
@@ -161,7 +290,7 @@ class PluginService extends ChangeNotifier {
   }
 
   /// Called only by trusted UI after the user selects a declared provider.
-  Future<void> addPluginSource(InstalledPlugin expected, String providerId, String name) async {
+  Future<void> addPluginSource(InstalledPlugin expected, String providerId, String name, {Map<String,Object?>? configuration}) async {
     final profile = await _lock.synchronized(() async {
       _requireEnabled();
       final record = _sourceProvider(expected.id, providerId);
@@ -172,7 +301,9 @@ class PluginService extends ChangeNotifier {
         id: const Uuid().v4(), name: name, kind: SourceKind.plugin,
         url: sourceProviderBinding(expected.id, providerId), username: '',
       );
-      final adapter = createSourceAdapter(candidate) as PluginSourceAdapter;
+      final fields = expected.manifest.sourceConfiguration[providerId] ?? const <PluginConfigField>[];
+      final checked = PluginConfigField.resolve(fields,configuration,strict: configuration != null);
+      final adapter = createSourceAdapter(candidate,draftConfiguration: checked) as PluginSourceAdapter;
       try {
         final identity = await adapter.validateIdentity();
         if (!identical(_sourceProvider(expected.id, providerId), expected)) {
@@ -182,13 +313,55 @@ class PluginService extends ChangeNotifier {
           id: candidate.id, name: candidate.name, kind: candidate.kind,
           url: candidate.url, username: '', remoteUserId: identity,
         );
-        await _db.putSource(source);
+        await _db.db.transaction((tx) async {
+          if (!identical(_sourceProvider(expected.id,providerId),expected)) throw const PluginException('cancelled');
+          await tx.insert('sources',source.toRow());
+          await tx.rawInsert('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)',
+            [_sourceKey(expected.id,source.id,'provider.'+providerId),jsonEncode(checked)]);
+        });
         return source;
       } finally {
         adapter.close();
       }
     });
-    await onPluginSourceAdded?.call(profile);
+    try { await onPluginSourceAdded?.call(profile); }
+    catch (_) {
+      // Source was already committed. Do not present an index failure as a
+      // failed creation; users may retry sync without adding a duplicate.
+      _manager.diagnostics.add(expected.id,'warn','source_initial_sync_failed');
+    }
+  }
+
+  /// Edit while disabled so no active source reader can observe mixed config.
+  /// Existing identity is immutable; a changed account must be added anew.
+  Future<void> editPluginSource(InstalledPlugin expected, String providerId,
+      SourceProfile source, String name, Map<String,Object?> configuration) async {
+    await _lock.synchronized(() async {
+      if (source.enabled || source.kind != SourceKind.plugin ||
+          source.url != sourceProviderBinding(expected.id,providerId) ||
+          !identical(_sourceProvider(expected.id,providerId),expected)) {
+        throw const PluginException('source_provider_unavailable');
+      }
+      name = name.trim();
+      if (name.isEmpty || name.length > 80) throw const PluginException('invalid_argument');
+      final fields = expected.manifest.sourceConfiguration[providerId] ?? const <PluginConfigField>[];
+      final checked = PluginConfigField.resolve(fields,configuration,strict:true);
+      final current = await _db.source(source.id);
+      if (current == null || !_sameSource(current,source)) throw const PluginException('source_changed');
+      final adapter = createSourceAdapter(source,draftConfiguration:checked) as PluginSourceAdapter;
+      try { await adapter.validateIdentity(); } finally { adapter.close(); }
+      await _db.db.transaction((tx) async {
+        final rows = await tx.query('sources',where:'id=?',whereArgs:[source.id]);
+        if (!identical(_sourceProvider(expected.id,providerId),expected) ||
+            rows.isEmpty || !_sameSource(SourceProfile.fromRow(rows.single),source)) {
+          throw const PluginException('source_changed');
+        }
+        await tx.update('sources',{'name':name},where:'id=?',whereArgs:[source.id]);
+        await tx.rawInsert('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)',
+          [_sourceKey(expected.id,source.id,'provider.'+providerId),jsonEncode(checked)]);
+      });
+    });
+    await onPluginSourceEdited?.call();
   }
 
   final playerComponentRevision = ValueNotifier<int>(0);
@@ -496,6 +669,10 @@ class PluginService extends ChangeNotifier {
           throw const PluginException('manifest_source_provider_missing');
         }
       }
+      if (plugin.manifest.sourceEditor?.actions.isNotEmpty == true &&
+          !_manager.hasHandler(plugin.id,'provider','ui.source.action')) {
+        throw const PluginException('manifest_source_action_missing');
+      }
       await _manager.request(plugin.id, 'event', 'app.started', null);
       if (enabled) _manager.enableEvents(plugin.id);
     } catch (_) {
@@ -676,6 +853,8 @@ class PluginService extends ChangeNotifier {
     try {
       await _endpoints.clear(id);
       await _capabilities.clearStorage(id);
+      await _db.db.delete('settings',where:'substr(key,1,?)=? AND instr(key,?)>0',
+        whereArgs:['plugins.source.v1.'.length,'plugins.source.v1.','/'+id+'/']);
       await _store.remove(record);
       if (record.previous != null) await _store.remove(record.previous!);
     } catch (_) {
@@ -848,6 +1027,7 @@ class PluginService extends ChangeNotifier {
     _manager.onStateChanged = null;
     _manager.onFault = null;
     onPluginSourceAdded = null;
+    onPluginSourceEdited = null;
     _distribution.cancel();
     try {
       await _manager.shutdown();

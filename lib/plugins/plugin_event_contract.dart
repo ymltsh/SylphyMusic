@@ -4,6 +4,7 @@ const pluginEvents = <String, String?>{
   'app.started': null,
   'app.resumed': null,
   'config.changed': null,
+  'sources.config.changed': 'sources.configure',
   'task.fired': 'tasks.schedule',
   'player.trackChanged': 'player.read',
   'player.stateChanged': 'player.read',

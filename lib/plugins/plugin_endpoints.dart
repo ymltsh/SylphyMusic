@@ -150,6 +150,11 @@ class PluginEndpoints {
     _revisions[id] = _revision(id) + 1;
   }
 
+  void invalidateOwnedRoute(String pluginId,String sourceId) {
+    final route = _routes[sourceId];
+    if (route != null && route.session.id == pluginId) invalidateSource(sourceId);
+  }
+
   void beginSourceChange(String id) {
     _changing.add(id);
     invalidateSource(id);
@@ -165,6 +170,12 @@ class PluginEndpoints {
     for (final entry in _routes.entries.toList()) {
       if (!entry.value.active) invalidateSource(entry.key);
     }
+  }
+
+  String? activeRouteAddress(String pluginId, SourceProfile source) {
+    final route = _routes[source.id];
+    return route != null && route.active && route.session.id == pluginId &&
+        route.binding == _binding(source) ? route.profile.url : null;
   }
 
   MusicAdapter? routedRead(SourceProfile source) {

@@ -228,7 +228,7 @@ class _SourceCard extends StatelessWidget {
                     value: 'cancel_sync',
                     child: Text('取消同步'),
                   ),
-                if (!changing && !syncing && source.kind != SourceKind.local && source.kind != SourceKind.plugin)
+                if (!changing && !syncing && source.kind != SourceKind.local)
                   const PopupMenuItem(
                     value: 'edit',
                     child: Text('编辑连接 / 重新登录'),

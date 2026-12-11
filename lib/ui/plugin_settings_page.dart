@@ -11,6 +11,7 @@ import '../plugins/plugin_distribution.dart';
 import '../plugins/plugin_extension_points.dart';
 import 'plugin_configuration_dialog.dart';
 import 'plugin_tools_page.dart';
+import 'plugin_source_forms.dart';
 
 class PluginSettingsPage extends StatefulWidget {
   const PluginSettingsPage({super.key, required this.service});
@@ -86,6 +87,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'sources.read' => '读取音乐源名称、类型、启用状态及远程地址',
     'sources.endpoint.route' => '在逐地址授权后切换原生音乐源的读取连接',
     'sources.provide' => '提供独立的音乐源、曲库及媒体地址',
+    'sources.configure' => '在音乐源编辑页提供独立配置与操作',
     'sources.endpoint.probe' => '使用已授权音乐源凭据探测单独批准的地址，不读取凭据内容',
     'library.read' => '读取曲库歌曲及其元数据',
     'player.components' => '在用户添加的播放页组件中提供内容',
@@ -131,6 +133,8 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           Text(manifest.name),
           Text('ID：' + manifest.id),
           Text('版本：' + manifest.version),
+          if (manifest.sourceEditor != null)
+            Text('扩展音乐源编辑页：' + manifest.sourceEditor!.kinds.join('、')),
           if (manifest.sourceProviders.isNotEmpty)
             Text('音源提供者：' + manifest.sourceProviders.values.join('、')),
           if (manifest.playerComponents.isNotEmpty) ...[
@@ -272,25 +276,8 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
   }
 
   Future<void> _addProviderSource(InstalledPlugin plugin, String id, String label) async {
-    var name = label;
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('添加音源 · ' + label),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('由 ' + plugin.manifest.name + ' 提供曲库及媒体地址。请确认插件可信。更换账号或音乐库时请新建音源。停用插件后，已索引歌曲和缓存仍保留，在线读取不可用。'),
-          TextFormField(initialValue: label, maxLength: 80,
-            decoration: const InputDecoration(labelText: '音源名称'),
-            onChanged: (value) => name = value),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, name), child: const Text('添加并同步')),
-        ],
-      ),
-    );
-    if (result == null || !mounted || !service.enabled) return;
-    await service.addPluginSource(plugin, id, result);
+    await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) =>
+      PluginProviderConnectionPage(service: service, plugin: plugin, providerId: id, label: label)));
   }
 
   Future<void> _configure(InstalledPlugin plugin) async {

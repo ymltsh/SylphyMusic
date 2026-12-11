@@ -33,6 +33,7 @@ import 'listening_report_page.dart';
 import 'wide_card_ratio.dart';
 import 'landscape_navigation_rail.dart';
 import 'music_source_connection_page.dart';
+import 'plugin_source_forms.dart';
 import 'quick_start_wizard.dart';
 import '../data/library_catalog.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
@@ -1827,6 +1828,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       MaterialPageRoute(
         builder: (_) => MusicSourceConnectionPage(
           initialKind: initialKind,
+          plugins: app.plugins,
           browseWebDavDirectories: app.browseWebDavDirectories,
         ),
       ),
@@ -1846,6 +1848,22 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   }
 
   Future<void> _editSource(SourceProfile source) async {
+    if (source.kind == SourceKind.plugin) {
+      if (source.enabled) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('请先停用插件音源，再编辑连接')));
+        return;
+      }
+      final option = app.plugins.sourceProviderOptions.where((item) =>
+          app.plugins.matchesProviderSource(item.plugin,item.id,source)).firstOrNull;
+      if (option == null) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('请先启用对应的音源插件')));
+        return;
+      }
+      await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => PluginProviderConnectionPage(
+        service: app.plugins, plugin: option.plugin, providerId: option.id, label: option.label, source: source,
+      )));
+      return;
+    }
     Future<void> save(MusicSourceConnectionDraft draft) => app.updateConnection(
       source,
       name: draft.name,
@@ -1859,6 +1877,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       MaterialPageRoute(
         builder: (_) => MusicSourceConnectionPage(
           source: source,
+          plugins: app.plugins,
           browseWebDavDirectories: app.browseWebDavDirectories,
           onSave: source.kind == SourceKind.emby ? save : null,
         ),

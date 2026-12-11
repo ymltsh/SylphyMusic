@@ -11,6 +11,7 @@ import 'plugin_ui.dart';
 import 'plugin_extension_points.dart';
 import 'plugin_player_components.dart';
 import 'plugin_source_adapter.dart';
+import 'plugin_source_ui.dart';
 
 const pluginApiVersion = '0.1.0';
 const pluginPackageLimit = 2 * 1024 * 1024;
@@ -22,6 +23,7 @@ const supportedPluginPermissions = {
   'sources.endpoint.probe',
   'sources.endpoint.route',
   'sources.provide',
+  'sources.configure',
   'library.read',
   'player.read',
   'player.components',
@@ -58,6 +60,8 @@ class PluginManifest {
     required this.ui,
     required this.playerComponents,
     required this.sourceProviders,
+    required this.sourceEditor,
+    required this.sourceConfiguration,
   });
 
   final String id, name, version;
@@ -67,6 +71,8 @@ class PluginManifest {
   final PluginUiContributions ui;
   final Map<String, PluginPlayerComponent> playerComponents;
   final Map<String, String> sourceProviders;
+  final PluginSourceEditor? sourceEditor;
+  final Map<String, List<PluginConfigField>> sourceConfiguration;
 
   factory PluginManifest.parse(Object? raw) {
     if (raw is! Map || raw['apiVersion'] != pluginApiVersion) {
@@ -98,6 +104,7 @@ class PluginManifest {
       }
       commands[key] = _field(item.value, 80);
     }
+    final providers = parseSourceProviders(raw['sourceProviders'], requested.cast<String>().toSet());
     return PluginManifest._(
       id: id,
       name: _field(raw['name'], 80),
@@ -107,7 +114,9 @@ class PluginManifest {
       configuration: PluginConfigField.parseList(raw['configuration']),
       ui: PluginUiContributions.parse(raw['ui'], commands),
       playerComponents: parsePlayerComponents(raw['playerComponents'], requested.cast<String>().toSet()),
-      sourceProviders: parseSourceProviders(raw['sourceProviders'], requested.cast<String>().toSet()),
+      sourceProviders: providers,
+      sourceEditor: PluginSourceEditor.parse(raw['sourceEditor'], requested.cast<String>().toSet()),
+      sourceConfiguration: parseSourceConfiguration(raw['sourceConfiguration'], providers),
     );
   }
 
@@ -120,6 +129,11 @@ class PluginManifest {
     'commands': commands,
     if (!ui.isEmpty) 'ui': ui.toJson(),
     if (sourceProviders.isNotEmpty) 'sourceProviders': sourceProviders,
+    if (sourceEditor != null) 'sourceEditor': sourceEditor!.toJson(),
+    if (sourceConfiguration.isNotEmpty) 'sourceConfiguration': {
+      for (final item in sourceConfiguration.entries)
+        item.key: item.value.map((field) => field.toJson()).toList(),
+    },
     if (playerComponents.isNotEmpty) 'playerComponents': {
       for (final item in playerComponents.entries) item.key: item.value.toJson(),
     },

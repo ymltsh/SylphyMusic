@@ -281,6 +281,7 @@ class SylphyApp extends ChangeNotifier {
     );
     factory.readRoute = app.plugins.routedRead;
     factory.pluginAdapter = app.plugins.createSourceAdapter;
+    app.plugins.onPluginSourceEdited = () => app.reload();
     app.plugins.onPluginSourceAdded = (source) async {
       await app.reload();
       if (!app._disposed) await app.syncSourceForeground(source);

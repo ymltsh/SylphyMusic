@@ -2443,3 +2443,8 @@ dart format 已执行；tool/build_review.ps1 成功完成 Android 三 ABI Relea
 ## 2026-12-11 音源扩展编译修复
 
 Build #447 三平台编译失败；已确认 plugin_service.dart 与 plugin_endpoints.dart 两处命名参数组后的多余逗号，移除该语法错误。重新云编译，结果以 Actions 为准。按用户要求合入 main，不修改版本清单、不发布，不运行额外测试或设备验收。
+
+
+## 2026-12-11 音源插件原生页面融合 / 1.0.97+110
+
+#449 Android/Windows/Linux Debug 全部通过；v1.0.96 已正式发布。基于 main 664d457 新增 sources.configure、manifest.sourceEditor（类型/非秘密字段/操作）、sources.config.get 与定向 sources.config.changed、ui.source.action；已有原生音源编辑页按实例独立保存插件配置，用户单独授权/撤销端点并刷新本插件路由状态。新增 manifest.sourceConfiguration，第三方音源进入普通添加入口，验证候选配置后原子提交来源与实例字段，停用后编辑并核对原身份；不改原生账号或 TrackRef。删除来源/卸载清理对应配置；不提供插件密钥安全存储，不把秘密放进普通字段。旧包保留原声明。发布说明合并 1.0.94–1.0.96 的用户可感知变化及本轮新能力；1.0.97+110 已准备，最新云编译待确认，正式发布需 Publish standard release 的 publish 模式，不提前修改 version.json。未额外运行 analyze/test 或设备验收、未运行 dart format。

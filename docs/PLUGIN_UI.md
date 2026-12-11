@@ -39,3 +39,6 @@ Provider 收到 open 或 action 事件。open 的 values 是空对象；action �
 ## 播放页组件贡献
 
 新增独立 playerComponents 清单及 player.components 权限，用户在统一 v5 编辑器主动添加第三方组件。当前支持文本组件、手动刷新与可选歌曲切换刷新，详见 [播放页组件扩展](PLUGIN_PLAYER_COMPONENTS.md)。不提供任意原生 Widget 或 WebView。
+
+
+v1.0.97 新增通用 [音源界面及实例配置](PLUGIN_SOURCE_UI.md)：在原生音源编辑页提供宿主渲染的表单、操作、逐地址授权及路由状态，第三方 Provider 可从普通添加入口创建独立配置的来源。
