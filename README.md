@@ -199,6 +199,10 @@ Android 通过文件选择器导入的音乐会复制到应用管理目录；桌
 
 使用中遇到问题，欢迎到 [Issues](https://github.com/ymltsh/SylphyMusic/issues) 反馈；请勿公开账号密码、私人服务器地址或私人曲库内容。如果喜欢这个项目，欢迎 Star。
 
+## 交流与反馈
+
+欢迎加入风灵音乐 QQ 交流群：**1130281898**，一起交流使用体验、分享建议与插件开发心得。
+
 ## 许可证
 
 自有代码以 [MIT 许可证](LICENSE) 发布。libmpv、FFmpeg 等第三方依赖遵循各自许可证，详见 [原生依赖记录](docs/NATIVE_DEPENDENCIES.md)。
