@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.0.94",
-    "build": 107,
-    "name": "风灵音乐 v1.0.94",
+    "version": "1.0.95",
+    "build": 108,
+    "name": "风灵音乐 v1.0.95",
     "date": "2026-12-11",
-    "notes": "- 歌单详情的「更多」菜单简化为「定位当前播放」，可直接跳到正在播放的歌曲。\n- 优化每日精选和音乐来信。\n\nAndroid 和 Windows 可在应用内检查更新；Linux amd64 DEB 和 macOS 通用 ZIP（Apple Silicon / Intel）可在 GitHub 发布页下载。\n",
+    "notes": "- 新增实验性插件系统，默认关闭。可在设置中手动启用，安装本地插件或从第三方仓库与链接安装，自主确认权限，并管理插件配置、启停、更新及回滚。\n- 支持插件提供独立工具页面、歌词补充与展示处理，以及可添加到播放页的文本组件。插件能力和来源由用户自主选择，请仅安装信任的插件。\n- 重构播放页编辑器，统一组件颜色、透明度、字号、字重、对齐、按钮间距和位置尺寸等设置；支持图层调整及独立竖屏、宽屏画布。\n- **升级提示：旧版播放页布局不再加载或迁移，需要重新布置播放页。** 音乐源、曲库、歌单、收藏等音乐数据不因布局重构而清除。\n- 插件接口仍处于实验阶段，第三方插件可能需要随版本更新；关闭插件系统可继续使用原生播放器。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.94%2B107/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.94%2B107/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.94%2B107/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.94%2B107/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.94%2B107/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.95%2B108/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.95%2B108/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.95%2B108/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.95%2B108/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.95%2B108/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.94+107"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.95+108"
   },
   "history": [
+    {
+      "version": "1.0.94",
+      "build": 107,
+      "name": "风灵音乐 v1.0.94",
+      "date": "2026-12-11",
+      "notes": "- 歌单详情的「更多」菜单简化为「定位当前播放」，可直接跳到正在播放的歌曲。\n- 优化每日精选和音乐来信。\n\nAndroid 和 Windows 可在应用内检查更新；Linux amd64 DEB 和 macOS 通用 ZIP（Apple Silicon / Intel）可在 GitHub 发布页下载。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.94%2B107/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.94%2B107/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.94%2B107/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.94%2B107/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.94%2B107/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.94+107"
+    },
     {
       "version": "1.0.93",
       "build": 106,
