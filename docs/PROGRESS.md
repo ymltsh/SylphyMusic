@@ -2403,3 +2403,8 @@ dart format 已执行；tool/build_review.ps1 成功完成 Android 三 ABI Relea
 ## 2026-12-11 插件平台：权限事件与进程内任务
 
 新增 tasks.schedule/cancel/list、task.fired 会话内调度、固定延迟周期任务、停止清理、排队任务撤销检查。新增权限感知 player.trackChanged/player.stateChanged/library.changed/playlists.invalidated；只在有授权订阅时挂接播放器 viewState 和曲库 revision 监听，原生 reload 提供歌单失效通知。api.describe 增加事件发现；全局默认关闭，无任务和业务监听，不实现 OS 唤醒或跨进程任务持久化，不改音源路由/播放引擎/数据库表。#432 Windows/Linux 编译通过，Android 以最终 Actions 为准。本轮待云编译，不额外运行 analyze/test，不发布。
+
+
+## 2026-12-11 插件平台：生命周期可靠性
+
+新增运行时主动致命退出通知、会话撤销及故障停用持久化、故障隔离状态、宿主调用取消回执与实际工作排空分离、关闭开关持久化和重复 shutdown 同一 Future、代次阻止过期启动批次。若关闭失败则隔离旧会话，拒绝新插件启动直到进程重启。保持默认关闭，不改音乐业务、源路由、原生引擎或数据库表。#434 Linux 已通过，其他平台以 Actions 为准；本轮待云编译，未运行 analyze/test 或设备验收。

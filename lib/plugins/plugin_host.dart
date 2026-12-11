@@ -29,6 +29,7 @@ class PluginCall {
   final PluginSession session;
   bool _cancelled = false;
   final _cancelHandlers = <void Function()>{};
+  final _cancellation = Completer<void>();
 
   /// Host-only cancellation hook. The returned function unregisters it.
   void Function() onCancel(void Function() handler) {
@@ -43,6 +44,7 @@ class PluginCall {
   void _cancel() {
     if (_cancelled) return;
     _cancelled = true;
+    _cancellation.complete();
     final handlers = _cancelHandlers.toList();
     _cancelHandlers.clear();
     for (final handler in handlers) {
@@ -141,7 +143,12 @@ class PluginHost {
     final call = PluginCall._(session);
     pending.add(call);
     // Charge unfinished work even if the caller timed out.
-    final work = Future<Object?>.sync(() => entry.handler(call, arguments));
+    // Register real work before entering the handler, even if it synchronously
+    // triggers a lifecycle transition. A revoked queued call never starts.
+    final work = Future<Object?>.microtask(() {
+      call.checkActive();
+      return entry.handler(call, arguments);
+    });
     void release() {
       call._cancelHandlers.clear();
       pending.remove(call);
@@ -157,7 +164,12 @@ class PluginHost {
       _running.remove(call);
     }));
     try {
-      final value = await work.timeout(entry.timeout);
+      final value = await Future.any<Object?>([
+        work,
+        call._cancellation.future.then<Object?>((_) {
+          throw const PluginException('cancelled');
+        }),
+      ]).timeout(entry.timeout);
       call.checkActive();
       return value;
     } on TimeoutException {

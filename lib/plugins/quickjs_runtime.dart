@@ -15,7 +15,7 @@ const _maxResultBytes = 1024 * 1024;
 /// A bundled classic script runs in a private QuickJS context on a worker
 /// isolate. No Flutter/native objects or operating-system modules are exposed.
 /// Native engine faults are NOT isolated from the application process.
-class QuickJsRuntime implements PluginRuntime, PluginRuntimeInventory {
+class QuickJsRuntime implements PluginRuntime, PluginRuntimeInventory, PluginRuntimeHealth {
   QuickJsRuntime({String? verifiedSource}) : _verifiedSource = verifiedSource;
   final String? _verifiedSource;
   String? _registrationJson;
@@ -32,6 +32,9 @@ class QuickJsRuntime implements PluginRuntime, PluginRuntimeInventory {
   bool _started = false;
   bool _active = false;
   bool _closing = false;
+  bool _fatalReported = false;
+  @override
+  void Function(String code)? onFatal;
   Future<void>? _closingTask;
 
   @override
@@ -93,6 +96,10 @@ class QuickJsRuntime implements PluginRuntime, PluginRuntimeInventory {
     final reply = _reply;
     _reply = null;
     if (reply != null) reply.completeError(PluginException(code));
+    if (!_closing && !_fatalReported) {
+      _fatalReported = true;
+      onFatal?.call(code);
+    }
   }
 
   void _finish() {
@@ -155,7 +162,7 @@ class QuickJsRuntime implements PluginRuntime, PluginRuntimeInventory {
     } catch (_) {
       reply = '{"ok":false,"error":"bridge_failed"}';
     }
-    if (!_closing && !_exit.isCompleted) {
+    if (_active && !_closing && !_exit.isCompleted) {
       _commands?.send(['hostReply', id, reply]);
     }
   }

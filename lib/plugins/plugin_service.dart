@@ -28,6 +28,7 @@ class PluginService extends ChangeNotifier {
     _capabilities.register(_manager.host);
     _endpoints.register(_manager.host);
     _manager.onStateChanged = _notify;
+    _manager.onFault = _runtimeFault;
     _manager.host.register('log.write', (call, arguments) async {
       call.checkActive();
       final level = arguments['level'];
@@ -72,6 +73,8 @@ class PluginService extends ChangeNotifier {
   bool _enabled = false;
   bool _ready = false;
   bool _closed = false;
+  bool _switching = false;
+  Future<void>? _shutdownTask;
   int _generation = 0;
   String? _notice;
 
@@ -80,7 +83,8 @@ class PluginService extends ChangeNotifier {
   String? get notice => _notice;
   List<InstalledPlugin> get installed => List.unmodifiable(_records);
   bool running(String id) => enabled && _manager.isRunning(id);
-  String? failure(String id) => _errors[id];
+  String? failure(String id) => _manager.isQuarantined(id)
+      ? '插件未正常结束，请重启应用。' : _errors[id];
   List<PluginLogEntry> diagnostics(String id) => enabled
       ? _manager.diagnostics.entries(id) : [];
   List<String> registeredProviders(String id) => enabled
@@ -135,7 +139,17 @@ class PluginService extends ChangeNotifier {
   }
 
   Future<void> setGlobalEnabled(bool value) async {
-    if (_closed || !_ready) return;
+    if (_closed || !_ready || _switching) return;
+    _switching = true;
+    try {
+      await _setGlobalEnabled(value);
+    } finally {
+      _switching = false;
+      _notify();
+    }
+  }
+
+  Future<void> _setGlobalEnabled(bool value) async {
     if (!value) {
       // Revoke access before waiting for a queued settings write.
       _enabled = false;
@@ -147,7 +161,8 @@ class PluginService extends ChangeNotifier {
         onError: (Object _, StackTrace __) => false,
       );
       await _lock.synchronized(() async {
-        if (_closed) return;
+        // Shutdown drains this lock before closing the database. Do not
+        // discard an explicit disable just because shutdown has started.
         await _db.setSetting(_globalKey, 'false');
         final clean = await stopped;
         _records = [];
@@ -160,6 +175,11 @@ class PluginService extends ChangeNotifier {
     }
     await _lock.synchronized(() async {
       if (_closed || _enabled) return;
+      if (_manager.hasQuarantined) {
+        _notice = '存在未正常结束的插件，请重启应用。';
+        _notify();
+        return;
+      }
       final records = _store.decode(await _db.setting(_registryKey));
       await _db.setSetting(_globalKey, 'true');
       if (_closed) return;
@@ -178,13 +198,14 @@ class PluginService extends ChangeNotifier {
   }
 
   Future<void> _activateEnabled() async {
+    final generation = _generation;
     try {
       // Each activation has a separate lock acquisition so disabling the
       // feature doesn't have to wait for the whole saved plugin list.
       for (final record in List<InstalledPlugin>.of(_records)) {
-        if (!enabled) break;
+        if (!enabled || generation != _generation || _manager.hasQuarantined) break;
         await _lock.synchronized(() async {
-          if (!enabled) return;
+          if (!enabled || generation != _generation) return;
           final current = _records.where((p) => p.id == record.id).firstOrNull;
           if (current != null && current.enabled) await _activate(current);
         });
@@ -197,8 +218,36 @@ class PluginService extends ChangeNotifier {
     }
   }
 
+  void _runtimeFault(String id, String code) {
+    if (!enabled) return;
+    _errors[id] = '运行时异常，插件已停止。';
+    final generation = _generation;
+    final record = _records.where((item) => item.id == id).firstOrNull;
+    _notify();
+    // Serialize with replacement, uninstall and user preferences. Never
+    // disable a newly installed release because an older session failed.
+    unawaited(_lock.synchronized(() async {
+      if (!enabled || generation != _generation || record == null) return;
+      final current = _records.where((item) => item.id == id).firstOrNull;
+      if (!identical(current, record) || running(id) || !record.enabled) return;
+      await _save([
+        for (final item in _records) item.id == id ? item.withEnabled(false) : item,
+      ]);
+    }).catchError((Object _) {
+      if (enabled) {
+        _notice = '无法保存故障插件的停用状态，请检查设置。';
+        _notify();
+      }
+    }));
+  }
+
   Future<void> _activate(InstalledPlugin plugin) async {
     if (!enabled || _manager.isRunning(plugin.id)) return;
+    if (_manager.hasQuarantined) {
+      _notice = '存在未正常结束的插件，重启应用后才能启动其它插件。';
+      _notify();
+      return;
+    }
     _errors.remove(plugin.id);
     var marker = false;
     try {
@@ -245,7 +294,9 @@ class PluginService extends ChangeNotifier {
         ]);
       }
     } finally {
-      if (marker) await _db.setSetting(_activationKey, 'false');
+      if (marker && !_manager.isQuarantined(plugin.id)) {
+        await _db.setSetting(_activationKey, 'false');
+      }
       _notify();
     }
   }
@@ -561,11 +612,13 @@ class PluginService extends ChangeNotifier {
     return result;
   }
 
-  Future<void> shutdown() async {
-    if (_closed) return;
+  Future<void> shutdown() => _shutdownTask ??= _shutdown();
+
+  Future<void> _shutdown() async {
     _closed = true;
     _enabled = false;
     _manager.onStateChanged = null;
+    _manager.onFault = null;
     _distribution.cancel();
     try {
       await _manager.shutdown();

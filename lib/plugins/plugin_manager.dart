@@ -22,6 +22,8 @@ class _RunningPlugin {
   final PluginRuntime runtime;
   bool ready = false;
   bool eventsReady = false;
+  bool quarantined = false;
+  bool faulted = false;
   final tasks = <String, _ScheduledTask>{};
   PluginRegistrations? registrations;
   int queued = 0;
@@ -53,10 +55,18 @@ class PluginManager {
   final _plugins = <String, _RunningPlugin>{};
   final diagnostics = PluginDiagnostics();
   void Function()? onStateChanged;
+  void Function(String id, String code)? onFault;
+
+  void _notifyState() {
+    try { onStateChanged?.call(); } catch (_) {}
+  }
   bool _closed = false;
   Future<void>? _shutdown;
 
-  bool isRunning(String id) => _plugins[id]?.ready == true;
+  bool isRunning(String id) => sessionIdentity(id) != null;
+
+  bool isQuarantined(String id) => _plugins[id]?.quarantined == true;
+  bool get hasQuarantined => _plugins.values.any((slot) => slot.quarantined);
 
   /// Opaque identity of one active session, for revoking open UI surfaces.
   Object? sessionIdentity(String id) {
@@ -95,12 +105,15 @@ class PluginManager {
     required Set<String> grantedPermissions,
     required PluginRuntime runtime,
   }) async {
-    if (_closed || _plugins.containsKey(id)) {
+    if (_closed || hasQuarantined || _plugins.containsKey(id)) {
       throw const PluginException('plugin_unavailable');
     }
     final session = host.open(id, grantedPermissions);
     final slot = _RunningPlugin(session, runtime);
     _plugins[id] = slot;
+    if (runtime is PluginRuntimeHealth) {
+      (runtime as PluginRuntimeHealth).onFatal = (code) => _fault(slot, code);
+    }
     final bridge = PluginWireBridge(host, session, codec);
     try {
       await Future<void>.sync(
@@ -169,13 +182,13 @@ class PluginManager {
       } on TimeoutException {
         diagnostics.add(id, 'error', 'dispatch_timeout');
         // Revoke immediately; close must actually interrupt the engine.
-        unawaited(stop(id).catchError((Object _) {}));
+        _fault(slot, 'dispatch_timeout');
         throw const PluginException('timeout');
       } on PluginException catch (error) {
         diagnostics.add(id, 'error', error.code);
         if (error.code == 'runtime_failed' || error.code == 'runtime_timeout' ||
             error.code == 'runtime_unsupported_platform') {
-          unawaited(stop(id).catchError((Object _) {}));
+          _fault(slot, error.code);
         }
         rethrow;
       } catch (_) {
@@ -383,6 +396,18 @@ class PluginManager {
     return result;
   }
 
+  void _fault(_RunningPlugin slot, String code) {
+    if (slot.faulted || !slot.session.active ||
+        !identical(_plugins[slot.session.id], slot)) return;
+    slot.faulted = true;
+    final id = slot.session.id;
+    diagnostics.add(id, 'error', code);
+    // Revoke synchronously before notifying observers or waiting for cleanup.
+    final stopped = stop(id);
+    try { onFault?.call(id, code); } catch (_) {}
+    unawaited(stopped.catchError((Object _) {}));
+  }
+
   Future<void> stop(String id) {
     final slot = _plugins[id];
     if (slot == null) return Future<void>.value();
@@ -392,13 +417,14 @@ class PluginManager {
     for (final task in slot.tasks.values) { task.timer?.cancel(); }
     slot.tasks.clear();
     host.revoke(slot.session);
-    onStateChanged?.call();
     final task = Future<void>.microtask(() async {
       // A close failure leaves a revoked slot quarantined, not reusable.
       try {
         await slot.runtime.close();
       } catch (_) {
+        slot.quarantined = true;
         diagnostics.add(id, 'error', 'runtime_close_failed');
+        _notifyState();
         rethrow;
       } finally {
         await slot.tail;
@@ -406,8 +432,10 @@ class PluginManager {
       }
       if (identical(_plugins[id], slot)) _plugins.remove(id);
       diagnostics.add(id, 'info', 'stopped');
+      _notifyState();
     });
     slot.stopping = task;
+    _notifyState();
     return task;
   }
 

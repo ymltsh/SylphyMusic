@@ -39,3 +39,8 @@ API 独立版本化，先标 experimental。增强插件异常回退原生行为
 
     flutter test test/plugins/plugin_host_test.dart
     node --test examples/smart-endpoint/main.test.mjs
+
+
+## 生命周期可靠性收敛
+
+参见 [故障与停用契约](PLUGIN_RELIABILITY.md)：运行时退出主动撤销、故障状态持久化、会话隔离、排队宿主调用取消、全局关闭持久化及重复关闭一致性。不改变原生播放器或具体插件策略。

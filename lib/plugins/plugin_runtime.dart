@@ -20,6 +20,12 @@ abstract interface class PluginRuntime {
   Future<void> close();
 }
 
+/// Optional fatal-exit signal, including exits while no request is pending.
+/// The callback belongs to trusted host code, never to guest code.
+abstract interface class PluginRuntimeHealth {
+  set onFatal(void Function(String code)? callback);
+}
+
 /// Optional inventory protocol for engines that discover guest registrations.
 /// The returned JSON is untrusted and must be validated by the manager.
 abstract interface class PluginRuntimeInventory {

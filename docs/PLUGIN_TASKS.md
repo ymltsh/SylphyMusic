@@ -47,3 +47,6 @@ manifest.permissions 申请 tasks.schedule，入口注册 task.fired。通过宿
 任务仅在应用进程和插件会话存活、系统允许调度时运行；不提供 Android 系统后台服务、精确闹钟、进程重启恢复或设备休眠唤醒保证。不增加前台服务，不要求系统电池豁免。插件可在下一次 app.started 自行重新安排；跨进程持久化任务是后续可独立扩展的能力。
 
 [任务示例包](../examples/plugins/tasks-demo.sylphyplugin) 只演示手动安排、取消、列举与本地日志，不触发音乐或网络操作。SDK 见 [sylphy.d.ts](../examples/plugins/sylphy.d.ts)。源码待对应云编译及设备验收，未额外运行测试。
+
+
+运行时致命退出（包括空闲状态）主动撤销会话，取消所属定时器与排队任务；不等待下一次任务发现运行时故障。详见 [故障与停用契约](PLUGIN_RELIABILITY.md)。
