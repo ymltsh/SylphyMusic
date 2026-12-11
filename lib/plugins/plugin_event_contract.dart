@@ -1,0 +1,20 @@
+/// Public events and their required permissions. Targeted events are not
+/// broadcast by the manager. Keep this list in sync with the SDK.
+const pluginEvents = <String, String?>{
+  'app.started': null,
+  'app.resumed': null,
+  'config.changed': null,
+  'task.fired': 'tasks.schedule',
+  'player.trackChanged': 'player.read',
+  'player.stateChanged': 'player.read',
+  'library.changed': 'library.read',
+  'playlists.invalidated': 'playlists.read',
+};
+
+const broadcastPluginEvents = {
+  'app.resumed',
+  'player.trackChanged',
+  'player.stateChanged',
+  'library.changed',
+  'playlists.invalidated',
+};

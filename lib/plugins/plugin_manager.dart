@@ -4,12 +4,25 @@ import 'plugin_host.dart';
 import 'plugin_runtime.dart';
 import 'quickjs_runtime.dart';
 import 'plugin_diagnostics.dart';
+import 'plugin_event_contract.dart';
+
+class _ScheduledTask {
+  _ScheduledTask(this.id, this.delay, this.interval, this.payload);
+  final String id;
+  final Duration delay;
+  final Duration? interval;
+  final Object? payload;
+  Timer? timer;
+  bool running = false;
+}
 
 class _RunningPlugin {
   _RunningPlugin(this.session, this.runtime);
   final PluginSession session;
   final PluginRuntime runtime;
   bool ready = false;
+  bool eventsReady = false;
+  final tasks = <String, _ScheduledTask>{};
   PluginRegistrations? registrations;
   int queued = 0;
   Future<void> tail = Future<void>.value();
@@ -30,6 +43,7 @@ class PluginManager {
         dispatchBudget <= Duration.zero) {
       throw ArgumentError('Invalid plugin budgets');
     }
+    _registerTasks();
   }
 
   final PluginHost host;
@@ -38,6 +52,7 @@ class PluginManager {
   final int maxQueued;
   final _plugins = <String, _RunningPlugin>{};
   final diagnostics = PluginDiagnostics();
+  void Function()? onStateChanged;
   bool _closed = false;
   Future<void>? _shutdown;
 
@@ -116,6 +131,7 @@ class PluginManager {
     String name,
     Object? payload, {
     Duration? executionBudget,
+    bool Function()? stillValid,
   }) {
     final slot = _plugins[id];
     if (_closed || slot == null || !slot.ready || !slot.session.active) {
@@ -141,7 +157,9 @@ class PluginManager {
     }
     slot.queued++;
     final result = slot.tail.then<Object?>((_) async {
-      if (!slot.session.active) throw const PluginException('cancelled');
+      if (!slot.session.active || (stillValid != null && !stillValid())) {
+        throw const PluginException('cancelled');
+      }
       try {
         final budget = executionBudget != null && executionBudget < dispatchBudget
             ? executionBudget : dispatchBudget;
@@ -173,13 +191,129 @@ class PluginManager {
 
   /// Best-effort notifications do not block app operations. A full mailbox
   /// drops new notifications; callers needing a result use request instead.
+  void enableEvents(String id) {
+    final slot = _plugins[id];
+    if (slot == null || !slot.ready || !slot.session.active) {
+      throw const PluginException('plugin_unavailable');
+    }
+    slot.eventsReady = true;
+  }
+
+  bool _subscribed(_RunningPlugin slot, String name) {
+    if (!broadcastPluginEvents.contains(name) || !slot.eventsReady ||
+        !slot.ready || !slot.session.active ||
+        !(slot.registrations?.events.contains(name) ?? false)) return false;
+    final permission = pluginEvents[name];
+    return permission == null || slot.session.permissions.contains(permission);
+  }
+
+  bool hasSubscribers(String name) =>
+      !_closed && _plugins.values.any((slot) => _subscribed(slot, name));
+
   void emit(String name, [Object? payload]) {
-    for (final id in _plugins.keys.toList()) {
-      if (!isRunning(id) || !hasHandler(id, 'event', name)) continue;
-      unawaited(request(id, 'event', name, payload).then<void>(
-        (_) {},
-        onError: (Object _, StackTrace __) {},
+    if (_closed) return;
+    for (final slot in _plugins.values.toList()) {
+      if (!_subscribed(slot, name)) continue;
+      unawaited(request(slot.session.id, 'event', name, payload).then<void>(
+        (_) {}, onError: (Object _, StackTrace __) {},
       ));
+    }
+  }
+
+  _RunningPlugin _taskOwner(PluginCall call) {
+    call.checkActive();
+    final slot = _plugins[call.session.id];
+    if (slot == null || !identical(slot.session, call.session) ||
+        !slot.ready || !(slot.registrations?.events.contains('task.fired') ?? false)) {
+      throw const PluginException('task_handler_required');
+    }
+    return slot;
+  }
+
+  String _taskId(Object? raw) {
+    if (raw is! String || !RegExp(r'^[A-Za-z0-9_.-]{1,96}$').hasMatch(raw)) {
+      throw const PluginException('invalid_argument');
+    }
+    return raw;
+  }
+
+  Duration _taskDuration(Object? raw, int min) {
+    if (raw is! int || raw < min || raw > 604800000) {
+      throw const PluginException('invalid_argument');
+    }
+    return Duration(milliseconds: raw);
+  }
+
+  void _registerTasks() {
+    host.register('tasks.schedule', (call, args) async {
+      final slot = _taskOwner(call);
+      final id = _taskId(args['id']);
+      final delay = _taskDuration(args['delayMs'], 50);
+      final interval = args['intervalMs'] == null ? null :
+          _taskDuration(args['intervalMs'], 1000);
+      final payload = args['payload'];
+      // Bound retained payload independently from the general wire limit.
+      const taskCodec = PluginWireCodec(maxBytes: 16384, maxDepth: 16, maxNodes: 2048);
+      taskCodec.encode(payload);
+      if (slot.tasks.containsKey(id)) {
+        throw const PluginException('task_exists');
+      }
+      if (slot.tasks.length >= 16) throw const PluginException('task_limit');
+      final task = _ScheduledTask(id, delay, interval, payload);
+      slot.tasks[id] = task;
+      _arm(slot, task, delay);
+      return true;
+    }, permission: 'tasks.schedule');
+    host.register('tasks.cancel', (call, args) async {
+      final slot = _taskOwner(call);
+      final task = slot.tasks.remove(_taskId(args['id']));
+      task?.timer?.cancel();
+      return task != null;
+    }, permission: 'tasks.schedule');
+    host.register('tasks.list', (call, args) async {
+      final slot = _taskOwner(call);
+      return [
+        for (final task in slot.tasks.values) {
+          'id': task.id, 'delayMs': task.delay.inMilliseconds,
+          'intervalMs': task.interval?.inMilliseconds, 'running': task.running,
+        },
+      ];
+    }, permission: 'tasks.schedule');
+  }
+
+  bool _taskValid(_RunningPlugin slot, _ScheduledTask task) =>
+      !_closed && slot.ready && slot.session.active &&
+      identical(_plugins[slot.session.id], slot) &&
+      identical(slot.tasks[task.id], task);
+
+  void _arm(_RunningPlugin slot, _ScheduledTask task, Duration delay) {
+    if (!_taskValid(slot, task)) return;
+    task.timer = Timer(delay, () => unawaited(_fire(slot, task)));
+  }
+
+  Future<void> _fire(_RunningPlugin slot, _ScheduledTask task) async {
+    if (!_taskValid(slot, task)) return;
+    task.timer = null;
+    task.running = true;
+    try {
+      await request(slot.session.id, 'event', 'task.fired', {
+        'id': task.id, 'payload': task.payload,
+      }, stillValid: () => _taskValid(slot, task));
+    } catch (_) {
+      if (_taskValid(slot, task)) {
+        diagnostics.add(slot.session.id, 'warn', 'task_delivery_failed');
+      }
+    } finally {
+      task.running = false;
+      if (_taskValid(slot, task)) {
+        final interval = task.interval;
+        if (interval == null) {
+          slot.tasks.remove(task.id);
+        } else {
+          // Fixed delay after completion, not fixed-rate catch-up.
+          _arm(slot, task, interval);
+        }
+      }
     }
   }
 
@@ -254,7 +388,11 @@ class PluginManager {
     if (slot == null) return Future<void>.value();
     if (slot.stopping != null) return slot.stopping!;
     slot.ready = false;
+    slot.eventsReady = false;
+    for (final task in slot.tasks.values) { task.timer?.cancel(); }
+    slot.tasks.clear();
     host.revoke(slot.session);
+    onStateChanged?.call();
     final task = Future<void>.microtask(() async {
       // A close failure leaves a revoked slot quarantined, not reusable.
       try {

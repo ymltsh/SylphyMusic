@@ -1,0 +1,18 @@
+{
+  "format": "sylphy.plugin.v1",
+  "manifest": {
+    "id": "org.sylphy.tasksdemo",
+    "name": "任务调度示例",
+    "version": "0.1.0",
+    "apiVersion": "0.1.0",
+    "permissions": [
+      "tasks.schedule"
+    ],
+    "commands": {
+      "demo.schedule": "安排一次延迟任务",
+      "demo.cancel": "取消任务",
+      "demo.list": "查看任务"
+    }
+  },
+  "script": "sylphy.on('task.fired', async ({id}) => await sylphy.call('log.write',{level:'info',message:'Task fired: '+id}));\nsylphy.command('demo.schedule', async () => await sylphy.call('tasks.schedule',{id:'demo',delayMs:5000}));\nsylphy.command('demo.cancel', async () => await sylphy.call('tasks.cancel',{id:'demo'}));\nsylphy.command('demo.list', async () => await sylphy.call('tasks.list',{}));\n"
+}

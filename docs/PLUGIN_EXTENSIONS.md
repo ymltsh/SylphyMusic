@@ -34,3 +34,8 @@ api.describe 返回方法名与实验 API 版本，不授予新权限，不代�
 ## 示例与交付
 
 [platform-demo.sylphyplugin](../examples/plugins/platform-demo.sylphyplugin) 仅演示注册、能力发现与计数，不依赖网络及音乐源。[TypeScript 初稿](../examples/plugins/sylphy.d.ts) 与实验 API 同步。Build #422 Windows/Linux 已成功；Android Maven 429 在依赖下载阶段失败。本轮新提交待云编译；按仓库约定不额外运行 analyze/test，不发布，设备验收由用户负责。
+
+
+## 事件权限与通用任务
+
+api.describe 另返回已获授权的 events 列表。业务事件按注册与权限投递，仅在订阅存在时挂接相关业务监听器。进程内任务使用独立 tasks.schedule 权限，参见 [事件与任务](PLUGIN_TASKS.md)。

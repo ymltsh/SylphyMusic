@@ -89,6 +89,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'player.control' => '控制播放、音量、进度、播放模式及队列',
     'playlists.read' => '读取歌单与收藏的名称及条目',
     'playlists.write' => '创建本地歌单及其初始条目',
+    'tasks.schedule' => '在应用进程存活期间执行延迟及周期任务，可触发已授权操作',
     'storage.readwrite' => '读写此插件独立的本地数据（非加密）',
     'network.access' => '访问任意 HTTP / HTTPS 地址（包括局域网），可发送插件获得的数据',
     _ => id,

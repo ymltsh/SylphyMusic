@@ -16,6 +16,7 @@ import 'plugin_host.dart';
 import 'plugin_configuration.dart';
 import 'plugin_ui.dart';
 import 'plugin_distribution.dart';
+import 'plugin_event_contract.dart';
 
 /// The global switch is an execution gate, separate from each approved
 /// plugin's saved preference. No package discovery or engine startup when off.
@@ -26,6 +27,7 @@ class PluginService extends ChangeNotifier {
         _endpoints = PluginEndpoints(_db, vault) {
     _capabilities.register(_manager.host);
     _endpoints.register(_manager.host);
+    _manager.onStateChanged = _notify;
     _manager.host.register('log.write', (call, arguments) async {
       call.checkActive();
       final level = arguments['level'];
@@ -47,6 +49,10 @@ class PluginService extends ChangeNotifier {
       return {
         'version': pluginApiVersion,
         'methods': _manager.host.availableMethods(call.session),
+        'events': [
+          for (final entry in pluginEvents.entries)
+            if (entry.value == null || call.session.permissions.contains(entry.value)) entry.key,
+        ]..sort(),
       };
     });
   }
@@ -224,6 +230,7 @@ class PluginService extends ChangeNotifier {
         }
       }
       await _manager.request(plugin.id, 'event', 'app.started', null);
+      if (enabled) _manager.enableEvents(plugin.id);
     } catch (_) {
       _errors[plugin.id] = '启动失败，插件已停止。';
       try {
@@ -507,6 +514,8 @@ class PluginService extends ChangeNotifier {
     }
   }
 
+  bool hasSubscribers(String name) => enabled && _manager.hasSubscribers(name);
+
   void emit(String name, [Object? payload]) {
     if (enabled) _manager.emit(name, payload);
   }
@@ -556,6 +565,7 @@ class PluginService extends ChangeNotifier {
     if (_closed) return;
     _closed = true;
     _enabled = false;
+    _manager.onStateChanged = null;
     _distribution.cancel();
     try {
       await _manager.shutdown();

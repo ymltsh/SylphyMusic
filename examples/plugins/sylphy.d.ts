@@ -84,7 +84,10 @@ interface SylphyApi {
   provider(name: `ui.page.${string}`, handler: (event: SylphyPageEvent) => SylphyPageModel | Promise<SylphyPageModel>): void;
   provider(name: string, handler: SylphyHandler): void;
   call(method: "log.write", args: {level: "info" | "warn" | "error"; message: string}): Promise<boolean>;
-  call(method: "api.describe", args?: Record<string, never>): Promise<{version: string; methods: string[]}>;
+  call(method: "api.describe", args?: Record<string, never>): Promise<{version: string; methods: string[]; events: string[]}>;
+  call(method: "tasks.schedule", args: {id: string; delayMs: number; intervalMs?: number; payload?: SylphyJson}): Promise<boolean>;
+  call(method: "tasks.cancel", args: {id: string}): Promise<boolean>;
+  call(method: "tasks.list", args?: Record<string, never>): Promise<{id: string; delayMs: number; intervalMs: number | null; running: boolean}[]>;
   call(method: "sources.list", args?: Record<string, never>): Promise<SylphySource[]>;
   call(method: "storage.get", args: {key: string}): Promise<SylphyJson>;
   call(method: "storage.set", args: {key: string; value: SylphyJson}): Promise<boolean>;

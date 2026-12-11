@@ -22,6 +22,7 @@ const supportedPluginPermissions = {
   'player.control',
   'playlists.read',
   'playlists.write',
+  'tasks.schedule',
 };
 const _maxPlugins = 32;
 

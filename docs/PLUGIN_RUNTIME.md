@@ -17,7 +17,7 @@
       return await sylphy.call("sources.list", {});
     });
 
-入口同步注册处理器；注册清单在入口运行后封存，重复或无效名称拒绝启动。sylphy.call 返回 Promise，异步宿主操作通过 JSON 请求 / 应答，权限仍由 PluginHost 校验。支持 event / command / hook / provider 四类注册，按实际订阅投递。manifest 命令必须对应实际处理器。Hook/Provider 已有通用宿主调度契约，但暂无业务扩展点调用，详见 [扩展平台契约](PLUGIN_EXTENSIONS.md)。没有定时器或后台常驻 Promise；每个 dispatch 至多 256 次宿主调用、32 个同时等待 Promise；初始资源预算后续可调。
+入口同步注册处理器；注册清单在入口运行后封存，重复或无效名称拒绝启动。sylphy.call 返回 Promise，异步宿主操作通过 JSON 请求 / 应答，权限仍由 PluginHost 校验。支持 event / command / hook / provider 四类注册，按实际订阅投递。manifest 命令必须对应实际处理器。Hook/Provider 已有通用宿主调度契约，但暂无业务扩展点调用，详见 [扩展平台契约](PLUGIN_EXTENSIONS.md)。没有 guest 原生定时器或后台常驻 Promise；可通过受授权的宿主任务 API 调度后续独立事件，参见 [事件与任务](PLUGIN_TASKS.md)；每个 dispatch 至多 256 次宿主调用、32 个同时等待 Promise；初始资源预算后续可调。
 
 受信任 Dart 调用示例（实际安装入口通过已校验、已授权的脚本内容启动，参见 [插件安装与授权](PLUGIN_INSTALLATION.md)）：
 

@@ -40,6 +40,7 @@ import '../services/library_sync.dart';
 import '../services/source_connections.dart';
 import '../plugins/plugin_manager.dart';
 import '../plugins/plugin_music_api.dart';
+import '../plugins/plugin_music_events.dart';
 import '../plugins/plugin_service.dart';
 import 'models.dart';
 import 'penpal_song_reference.dart';
@@ -82,6 +83,7 @@ class SylphyApp extends ChangeNotifier {
   final AdapterFactory factory;
   final AuthVault vault;
   final _pluginManager = PluginManager();
+  PluginMusicEvents? _pluginMusicEvents;
   late final plugins = PluginService(
     db, Directory(p.join(root.path, 'plugins')), _pluginManager, vault,
   );
@@ -352,6 +354,9 @@ class SylphyApp extends ChangeNotifier {
       app.desktop = DesktopControls(playback, app.disposeAsync);
       await app.desktop!.initialize();
     }
+    app._pluginMusicEvents = PluginMusicEvents(
+      service: app.plugins, playback: app.playback, catalog: app.catalogListenable,
+    );
     // Read the opt-in switch and activate plugins independently of playback.
     unawaited(app.plugins.startup());
     if (resumeBackground) unawaited(app._backgroundResume());
@@ -482,6 +487,7 @@ class SylphyApp extends ChangeNotifier {
     blacklist = await db.blacklist();
     catalogRevision++;
     catalogListenable.value = catalogRevision;
+    _pluginMusicEvents?.playlistsInvalidated(catalogRevision);
     notifyListeners();
   }
 
@@ -1461,6 +1467,8 @@ class SylphyApp extends ChangeNotifier {
     if (_disposed) return;
     _disposed = true;
     // Revoke guest access and drain host operations before closing services.
+    _pluginMusicEvents?.dispose();
+    _pluginMusicEvents = null;
     await plugins.shutdown().catchError((Object _) {});
     _interruptForegroundSync();
     final metadataStopped = metadataEnricher.shutdown();

@@ -37,3 +37,8 @@ tracks 每次 1–100 个完整 TrackRef；校验索引、来源及可用性，�
 默认分页 30，单页最多 100，nextOffset 为 null 表示没有下一页。分页期间原生曲库/队列/歌单可变化，不提供跨页快照。播放和创建歌单等插件写操作串行，宿主调用预算 20 秒，排队后再次检查会话。关闭或停用撤销授权，未开始的操作不会执行；已经提交的原生操作可能完成，不能承诺回滚已发生的播放或数据库操作，宿主不会自动重试写入。无需插件时原有功能不依赖上述接口。
 
 SDK 类型：[sylphy.d.ts](../examples/plugins/sylphy.d.ts)。只读示例：[music-api-demo.sylphyplugin](../examples/plugins/music-api-demo.sylphyplugin)。示例无额外网络操作，不自动运行播放命令。源码需经对应 GitHub Actions 云编译，功能及设备验收仍未执行。
+
+
+## 事件订阅
+
+参见 [事件与任务](PLUGIN_TASKS.md)。player.read、library.read、playlists.read 分别控制相应事件；无需为事件重复授予额外读取权限。仅有实际订阅时才增加业务监听器。
