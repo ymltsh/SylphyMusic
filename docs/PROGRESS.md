@@ -2418,3 +2418,8 @@ dart format 已执行；tool/build_review.ps1 成功完成 Android 三 ABI Relea
 ## 2026-12-11 插件平台：歌单、收藏与媒体资源能力
 
 恢复通用插件平台开发，新增 playlists.edit、favorites.read/write、lyrics.read、artwork.read 独立权限及 7 个接口。歌单追加保留条目 ID 和重复歌曲，收藏使用本地显式目标状态，歌词复用既有服务，封面仅在缓存中有界读取并持有租约；不提供云写、凭据或文件路径。修复 #438 三平台 Flutter 编译共同失败（player_action_row.dart 间距 num/double）；本轮待云编译。默认关闭，无新增启动查询、具体网络插件或数据库 schema 迁移。未额外运行 analyze/test、设备验收或发布。
+
+
+## 2026-12-11 插件平台：业务扩展点选择与歌词接入
+
+#440 Android/Windows/Linux Debug 均编译成功（包含播放页 v5 重构修复）。新增受权限保护的公开扩展点注册表、api.describe.extensions、用户在插件管理中选择单个缺失歌词 Provider 和单个展示 Hook，选择存入安装记录，更新/回滚清空选择；启停/选择/配置变化使展示结果失效。仅播放页和完整歌词页使用 loadDisplayLyrics；原始 loadLyrics、手动歌词、缓存、歌曲引用和插件 lyrics.get 不受影响。新增扩展点时不隐式扩张旧权限。忙碌/异常/无效返回降级，不开发具体网络插件，不更改音源路由或数据库表。本轮待云编译；未执行额外测试或设备验收。

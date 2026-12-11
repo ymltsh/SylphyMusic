@@ -64,10 +64,20 @@ class _LyricsPageState extends State<LyricsPage> {
     _lyrics =
         track.ref == widget.track.ref &&
             track.resourceVersion == widget.track.resourceVersion
-        ? widget.lyrics ?? widget.app.loadLyrics(track)
-        : widget.app.loadLyrics(track);
+        ? widget.lyrics ?? widget.app.loadDisplayLyrics(track)
+        : widget.app.loadDisplayLyrics(track);
     widget.app.playback.viewState.addListener(_trackChanged);
     widget.app.assets.addListener(_assetChanged);
+    widget.app.plugins.extensionRevision.addListener(_extensionChanged);
+  }
+
+  void _extensionChanged() {
+    if (!mounted) return;
+    final track = _track;
+    setState(() {
+      _refreshing = null;
+      _lyrics = track == null ? null : widget.app.loadDisplayLyrics(track);
+    });
   }
 
   void _assetChanged() {
@@ -88,7 +98,7 @@ class _LyricsPageState extends State<LyricsPage> {
         _paletteKey = null;
       }
       if (lyricsChanged && _refreshing == null) {
-        _lyrics = widget.app.loadLyrics(track);
+        _lyrics = widget.app.loadDisplayLyrics(track);
       }
     });
   }
@@ -103,7 +113,7 @@ class _LyricsPageState extends State<LyricsPage> {
       if (changedSong ||
           current?.resourceVersion != previous?.resourceVersion) {
         _refreshing = null;
-        _lyrics = current == null ? null : widget.app.loadLyrics(current);
+        _lyrics = current == null ? null : widget.app.loadDisplayLyrics(current);
       }
       if (changedSong || current?.artworkVersion != previous?.artworkVersion) {
         _useOpeningTheme = false;
@@ -153,6 +163,7 @@ class _LyricsPageState extends State<LyricsPage> {
   void dispose() {
     widget.app.playback.viewState.removeListener(_trackChanged);
     widget.app.assets.removeListener(_assetChanged);
+    widget.app.plugins.extensionRevision.removeListener(_extensionChanged);
     super.dispose();
   }
 
@@ -171,7 +182,7 @@ class _LyricsPageState extends State<LyricsPage> {
   Future<void> _reload() async {
     final track = _track;
     if (track == null || _refreshing != null) return;
-    final next = widget.app.loadLyrics(track, forceRefresh: true);
+    final next = widget.app.loadDisplayLyrics(track, forceRefresh: true);
     setState(() {
       _refreshing = next;
       _lyrics = next;

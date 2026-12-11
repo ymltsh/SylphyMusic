@@ -5,6 +5,7 @@ import 'plugin_runtime.dart';
 import 'quickjs_runtime.dart';
 import 'plugin_diagnostics.dart';
 import 'plugin_event_contract.dart';
+import 'plugin_extension_points.dart';
 
 class _ScheduledTask {
   _ScheduledTask(this.id, this.delay, this.interval, this.payload);
@@ -82,6 +83,31 @@ class PluginManager {
 
   bool hasHandler(String id, String kind, String name) =>
       registrations(id)?.contains(kind, name) ?? false;
+
+  bool canUseExtension(String id, PluginExtensionPoint point) {
+    final slot = _plugins[id];
+    return slot != null && slot.eventsReady && slot.session.active &&
+        slot.session.permissions.contains(point.permission) &&
+        hasHandler(id, point.kind, point.pointName);
+  }
+
+  /// Non-critical extension invocation. Never queues behind other work.
+  Future<Object?> invokeExtension(String id, PluginExtensionPoint point, Object? payload) async {
+    final slot = _plugins[id];
+    if (slot == null || slot.queued != 0 || !canUseExtension(id, point)) return null;
+    try {
+      final value = await request(id, point.kind, point.pointName, payload,
+          executionBudget: point.budget);
+      if (!identical(_plugins[id], slot) || !canUseExtension(id, point)) return null;
+      if (value != null && !point.accepts(value)) {
+        diagnostics.add(id, 'warn', 'extension_result_rejected');
+        return null;
+      }
+      return value;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Starts a bundled classic JS script through the real worker backend.
   /// Trusted installation code must validate the package and approved grants.

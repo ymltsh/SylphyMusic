@@ -40,6 +40,7 @@ import '../services/library_sync.dart';
 import '../services/source_connections.dart';
 import '../plugins/plugin_manager.dart';
 import '../plugins/plugin_music_api.dart';
+import '../plugins/plugin_extension_points.dart';
 import '../plugins/plugin_media_api.dart';
 import '../plugins/plugin_music_events.dart';
 import '../plugins/plugin_service.dart';
@@ -1149,6 +1150,55 @@ class SylphyApp extends ChangeNotifier {
 
   Future<String?> loadLyrics(Track track, {bool forceRefresh = false}) =>
       lyrics.load(track, forceRefresh: forceRefresh);
+
+  /// Display only. Never persist plugin output or send it to song-reference
+  /// consumers; raw lyrics and manual imports keep their existing precedence.
+  Future<String?> loadDisplayLyrics(Track track, {bool forceRefresh = false}) async {
+    final revision = plugins.extensionRevision.value;
+    final original = await loadLyrics(track, forceRefresh: forceRefresh);
+    bool current() => plugins.enabled && !_disposed &&
+        plugins.extensionRevision.value == revision;
+    if (!current()) return original;
+    final missing = original == null || original.trim().isEmpty;
+    final provide = missing && plugins.hasActiveExtension(PluginExtensionPoint.lyricsProvider);
+    final transform = plugins.hasActiveExtension(PluginExtensionPoint.lyricsTransform);
+    if (!provide && !transform) return original;
+    // Unlike raw cached lyrics, sending metadata to a third party extension
+    // requires a still enabled source at each dispatch.
+    Future<bool> sourceAvailable() async {
+      if (!current()) return false;
+      final source = await db.source(track.ref.sourceId);
+      return current() && source != null && source.enabled;
+    }
+    try {
+      if (!await sourceAvailable()) return original;
+      final context = {
+        'ref': {'sourceId': track.ref.sourceId, 'id': track.ref.id},
+        'title': track.title, 'artist': track.artist, 'album': track.album,
+        'durationMs': track.durationMs,
+      };
+      var displayed = original;
+      if (provide) {
+        final provided = await plugins.invokeSelectedExtension(
+          PluginExtensionPoint.lyricsProvider, context,
+        );
+        if (provided is String) displayed = provided;
+      }
+      if (!current()) return original;
+      if (transform && PluginExtensionPoint.lyricsTransform.accepts(displayed)) {
+        if (provide && !await sourceAvailable()) return original;
+        final transformed = await plugins.invokeSelectedExtension(
+          PluginExtensionPoint.lyricsTransform,
+          {'value': displayed, 'context': context},
+        );
+        if (transformed is String) displayed = transformed;
+      }
+      return await sourceAvailable() ? displayed : original;
+    } catch (_) {
+      // Optional extensions never replace a valid native result with an error.
+      return original;
+    }
+  }
 
   Future<PenpalSongReference> referencePenpalSong(Track track) async {
     var text = '';

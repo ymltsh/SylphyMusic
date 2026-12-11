@@ -60,6 +60,7 @@ interface SylphyPlaylist {
   id: string; name: string; kind: "local" | "favorites" | "cloud";
   sourceId: string | null; status: string;
 }
+interface SylphyLyricsContext { ref: SylphyTrackRef; title: string; artist: string; album: string; durationMs: number }
 interface SylphyApi {
   call(method: "library.search", args?: {query?: string; sourceId?: string; offset?: number; limit?: number; sort?: "name" | "artist" | "album" | "year" | "duration"; descending?: boolean}): Promise<SylphyPage<SylphyTrack> & {total: number}>;
   call(method: "library.get", args: {ref: SylphyTrackRef}): Promise<SylphyTrack | null>;
@@ -86,12 +87,14 @@ interface SylphyApi {
   on(name: string, handler: SylphyHandler): void;
   command(name: string, handler: SylphyHandler): void;
   /** Optional transform hook. Registration does not guarantee a host point exists. */
+  hook(name: "lyrics.display.transform", handler: (input: {value: string; context: SylphyLyricsContext}) => string | null | Promise<string | null>): void;
   hook(name: string, handler: SylphyHandler): void;
   /** Provider contracts are defined by the host extension point. */
   provider(name: `ui.page.${string}`, handler: (event: SylphyPageEvent) => SylphyPageModel | Promise<SylphyPageModel>): void;
+  provider(name: "lyrics.missing", handler: (input: SylphyLyricsContext) => string | null | Promise<string | null>): void;
   provider(name: string, handler: SylphyHandler): void;
   call(method: "log.write", args: {level: "info" | "warn" | "error"; message: string}): Promise<boolean>;
-  call(method: "api.describe", args?: Record<string, never>): Promise<{version: string; methods: string[]; events: string[]}>;
+  call(method: "api.describe", args?: Record<string, never>): Promise<{version: string; methods: string[]; events: string[]; extensions: {name: string; kind: "hook" | "provider"}[]}>;
   call(method: "tasks.schedule", args: {id: string; delayMs: number; intervalMs?: number; payload?: SylphyJson}): Promise<boolean>;
   call(method: "tasks.cancel", args: {id: string}): Promise<boolean>;
   call(method: "tasks.list", args?: Record<string, never>): Promise<{id: string; delayMs: number; intervalMs: number | null; running: boolean}[]>;

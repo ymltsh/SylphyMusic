@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 
 import 'plugin_configuration.dart';
 import 'plugin_ui.dart';
+import 'plugin_extension_points.dart';
 
 const pluginApiVersion = '0.1.0';
 const pluginPackageLimit = 2 * 1024 * 1024;
@@ -26,6 +27,8 @@ const supportedPluginPermissions = {
   'favorites.read',
   'favorites.write',
   'lyrics.read',
+  'lyrics.provide',
+  'lyrics.transform',
   'artwork.read',
   'tasks.schedule',
 };
@@ -164,12 +167,15 @@ class InstalledPlugin {
     required this.enabled,
     Map<String, Object?> values = const {},
     this.previous,
-  }) : values = Map.unmodifiable(values);
+    Set<String> selectedExtensions = const {},
+  }) : values = Map.unmodifiable(values),
+       selectedExtensions = Set.unmodifiable(selectedExtensions);
   final PluginManifest manifest;
   final String digest;
   final bool enabled;
   final Map<String, Object?> values;
   final InstalledPlugin? previous;
+  final Set<String> selectedExtensions;
   String get id => manifest.id;
 
   factory InstalledPlugin.parse(Object? raw, {bool allowPrevious = true}) {
@@ -194,6 +200,7 @@ class InstalledPlugin {
       enabled: raw['enabled'] as bool,
       values: PluginConfigField.resolve(manifest.configuration, raw['values']),
       previous: previous,
+      selectedExtensions: parseSelectedExtensions(raw['selectedExtensions'], manifest.permissions),
     );
   }
 
@@ -203,11 +210,18 @@ class InstalledPlugin {
     enabled: value,
     values: values,
     previous: previous,
+    selectedExtensions: selectedExtensions,
   );
 
   InstalledPlugin withValues(Map<String, Object?> value) => InstalledPlugin(
     manifest: manifest, digest: digest, enabled: enabled,
     values: value, previous: previous,
+    selectedExtensions: selectedExtensions,
+  );
+
+  InstalledPlugin withExtensions(Set<String> value) => InstalledPlugin(
+    manifest: manifest, digest: digest, enabled: enabled,
+    values: values, previous: previous, selectedExtensions: value,
   );
 
   InstalledPlugin snapshot() => InstalledPlugin(
@@ -219,6 +233,7 @@ class InstalledPlugin {
     'digest': digest,
     'enabled': enabled,
     'values': values,
+    if (selectedExtensions.isNotEmpty) 'selectedExtensions': selectedExtensions.toList(),
     if (previous != null) 'previous': previous!.toJson(),
   };
 }

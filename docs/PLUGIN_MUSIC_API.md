@@ -62,3 +62,5 @@ SDK 类型：[sylphy.d.ts](../examples/plugins/sylphy.d.ts)。只读示例：[mu
 - artwork.cached({ref})：仅读取已存在的专辑封面缓存，不主动下载、不强制刷新；沿用 MediaAssetStore 的身份与租约，最多 384 KiB 原始图片，返回 {base64,bytes,mimeType} 或 null。支持 JPEG/PNG/WebP/GIF 文件签名识别，不暴露文件路径，不解码或执行图片内容；超限/未知格式明确报错。
 
 两项均要求存在且启用的音乐源；接口只在插件主动调用时初始化相关服务，不在应用启动时额外加载媒体资源。
+
+`lyrics.get` 仍读取原始歌词；播放页与完整歌词页另支持用户选择的展示扩展，不将插件结果写回原始缓存或提供给 `lyrics.get`。见 [歌词扩展契约](PLUGIN_LYRICS_EXTENSIONS.md)。

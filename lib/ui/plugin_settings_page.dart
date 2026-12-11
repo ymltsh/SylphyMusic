@@ -8,6 +8,7 @@ import '../plugins/plugin_service.dart';
 import '../plugins/plugin_endpoints.dart';
 import '../plugins/plugin_store.dart';
 import '../plugins/plugin_distribution.dart';
+import '../plugins/plugin_extension_points.dart';
 import 'plugin_configuration_dialog.dart';
 import 'plugin_tools_page.dart';
 
@@ -92,6 +93,8 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'playlists.edit' => '重命名本地歌单、追加和移除歌单条目',
     'favorites.read' => '查询本地收藏状态',
     'favorites.write' => '添加或取消本地收藏（不写云端）',
+    'lyrics.provide' => '在用户选择后接收歌曲信息并提供缺失歌词',
+    'lyrics.transform' => '在用户选择后读取并修改歌词展示内容',
     'lyrics.read' => '读取歌曲歌词，可能触发现有歌词获取服务',
     'artwork.read' => '读取缓存中的专辑封面图片内容',
     'tasks.schedule' => '在应用进程存活期间执行延迟及周期任务，可触发已授权操作',
@@ -229,6 +232,34 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     if (release == null || !mounted || !service.enabled) return;
     final remote = await service.fetchPackage(release.url.toString(), release: release);
     await _approvePackage(remote.package, remote: remote);
+  }
+
+  Future<void> _selectExtension(PluginExtensionPoint point) async {
+    final candidates = service.extensionCandidates(point);
+    final selected = service.selectedExtension(point);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(point.label),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, ''),
+            child: const Text('原生行为（不使用插件）'),
+          ),
+          for (final item in candidates)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, item.id),
+              child: Text(item.manifest.name + (identical(item, selected) ? ' · 当前选择' : '')),
+            ),
+          if (candidates.isEmpty)
+            const Padding(padding: EdgeInsets.all(16), child: Text('没有符合条件且正在运行的插件。')),
+        ],
+      ),
+    );
+    if (result == null || !mounted || !service.enabled) return;
+    final candidate = candidates.where((item) => item.id == result).firstOrNull;
+    if (result.isNotEmpty && candidate == null) return;
+    await service.selectExtension(point, candidate);
   }
 
   Future<void> _configure(InstalledPlugin plugin) async {
@@ -462,6 +493,16 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                   ),
                 if (!service.ready || _busy || _switchBusy) const LinearProgressIndicator(),
                 if (service.enabled) ...[
+                  for (final point in PluginExtensionPoint.values)
+                    ListTile(
+                      title: Text(point.label),
+                      subtitle: Text(service.selectedExtension(point) == null
+                          ? '原生行为'
+                          : service.selectedExtension(point)!.manifest.name +
+                              (service.hasActiveExtension(point) ? '' : ' · 当前不可用，使用原生行为')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: _busy ? null : () => _act(() => _selectExtension(point)),
+                    ),
                   if (service.uiPlugins.isNotEmpty)
                     ListTile(
                       leading: const Icon(Icons.extension_outlined),

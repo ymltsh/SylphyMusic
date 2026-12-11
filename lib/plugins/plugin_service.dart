@@ -17,6 +17,7 @@ import 'plugin_configuration.dart';
 import 'plugin_ui.dart';
 import 'plugin_distribution.dart';
 import 'plugin_event_contract.dart';
+import 'plugin_extension_points.dart';
 
 /// The global switch is an execution gate, separate from each approved
 /// plugin's saved preference. No package discovery or engine startup when off.
@@ -50,6 +51,11 @@ class PluginService extends ChangeNotifier {
       return {
         'version': pluginApiVersion,
         'methods': _manager.host.availableMethods(call.session),
+        'extensions': [
+          for (final point in PluginExtensionPoint.values)
+            if (call.session.permissions.contains(point.permission))
+              {'name': point.pointName, 'kind': point.kind},
+        ],
         'events': [
           for (final entry in pluginEvents.entries)
             if (entry.value == null || call.session.permissions.contains(entry.value)) entry.key,
@@ -103,8 +109,65 @@ class PluginService extends ChangeNotifier {
   List<String> registeredHooks(String id) => enabled
       ? (_manager.registrations(id)?.hooks.toList() ?? []) : [];
 
+  final extensionRevision = ValueNotifier<int>(0);
+  List<({InstalledPlugin record, Object session})?> _activeExtensions = [];
+
+  List<InstalledPlugin> extensionCandidates(PluginExtensionPoint point) =>
+      enabled ? List.unmodifiable(_records.where((record) =>
+        record.enabled && _manager.canUseExtension(record.id, point))) : const [];
+
+  InstalledPlugin? selectedExtension(PluginExtensionPoint point) {
+    if (!enabled) return null;
+    final selected = _records.where((record) => record.selectedExtensions.contains(point.pointName));
+    // Corrupt or ambiguous settings must not select an arbitrary provider.
+    return selected.length == 1 ? selected.single : null;
+  }
+
+  bool hasActiveExtension(PluginExtensionPoint point) => _activeExtension(point) != null;
+
+  ({InstalledPlugin record, Object session})? _activeExtension(PluginExtensionPoint point) {
+    final record = selectedExtension(point);
+    if (record == null || !record.enabled || !_manager.canUseExtension(record.id, point)) return null;
+    final session = _manager.sessionIdentity(record.id);
+    return session == null ? null : (record: record, session: session);
+  }
+
+  Future<void> selectExtension(PluginExtensionPoint point, InstalledPlugin? selected) =>
+      _lock.synchronized(() async {
+    _requireEnabled();
+    if (selected != null && !extensionCandidates(point).contains(selected)) {
+      throw const PluginException('extension_unavailable');
+    }
+    await _save([
+      for (final record in _records)
+        if (record.selectedExtensions.contains(point.pointName) || identical(record, selected))
+          record.withExtensions({
+            ...record.selectedExtensions.where((name) => name != point.pointName),
+            if (identical(record, selected)) point.pointName,
+          })
+        else record,
+    ]);
+  });
+
+  Future<Object?> invokeSelectedExtension(PluginExtensionPoint point, Object? payload) async {
+    final active = _activeExtension(point);
+    if (active == null) return null;
+    final revision = extensionRevision.value;
+    final result = await _manager.invokeExtension(active.record.id, point, payload);
+    if (extensionRevision.value != revision || _activeExtension(point) != active) return null;
+    return result;
+  }
+
   void _notify() {
-    if (!_closed) notifyListeners();
+    if (_closed) return;
+    final active = [for (final point in PluginExtensionPoint.values) _activeExtension(point)];
+    // Initial empty state and unrelated management changes do not invalidate UI.
+    final changed = _activeExtensions.isEmpty
+        ? active.any((item) => item != null)
+        : !listEquals(_activeExtensions, active);
+    _activeExtensions = active;
+    if (changed) extensionRevision.value++;
+    notifyListeners();
   }
 
   void _requireEnabled() {

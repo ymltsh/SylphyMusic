@@ -36,6 +36,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   void initState() {
     super.initState();
     widget.app.assets.addListener(_assetChanged);
+    widget.app.plugins.extensionRevision.addListener(_extensionChanged);
   }
 
   @override
@@ -73,6 +74,10 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     return _playerTheme!;
   }
 
+  void _extensionChanged() {
+    if (mounted) setState(() { lyricsKey = null; lyrics = null; });
+  }
+
   void _assetChanged() {
     final track = widget.app.playback.current,
         change = widget.app.assets.lastChange;
@@ -91,6 +96,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   void dispose() {
     _entryAnimation?.removeStatusListener(_entryStatusChanged);
     widget.app.assets.removeListener(_assetChanged);
+    widget.app.plugins.extensionRevision.removeListener(_extensionChanged);
     super.dispose();
   }
 
@@ -155,7 +161,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     }
     if (mounted && widget.app.playback.currentRef == track.ref) {
       setState(() {
-        lyrics = widget.app.loadLyrics(track);
+        lyrics = widget.app.loadDisplayLyrics(track);
       });
     }
   }
@@ -259,10 +265,10 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         );
       }
       final nextLyricsKey =
-          '${track.ref.key}/${track.resourceVersion}/${widget.app.lyrics.revision(track)}';
+          '${track.ref.key}/${track.resourceVersion}/${widget.app.lyrics.revision(track)}/${widget.app.plugins.extensionRevision.value}';
       if (_entryReady && lyricsKey != nextLyricsKey) {
         lyricsKey = nextLyricsKey;
-        lyrics = widget.app.loadLyrics(track);
+        lyrics = widget.app.loadDisplayLyrics(track);
       }
       final layout = _layout;
       // The app already generated this theme; playback ticks only reuse it.
