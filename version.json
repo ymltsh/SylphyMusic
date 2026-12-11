@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.0.93",
-    "build": 106,
-    "name": "风灵音乐 v1.0.93",
-    "date": "2026-12-10",
-    "notes": "- Windows：修复打开带封面模糊的播放页时内存占用骤增的问题，保留封面模糊效果。\n- 歌单详情的「更多」菜单新增「定位当前播放歌曲」，可直接滚到正在播放的那一首。\n\nAndroid 和 Windows 可在应用内检查更新；Linux amd64 DEB 和 macOS 通用 ZIP（Apple Silicon / Intel）可在 GitHub 发布页下载。\n",
+    "version": "1.0.94",
+    "build": 107,
+    "name": "风灵音乐 v1.0.94",
+    "date": "2026-12-11",
+    "notes": "- 歌单详情的「更多」菜单简化为「定位当前播放」，可直接跳到正在播放的歌曲。\n- 优化每日精选和音乐来信。\n\nAndroid 和 Windows 可在应用内检查更新；Linux amd64 DEB 和 macOS 通用 ZIP（Apple Silicon / Intel）可在 GitHub 发布页下载。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.93%2B106/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.93%2B106/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.93%2B106/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.93%2B106/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.93%2B106/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.94%2B107/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.94%2B107/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.94%2B107/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.94%2B107/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.94%2B107/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.93+106"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.94+107"
   },
   "history": [
+    {
+      "version": "1.0.93",
+      "build": 106,
+      "name": "风灵音乐 v1.0.93",
+      "date": "2026-12-10",
+      "notes": "- Windows：修复打开带封面模糊的播放页时内存占用骤增的问题，保留封面模糊效果。\n- 歌单详情的「更多」菜单新增「定位当前播放歌曲」，可直接滚到正在播放的那一首。\n\nAndroid 和 Windows 可在应用内检查更新；Linux amd64 DEB 和 macOS 通用 ZIP（Apple Silicon / Intel）可在 GitHub 发布页下载。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.93%2B106/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.93%2B106/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.93%2B106/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.93%2B106/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.93%2B106/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.93+106"
+    },
     {
       "version": "1.0.92",
       "build": 105,
