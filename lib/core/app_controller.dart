@@ -38,6 +38,7 @@ import '../services/sync_foreground.dart';
 import '../services/webdav_metadata_enricher.dart';
 import '../services/library_sync.dart';
 import '../services/source_connections.dart';
+import '../plugins/plugin_manager.dart';
 import 'models.dart';
 import 'penpal_song_reference.dart';
 import 'appearance.dart';
@@ -78,6 +79,7 @@ class SylphyApp extends ChangeNotifier {
   final AppDb db;
   final AdapterFactory factory;
   final AuthVault vault;
+  final plugins = PluginManager();
   final CacheManager cache;
   final DiagnosticLogs diagnostics;
   final MediaProxy proxy;
@@ -273,6 +275,7 @@ class SylphyApp extends ChangeNotifier {
     app._sleepLifecycle = AppLifecycleListener(
       onResume: () {
         app._appForeground = true;
+        app.plugins.emit('app.resumed');
         unawaited(app.sleepTimer.checkDue());
       },
       onPause: () => app._appForeground = false,
@@ -319,6 +322,7 @@ class SylphyApp extends ChangeNotifier {
       app.desktop = DesktopControls(playback, app.disposeAsync);
       await app.desktop!.initialize();
     }
+    app.plugins.emit('app.started');
     if (resumeBackground) unawaited(app._backgroundResume());
     return app;
   }
@@ -1425,6 +1429,8 @@ class SylphyApp extends ChangeNotifier {
   Future<void> disposeAsync() async {
     if (_disposed) return;
     _disposed = true;
+    // Revoke guest access and drain host operations before closing services.
+    await plugins.shutdown().catchError((Object _) {});
     _interruptForegroundSync();
     final metadataStopped = metadataEnricher.shutdown();
     _autoSyncTimer?.cancel();
