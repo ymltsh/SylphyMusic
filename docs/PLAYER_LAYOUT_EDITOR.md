@@ -20,3 +20,8 @@ PlayerProperty 是属性面板、合法值检查与 JSON style 的共同定义�
 ## 代码
 
 lib/core/player_layout.dart + player_layout_properties.dart：布局与属性 schema；player_layout_store.dart：新存储；lib/ui/player_layout/layout_editor.dart / layout_editing.dart：通用面板、草稿及几何；layout_renderer.dart：共享组件渲染；lib/ui/player_action_row.dart：共享按钮组。
+
+
+## 第三方组件
+
+v5 增加 plugin 类型及 pluginId/componentId 引用，不更换布局版本或存储键；已有 v5 原生模板继续可读。插件组件与内置组件共用位置、尺寸、锁定、隐藏、图层、透明度、颜色、圆角、字号、字重、对齐和行距。编辑器静态预览不执行脚本。插件不可用时保留布局占位，不删除引用。详见 [播放页组件扩展](PLUGIN_PLAYER_COMPONENTS.md)。

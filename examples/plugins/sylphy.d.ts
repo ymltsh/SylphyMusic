@@ -90,6 +90,7 @@ interface SylphyApi {
   hook(name: "lyrics.display.transform", handler: (input: {value: string; context: SylphyLyricsContext}) => string | null | Promise<string | null>): void;
   hook(name: string, handler: SylphyHandler): void;
   /** Provider contracts are defined by the host extension point. */
+  provider(name: `player.component.${string}`, handler: (input: {instanceId: string; event: "open" | "refresh" | "trackChanged"}) => string | null | Promise<string | null>): void;
   provider(name: `ui.page.${string}`, handler: (event: SylphyPageEvent) => SylphyPageModel | Promise<SylphyPageModel>): void;
   provider(name: "lyrics.missing", handler: (input: SylphyLyricsContext) => string | null | Promise<string | null>): void;
   provider(name: string, handler: SylphyHandler): void;

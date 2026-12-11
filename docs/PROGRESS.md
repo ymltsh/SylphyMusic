@@ -2423,3 +2423,8 @@ dart format 已执行；tool/build_review.ps1 成功完成 Android 三 ABI Relea
 ## 2026-12-11 插件平台：业务扩展点选择与歌词接入
 
 #440 Android/Windows/Linux Debug 均编译成功（包含播放页 v5 重构修复）。新增受权限保护的公开扩展点注册表、api.describe.extensions、用户在插件管理中选择单个缺失歌词 Provider 和单个展示 Hook，选择存入安装记录，更新/回滚清空选择；启停/选择/配置变化使展示结果失效。仅播放页和完整歌词页使用 loadDisplayLyrics；原始 loadLyrics、手动歌词、缓存、歌曲引用和插件 lyrics.get 不受影响。新增扩展点时不隐式扩张旧权限。忙碌/异常/无效返回降级，不开发具体网络插件，不更改音源路由或数据库表。本轮待云编译；未执行额外测试或设备验收。
+
+
+## 2026-12-11 插件平台：播放页组件贡献
+
+#442 Android/Windows/Linux Debug 全部成功。新增 player.components 权限、manifest.playerComponents、player.component.<id> Provider、v5 布局 plugin 类型及稳定双 ID 引用。已有 v5 原生布局不迁移；编辑器统一属性与静态预览，实际播放页打开/手动刷新、可选授权切歌刷新；结果仅文本，有界队列、执行及等待预算，失效会话/路由/实例丢弃结果。全局关闭、插件停用或卸载保留占位，不启动脚本；布局导入不安装或启用插件。启用同 ID 的新版本可恢复已有引用。未开发具体网络插件，不改原生引擎、源路由、数据库表。本轮待云编译，不额外运行 analyze/test 或设备验收。

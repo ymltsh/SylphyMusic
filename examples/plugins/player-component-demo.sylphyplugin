@@ -1,0 +1,18 @@
+{
+  "format": "sylphy.plugin.v1",
+  "manifest": {
+    "id": "org.sylphy.componentdemo",
+    "name": "播放页组件示例",
+    "version": "0.1.0",
+    "apiVersion": "0.1.0",
+    "permissions": [
+      "player.components"
+    ],
+    "playerComponents": {
+      "greeting": {
+        "label": "示例文本"
+      }
+    }
+  },
+  "script": "sylphy.provider('player.component.greeting', ({event}) => event === 'refresh' ? 'Hello again' : 'Hello, Sylphy');\n"
+}

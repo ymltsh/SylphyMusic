@@ -17,6 +17,7 @@ enum PlayerPart {
   queue,
   favorite,
   decoration,
+  plugin,
 }
 
 enum PlayerProgressStyle { classic, wave, segmented }
@@ -41,6 +42,7 @@ const partLabels = {
   PlayerPart.queue: '播放队列',
   PlayerPart.favorite: '收藏',
   PlayerPart.decoration: '装饰色块',
+  PlayerPart.plugin: '插件组件',
 };
 
 class PlayerElement {
@@ -48,6 +50,8 @@ class PlayerElement {
     required this.id,
     required this.type,
     required this.frame,
+    this.pluginId,
+    this.componentId,
     this.wideFrame,
     this.locked = false,
     this.hidden = false,
@@ -75,6 +79,7 @@ class PlayerElement {
   });
   final String id;
   final PlayerPart type;
+  final String? pluginId, componentId;
 
   /// Normalized free-canvas rectangle. Rounded and vinyl covers are square;
   /// immersive covers use the entire rectangle without aspect-ratio clamping.
@@ -130,6 +135,7 @@ class PlayerElement {
   }) => PlayerElement(
     id: id,
     type: type,
+    pluginId: pluginId, componentId: componentId,
     frame: frame ?? this.frame,
     wideFrame: wideFrame ?? this.wideFrame,
     locked: locked ?? this.locked,
@@ -177,8 +183,10 @@ class PlayerElement {
 
   static PlayerElement create({
     required String id, required PlayerPart type, required Rect frame, Rect? wideFrame,
+    String? pluginId, String? componentId,
   }) => PlayerElement(
     id: id, type: type, frame: frame, wideFrame: wideFrame,
+    pluginId: pluginId, componentId: componentId,
     fontSize: switch (type) {
       PlayerPart.artist => 14,
       PlayerPart.lyrics => 20,
@@ -194,6 +202,7 @@ class PlayerElement {
 
   Map<String, Object?> toJson() => {
     'id': id, 'type': type.name,
+    if (type == PlayerPart.plugin) ...{'pluginId': pluginId, 'componentId': componentId},
     'frame': _frameJson(frame),
     if (wideFrame != null) 'wideFrame': _frameJson(wideFrame!),
     'locked': locked, 'hidden': hidden,
@@ -205,6 +214,17 @@ class PlayerElement {
   static PlayerElement fromJson(Object? value) {
     final json = _map(value);
     final type = _enum(PlayerPart.values, json['type']);
+    String? pluginId, componentId;
+    if (type == PlayerPart.plugin) {
+      pluginId = _string(json['pluginId'], 96);
+      componentId = _string(json['componentId'], 64);
+      if (!RegExp(r'^[a-z0-9][a-z0-9_-]*(\.[a-z0-9][a-z0-9_-]*)+$').hasMatch(pluginId) ||
+          !RegExp(r'^[A-Za-z0-9_.-]{1,64}$').hasMatch(componentId)) {
+        throw const FormatException('插件组件标识无效');
+      }
+    } else if (json.containsKey('pluginId') || json.containsKey('componentId')) {
+      throw const FormatException('原生组件不能绑定插件');
+    }
     final style = _map(json['style']);
     final properties = playerProperties(type);
     if (style.keys.any((key) => !properties.any((property) => property.key == key))) {
@@ -216,6 +236,7 @@ class PlayerElement {
     }
     var element = PlayerElement.create(
       id: _string(json['id'], 80), type: type,
+      pluginId: pluginId, componentId: componentId,
       frame: _readFrame(json['frame']),
       wideFrame: json['wideFrame'] == null ? null : _readFrame(json['wideFrame']),
     ).copyWith(locked: locked, hidden: hidden);

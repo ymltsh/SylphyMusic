@@ -84,6 +84,13 @@ class PluginManager {
   bool hasHandler(String id, String kind, String name) =>
       registrations(id)?.contains(kind, name) ?? false;
 
+  bool canUsePlayerComponent(String id, String handler) {
+    final slot = _plugins[id];
+    return slot != null && slot.eventsReady && slot.session.active &&
+        slot.session.permissions.contains('player.components') &&
+        hasHandler(id, 'provider', handler);
+  }
+
   bool canUseExtension(String id, PluginExtensionPoint point) {
     final slot = _plugins[id];
     return slot != null && slot.eventsReady && slot.session.active &&

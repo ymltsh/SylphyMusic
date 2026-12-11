@@ -34,3 +34,8 @@ Provider 收到 open 或 action 事件。open 的 values 是空对象；action �
 当前先提供简单跨平台原生渲染协议，不把它作为永久唯一界面能力。以后可独立增加更自由的页面渲染后端（例如专属 WebView）及更多通用贡献位置，不要求重写现有 SDK 或让第三方依赖私有 Flutter 类型。此轮不实现 HTML/WebView、任意页面注入、播放页按钮、复杂布局或后台刷新。
 
 示例 [ui-demo.sylphyplugin](../examples/plugins/ui-demo.sylphyplugin) 无额外权限、无网络行为。TypeScript 类型见 [sylphy.d.ts](../examples/plugins/sylphy.d.ts)。#426 的三平台语法错误已修正；以本轮新 Build 作为编译证据，未执行额外功能/设备验证。
+
+
+## 播放页组件贡献
+
+新增独立 playerComponents 清单及 player.components 权限，用户在统一 v5 编辑器主动添加第三方组件。当前支持文本组件、手动刷新与可选歌曲切换刷新，详见 [播放页组件扩展](PLUGIN_PLAYER_COMPONENTS.md)。不提供任意原生 Widget 或 WebView。

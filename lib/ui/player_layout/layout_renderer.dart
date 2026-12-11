@@ -14,6 +14,7 @@ import '../player_favorite.dart';
 import '../player_quick_actions.dart';
 import 'metadata_text.dart';
 import 'metadata_links.dart';
+import 'plugin_component_widget.dart';
 
 class PlayerWidgetContext {
   const PlayerWidgetContext({
@@ -141,6 +142,12 @@ class PlayerWidgetRegistry {
           ? IconButton(tooltip: '收藏', onPressed: data.preview ? () {} : null,
               icon: const Icon(Icons.favorite_border_rounded), color: elementColor(context,e))
           : PlayerFavorite(app: data.app, track: data.track!, color: elementColor(context,e)),
+    ),
+    PlayerPart.plugin: (context, e, data) => PluginComponentWidget(
+      key: ValueKey((e.id, e.pluginId, e.componentId)),
+      service: data.app.plugins, element: e, track: data.track?.ref,
+      preview: data.preview,
+      color: elementColor(context, e),
     ),
     PlayerPart.decoration: (context, e, data) => DecoratedBox(
       decoration: BoxDecoration(

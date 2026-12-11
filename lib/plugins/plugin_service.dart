@@ -18,6 +18,7 @@ import 'plugin_ui.dart';
 import 'plugin_distribution.dart';
 import 'plugin_event_contract.dart';
 import 'plugin_extension_points.dart';
+import 'plugin_player_components.dart';
 
 /// The global switch is an execution gate, separate from each approved
 /// plugin's saved preference. No package discovery or engine startup when off.
@@ -109,6 +110,58 @@ class PluginService extends ChangeNotifier {
   List<String> registeredHooks(String id) => enabled
       ? (_manager.registrations(id)?.hooks.toList() ?? []) : [];
 
+  final playerComponentRevision = ValueNotifier<int>(0);
+  List<({InstalledPlugin record, Object session})> _activeComponents = [];
+
+  List<InstalledPlugin> get playerComponentPlugins => enabled
+      ? List.unmodifiable(_records.where((record) =>
+        record.enabled && record.manifest.playerComponents.values.any((component) =>
+          _manager.canUsePlayerComponent(record.id, component.handler))))
+      : const [];
+
+  PluginPlayerComponent? playerComponent(String? pluginId, String? componentId) {
+    if (!enabled || pluginId == null || componentId == null) return null;
+    final record = _records.where((item) => item.id == pluginId).firstOrNull;
+    if (record == null || !record.enabled) return null;
+    final component = record.manifest.playerComponents[componentId];
+    return component != null && _manager.canUsePlayerComponent(pluginId, component.handler)
+        ? component : null;
+  }
+
+  Future<String?> loadPlayerComponent({
+    required String pluginId, required String componentId, required String instanceId,
+    required String event, required bool Function() isCurrent,
+  }) async {
+    final component = playerComponent(pluginId, componentId);
+    final session = uiSession(pluginId);
+    if (component == null || session == null ||
+        !['open', 'refresh', 'trackChanged'].contains(event) ||
+        (event == 'trackChanged' && !component.refreshOnTrackChange)) return null;
+    final revision = playerComponentRevision.value;
+    var expired = false;
+    bool valid() => !expired && isCurrent() &&
+        playerComponentRevision.value == revision &&
+        identical(uiSession(pluginId), session) &&
+        identical(playerComponent(pluginId, componentId), component);
+    if (!valid()) return null;
+    try {
+      final result = await _manager.request(pluginId, 'provider', component.handler,
+        {'instanceId': instanceId, 'event': event},
+        executionBudget: const Duration(seconds: 2), stillValid: valid,
+      ).timeout(const Duration(seconds: 4));
+      if (!valid()) return null;
+      if (result is! String || result.length > 4096 || result.trim().isEmpty) {
+        if (result != null) _manager.diagnostics.add(pluginId, 'warn', 'component_result_rejected');
+        return null;
+      }
+      return result;
+    } catch (_) {
+      return null;
+    } finally {
+      expired = true;
+    }
+  }
+
   final extensionRevision = ValueNotifier<int>(0);
   List<({InstalledPlugin record, Object session})?> _activeExtensions = [];
 
@@ -167,6 +220,15 @@ class PluginService extends ChangeNotifier {
         : !listEquals(_activeExtensions, active);
     _activeExtensions = active;
     if (changed) extensionRevision.value++;
+    final components = <({InstalledPlugin record, Object session})>[];
+    for (final record in playerComponentPlugins) {
+      final session = uiSession(record.id);
+      if (session != null) components.add((record: record, session: session));
+    }
+    if (!listEquals(_activeComponents, components)) {
+      _activeComponents = components;
+      playerComponentRevision.value++;
+    }
     notifyListeners();
   }
 
@@ -339,6 +401,11 @@ class PluginService extends ChangeNotifier {
       for (final page in plugin.manifest.ui.pages.keys) {
         if (!_manager.hasHandler(plugin.id, 'provider', 'ui.page.' + page)) {
           throw const PluginException('manifest_page_missing');
+        }
+      }
+      for (final component in plugin.manifest.playerComponents.values) {
+        if (!_manager.hasHandler(plugin.id, 'provider', component.handler)) {
+          throw const PluginException('manifest_component_missing');
         }
       }
       await _manager.request(plugin.id, 'event', 'app.started', null);

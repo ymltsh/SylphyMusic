@@ -172,6 +172,9 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
         px(width / 2 - 24, height * .45, 48, 48),
         canvas,
       ),
+      PlayerPart.plugin => _normalised(
+        px(width * .15, height * .4, width * .7, 64), canvas,
+      ),
       PlayerPart.decoration => _normalised(
         px(width * .1, height * .1, width * .3, height * .2),
         canvas,
@@ -188,10 +191,10 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
         children: [
           for (final type in PlayerPart.values.where(
             (type) =>
-                type != PlayerPart.quickActions ||
+                type != PlayerPart.plugin && (type != PlayerPart.quickActions ||
                 !draft.value.elements.any(
                   (e) => e.type == PlayerPart.quickActions,
-                ),
+                )),
           ))
             ListTile(
               title: Text(partLabels[type]!),
@@ -215,10 +218,39 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                 draft.select(element.id);
               },
             ),
+          for (final plugin in widget.app.plugins.playerComponentPlugins)
+            for (final component in plugin.manifest.playerComponents.values)
+              if (widget.app.plugins.playerComponent(plugin.id, component.id) != null)
+                ListTile(
+                  leading: const Icon(Icons.extension_outlined),
+                  title: Text(component.label),
+                  subtitle: Text(plugin.manifest.name),
+                  onTap: () {
+                    Navigator.pop(context);
+                    if (widget.app.plugins.playerComponent(plugin.id, component.id) == null) return;
+                    if (draft.value.elements.length >= PlayerLayout.maxElements) {
+                      setState(() => error = '最多支持 33 个组件');
+                      return;
+                    }
+                    final element = PlayerElement.create(
+                      id: const Uuid().v4(), type: PlayerPart.plugin,
+                      pluginId: plugin.id, componentId: component.id,
+                      frame: _defaultFrame(PlayerPart.plugin, const Size(390,844)),
+                      wideFrame: _defaultFrame(PlayerPart.plugin, const Size(1100,700)),
+                    );
+                    draft.change(draft.value.copyWith(elements: [...draft.value.elements, element]));
+                    draft.select(element.id);
+                  },
+                ),
         ],
       ),
     ),
   );
+
+  String _elementLabel(PlayerElement e) => e.type == PlayerPart.plugin
+      ? widget.app.plugins.playerComponent(e.pluginId,e.componentId)?.label ??
+          '插件组件 · '+(e.componentId ?? '')
+      : partLabels[e.type]!;
 
   PlayerElement _withFrame(PlayerElement e, Rect frame, Size canvas) =>
       canvas.width > PlayerLayout.wideBreakpoint
@@ -423,7 +455,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                               vertical: 1 / scale,
                             ),
                             child: Text(
-                              '${partLabels[e.type]}${e.locked ? ' · 已锁定' : ''}',
+                              '${_elementLabel(e)}${e.locked ? ' · 已锁定' : ''}',
                               style: TextStyle(
                                 fontSize: 10 / scale,
                                 color: Colors.white,
@@ -680,11 +712,11 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
             for (final v in draft.value.elements)
               Tooltip(
                 message:
-                    '${partLabels[v.type]}${v.hidden ? ' · 隐藏' : ''}${v.locked ? ' · 锁定' : ''}',
+                    '${_elementLabel(v)}${v.hidden ? ' · 隐藏' : ''}${v.locked ? ' · 锁定' : ''}',
                 child: _pill(
                   key: ValueKey('component-${v.id}'),
                   label: Text(
-                    '${partLabels[v.type]}${v.hidden ? ' · 隐藏' : ''}${v.locked ? ' · 锁定' : ''}',
+                    '${_elementLabel(v)}${v.hidden ? ' · 隐藏' : ''}${v.locked ? ' · 锁定' : ''}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -729,7 +761,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                 Wrap(spacing: 8, children: [
                   TextButton.icon(onPressed: () => draft.moveLayer(-1), icon: const Icon(Icons.arrow_downward), label: const Text('下移')),
                   TextButton.icon(onPressed: () => draft.moveLayer(1), icon: const Icon(Icons.arrow_upward), label: const Text('上移')),
-                  TextButton(onPressed: () => draft.update(PlayerElement.create(id:e.id,type:e.type,frame:e.frame,wideFrame:e.wideFrame).copyWith(hidden:e.hidden)), child: const Text('重置样式')),
+                  TextButton(onPressed: () => draft.update(PlayerElement.create(id:e.id,type:e.type,frame:e.frame,wideFrame:e.wideFrame,pluginId:e.pluginId,componentId:e.componentId).copyWith(hidden:e.hidden)), child: const Text('重置样式')),
                 ]),
                 for (final group in PlayerPropertyGroup.values)
                   if (playerProperties(e.type).any((p) => p.group == group && p.visible(e))) ...[
@@ -900,7 +932,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: Listenable.merge([draft, widget.app.appearance]),
+    animation: Listenable.merge([draft, widget.app.appearance, widget.app.plugins.playerComponentRevision]),
     builder: (context, _) => Theme(
       data: widget.theme,
       child: Builder(

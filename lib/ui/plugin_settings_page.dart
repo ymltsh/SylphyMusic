@@ -86,6 +86,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'sources.read' => '读取音乐源名称、类型、启用状态及远程地址',
     'sources.endpoint.probe' => '使用已授权音乐源凭据探测单独批准的地址，不读取凭据内容',
     'library.read' => '读取曲库歌曲及其元数据',
+    'player.components' => '在用户添加的播放页组件中提供内容',
     'player.read' => '读取当前播放状态及队列',
     'player.control' => '控制播放、音量、进度、播放模式及队列',
     'playlists.read' => '读取歌单与收藏的名称及条目',
@@ -128,6 +129,10 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           Text(manifest.name),
           Text('ID：' + manifest.id),
           Text('版本：' + manifest.version),
+          if (manifest.playerComponents.isNotEmpty) ...[
+            Text('播放页组件：' + manifest.playerComponents.values.map((item) => item.label).join('、')),
+            const Text('启用后，引用相同插件 ID 和组件 ID 的布局可调用此版本。'),
+          ],
           if (remote != null) ...[
             const Text('下载来源：'),
             SelectableText(remote.origin.toString()),

@@ -154,6 +154,7 @@ final _schema = <PlayerPart,List<PlayerProperty>>{
   PlayerPart.queue: [_opacity,_color],
   PlayerPart.favorite: [_opacity,_color],
   PlayerPart.decoration: [_opacity,_color,_radius],
+  PlayerPart.plugin: [_opacity,_color,_radius,_fontSize,_fontWeight,_alignment,_lineHeight],
 };
 List<PlayerProperty> playerProperties(PlayerPart type) => List.unmodifiable(_schema[type]!);
 
