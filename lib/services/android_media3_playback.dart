@@ -461,42 +461,33 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
         if (refs.isEmpty) return;
         final epoch = ++_queueEpoch;
         final additions = await _metadata(refs, epoch);
-        if (additions == null) return;
-        await _command('snapshot');
-        if (_closing || epoch != _queueEpoch) return;
-        final items = [..._entries];
-        items.insertAll(
-          next && items.isNotEmpty ? snapshot.index + 1 : items.length,
-          additions,
-        );
-        await _command('queue', {
-          'items': items,
-          'index': snapshot.index,
-          'keepOutput': true,
-          'play': _intent,
-          'position': position.inMilliseconds,
+        if (additions == null || _closing || epoch != _queueEpoch) return;
+        // The native service owns the current item, position and play order.
+        // Send only the new entries; never write back a sampled queue.
+        await _command(next ? 'queue.insertNext' : 'queue.append', {
+          'items': additions,
         });
       });
+
   @override
-  Future<void> removeAt(int index) => _queueEdits.synchronized(() async {
-    await _command('snapshot');
-    if (index < 0 || index >= _entries.length) return;
-    final items = [..._entries]..removeAt(index);
-    await _command('queue', {
-      'items': items,
-      'index': (index < snapshot.index ? snapshot.index - 1 : snapshot.index)
-          .clamp(0, max(0, items.length - 1)),
-      'keepOutput': index != snapshot.index,
-      'play': _intent,
-      'position': index == snapshot.index ? 0 : position.inMilliseconds,
+  Future<void> removeAt(int index) async {
+    if (_closing || index < 0 || index >= _entries.length) return;
+    // Capture the selected entry before waiting for any other edit. Duplicate
+    // tracks have different entry IDs and an old index may now refer to another.
+    final entryId = _entries[index]['entryId'] as String?;
+    if (entryId == null || entryId.isEmpty) return;
+    await _queueEdits.synchronized(() async {
+      if (_closing) return;
+      await _command('queue.remove', {'entryId': entryId});
     });
-  });
-  @override
-  Future<void> clearQueue() async {
-    ++_queueEpoch;
-    emitListeningBoundary(currentRef, ListeningBoundaryKind.stopped);
-    await _command('queue', {'items': <Object>[], 'play': false});
   }
+
+  @override
+  Future<void> clearQueue() => _queueEdits.synchronized(() async {
+    if (_closing) return;
+    ++_queueEpoch;
+    await _command('queue.clear');
+  });
 
   @override
   void invalidateSource(String id) {
