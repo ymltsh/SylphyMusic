@@ -1,0 +1,141 @@
+import 'dart:async';
+
+/// Experimental host contract. The runtime must never expose host/session
+/// objects or registration methods to guest code.
+typedef JsonObject = Map<String, Object?>;
+typedef PluginHandler = Future<Object?> Function(
+  PluginCall call,
+  JsonObject arguments,
+);
+
+class PluginException implements Exception {
+  const PluginException(this.code);
+  final String code;
+  @override
+  String toString() => 'PluginException($code)';
+}
+
+class PluginSession {
+  PluginSession._(this.id, Set<String> permissions)
+    : permissions = Set.unmodifiable(permissions);
+  final String id;
+  final Set<String> permissions;
+  bool _active = true;
+  bool get active => _active;
+}
+
+class PluginCall {
+  PluginCall._(this.session);
+  final PluginSession session;
+  bool _cancelled = false;
+  bool get cancelled => _cancelled || !session.active;
+  void checkActive() {
+    if (cancelled) throw const PluginException('cancelled');
+  }
+}
+
+class _Method {
+  const _Method(this.permission, this.handler, this.timeout);
+  final String? permission;
+  final PluginHandler handler;
+  final Duration timeout;
+}
+
+/// Host-side permission dispatch; not a JS sandbox.
+class PluginHost {
+  PluginHost({this.maxConcurrentCalls = 8}) {
+    if (maxConcurrentCalls < 1) throw ArgumentError.value(maxConcurrentCalls);
+  }
+  final int maxConcurrentCalls;
+  final _methods = <String, _Method>{};
+  final _sessions = <String, PluginSession>{};
+  final _calls = <PluginSession, Set<PluginCall>>{};
+  bool _closed = false;
+
+  void register(
+    String name,
+    PluginHandler handler, {
+    String? permission,
+    Duration timeout = const Duration(seconds: 5),
+  }) {
+    if (_closed || name.isEmpty || _methods.containsKey(name) ||
+        timeout <= Duration.zero) {
+      throw StateError('Invalid or duplicate host method');
+    }
+    _methods[name] = _Method(permission, handler, timeout);
+  }
+
+  /// Only trusted host code supplies user-approved permissions.
+  PluginSession open(String id, Set<String> grantedPermissions) {
+    if (_closed || id.isEmpty || _sessions.containsKey(id) ||
+        _calls.keys.any((session) => session.id == id)) {
+      throw StateError('Invalid, duplicate or draining plugin session');
+    }
+    final session = PluginSession._(id, grantedPermissions);
+    _sessions[id] = session;
+    return session;
+  }
+
+  void revoke(PluginSession session) {
+    if (!identical(_sessions[session.id], session)) return;
+    session._active = false;
+    _sessions.remove(session.id);
+    for (final call in _calls[session] ?? const <PluginCall>{}) {
+      call._cancelled = true;
+    }
+  }
+
+  Future<Object?> invoke(
+    PluginSession session,
+    String method,
+    JsonObject arguments,
+  ) async {
+    if (_closed || !identical(_sessions[session.id], session)) {
+      throw const PluginException('inactive_session');
+    }
+    final entry = _methods[method];
+    if (entry == null) throw const PluginException('unknown_method');
+    if (entry.permission != null &&
+        !session.permissions.contains(entry.permission)) {
+      throw const PluginException('permission_denied');
+    }
+    final pending = _calls.putIfAbsent(session, () => <PluginCall>{});
+    if (pending.length >= maxConcurrentCalls) {
+      throw const PluginException('busy');
+    }
+    final call = PluginCall._(session);
+    pending.add(call);
+    // Charge unfinished work even if the caller timed out.
+    final work = Future<Object?>.sync(() => entry.handler(call, arguments));
+    void release() {
+      pending.remove(call);
+      if (pending.isEmpty) _calls.remove(session);
+    }
+    unawaited(work.then<void>((_) {
+      release();
+    }, onError: (Object _, StackTrace __) {
+      release();
+    }));
+    try {
+      final value = await work.timeout(entry.timeout);
+      call.checkActive();
+      return value;
+    } on TimeoutException {
+      call._cancelled = true;
+      throw const PluginException('timeout');
+    } on PluginException {
+      rethrow;
+    } catch (_) {
+      // Do not propagate private host exception details across the bridge.
+      throw const PluginException('handler_failed');
+    }
+  }
+
+  void close() {
+    _closed = true;
+    for (final session in _sessions.values.toList()) {
+      revoke(session);
+    }
+    _methods.clear();
+  }
+}
