@@ -40,6 +40,7 @@ import '../services/library_sync.dart';
 import '../services/source_connections.dart';
 import '../plugins/plugin_manager.dart';
 import '../plugins/plugin_music_api.dart';
+import '../plugins/plugin_media_api.dart';
 import '../plugins/plugin_music_events.dart';
 import '../plugins/plugin_service.dart';
 import 'models.dart';
@@ -314,6 +315,11 @@ class SylphyApp extends ChangeNotifier {
       cloud: app.cloud,
       reload: app.reload,
       playlists: () => app.playlists,
+    ).register(app._pluginManager.host);
+    PluginMediaApi(
+      db: app.db,
+      lyrics: () => app.lyrics,
+      artwork: () => app.artwork,
     ).register(app._pluginManager.host);
     app._pluginManager.host.register(
       'sources.list',

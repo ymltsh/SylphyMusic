@@ -81,6 +81,57 @@ class PluginMusicApi {
       await playback.enqueueAll(refs);
       return true;
     });
+    void edit(String name, PluginHandler handler) {
+      host.register(name, (call, args) => _writes.synchronized(() async {
+        call.checkActive();
+        final result = await handler(call, args);
+        call.checkActive();
+        return result;
+      }), permission: 'playlists.edit', timeout: const Duration(seconds: 20));
+    }
+    edit('playlists.rename', (call, args) async {
+      final id = _string(args['id'], 256);
+      final name = _string(args['name'], 256).trim();
+      if (name.isEmpty) throw const PluginException('invalid_argument');
+      await _localPlaylist(call, id);
+      await cloud.renameLocal(id, name);
+      await reload();
+      return true;
+    });
+    edit('playlists.append', (call, args) async {
+      final id = _string(args['id'], 256);
+      final refs = await _checkedTracks(call, args['tracks'], playable: false);
+      await _localPlaylist(call, id);
+      final ids = await db.appendLocalPlaylistEntries(id, refs);
+      await reload();
+      return ids;
+    });
+    edit('playlists.removeEntry', (call, args) async {
+      final id = _string(args['id'], 256);
+      final entryId = _string(args['entryId'], 256);
+      await _localPlaylist(call, id);
+      await cloud.removeEntry(id, entryId);
+      await reload();
+      return true;
+    });
+    host.register('favorites.containsLocal', (call, args) async {
+      final result = await db.isLocalFavorite(_parseRef(args['ref']));
+      call.checkActive();
+      return result;
+    }, permission: 'favorites.read');
+    host.register('favorites.setLocal', (call, args) => _writes.synchronized(() async {
+      final selected = args['selected'];
+      if (selected is! bool) throw const PluginException('invalid_argument');
+      final ref = _parseRef(args['ref']);
+      if (selected) {
+        await _checkedTracks(call, [args['ref']], playable: false);
+      }
+      call.checkActive();
+      final changed = await db.setLocalFavorite(ref, selected);
+      if (changed) await reload();
+      call.checkActive();
+      return changed;
+    }), permission: 'favorites.write', timeout: const Duration(seconds: 20));
     host.register('playlists.create', (call, args) => _writes.synchronized(() async {
       final name = _string(args['name'], 256).trim();
       if (name.isEmpty) throw const PluginException('invalid_argument');
@@ -92,6 +143,14 @@ class PluginMusicApi {
       call.checkActive();
       return _playlist(playlist);
     }), permission: 'playlists.write', timeout: const Duration(seconds: 20));
+  }
+
+  Future<void> _localPlaylist(PluginCall call, String id) async {
+    final playlist = await db.playlist(id);
+    call.checkActive();
+    if (playlist == null || playlist.kind != PlaylistKind.local) {
+      throw const PluginException('local_playlist_required');
+    }
   }
 
   int _integer(Object? raw, int min, int max) {

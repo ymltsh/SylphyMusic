@@ -30,7 +30,7 @@ tracks 每次 1–100 个完整 TrackRef；校验索引、来源及可用性，�
 - playlists.entries({id,offset?,limit?})：SQL 分页返回 {items,offset,nextOffset}，每条为 {entryId,ref}，entryId 独立于曲目 ID；支持重复歌曲和缺失引用。
 - playlists.create({name,tracks?})：需 playlists.write；创建本地歌单，初始 0–100 首已知曲目，返回 {id,name,kind,sourceId,status}。复用 PlaylistSyncService.newLocal 原子保存，不写云端、不触发收藏同步。
 
-当前不提供现有歌单整表替换、云歌单写入或收藏写入；后续通过稳定的领域接口开放，不直接绕过同步冲突、写入意图和条目身份规则。
+当前不提供现有歌单整表替换、云歌单或云收藏写入；本地歌单编辑和本地收藏使用下面的独立授权，不扩张原有 playlists.write 权限。
 
 ## 通用边界
 
@@ -42,3 +42,23 @@ SDK 类型：[sylphy.d.ts](../examples/plugins/sylphy.d.ts)。只读示例：[mu
 ## 事件订阅
 
 参见 [事件与任务](PLUGIN_TASKS.md)。player.read、library.read、playlists.read 分别控制相应事件；无需为事件重复授予额外读取权限。仅有实际订阅时才增加业务监听器。
+
+## 本地歌单编辑（playlists.edit）
+
+- playlists.rename({id,name})：重命名本地歌单，复用现有领域服务，返回 true 表示调用完成。
+- playlists.append({id,tracks})：追加 1–100 首已索引歌曲；SQLite 事务内检查本地歌单类型、读取末尾 position、插入新条目，保留既有 entryId 与重复歌曲。返回新增 entryId 数组，顺序与输入一致。
+- playlists.removeEntry({id,entryId})：按条目 ID 移除单一条目，不按曲目 ID 删除所有重复歌曲；复用现有移除服务，不存在的条目视为无操作。返回 true 表示调用完成。
+
+以上仅接受本地普通歌单，拒绝云歌单与收藏。插件写操作串行；仍不能保证与原生界面已有的整表替换操作形成跨调用事务，不自动重试。
+
+## 本地收藏（favorites.read / favorites.write）
+
+- favorites.containsLocal({ref})：检查固定本地收藏列表中的成员关系，不读取云收藏。
+- favorites.setLocal({ref,selected})：以目标状态而非 toggle 设置本地收藏。事务内检查列表类型、更新成员关系；true 表示确实发生修改，false 表示已满足目标状态。添加要求已索引曲目，移除允许清理失效引用。不改变用户云收藏偏好，不发送云收藏写入请求。
+
+## 歌词及封面（lyrics.read / artwork.read）
+
+- lyrics.get({ref})：复用 LyricsStore.load；尊重来源启用状态、手动歌词优先级和用户已配置的歌词获取服务。返回 {text,timed} 或 null；UTF-8 上限 96 KiB，过大返回 asset_too_large。可能发起宿主既有来源或在线歌词服务请求，不提供凭据、文件路径或任意 URL。宿主预算 20 秒；超时/停用后不交付结果，在途共享资源读取可能继续完成，不能承诺撤销已开始的获取。
+- artwork.cached({ref})：仅读取已存在的专辑封面缓存，不主动下载、不强制刷新；沿用 MediaAssetStore 的身份与租约，最多 384 KiB 原始图片，返回 {base64,bytes,mimeType} 或 null。支持 JPEG/PNG/WebP/GIF 文件签名识别，不暴露文件路径，不解码或执行图片内容；超限/未知格式明确报错。
+
+两项均要求存在且启用的音乐源；接口只在插件主动调用时初始化相关服务，不在应用启动时额外加载媒体资源。

@@ -74,6 +74,13 @@ interface SylphyApi {
   call(method: "playlists.list", args?: {offset?: number; limit?: number}): Promise<SylphyPage<SylphyPlaylist> & {total: number}>;
   call(method: "playlists.entries", args: {id: string; offset?: number; limit?: number}): Promise<SylphyPage<{entryId: string; ref: SylphyTrackRef}>>;
   call(method: "playlists.create", args: {name: string; tracks?: SylphyTrackRef[]}): Promise<SylphyPlaylist>;
+  call(method: "playlists.rename", args: {id: string; name: string}): Promise<boolean>;
+  call(method: "playlists.append", args: {id: string; tracks: SylphyTrackRef[]}): Promise<string[]>;
+  call(method: "playlists.removeEntry", args: {id: string; entryId: string}): Promise<boolean>;
+  call(method: "favorites.containsLocal", args: {ref: SylphyTrackRef}): Promise<boolean>;
+  call(method: "favorites.setLocal", args: {ref: SylphyTrackRef; selected: boolean}): Promise<boolean>;
+  call(method: "lyrics.get", args: {ref: SylphyTrackRef}): Promise<{text: string; timed: boolean} | null>;
+  call(method: "artwork.cached", args: {ref: SylphyTrackRef}): Promise<{base64: string; bytes: number; mimeType: string} | null>;
   /** Current user-approved declared configuration, not private storage. */
   call(method: "config.get", args?: Record<string, never>): Promise<Record<string, string | number | boolean>>;
   on(name: string, handler: SylphyHandler): void;

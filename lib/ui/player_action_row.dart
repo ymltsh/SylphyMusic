@@ -20,7 +20,7 @@ class PlayerActionRow extends StatelessWidget {
     final width = items.fold<double>(0,(sum,item)=>sum+item.width);
     final available = box.maxWidth.isFinite ? box.maxWidth : width + 64*(items.length+1);
     final fits = width <= available;
-    final gap = items.length<=1 ? 0.0 : (spacing ?? 0).clamp(0.0,math.max(0.0,(available-width)/(items.length-1)));
+    final gap = items.length<=1 ? 0.0 : (spacing ?? 0.0).clamp(0.0,math.max(0.0,(available-width)/(items.length-1))).toDouble();
     final children = [
       for(var i=0;i<items.length;i++) ...[
         if(i>0 && spacing!=null) SizedBox(width:gap),

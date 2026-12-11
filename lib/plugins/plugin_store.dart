@@ -22,6 +22,11 @@ const supportedPluginPermissions = {
   'player.control',
   'playlists.read',
   'playlists.write',
+  'playlists.edit',
+  'favorites.read',
+  'favorites.write',
+  'lyrics.read',
+  'artwork.read',
   'tasks.schedule',
 };
 const _maxPlugins = 32;

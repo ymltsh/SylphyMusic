@@ -1150,6 +1150,68 @@ class AppDb {
     );
   }
 
+  /// Append atomically without rewriting or regenerating existing entry IDs.
+  Future<List<String>> appendLocalPlaylistEntries(String id, List<TrackRef> refs) =>
+      db.transaction((tx) async {
+        final rows = await tx.query('playlists', columns: ['kind'],
+            where: 'id=?', whereArgs: [id], limit: 1);
+        if (rows.isEmpty || rows.single['kind'] != PlaylistKind.local.name) {
+          throw StateError('本地歌单不存在');
+        }
+        final last = (await tx.rawQuery(
+          'SELECT MAX(position) AS last_position FROM playlist_items WHERE playlist_id=?',
+          [id],
+        )).single['last_position'] as int?;
+        var position = (last ?? -1) + 1;
+        final ids = <String>[];
+        final batch = tx.batch();
+        for (final ref in refs) {
+          final entry = const Uuid().v4();
+          ids.add(entry);
+          batch.insert('playlist_items', {
+            'playlist_id': id, 'entry_id': entry,
+            'position': position++, 'track_key': ref.key,
+          });
+        }
+        await batch.commit(noResult: true);
+        return ids;
+      });
+
+  /// Set membership of the device-local favorites list, not cloud favorites.
+  /// Preserve unrelated entries and do not implement a read-then-toggle.
+  Future<bool> setLocalFavorite(TrackRef ref, bool selected) =>
+      db.transaction((tx) async {
+        const id = 'favorites';
+        final rows = await tx.query('playlists', columns: ['kind', 'source_id'],
+            where: 'id=?', whereArgs: [id], limit: 1);
+        if (rows.isEmpty || rows.single['kind'] != PlaylistKind.favorites.name ||
+            rows.single['source_id'] != null) {
+          throw StateError('本地收藏不存在');
+        }
+        final existing = await tx.query('playlist_items', columns: ['entry_id'],
+            where: 'playlist_id=? AND track_key=?', whereArgs: [id, ref.key], limit: 1);
+        if (selected == existing.isNotEmpty) return false;
+        if (!selected) {
+          await tx.delete('playlist_items', where: 'playlist_id=? AND track_key=?',
+              whereArgs: [id, ref.key]);
+        } else {
+          final last = (await tx.rawQuery(
+            'SELECT MAX(position) AS last_position FROM playlist_items WHERE playlist_id=?',
+            [id],
+          )).single['last_position'] as int?;
+          await tx.insert('playlist_items', {
+            'playlist_id': id, 'entry_id': const Uuid().v4(),
+            'position': (last ?? -1) + 1, 'track_key': ref.key,
+          });
+        }
+        return true;
+      });
+
+  Future<bool> isLocalFavorite(TrackRef ref) async =>
+      (await db.query('playlist_items', columns: ['entry_id'],
+          where: 'playlist_id=? AND track_key=?',
+          whereArgs: ['favorites', ref.key], limit: 1)).isNotEmpty;
+
   Future<void> replacePlaylistKeys(String id, List<String> keys) async {
     await db.transaction((tx) => _replacePlaylistKeys(tx, id, keys));
   }

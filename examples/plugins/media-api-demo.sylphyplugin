@@ -1,0 +1,19 @@
+{
+  "format": "sylphy.plugin.v1",
+  "manifest": {
+    "id": "org.sylphy.mediaexample",
+    "name": "媒体资源读取示例",
+    "version": "0.1.0",
+    "apiVersion": "0.1.0",
+    "permissions": [
+      "player.read",
+      "lyrics.read",
+      "artwork.read",
+      "favorites.read"
+    ],
+    "commands": {
+      "demo.inspect": "读取当前歌曲的资源信息"
+    }
+  },
+  "script": "sylphy.command('demo.inspect', async () => {\n  const state = await sylphy.call('player.state', {});\n  if (!state.current) return {message: '没有当前歌曲'};\n  const ref = state.current.ref;\n  const lyric = await sylphy.call('lyrics.get', {ref});\n  const favorite = await sylphy.call('favorites.containsLocal', {ref});\n  let artwork = null;\n  try { const data = await sylphy.call('artwork.cached', {ref}); if (data) artwork = {bytes:data.bytes,mimeType:data.mimeType}; } catch (_) {}\n  return {ref, lyric:lyric ? {timed:lyric.timed,characters:lyric.text.length} : null, favorite, artwork};\n});\n"
+}
