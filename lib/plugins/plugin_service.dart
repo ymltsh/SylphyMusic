@@ -712,7 +712,7 @@ class PluginService extends ChangeNotifier {
   void endSourceChange(String id) => _endpoints.endSourceChange(id);
 
   Future<void> grantEndpoint(
-    String id, SourceProfile source, Uri endpoint, {bool allowRouting = false},
+    String id, SourceProfile source, Uri endpoint, {bool allowRouting = false}
   ) => _lock.synchronized(() async {
     _requireEndpointPermission(id);
     if (allowRouting && !_records.any((item) => item.id == id &&

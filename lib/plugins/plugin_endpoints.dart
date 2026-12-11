@@ -259,7 +259,7 @@ class PluginEndpoints {
   Future<void> grant(
     String pluginId,
     SourceProfile approvedSource,
-    Uri endpoint, {bool allowRouting = false},
+    Uri endpoint, {bool allowRouting = false}
   ) => _lock.synchronized(() async {
     endpoint = parsePluginEndpoint(endpoint.toString());
     final current = await _db.source(approvedSource.id);
