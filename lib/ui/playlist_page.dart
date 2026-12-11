@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import '../core/app_controller.dart';
 import '../core/models.dart';
 import 'batch_selection.dart';
 import 'cover_art.dart';
+import 'playing_song_tile.dart';
 import 'route_player_bar.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 import 'design_system/miuix_adaptive.dart';
@@ -350,6 +352,8 @@ List<PopupMenuEntry<String>> playlistMenuItems(
   ];
 }
 
+typedef _PlaylistTracks = ({List<Track> tracks, List<String> entryIds});
+
 class PlaylistPage extends StatefulWidget {
   const PlaylistPage({
     super.key,
@@ -374,7 +378,7 @@ class PlaylistPage extends StatefulWidget {
 }
 
 class _PlaylistPageState extends State<PlaylistPage> {
-  late Future<({List<Track> tracks, List<String> entryIds})> tracks = _load();
+  late Future<_PlaylistTracks> tracks = _load();
   bool starting = false;
   final BatchSelection _selection = BatchSelection();
   final _scrollView = GlobalKey<NestedScrollViewState>();
@@ -383,7 +387,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
     if (mounted) setState(() {});
   }
 
-  Future<({List<Track> tracks, List<String> entryIds})> _load() async {
+  Future<_PlaylistTracks> _load() async {
     final entries = await widget.app.db.playlistEntries(widget.id);
     final items = <Track>[];
     for (final entry in entries) {
@@ -437,6 +441,20 @@ class _PlaylistPageState extends State<PlaylistPage> {
 
   double _rowExtent(BuildContext context) =>
       76 * max(1.0, MediaQuery.textScalerOf(context).scale(20) / 20);
+
+  Future<void> _searchPlaylist(PlaylistModel playlist) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => _PlaylistSearchPage(
+          app: widget.app,
+          playlistId: playlist.id,
+          name: playlist.name,
+          items: tracks,
+          reload: _load,
+        ),
+      ),
+    );
+  }
 
   Future<void> _locateCurrentTrack() async {
     final app = widget.app;
@@ -619,7 +637,9 @@ class _PlaylistPageState extends State<PlaylistPage> {
               PopupMenuButton<String>(
                 tooltip: '歌单操作',
                 onSelected: (action) {
-                  if (action == 'locate_current') {
+                  if (action == 'search_playlist') {
+                    unawaited(_searchPlaylist(playlist));
+                  } else if (action == 'locate_current') {
                     _locateCurrentTrack();
                   } else if (action == 'cache') {
                     widget.onCache();
@@ -628,6 +648,10 @@ class _PlaylistPageState extends State<PlaylistPage> {
                   }
                 },
                 itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: 'search_playlist',
+                    child: Text('歌单内搜索'),
+                  ),
                   if (widget.buildEntryTracks != null)
                     const PopupMenuItem(
                       value: 'locate_current',
@@ -644,7 +668,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
         body: SafeArea(
           top: false,
           bottom: false,
-          child: FutureBuilder<({List<Track> tracks, List<String> entryIds})>(
+          child: FutureBuilder<_PlaylistTracks>(
             future: tracks,
             builder: (context, snapshot) {
               if (playlist == null) return const Center(child: Text('歌单已移除'));
@@ -817,4 +841,208 @@ class _PlaylistPageState extends State<PlaylistPage> {
       ),
     );
   }
+}
+
+/// A separate route keeps the parent playlist's scroll position and batch
+/// actions untouched. Typing only filters the playlist data already loaded.
+class _PlaylistSearchPage extends StatefulWidget {
+  const _PlaylistSearchPage({
+    required this.app,
+    required this.playlistId,
+    required this.name,
+    required this.items,
+    required this.reload,
+  });
+
+  final SylphyApp app;
+  final String playlistId, name;
+  final Future<_PlaylistTracks> items;
+  final Future<_PlaylistTracks> Function() reload;
+
+  @override
+  State<_PlaylistSearchPage> createState() => _PlaylistSearchPageState();
+}
+
+class _PlaylistSearchPageState extends State<_PlaylistSearchPage> {
+  final _input = TextEditingController();
+  late Future<_PlaylistTracks> _items = widget.items;
+  static final _spaces = RegExp(r'\s+');
+  Timer? _debounce;
+  String _query = '';
+  String? _matchedQuery;
+  List<Track>? _matchedTracks;
+  List<int> _matchingRows = const [];
+  bool _starting = false;
+
+  void _search(String value, {bool immediate = false}) {
+    _debounce?.cancel();
+    final query = value.trim().toLowerCase();
+    void apply() {
+      if (mounted && query != _query) setState(() => _query = query);
+    }
+
+    if (query.isEmpty || immediate) {
+      apply();
+    } else {
+      _debounce = Timer(const Duration(milliseconds: 150), apply);
+    }
+  }
+
+  Future<void> _play(String entryId) async {
+    if (_starting) return;
+    _starting = true;
+    FocusScope.of(context).unfocus();
+    try {
+      // Re-read ordered IDs once on playback in case sync/reordering changed
+      // the playlist while searching. Track IDs alone cannot identify repeats.
+      final entries = await widget.app.db.playlistEntries(widget.playlistId);
+      if (!mounted) return;
+      final start = entries.indexWhere((entry) => entry.id == entryId);
+      if (start < 0) {
+        setState(() => _items = widget.reload());
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('这首歌已不在歌单里')));
+        return;
+      }
+      await widget.app.playback.setQueue([
+        for (final entry in entries) TrackRef.parse(entry.key),
+      ], start: start);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('无法开始播放，请重试')));
+      }
+    } finally {
+      _starting = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _input.dispose();
+    super.dispose();
+  }
+
+  bool _matches(Track track, List<String> terms) {
+    final text =
+        '${track.title}\n${track.artist}\n${track.album}\n${track.albumArtist}'
+            .toLowerCase();
+    return terms.every(text.contains);
+  }
+
+  Widget _results(_PlaylistTracks items) {
+    if (items.tracks.isEmpty) {
+      return const Center(child: Text('这个歌单暂无歌曲'));
+    }
+    if (_query.isEmpty) {
+      return const Center(child: Text('可按歌名、艺术家或专辑搜索'));
+    }
+    if (!identical(_matchedTracks, items.tracks) || _matchedQuery != _query) {
+      final terms = _query.split(_spaces);
+      _matchingRows = [
+        for (var i = 0; i < items.tracks.length; i++)
+          if (_matches(items.tracks[i], terms)) i,
+      ];
+      _matchedTracks = items.tracks;
+      _matchedQuery = _query;
+    }
+    final matches = _matchingRows;
+    if (matches.isEmpty) {
+      return const Center(child: Text('歌单里没有匹配的歌曲'));
+    }
+    final sourceNames = {
+      for (final source in widget.app.sources) source.id: source.name,
+    };
+    return ListView.builder(
+      key: ValueKey(_query),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      itemCount: matches.length,
+      itemBuilder: (_, resultIndex) {
+        final index = matches[resultIndex];
+        final track = items.tracks[index];
+        final id = items.entryIds[index];
+        return PlayingSongTile(
+          key: ValueKey(id),
+          app: widget.app,
+          track: track,
+          title: track.title,
+          subtitle: [
+            track.artist,
+            track.album,
+            sourceNames[track.ref.sourceId] ?? '',
+          ].where((part) => part.isNotEmpty).join(' · '),
+          onTap: track.missing ? null : () => unawaited(_play(id)),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: sylphyGradientAppBar(
+      title: TextField(
+        controller: _input,
+        autofocus: true,
+        textInputAction: TextInputAction.search,
+        decoration: SylphyMiuixStyle.searchDecoration(
+          context,
+          hintText: '歌单内搜索',
+          suffixIcon: IconButton(
+            tooltip: '清空搜索',
+            icon: const Icon(Icons.close_rounded),
+            onPressed: () {
+              _input.clear();
+              _search('');
+            },
+          ),
+        ),
+        onChanged: _search,
+        onSubmitted: (value) {
+          _search(value, immediate: true);
+          FocusScope.of(context).unfocus();
+        },
+      ),
+    ),
+    body: SafeArea(
+      top: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Text(
+              widget.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          Expanded(
+            child: FutureBuilder<_PlaylistTracks>(
+              future: _items,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(
+                    child: TextButton(
+                      onPressed: () => setState(() => _items = widget.reload()),
+                      child: const Text('读取歌单失败，点击重试'),
+                    ),
+                  );
+                }
+                final items = snapshot.data;
+                if (items == null) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                return _results(items);
+              },
+            ),
+          ),
+        ],
+      ),
+    ),
+    bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom == 0
+        ? RoutePlayerBar(app: widget.app)
+        : null,
+  );
 }
