@@ -9,7 +9,11 @@ import 'package:path/path.dart' as p;
 const pluginApiVersion = '0.1.0';
 const pluginPackageLimit = 2 * 1024 * 1024;
 const pluginScriptLimit = 1024 * 1024;
-const supportedPluginPermissions = {'sources.read'};
+const supportedPluginPermissions = {
+  'sources.read',
+  'storage.readwrite',
+  'network.access',
+};
 const _maxPlugins = 32;
 
 String _field(Object? value, int max) {

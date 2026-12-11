@@ -6,12 +6,13 @@
 
 ## 当前范围
 
-实验性宿主、QuickJS-NG 运行时及本地插件安装管理已接入开发分支。插件系统全局默认关闭；启动只读取显式开关，关闭时不读取插件注册表、不扫描目录、不打开 JS 动态库、不启动运行时、定时器或插件网络请求。不依赖插件完成原生播放。未修改原生音源、播放器、数据库表结构。参见 [插件安装与授权](PLUGIN_INSTALLATION.md)。尚无通用宿主 Hook 仲裁、网络 API 或实际端点验证。
+实验性宿主、QuickJS-NG 运行时及本地插件安装管理已接入开发分支。插件系统全局默认关闭；启动只读取显式开关，关闭时不读取插件注册表、不扫描目录、不打开 JS 动态库、不启动运行时、定时器或插件网络请求。不依赖插件完成原生播放。未修改原生音源、播放器、数据库表结构。参见 [插件安装与授权](PLUGIN_INSTALLATION.md)。新增插件独立存储和 HTTP 请求 API；尚无通用宿主 Hook 仲裁或实际端点验证。详见 [插件能力 API](PLUGIN_CAPABILITIES.md)。
 
 - PluginHost：可信宿主创建 session；权限与会话绑定，方法级授权、并发上限、撤销、合作取消、异常脱敏。撤销后仍有未完成调用时禁止同 ID 重开，防止绕过并发预算。写操作真正提交时必须再次检查会话、取消标志和业务代次。禁止向 JS 暴露宿主对象。撤销后可等待实际宿主操作结束；调用超时不是强制终止，处理器仍需合作取消。
 - PluginRuntime：引擎无关契约，start / dispatch / close。
 - QuickJsRuntime：固定上游源码版本、原生 C ABI、独立 Dart 工作 isolate、受限 JSRuntime / Promise 调度、异步宿主请求；仅受信任代码可用 startScript 启动已验证入口。详见 [运行时实现](PLUGIN_RUNTIME.md)。
 - PluginWireBridge：会话绑定 JSON 消息，方法参数为对象；返回 ok/value 或 ok/error；默认 1 MiB、32 层、20000 节点限制，不暴露宿主对象。
+- PluginCapabilities：独立 JSON 存储和显式授权的 HTTP 请求；会话撤销、超时会关闭请求自己的客户端，不接入音源连接池。
 - PluginManager：独立插件会话、串行有界邮箱、启动与执行预算、异常撤销、关闭及排空；普通事件异步投递，邮箱满时丢弃新通知，不能用于要求可靠交付的业务事件。关闭失败会隔离旧会话，不重新使用。
 - SylphyApp：构造空宿主，注册 sources.list（需 sources.read，返回来源 ID、名称、类型、启用状态及远程 URL，不返回密码或 Token）；发出 app.started / app.resumed，在关闭其他业务服务前撤销并排空插件。仅在全局开关开启、安装已授权且单个插件已启用时加载；不阻塞播放器初始化。
 - EndpointOverrides：独立内存态地址覆盖表，不改变 SourceProfile 或 TrackRef，不包含内外网判断。每来源一个覆盖所有者；revision 阻止过期提交。来源删除、停用、编辑和认证变更时 invalidate。先 revoke session 再 releaseOwner；未形成覆盖的在途请求也必须检查会话。owner 使用不可复用会话 ID。该类不负责认证或网络协调。

@@ -6,7 +6,7 @@
 
 受信任宿主 -> PluginManager.startScript -> QuickJsRuntime -> Dart 工作 isolate -> C ABI -> 独立 JSRuntime / JSContext。
 
-只有启动已批准插件时才加载动态库。入口是 UTF-8 单文件 classic script（最大 1 MiB）；TypeScript / ES module / npm 依赖应先打包为单个 IIFE。没有文件系统模块加载器、quickjs-libc、std/os、FFI 或 Flutter 对象。后续可以通过正式 Host API 授权网络、存储等能力，不在此处硬编码业务策略。现有 smart-endpoint/main.mjs 是策略示例而非当前可加载入口。
+只有启动已批准插件时才加载动态库。入口是 UTF-8 单文件 classic script（最大 1 MiB）；TypeScript / ES module / npm 依赖应先打包为单个 IIFE。没有文件系统模块加载器、quickjs-libc、std/os、FFI 或 Flutter 对象。通过正式 Host API 已可授权 HTTP 和 JSON 存储，不在运行时硬编码业务策略。现有 smart-endpoint/main.mjs 是策略示例而非当前可加载入口。
 
 ### Guest API（实验契约）
 
@@ -33,7 +33,7 @@
 
 ## 资源与异常边界
 
-每个 worker 的 VM 堆 64 MiB，JS 栈 256 KiB；每次 C eval / Promise job drain 250ms 时间预算、最多 1024 个微任务，使用 JS_SetInterruptHandler，并禁止阻塞 Atomics。单次输入 4 MiB（含协议转义），输出 1 MiB；宿主仍使用自己的 JSON 大小 / 深度 / 节点限制。调度预算仍由 PluginManager 管理（默认 5s）。正常停止发送 close，退出 worker 后才确认释放 VM；如果 native 执行无法返回，close 在 4s 后报错并隔离该会话，不强杀可能持有 native 资源的 isolate。宿主 I/O 仍需合作取消并排空。限制值需要实机调优。
+每个 worker 的 VM 堆 64 MiB，JS 栈 256 KiB；每次 C eval / Promise job drain 250ms 时间预算、最多 1024 个微任务，使用 JS_SetInterruptHandler，并禁止阻塞 Atomics。单次输入 4 MiB（含协议转义），输出 1 MiB；宿主仍使用自己的 JSON 大小 / 深度 / 节点限制。调度预算仍由 PluginManager 管理（默认 30s；启动脚本预算仍为 5s）。正常停止发送 close，退出 worker 后才确认释放 VM；如果 native 执行无法返回，close 在 4s 后报错并隔离该会话，不强杀可能持有 native 资源的 isolate。宿主 I/O 仍需合作取消并排空。限制值需要实机调优。
 
 JS 解释器是 C 原生依赖，工作 isolate 不等于操作系统进程沙箱，不能保证抵御引擎漏洞、原生崩溃或所有不可中断 builtin。仅在用户明确开启全局开关、安装授权并单独启用插件后运行相应代码，未声称安全生产可用。未来如果需要强隔离，在不变更公共消息协议的前提下替换独立进程后端。
 

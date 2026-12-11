@@ -21,7 +21,7 @@ class PluginManager {
     PluginHost? host,
     this.codec = const PluginWireCodec(),
     this.startBudget = const Duration(seconds: 5),
-    this.dispatchBudget = const Duration(seconds: 5),
+    this.dispatchBudget = const Duration(seconds: 30),
     this.maxQueued = 32,
   }) : host = host ?? PluginHost() {
     if (maxQueued < 1 || startBudget <= Duration.zero ||

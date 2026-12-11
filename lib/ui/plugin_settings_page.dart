@@ -17,6 +17,27 @@ class PluginSettingsPage extends StatefulWidget {
 class _PluginSettingsPageState extends State<PluginSettingsPage> {
   PluginService get service => widget.service;
   bool _busy = false;
+  bool _switchBusy = false;
+
+  Future<void> _toggleGlobal(bool value) async {
+    if (_switchBusy) return;
+    setState(() => _switchBusy = true);
+    try {
+      if (value && !await _confirm(
+        '启用插件系统',
+        const Text('插件为实验功能。开启后，已单独启用的插件可以运行。只使用信任的插件。'),
+        '启用',
+      )) return;
+      if (!mounted) return;
+      await service.setGlobalEnabled(value);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('无法保存插件开关，请检查设置。')),
+      );
+    } finally {
+      if (mounted) setState(() => _switchBusy = false);
+    }
+  }
 
   Future<void> _act(Future<void> Function() action) async {
     if (_busy) return;
@@ -57,11 +78,13 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
 
   String _permissionLabel(String id) => switch (id) {
     'sources.read' => '读取音乐源名称、类型、启用状态及远程地址',
+    'storage.readwrite' => '读写此插件独立的本地数据（非加密）',
+    'network.access' => '访问任意 HTTP / HTTPS 地址（包括局域网），可发送插件获得的数据',
     _ => id,
   };
 
   Future<void> _install() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFiles(
       type: FileType.any,
       allowMultiple: false,
     );
@@ -97,7 +120,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
 
   Future<void> _run(InstalledPlugin plugin, String command) async {
     final result = await service.runCommand(plugin.id, command);
-    if (!mounted) return;
+    if (!mounted || !service.enabled) return;
     final output = const JsonEncoder.withIndent('  ').convert(result);
     await showDialog<void>(
       context: context,
@@ -138,15 +161,10 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                     title: const Text('启用插件系统'),
                     subtitle: const Text('默认关闭；关闭后不加载脚本或执行插件命令。'),
                     value: service.enabled,
-                    onChanged: _busy || !service.ready ? null : (value) =>
-                        _act(() async {
-                          if (value && !await _confirm(
-                            '启用插件系统',
-                            const Text('插件为实验功能。开启后，已单独启用的插件可以运行。只使用信任的插件。'),
-                            '启用',
-                          )) return;
-                          await service.setGlobalEnabled(value);
-                        }),
+                    onChanged: _switchBusy || !service.ready ||
+                            (_busy && !service.enabled)
+                        ? null
+                        : _toggleGlobal,
                   ),
                 ),
                 if (service.notice != null)
@@ -154,7 +172,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                     padding: const EdgeInsets.all(12),
                     child: Text(service.notice!),
                   ),
-                if (!service.ready || _busy) const LinearProgressIndicator(),
+                if (!service.ready || _busy || _switchBusy) const LinearProgressIndicator(),
                 if (service.enabled) ...[
                   const SizedBox(height: 12),
                   FilledButton.icon(

@@ -6,13 +6,16 @@ import 'package:synchronized/synchronized.dart';
 
 import '../data/app_db.dart';
 import 'plugin_manager.dart';
+import 'plugin_capabilities.dart';
 import 'plugin_store.dart';
 
 /// The global switch is an execution gate, separate from each approved
 /// plugin's saved preference. No package discovery or engine startup when off.
 class PluginService extends ChangeNotifier {
   PluginService(this._db, Directory root, this._manager)
-      : _store = PluginStore(root);
+      : _store = PluginStore(root), _capabilities = PluginCapabilities(_db) {
+    _capabilities.register(_manager.host);
+  }
 
   static const _globalKey = 'plugins.enabled.v1';
   static const _registryKey = 'plugins.registry.v1';
@@ -20,6 +23,7 @@ class PluginService extends ChangeNotifier {
   final AppDb _db;
   final PluginStore _store;
   final PluginManager _manager;
+  final PluginCapabilities _capabilities;
   final _lock = Lock();
   final _errors = <String, String>{};
   List<InstalledPlugin> _records = [];
@@ -184,6 +188,8 @@ class PluginService extends ChangeNotifier {
     );
     final next = [..._records, record];
     _store.encode(next);
+    // A fresh installation never inherits orphaned data from a removed ID.
+    await _capabilities.clearStorage(record.id);
     await _store.write(record, package);
     if (!enabled) {
       await _store.remove(record);
@@ -224,10 +230,11 @@ class PluginService extends ChangeNotifier {
     await _save(_records.where((item) => item.id != id).toList());
     _errors.remove(id);
     try {
+      await _capabilities.clearStorage(id);
       await _store.remove(record);
     } catch (_) {
       // No registry entry remains, so orphan bytes cannot be activated.
-      _notice = '插件已卸载，但本地脚本清理失败。';
+      _notice = '插件已卸载，但本地数据清理失败。';
     }
     _notify();
   });

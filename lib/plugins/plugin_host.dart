@@ -28,6 +28,28 @@ class PluginCall {
   PluginCall._(this.session);
   final PluginSession session;
   bool _cancelled = false;
+  final _cancelHandlers = <void Function()>{};
+
+  /// Host-only cancellation hook. The returned function unregisters it.
+  void Function() onCancel(void Function() handler) {
+    if (cancelled) {
+      handler();
+      return () {};
+    }
+    _cancelHandlers.add(handler);
+    return () { _cancelHandlers.remove(handler); };
+  }
+
+  void _cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    final handlers = _cancelHandlers.toList();
+    _cancelHandlers.clear();
+    for (final handler in handlers) {
+      try { handler(); } catch (_) {}
+    }
+  }
+
   bool get cancelled => _cancelled || !session.active;
   void checkActive() {
     if (cancelled) throw const PluginException('cancelled');
@@ -82,7 +104,7 @@ class PluginHost {
     session._active = false;
     _sessions.remove(session.id);
     for (final call in _calls[session] ?? const <PluginCall>{}) {
-      call._cancelled = true;
+      call._cancel();
     }
   }
 
@@ -109,6 +131,7 @@ class PluginHost {
     // Charge unfinished work even if the caller timed out.
     final work = Future<Object?>.sync(() => entry.handler(call, arguments));
     void release() {
+      call._cancelHandlers.clear();
       pending.remove(call);
       if (pending.isEmpty) _calls.remove(session);
     }
@@ -126,7 +149,7 @@ class PluginHost {
       call.checkActive();
       return value;
     } on TimeoutException {
-      call._cancelled = true;
+      call._cancel();
       throw const PluginException('timeout');
     } on PluginException {
       rethrow;

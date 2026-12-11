@@ -1,0 +1,230 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:synchronized/synchronized.dart';
+
+import '../data/app_db.dart';
+import 'plugin_host.dart';
+import 'plugin_runtime.dart';
+
+/// Host capabilities are independent of music-source authentication and routing.
+/// No sockets, timers or storage reads are created during registration.
+class PluginCapabilities {
+  PluginCapabilities(this._db);
+  final AppDb _db;
+  final _storageLock = Lock();
+  static const _storageCodec = PluginWireCodec(
+    maxBytes: 256 * 1024,
+    maxDepth: 24,
+    maxNodes: 10000,
+  );
+  static const _bodyLimit = 128 * 1024;
+
+  void register(PluginHost host) {
+    host.register('storage.get', _get, permission: 'storage.readwrite');
+    host.register('storage.set', _set, permission: 'storage.readwrite');
+    host.register('storage.remove', _remove, permission: 'storage.readwrite');
+    host.register('storage.keys', _keys, permission: 'storage.readwrite');
+    host.register('storage.clear', _clear, permission: 'storage.readwrite');
+    host.register(
+      'network.request',
+      _request,
+      permission: 'network.access',
+      timeout: const Duration(seconds: 10),
+    );
+  }
+
+  String _namespace(String id) => 'plugins.data.v1.$id';
+
+  String _key(JsonObject arguments) {
+    final key = arguments['key'];
+    if (key is! String || key.isEmpty || key.length > 128 ||
+        key.contains(RegExp(r'[\x00-\x1f\x7f]'))) {
+      throw const PluginException('invalid_argument');
+    }
+    return key;
+  }
+
+  Future<JsonObject> _load(PluginCall call) async {
+    call.checkActive();
+    final raw = await _db.setting(_namespace(call.session.id));
+    call.checkActive();
+    if (raw == null) return {};
+    final decoded = _storageCodec.decode(raw);
+    if (decoded is! Map) throw const PluginException('invalid_storage');
+    return Map<String, Object?>.from(decoded);
+  }
+
+  Future<void> _save(PluginCall call, JsonObject values) async {
+    final encoded = _storageCodec.encode(values);
+    call.checkActive();
+    // One SQLite setting is replaced atomically. Work already submitted to
+    // SQLite can finish after cancellation; stop drains it before uninstall.
+    await _db.setSetting(_namespace(call.session.id), encoded);
+    call.checkActive();
+  }
+
+  Future<Object?> _get(PluginCall call, JsonObject arguments) =>
+      _storageLock.synchronized(() async {
+        final values = await _load(call);
+        return values[_key(arguments)];
+      });
+
+  Future<Object?> _set(PluginCall call, JsonObject arguments) =>
+      _storageLock.synchronized(() async {
+        final key = _key(arguments);
+        if (!arguments.containsKey('value')) {
+          throw const PluginException('invalid_argument');
+        }
+        final values = await _load(call);
+        values[key] = arguments['value'];
+        await _save(call, values);
+        return true;
+      });
+
+  Future<Object?> _remove(PluginCall call, JsonObject arguments) =>
+      _storageLock.synchronized(() async {
+        final values = await _load(call);
+        values.remove(_key(arguments));
+        await _save(call, values);
+        return true;
+      });
+
+  Future<Object?> _keys(PluginCall call, JsonObject arguments) =>
+      _storageLock.synchronized(() async {
+        return (await _load(call)).keys.toList()..sort();
+      });
+
+  Future<Object?> _clear(PluginCall call, JsonObject arguments) =>
+      _storageLock.synchronized(() async {
+        await _save(call, {});
+        return true;
+      });
+
+  /// Trusted uninstall path, after the runtime and its calls have drained.
+  Future<void> clearStorage(String id) => _storageLock.synchronized(
+    () => _db.setSetting(_namespace(id), '{}'),
+  );
+
+  Future<Object?> _request(PluginCall call, JsonObject arguments) async {
+    call.checkActive();
+    final rawUrl = arguments['url'];
+    final method = arguments['method'] ?? 'GET';
+    final uri = rawUrl is String && rawUrl.length <= 8192
+        ? Uri.tryParse(rawUrl) : null;
+    if (uri == null || !['http', 'https'].contains(uri.scheme) ||
+        !uri.hasAuthority || uri.host.isEmpty || uri.userInfo.isNotEmpty ||
+        uri.hasFragment || method is! String ||
+        !RegExp(r'^[A-Z]{1,16}$').hasMatch(method) ||
+        method == 'CONNECT' || method == 'TRACE') {
+      throw const PluginException('invalid_argument');
+    }
+
+    final rawHeaders = arguments['headers'] ?? const <String, Object?>{};
+    if (rawHeaders is! Map || rawHeaders.length > 32) {
+      throw const PluginException('invalid_argument');
+    }
+    final headers = <String, String>{};
+    const blocked = {
+      'host', 'content-length', 'transfer-encoding', 'connection',
+      'upgrade', 'proxy-authorization', 'proxy-connection', 'te', 'trailer',
+      'expect', 'accept-encoding', 'keep-alive',
+    };
+    for (final entry in rawHeaders.entries) {
+      final name = entry.key;
+      final value = entry.value;
+      if (name is! String || name.length > 128 ||
+          !RegExp(r"^[!#$%&'*+.^_\x60|~0-9A-Za-z-]+$").hasMatch(name) ||
+          blocked.contains(name.toLowerCase()) ||
+          value is! String || value.length > 4096 ||
+          value.contains(RegExp(r'[\x00-\x1f\x7f]'))) {
+        throw const PluginException('invalid_argument');
+      }
+      headers[name] = value;
+    }
+    final responseType = arguments['responseType'] ?? 'text';
+    if (responseType != 'text' && responseType != 'base64') {
+      throw const PluginException('invalid_argument');
+    }
+    final textBody = arguments['body'];
+    final encodedBody = arguments['bodyBase64'];
+    if (textBody != null && encodedBody != null) {
+      throw const PluginException('invalid_argument');
+    }
+    Uint8List? body;
+    if (textBody != null) {
+      if (textBody is! String || textBody.length > _bodyLimit) {
+        throw const PluginException('invalid_argument');
+      }
+      body = Uint8List.fromList(utf8.encode(textBody));
+    } else if (encodedBody != null) {
+      if (encodedBody is! String || encodedBody.length > _bodyLimit * 2) {
+        throw const PluginException('invalid_argument');
+      }
+      try { body = base64Decode(encodedBody); }
+      catch (_) { throw const PluginException('invalid_argument'); }
+    }
+    if (body != null && body.length > _bodyLimit) {
+      throw const PluginException('message_too_large');
+    }
+
+    // A new client per request: no source credentials, cookies, adapters or
+    // shared pools. The explicit broad network permission includes LAN hosts.
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 5)
+      ..autoUncompress = false;
+    final unregister = call.onCancel(() => client.close(force: true));
+    try {
+      call.checkActive();
+      final request = await client.openUrl(method, uri);
+      call.checkActive();
+      request.followRedirects = false;
+      request.persistentConnection = false;
+      request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
+      for (final entry in headers.entries) {
+        request.headers.set(entry.key, entry.value);
+      }
+      request.contentLength = body?.length ?? 0;
+      if (body != null) request.add(body);
+      final response = await request.close();
+      call.checkActive();
+      final result = BytesBuilder(copy: false);
+      await for (final chunk in response) {
+        call.checkActive();
+        if (result.length + chunk.length > _bodyLimit) {
+          throw const PluginException('response_too_large');
+        }
+        result.add(chunk);
+      }
+      call.checkActive();
+      final responseHeaders = <String, List<String>>{};
+      var headerSize = 0;
+      response.headers.forEach((name, values) {
+        headerSize += name.length;
+        for (final value in values) { headerSize += value.length; }
+        if (headerSize > 16 * 1024 || responseHeaders.length >= 128) {
+          throw const PluginException('response_too_large');
+        }
+        responseHeaders[name] = values.toList();
+      });
+      final bytes = result.takeBytes();
+      return {
+        'status': response.statusCode,
+        'headers': responseHeaders,
+        if (responseType == 'text')
+          'body': utf8.decode(bytes, allowMalformed: true)
+        else
+          'bodyBase64': base64Encode(bytes),
+      };
+    } on PluginException {
+      rethrow;
+    } catch (_) {
+      call.checkActive();
+      throw const PluginException('network_failed');
+    } finally {
+      unregister();
+      client.close(force: true);
+    }
+  }
+}
