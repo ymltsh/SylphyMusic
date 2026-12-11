@@ -6,16 +6,20 @@
 
 ## 当前范围
 
-非侵入式增量起点，不是可安装插件系统。不修改原生音源、播放器、数据库或构建配置。当前无 QuickJS 桥接、安装器、权限 UI、事件总线或实际端点验证。参考 manifest 尚非正式格式。
+实验性宿主已接入 SylphyApp 生命周期，尚不是可安装插件系统。未修改原生音源、播放器、数据库或构建配置。没有安装插件时不启动运行时、定时器或网络请求。当前无 QuickJS 实现、安装器、权限 UI、Hook 注册表或实际端点验证。参考 manifest 尚非正式格式。
 
-- PluginHost：可信宿主创建 session；权限与会话绑定，方法级授权、并发上限、撤销、合作取消、异常脱敏。撤销后仍有未完成调用时禁止同 ID 重开，防止绕过并发预算。写操作真正提交时必须再次检查会话、取消标志和业务代次。禁止向 JS 暴露宿主对象。消息序列化、大小和深度限制待实现。
+- PluginHost：可信宿主创建 session；权限与会话绑定，方法级授权、并发上限、撤销、合作取消、异常脱敏。撤销后仍有未完成调用时禁止同 ID 重开，防止绕过并发预算。写操作真正提交时必须再次检查会话、取消标志和业务代次。禁止向 JS 暴露宿主对象。撤销后可等待实际宿主操作结束；调用超时不是强制终止，处理器仍需合作取消。
+- PluginRuntime：引擎无关契约，start / dispatch / close；具体引擎必须实现真正的中断、内存限制和工作线程隔离。
+- PluginWireBridge：会话绑定 JSON 消息，方法参数为对象；返回 ok/value 或 ok/error；默认 1 MiB、32 层、20000 节点限制，不暴露宿主对象。
+- PluginManager：独立插件会话、串行有界邮箱、启动与执行预算、异常撤销、关闭及排空；普通事件异步投递，邮箱满时丢弃新通知，不能用于要求可靠交付的业务事件。关闭失败会隔离旧会话，不重新使用。
+- SylphyApp：构造空宿主，注册 sources.list（需 sources.read，返回来源 ID、名称、类型、启用状态及远程 URL，不返回密码或 Token）；发出 app.started / app.resumed，在关闭其他业务服务前撤销并排空插件。当前没有加载入口，启动事件尚无插件接收。
 - EndpointOverrides：独立内存态地址覆盖表，不改变 SourceProfile 或 TrackRef，不包含内外网判断。每来源一个覆盖所有者；revision 阻止过期提交。来源删除、停用、编辑和认证变更时 invalidate。先 revoke session 再 releaseOwner；未形成覆盖的在途请求也必须检查会话。owner 使用不可复用会话 ID。该类不负责认证或网络协调。
 - selectEndpoint：插件自己挑选候选地址；probe 返回宿主颁发的单次 proof，成功提交才结束。JS 示例使用 mock API，不实际访问服务器。
 
-## 生产接入顺序（未实现）
+## 生产接入顺序（部分实现）
 
-1. Runtime SPI：QuickJS-NG 独立工作线程或进程，内存、栈、CPU 中断，取消在途宿主操作；不暴露 FFI、系统模块或原生对象。验证 Windows 和 Android ABI；普通 isolate 不隔离原生崩溃。
-2. 生命周期和桥接：SylphyApp.bootstrap 装配，disposeAsync 先阻止新任务并取消、排空插件操作，再关闭服务和数据库。ZIP 安装校验、授权存储、撤销、启动安全模式。事件、命令、Hook 注册由插件使用。权限由宿主执行。
+1. Runtime SPI 已定义；待实现 QuickJS-NG 独立工作线程或进程，内存、栈、CPU 中断，取消在途宿主操作；不暴露 FFI、系统模块或原生对象。验证 Windows 和 Android ABI；普通 isolate 不隔离原生崩溃。
+2. 生命周期、受控消息桥及应用装配已有初稿；待实现 ZIP 安装校验、授权存储与启动安全模式。事件订阅、命令、Hook 注册表仍需实现。权限由宿主执行，拒绝 guest 自报权限。
 3. 连接 API：sources.list / probe / commitEndpoint。probe 前检查用户明确授权目标地址和允许凭据发送的 origin/path；不携带旧 Token 探测未知地址。独立临时凭据命名空间，校验服务端与账号身份。Subsonic/WebDAV 等无强身份协议需用户明确绑定等价端点。proof 绑定 session、sourceId、候选 URL、连接/认证 revision、失效时间并单次消费；提交前再次校验。禁止插件直接调用 overrides.commit。
 4. 统一路由：审计 AdapterFactory.create、URL 构建、认证刷新、封面、歌词、缓存、同步、云写入。不直接改 sources 表。Android NativeStreamAdapter 使用已解析 URL/headers；Windows MediaProxy 的新上游采用新地址。正在播放的流不强制重建。一次同步或写操作固定端点，不重放不确定写入；无法验证资源一致性不跨端点拼接 Range。无插件时路径不变。
 5. 参考插件：注册 app.started 和手动命令，配置在插件私有 storage；不后台轮询，不自动回切。社区可以自行订阅网络、故障事件并扩展；官方插件无私有 API。
@@ -25,13 +29,11 @@
 
 API 独立版本化，先标 experimental。增强插件异常回退原生行为；插件专属 provider 不可用时保留索引与缓存；用户指定的强制代理/路由不得静默绕过。允许用户从任意可信来源安装插件，不要求官方审核或官方签名。高级能力显式授权，不因为风险一律禁止。
 
-## 验证
+## 验证与云开发
 
-在项目根目录运行：
+遵循 AGENTS.md / CONTRIBUTING.md：GitHub Actions Build 编译 Android / Windows / Linux Debug，不上传安装包或发布。默认不运行 analyze / test；已有测试供用户主动验证。旧的 Build #402（4f75ac1）三平台编译成功，但当时插件模块未接入应用入口，不能证明插件运行正常。本轮引入宿主生命周期后需以新提交对应的 Build 为准。真实引擎、插件安装、端点切换和设备验收均未完成。
 
-    dart format lib/plugins test/plugins
-    flutter analyze lib/plugins test/plugins
+可选验证（用户主动执行）：
+
     flutter test test/plugins/plugin_host_test.dart
     node --test examples/smart-endpoint/main.test.mjs
-
-此前本地 Node mock 测试 3 个通过；当前分支包含进一步的异常脱敏、撤销排空和更严格的测试断言，需要重新跑测试。尚未运行 Flutter 分析、Dart 测试、构建和 Android/Windows 设备验收。不直接发布。
