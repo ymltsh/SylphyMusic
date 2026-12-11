@@ -7,6 +7,7 @@ import '../core/models.dart';
 import '../plugins/plugin_service.dart';
 import '../plugins/plugin_endpoints.dart';
 import '../plugins/plugin_store.dart';
+import '../plugins/plugin_distribution.dart';
 import 'plugin_configuration_dialog.dart';
 import 'plugin_tools_page.dart';
 
@@ -97,7 +98,11 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     final path = result.single.path;
     if (path == null || !mounted) return;
     final package = await PluginPackage.read(path);
-    if (!mounted) return;
+    await _approvePackage(package);
+  }
+
+  Future<void> _approvePackage(PluginPackage package, {DownloadedPlugin? remote}) async {
+    if (!mounted || !service.enabled) return;
     final manifest = package.manifest;
     final existing = service.installed.where((item) => item.id == manifest.id).firstOrNull;
     final approved = await _confirm(
@@ -109,6 +114,12 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           Text(manifest.name),
           Text('ID：' + manifest.id),
           Text('版本：' + manifest.version),
+          if (remote != null) ...[
+            const Text('下载来源：'),
+            SelectableText(remote.origin.toString()),
+            SelectableText('包 SHA-256：' + remote.packageDigest),
+            Text(remote.catalogVerified ? '与所选仓库索引摘要一致（不代表发布者认证）' : '直接下载，未通过仓库摘要比对'),
+          ],
           if (!manifest.ui.isEmpty)
             Text('工具入口：' + [...manifest.ui.pages.values, for (final id in manifest.ui.shortcuts) manifest.commands[id]!].join('、')),
           if (existing != null) ...[
@@ -135,6 +146,78 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
         await service.replace(existing, package);
       }
     }
+  }
+
+  Future<String?> _urlDialog(String title) async {
+    var value = '';
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          autocorrect: false,
+          enableSuggestions: false,
+          onChanged: (text) => value = text,
+          decoration: const InputDecoration(labelText: 'HTTPS 地址'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, value.trim()), child: const Text('获取')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _remoteInstall() async {
+    final url = await _urlDialog('从链接安装插件');
+    if (url == null || !mounted || !service.enabled) return;
+    final remote = await service.fetchPackage(url);
+    await _approvePackage(remote.package, remote: remote);
+  }
+
+  Future<void> _browseCatalog() async {
+    final url = await _urlDialog('打开第三方插件仓库');
+    if (url == null || !mounted || !service.enabled) return;
+    final catalog = await service.fetchCatalog(url);
+    if (!mounted || !service.enabled) return;
+    final release = await showDialog<PluginRelease>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(catalog.name),
+        content: SizedBox(
+          width: 560,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SelectableText(catalog.origin.toString()),
+                const Text('第三方仓库内容未经官方审核。'),
+                if (catalog.releases.isEmpty) const Text('没有插件。'),
+                for (final release in catalog.releases)
+                  ListTile(
+                    title: Text(release.name + ' · ' + release.version),
+                    subtitle: Text(release.id + '\n' + release.description),
+                    enabled: release.apiVersion == pluginApiVersion &&
+                        !service.installed.any((p) => p.id == release.id &&
+                            p.manifest.version == release.version),
+                    trailing: const Icon(Icons.download_outlined),
+                    onTap: () => Navigator.pop(dialogContext, release),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('关闭')),
+        ],
+      ),
+    );
+    if (release == null || !mounted || !service.enabled) return;
+    final remote = await service.fetchPackage(release.url.toString(), release: release);
+    await _approvePackage(remote.package, remote: remote);
   }
 
   Future<void> _configure(InstalledPlugin plugin) async {
@@ -383,7 +466,17 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                     label: const Text('安装或更新本地插件'),
                   ),
                   const SizedBox(height: 8),
-                  const Text('支持 .sylphyplugin JSON 包；当前仅提供实验 API。'),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : () => _act(_remoteInstall),
+                    icon: const Icon(Icons.link),
+                    label: const Text('从链接安装或更新'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : () => _act(_browseCatalog),
+                    icon: const Icon(Icons.storefront_outlined),
+                    label: const Text('打开第三方插件仓库'),
+                  ),
+                  const Text('支持 .sylphyplugin 包；远程安装仍需确认权限。'),
                   if (service.installed.isEmpty)
                     const Padding(
                       padding: EdgeInsets.all(16),

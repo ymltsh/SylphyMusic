@@ -107,6 +107,9 @@ class PluginPackage {
   /// Parse off the UI isolate. This first format is a bounded, single-file
   /// JSON package, not a ZIP; no arbitrary archive extraction is involved.
   static Future<PluginPackage> read(String path) => compute(_readPackage, path);
+
+  static Future<PluginPackage> fromBytes(Uint8List bytes) =>
+      compute(_parsePackage, bytes);
 }
 
 Future<Uint8List> _boundedRead(File file, int limit) async {
@@ -120,10 +123,14 @@ Future<Uint8List> _boundedRead(File file, int limit) async {
   return buffer.takeBytes();
 }
 
-Future<PluginPackage> _readPackage(String path) async {
-  final raw = jsonDecode(utf8.decode(
-    await _boundedRead(File(path), pluginPackageLimit),
-  ));
+Future<PluginPackage> _readPackage(String path) async =>
+    _parsePackage(await _boundedRead(File(path), pluginPackageLimit));
+
+PluginPackage _parsePackage(Uint8List bytes) {
+  if (bytes.length > pluginPackageLimit) {
+    throw const FormatException('插件文件过大');
+  }
+  final raw = jsonDecode(utf8.decode(bytes));
   if (raw is! Map || raw['format'] != 'sylphy.plugin.v1') {
     throw const FormatException('不支持的插件包格式');
   }
@@ -132,11 +139,11 @@ Future<PluginPackage> _readPackage(String path) async {
   if (script is! String || script.isEmpty || script.length > pluginScriptLimit) {
     throw const FormatException('插件脚本无效');
   }
-  final bytes = utf8.encode(script);
-  if (bytes.length > pluginScriptLimit) {
+  final scriptBytes = utf8.encode(script);
+  if (scriptBytes.length > pluginScriptLimit) {
     throw const FormatException('插件脚本过大');
   }
-  return PluginPackage._(manifest, script, sha256.convert(bytes).toString());
+  return PluginPackage._(manifest, script, sha256.convert(scriptBytes).toString());
 }
 
 class InstalledPlugin {

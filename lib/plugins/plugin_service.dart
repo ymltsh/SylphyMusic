@@ -15,6 +15,7 @@ import 'plugin_diagnostics.dart';
 import 'plugin_host.dart';
 import 'plugin_configuration.dart';
 import 'plugin_ui.dart';
+import 'plugin_distribution.dart';
 
 /// The global switch is an execution gate, separate from each approved
 /// plugin's saved preference. No package discovery or engine startup when off.
@@ -59,6 +60,7 @@ class PluginService extends ChangeNotifier {
   final PluginCapabilities _capabilities;
   final PluginEndpoints _endpoints;
   final _lock = Lock();
+  final _distribution = PluginDistribution();
   final _errors = <String, String>{};
   List<InstalledPlugin> _records = [];
   bool _enabled = false;
@@ -132,6 +134,7 @@ class PluginService extends ChangeNotifier {
       // Revoke access before waiting for a queued settings write.
       _enabled = false;
       _generation++;
+      _distribution.cancel();
       _notify();
       final stopped = _manager.stopAll().then<bool>(
         (_) => true,
@@ -238,6 +241,26 @@ class PluginService extends ChangeNotifier {
       if (marker) await _db.setSetting(_activationKey, 'false');
       _notify();
     }
+  }
+
+  Future<PluginCatalog> fetchCatalog(String url) async {
+    _requireEnabled();
+    final generation = _generation;
+    final catalog = await _distribution.catalog(url);
+    if (!enabled || generation != _generation) {
+      throw const PluginException('cancelled');
+    }
+    return catalog;
+  }
+
+  Future<DownloadedPlugin> fetchPackage(String url, {PluginRelease? release}) async {
+    _requireEnabled();
+    final generation = _generation;
+    final result = await _distribution.package(url, release: release);
+    if (!enabled || generation != _generation) {
+      throw const PluginException('cancelled');
+    }
+    return result;
   }
 
   /// The UI must show the exact parsed manifest and obtain user confirmation.
@@ -533,6 +556,7 @@ class PluginService extends ChangeNotifier {
     if (_closed) return;
     _closed = true;
     _enabled = false;
+    _distribution.cancel();
     try {
       await _manager.shutdown();
     } finally {
