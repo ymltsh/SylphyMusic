@@ -300,6 +300,23 @@ class SylphyApp extends ChangeNotifier {
         int.tryParse(await db.setting('auto_sync_minutes') ?? '') ?? 360;
     app.autoSyncNotice = await db.setting('auto_sync_notice') == 'true';
     await app.reload();
+    app.plugins.host.register(
+      'sources.list',
+      (call, arguments) async {
+        call.checkActive();
+        return [
+          for (final source in app.sources)
+            {
+              'id': source.id,
+              'name': source.name,
+              'kind': source.kind.name,
+              'enabled': source.enabled,
+              if (source.kind != SourceKind.local) 'url': source.url,
+            },
+        ];
+      },
+      permission: 'sources.read',
+    );
     app._autoSyncTimer = Timer.periodic(
       const Duration(minutes: 1),
       (_) => unawaited(app.refreshIfStale().catchError((Object _) {})),
