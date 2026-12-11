@@ -39,6 +39,7 @@ import '../services/webdav_metadata_enricher.dart';
 import '../services/library_sync.dart';
 import '../services/source_connections.dart';
 import '../plugins/plugin_manager.dart';
+import '../plugins/plugin_music_api.dart';
 import '../plugins/plugin_service.dart';
 import 'models.dart';
 import 'penpal_song_reference.dart';
@@ -304,6 +305,14 @@ class SylphyApp extends ChangeNotifier {
         int.tryParse(await db.setting('auto_sync_minutes') ?? '') ?? 360;
     app.autoSyncNotice = await db.setting('auto_sync_notice') == 'true';
     await app.reload();
+    PluginMusicApi(
+      db: app.db,
+      catalog: app.catalog,
+      playback: app.playback,
+      cloud: app.cloud,
+      reload: app.reload,
+      playlists: () => app.playlists,
+    ).register(app._pluginManager.host);
     app._pluginManager.host.register(
       'sources.list',
       (call, arguments) async {

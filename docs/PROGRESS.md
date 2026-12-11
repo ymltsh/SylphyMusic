@@ -2393,3 +2393,8 @@ dart format 已执行；tool/build_review.ps1 成功完成 Android 三 ABI Relea
 ## 2026-12-11 插件平台：开放分发
 
 新增用户主动 HTTPS 链接安装、第三方静态仓库索引、完整包 SHA-256 和清单一致性检查、取消下载与统一权限确认，沿用本地版本替换和回滚。新增 Node.js 无依赖打包/索引工具及项目模板。仓库不自动查询、不持久订阅，默认关闭时不联网；不涉及具体网络插件或音源路由。#428 Android Maven 429，桌面以 Actions 结果为准。本轮待云编译，不额外运行 analyze/test，不发布。
+
+
+## 2026-12-11 插件平台：通用音乐业务 API
+
+新增独立授权的曲库分页搜索与单曲查询、播放状态/队列读取、播放控制/队列管理、歌单及收藏读取、本地歌单创建。复用现有 LibraryCatalog、PlaybackCoordinator、PlaylistSyncService；歌单条目查询可选 SQL limit/offset，原调用保持不变。不返回凭据、原始 remote 元数据或原生对象；不修改音源路由、媒体代理、音频引擎或数据库表结构。默认关闭时仅注册宿主方法，无额外音乐查询或任务。#430 Windows/Linux 编译通过，Android 以 Actions 最终结果为准。本轮待云编译，不额外运行 analyze/test，不发布。

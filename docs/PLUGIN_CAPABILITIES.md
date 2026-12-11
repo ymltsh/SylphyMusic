@@ -39,3 +39,8 @@ manifest.permissions 申请 network.access。明确授权范围为任意 HTTP / 
 ## 云编译
 
 上一轮 Build #418 Linux 编译失败原因为 FilePicker.platform 在项目依赖版本中不存在，随后 Build #420 仍因 file_picker 13.3.0 不支持 allowMultiple 参数而失败；本轮改为与现有导入代码一致的 FilePicker.pickFiles，并处理 List<PlatformFile> 返回值。Android #420 在 Gradle 阶段遇到 Maven HTTP 429。新提交需重新云编译，未运行 analyze/test 或设备验收。Windows/Linux 的 Build #416 曾成功，Android 当时 Gradle 依赖解析失败，未到 QuickJS 编译阶段。
+
+
+## 音乐业务能力
+
+参见 [音乐业务 API](PLUGIN_MUSIC_API.md)，包含独立授权的曲库、播放器及歌单接口。

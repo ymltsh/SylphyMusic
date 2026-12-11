@@ -43,7 +43,37 @@ type SylphyPageModel = {
   fields?: SylphyConfigField[];
   actions?: Record<string, string>;
 };
+interface SylphyTrackRef { sourceId: string; id: string }
+interface SylphyTrack {
+  ref: SylphyTrackRef; title: string; artist: string; album: string;
+  albumArtist: string; durationMs: number; year: number;
+  disc: number; number: number; missing: boolean;
+}
+interface SylphyPage<T> { items: T[]; offset: number; nextOffset: number | null }
+interface SylphyPlayerState {
+  current: SylphyTrack | null; playing: boolean; buffering: boolean;
+  positionMs: number; durationMs: number; volume: number; speed: number;
+  index: number; queueLength: number; shuffle: boolean; repeat: string;
+  hasError: boolean;
+}
+interface SylphyPlaylist {
+  id: string; name: string; kind: "local" | "favorites" | "cloud";
+  sourceId: string | null; status: string;
+}
 interface SylphyApi {
+  call(method: "library.search", args?: {query?: string; sourceId?: string; offset?: number; limit?: number; sort?: "name" | "artist" | "album" | "year" | "duration"; descending?: boolean}): Promise<SylphyPage<SylphyTrack> & {total: number}>;
+  call(method: "library.get", args: {ref: SylphyTrackRef}): Promise<SylphyTrack | null>;
+  call(method: "player.state", args?: Record<string, never>): Promise<SylphyPlayerState>;
+  call(method: "player.queue", args?: {offset?: number; limit?: number}): Promise<SylphyPage<SylphyTrackRef> & {total: number}>;
+  call(method: "player.play" | "player.pause" | "player.next" | "player.previous", args?: Record<string, never>): Promise<boolean>;
+  call(method: "player.seek", args: {positionMs: number}): Promise<boolean>;
+  call(method: "player.volume", args: {value: number}): Promise<boolean>;
+  call(method: "player.mode", args: {mode: "listLoop" | "singleLoop" | "shuffle"}): Promise<boolean>;
+  call(method: "player.setQueue", args: {tracks: SylphyTrackRef[]; start?: number; autoplay?: boolean}): Promise<boolean>;
+  call(method: "player.enqueue", args: {tracks: SylphyTrackRef[]}): Promise<boolean>;
+  call(method: "playlists.list", args?: {offset?: number; limit?: number}): Promise<SylphyPage<SylphyPlaylist> & {total: number}>;
+  call(method: "playlists.entries", args: {id: string; offset?: number; limit?: number}): Promise<SylphyPage<{entryId: string; ref: SylphyTrackRef}>>;
+  call(method: "playlists.create", args: {name: string; tracks?: SylphyTrackRef[]}): Promise<SylphyPlaylist>;
   /** Current user-approved declared configuration, not private storage. */
   call(method: "config.get", args?: Record<string, never>): Promise<Record<string, string | number | boolean>>;
   on(name: string, handler: SylphyHandler): void;

@@ -84,6 +84,11 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
   String _permissionLabel(String id) => switch (id) {
     'sources.read' => '读取音乐源名称、类型、启用状态及远程地址',
     'sources.endpoint.probe' => '使用已授权音乐源凭据探测单独批准的地址，不读取凭据内容',
+    'library.read' => '读取曲库歌曲及其元数据',
+    'player.read' => '读取当前播放状态及队列',
+    'player.control' => '控制播放、音量、进度、播放模式及队列',
+    'playlists.read' => '读取歌单与收藏的名称及条目',
+    'playlists.write' => '创建本地歌单及其初始条目',
     'storage.readwrite' => '读写此插件独立的本地数据（非加密）',
     'network.access' => '访问任意 HTTP / HTTPS 地址（包括局域网），可发送插件获得的数据',
     _ => id,

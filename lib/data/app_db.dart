@@ -1201,13 +1201,19 @@ class AppDb {
     await batch.commit(noResult: true);
   }
 
-  Future<List<({String id, String key})>> playlistEntries(String id) async =>
+  Future<List<({String id, String key})>> playlistEntries(
+    String id, {
+    int? limit,
+    int? offset,
+  }) async =>
       (await db.query(
             'playlist_items',
             columns: ['entry_id', 'track_key'],
             where: 'playlist_id=?',
             whereArgs: [id],
             orderBy: 'position',
+            limit: limit,
+            offset: offset,
           ))
           .map(
             (row) => (

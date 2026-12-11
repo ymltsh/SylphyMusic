@@ -17,6 +17,11 @@ const supportedPluginPermissions = {
   'storage.readwrite',
   'network.access',
   'sources.endpoint.probe',
+  'library.read',
+  'player.read',
+  'player.control',
+  'playlists.read',
+  'playlists.write',
 };
 const _maxPlugins = 32;
 
