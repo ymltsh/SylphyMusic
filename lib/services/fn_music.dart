@@ -174,6 +174,7 @@ class FnMusicAdapter extends MusicAdapter {
       year: _int(value['year']),
       disc: _int(value['discNo']),
       number: _int(value['trackNo']),
+      addedAtMs: libraryAddedUnixSecondsMillis(value['createdAt']),
       missing:
           value['accessStatus'] == 3 ||
           value['accessStatus'] == '3' ||
