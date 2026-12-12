@@ -123,7 +123,7 @@ Invoke-RestMethod "https://hub.wgen.top/https://raw.githubusercontent.com/ymltsh
 
 ## OpenList 独立清单
 
-云端 OpenList 发布分两段：`Build signed OpenList Android release` 在特性分支构建并正式验签；main 的 `Publish OpenList from main` 接收成功的发布产物，重新检查 APK 签名、包名、版本号、源码归档及摘要，发布预发布 Release 后同步独立清单。手动 build_only 不触发发布。Tag 必须指向真实构建提交；若 GitHub 拒绝内置令牌创建该 Tag，由维护者创建对应 Tag 后重跑 main 发布任务，不能改指 main 普通版提交。不需要额外的发布 Token；普通版 Latest 和 main/version.json 保持独立。
+云端 OpenList 发布分两段：`Build signed OpenList Android release` 在特性分支构建并正式验签；main 的 `Publish OpenList from main` 接收成功的发布产物，重新检查 APK 签名、包名、版本号、源码归档及摘要，发布预发布 Release 后同步独立清单。手动 build_only 不触发发布。OpenList Release Tag 指向 main 上专门的分发记录，不是 OpenList 应用源码 Tag。该记录位于 `docs/releases/openlist-provenance/<Tag>.json`，保存真实特性分支构建提交、构建任务、产物及附件 SHA-256。对应应用源码以 Release 的 `sylphy-music-openlist-source.zip` 为准，不使用 GitHub 自动生成的 main 源码 ZIP。无需额外发布 Token；普通版 Latest 和 main/version.json 保持独立。
 
 `main/version-openlist.json` 是 OpenList 独立更新入口，结构与 `version.json` 相同，保存特别版的 latest / history，仅指向特别版附件。普通版仍读取 main/version.json。OpenList 客户端正式更新读取新入口；测试更新仍使用 feature/android-openlist-lite/version-beta.json。
 

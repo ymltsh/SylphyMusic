@@ -73,7 +73,7 @@ def main():
     head = git('rev-parse', f'origin/{BRANCH}')
     release.run(['git', 'merge-base', '--is-ancestor', source, head])
     changed = set(git('diff', '--name-only', source, head).splitlines())
-    require(not (changed - ADMIN_ONLY), 'Application source changed after build; rebuild required')
+    require(not (changed - ADMIN_ONLY - {'version.json', 'version-openlist.json'}), 'Application source changed after build; rebuild required')
     pubspec = git('show', f'{source}:pubspec.yaml')
     v = release.PUB_VERSION.search(pubspec)
     require(v and release.OPENLIST_VERSION.fullmatch(v[1]), 'Not an OpenList version')
@@ -82,6 +82,10 @@ def main():
     notes = subprocess.check_output(['git', 'show', f'{source}:{notes_path}'], text=True)
     require(notes.strip(), 'Missing release notes')
     tag = f'v{version}+{build}'
+    for filename in changed & {'version.json', 'version-openlist.json'}:
+        feature_latest = json.loads(git('show', f'{head}:{filename}'))['latest']
+        require((feature_latest['version'], feature_latest['build']) == (version, build),
+                'Feature manifest changed to a different release')
     main_root = release.ROOT
     main_manifest = main_root / 'version-openlist.json'
     previous = release.read_manifest(main_manifest)
@@ -141,18 +145,41 @@ def main():
         require(git('ls-remote', 'origin', f'refs/heads/{BRANCH}').split()[0] == head, 'Feature branch advanced')
         require(git('ls-remote', 'origin', 'refs/heads/main').split()[0] == git('rev-parse', 'HEAD'), 'Main advanced')
 
-        # A real source tag is mandatory. Try a normal, non-forced Git tag push.
-        # If GitHub's workflow-file permission guard rejects it, an owner can
-        # create this exact tag; never substitute the main commit.
+        # The release tag identifies a main distribution record, not the
+        # application's feature-branch source. The full source archive and
+        # exact build commit are independently preserved and verified.
+        provenance_path = f'docs/releases/openlist-provenance/{tag}.json'
+        provenance_file = main_root / provenance_path
+        provenance = {
+            'channel': 'openlist', 'version': version, 'build': build,
+            'source_branch': BRANCH, 'source_commit': source,
+            'build_run_id': run_id, 'artifact_id': artifact['id'],
+            'artifact_sha256': digest.removeprefix('sha256:'),
+            'files_sha256': {**expected, 'SHA256SUMS.txt': release.digest(output / 'SHA256SUMS.txt')},
+            'tag_role': 'main distribution record; corresponding application source is the OpenList source ZIP',
+        }
+        if provenance_file.exists():
+            require(json.loads(provenance_file.read_text()) == provenance, 'Existing distribution record differs')
+        else:
+            provenance_file.parent.mkdir(parents=True, exist_ok=True)
+            provenance_file.write_text(json.dumps(provenance, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+            release.run(['git', 'add', '--', provenance_path])
+            release.run(['git', 'commit', '--only', '-m', f'Record OpenList distribution {tag} [skip ci]', '--', provenance_path])
+            release.run(['git', 'push', 'origin', 'HEAD:refs/heads/main'])
+        anchor = git('rev-parse', 'HEAD')
         ref = 'refs/tags/' + tag
         observed = git('ls-remote', 'origin', ref, ref + '^{}').splitlines()
         if not observed:
-            attempt = subprocess.run(['git', 'push', 'origin', f'{source}:{ref}'])
-            if attempt.returncode:
-                raise ValueError(f'GitHub refused source tag creation. Owner: git tag {tag} {source}; git push origin {ref}; rerun this main job.')
+            require(git('ls-remote', 'origin', 'refs/heads/main').split()[0] == anchor, 'Main advanced before tag creation')
+            release.run(['git', 'push', 'origin', f'{anchor}:{ref}'])
             observed = git('ls-remote', 'origin', ref, ref + '^{}').splitlines()
-        require(bool(observed), 'Source tag not visible')
-        require(observed[-1].split()[0] == source, 'Existing tag points at a different commit')
+        require(bool(observed), 'Distribution tag not visible')
+        tagged = observed[-1].split()[0]
+        release.run(['git', 'fetch', 'origin', ref])
+        release.run(['git', 'merge-base', '--is-ancestor', tagged, 'HEAD'])
+        require(json.loads(git('show', f'{tagged}:{provenance_path}')) == provenance,
+                'Distribution tag does not identify the verified build')
+        print(f'Distribution tag {tag}: {tagged}; application source: {source}', flush=True)
 
         latest = {'version': version, 'build': build,
                   'name': f'风灵音乐 OpenList-Lite 特别版 {version} (arm64-v8a)',
@@ -169,9 +196,9 @@ def main():
             require(remote['prerelease'] and remote['name'] == latest['name'] and remote['body'] == notes,
                     'Existing release metadata differs')
         else:
-            # The tag already exists and has been checked; do not request creation at another commit.
+            # The main distribution tag already exists and identifies the exact artifact.
             remote = release.api('POST', '/' + prefix + '/releases', TOKEN,
-                                 {'tag_name': tag, 'name': latest['name'], 'body': notes,
+                                 {'tag_name': tag, 'target_commitish': 'main', 'name': latest['name'], 'body': notes,
                                   'draft': True, 'prerelease': True})
         assets = {a['name']: a for a in remote['assets']}
         require(set(assets).issubset(hashes), 'Unexpected existing release attachments')
@@ -200,8 +227,9 @@ def main():
                 for path in paths:
                     (checkout / path).write_text(data, encoding='utf-8')
                 release.run(['git', 'add', '--', *paths], cwd=checkout)
-                release.run(['git', 'commit', '--only', '-m', f'Update OpenList manifest to {tag} [skip ci]', '--', *paths], cwd=checkout)
-                release.run(['git', 'push', 'origin', f'HEAD:refs/heads/{branch}'], cwd=checkout)
+                if git('diff', '--cached', '--name-only', '--', *paths, cwd=checkout):
+                    release.run(['git', 'commit', '--only', '-m', f'Update OpenList manifest to {tag} [skip ci]', '--', *paths], cwd=checkout)
+                    release.run(['git', 'push', 'origin', f'HEAD:refs/heads/{branch}'], cwd=checkout)
             return release.check_manifest_delivery(targets, latest, openlist=True)
         finally:
             release.run(['git', 'worktree', 'remove', '--force', feature_root])

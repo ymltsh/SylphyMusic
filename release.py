@@ -91,7 +91,12 @@ def api(method, path, token, body=None, upload=None):
         with urllib.request.urlopen(request, timeout=300) as response:
             return json.load(response)
     except urllib.error.HTTPError as error:
-        raise ValueError(f'GitHub {method} failed (HTTP {error.code}); no automatic write retry.') from None
+        try:
+            reason = json.loads(error.read(8192)).get('message', '')
+        except (ValueError, AttributeError, OSError):
+            reason = ''
+        reason = str(reason).replace(token, '[redacted]')[:300]
+        raise ValueError(f'GitHub {method} failed (HTTP {error.code}): {reason}; no automatic write retry.') from None
 
 
 def token_from_environment():
