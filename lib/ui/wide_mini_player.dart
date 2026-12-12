@@ -19,8 +19,11 @@ class WideMiniPlayer extends StatelessWidget {
     required this.onQueue,
     this.onCollapse,
     this.transparentSurface = false,
+    this.includeBottomInset = true,
   });
   final bool transparentSurface;
+  // Floating hosts already position the bar above their navigation/safe area.
+  final bool includeBottomInset;
   final SylphyApp app;
   final VoidCallback onOpen, onQueue;
   final VoidCallback? onCollapse;
@@ -362,19 +365,21 @@ class WideMiniPlayer extends StatelessWidget {
 
         final fontExtra = (MediaQuery.textScalerOf(context).scale(14) - 14)
             .clamp(0.0, 100.0);
-        // Scaffold gives the footer a bounded screen height. Give the bar its
-        // own height so nested sliders cannot consume the entire body.
+        // Only a docked footer owns the system bottom inset. In extendBody
+        // layouts Scaffold's MediaQuery padding can include the entire dock,
+        // which must not inflate the floating mini-player's surface.
         return SizedBox(
           height:
               (wide ? 84.0 : 64.0) +
               fontExtra * 2 +
-              MediaQuery.paddingOf(context).bottom,
+              (includeBottomInset ? safePadding.bottom : 0.0),
           child: Material(
             color: transparentSurface
                 ? Colors.transparent
                 : colors.surfaceContainerLow,
             child: SafeArea(
               top: false,
+              bottom: includeBottomInset,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   border: Border(
