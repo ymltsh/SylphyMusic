@@ -10,6 +10,7 @@ import '../plugins/plugin_service.dart';
 import '../plugins/plugin_store.dart';
 import 'official_qq_group.dart';
 import 'plugin_package_export.dart';
+import 'design_system/miuix_adaptive.dart';
 
 class PluginMarketplacePage extends StatefulWidget {
   const PluginMarketplacePage({super.key, required this.service, required this.approve});
@@ -322,7 +323,7 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
           child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760),
             child: ListView(padding: const EdgeInsets.all(16), children: [
               TextField(onChanged: (v) => setState(() => _query = v),
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: '搜索插件')),
+                decoration: SylphyMiuixStyle.searchDecoration(context, hintText: '搜索插件')),
               const SizedBox(height: 8),
               Wrap(spacing: 8, children: [
                 ChoiceChip(
