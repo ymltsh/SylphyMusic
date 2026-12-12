@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'design_system/iconography.dart';
+
 import '../core/app_controller.dart';
 import 'lyrics_page.dart';
 import 'player_cover.dart';
@@ -120,7 +122,7 @@ class WideMiniPlayer extends StatelessWidget {
 
         Widget more() => PopupMenuButton<String>(
           tooltip: '更多播放控制',
-          icon: const Icon(Icons.more_horiz_rounded),
+          icon: const SylphyIcon(Icons.more_horiz_rounded),
           onSelected: (value) {
             if (value == 'volume') {
               volumePanel();
@@ -277,7 +279,7 @@ class WideMiniPlayer extends StatelessWidget {
                 onPressed: enabled
                     ? () => _act(context, player.previous)
                     : null,
-                icon: const Icon(Icons.skip_previous_rounded),
+                icon: const SylphyIcon(Icons.skip_previous_rounded),
                 iconSize: 24,
               ),
               SizedBox(width: wide ? 8 : 4),
@@ -292,7 +294,7 @@ class WideMiniPlayer extends StatelessWidget {
                   foregroundColor: colors.onSurface,
                 ),
                 onPressed: enabled ? () => _act(context, player.toggle) : null,
-                icon: Icon(
+                icon: SylphyIcon(
                   player.playing
                       ? Icons.pause_rounded
                       : Icons.play_arrow_rounded,
@@ -302,7 +304,7 @@ class WideMiniPlayer extends StatelessWidget {
               IconButton(
                 tooltip: '下一首 · Ctrl + →',
                 onPressed: enabled ? () => _act(context, player.next) : null,
-                icon: const Icon(Icons.skip_next_rounded),
+                icon: const SylphyIcon(Icons.skip_next_rounded),
                 iconSize: 24,
               ),
               if (wide) ...[
@@ -329,7 +331,7 @@ class WideMiniPlayer extends StatelessWidget {
             iconSize: 22,
             padding: const EdgeInsets.all(8),
           ),
-          icon: const Icon(Icons.queue_music_rounded),
+          icon: const SylphyIcon(Icons.queue_music_rounded),
         );
         Widget volume() => SizedBox(
           width: wide ? 136 : 132,
@@ -559,7 +561,7 @@ class _InlineVolumeState extends State<_InlineVolume> {
                       ).showSnackBar(const SnackBar(content: Text('静音切换失败')));
                   }
                 },
-          icon: Icon(
+          icon: SylphyIcon(
             volume == 0
                 ? Icons.volume_off_rounded
                 : volume < 50
