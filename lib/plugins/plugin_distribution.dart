@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:cryptography/cryptography.dart' as cryptography;
+import '../services/app_updates.dart';
 
 import 'plugin_host.dart';
 import 'plugin_store.dart';
@@ -28,9 +30,16 @@ String _string(Object? raw, int limit, {bool empty = false}) {
 
 class PluginRelease {
   const PluginRelease._(this.id, this.name, this.version, this.apiVersion,
-      this.description, this.url, this.sha256);
+      this.description, this.url, this.sha256, this.author, this.category);
   final String id, name, version, apiVersion, description, sha256;
   final Uri url;
+  final String author, category;
+
+  Map<String, Object?> toJson() => {
+    'id': id, 'name': name, 'version': version, 'apiVersion': apiVersion,
+    'description': description, 'url': url.toString(), 'sha256': sha256,
+    'author': author, 'category': category,
+  };
 
   factory PluginRelease.parse(Object? raw, Uri origin) {
     if (raw is! Map) throw const FormatException('插件仓库记录无效');
@@ -46,6 +55,8 @@ class PluginRelease {
     return PluginRelease._(
       id, _string(raw['name'], 80), version, _string(raw['apiVersion'], 40),
       _string(raw['description'] ?? '', 512, empty: true), url, digest,
+      _string(raw['author'] ?? '', 80, empty: true),
+      _string(raw['category'] ?? '', 40, empty: true),
     );
   }
 }
@@ -55,6 +66,11 @@ class PluginCatalog {
   final String name;
   final Uri origin;
   final List<PluginRelease> releases;
+
+  Map<String, Object?> toJson() => {
+    'format': 'sylphy.catalog.v1', 'name': name,
+    'releases': releases.map((item) => item.toJson()).toList(),
+  };
 
   factory PluginCatalog.parse(Uint8List bytes, Uri origin) {
     final raw = jsonDecode(utf8.decode(bytes));
@@ -172,13 +188,49 @@ class PluginDistribution {
     return PluginCatalog.parse(download.bytes, download.url);
   }
 
-  Future<DownloadedPlugin> package(String url, {PluginRelease? release}) async {
+  /// Without a configured public key, the index is fetched directly from
+  /// GitHub. A mirror is never trusted to supply an unsigned official index.
+  Future<PluginCatalog> officialCatalog(String url, {required String publicKey}) async {
+    final generation = _generation;
+    final origin = _remoteUri(url);
+    if (publicKey.isEmpty) {
+      final download = await _fetch(url, _catalogLimit);
+      if (generation != _generation) throw const PluginException('cancelled');
+      return PluginCatalog.parse(download.bytes, origin);
+    }
+    final key = base64Decode(publicKey);
+    if (key.length != 32) throw const FormatException('官方商店公钥无效');
+    final download = await _fetch(
+      AppUpdates.accelerate(origin, AppUpdates.defaultMirror).toString(), _catalogLimit);
+    if (generation != _generation) throw const PluginException('cancelled');
+    final sigUrl = origin.replace(path: origin.path + '.sig');
+    final sig = await _fetch(
+      AppUpdates.accelerate(sigUrl, AppUpdates.defaultMirror).toString(), 128);
+    if (sig.bytes.length != 64 || !await cryptography.Ed25519().verify(
+      download.bytes,
+      signature: cryptography.Signature(sig.bytes,
+        publicKey: cryptography.SimplePublicKey(key, type: cryptography.KeyPairType.ed25519)),
+    )) {
+      throw const PluginException('catalog_signature_invalid');
+    }
+    if (generation != _generation) throw const PluginException('cancelled');
+    return PluginCatalog.parse(download.bytes, origin);
+  }
+
+  Future<DownloadedPlugin> package(String url, {PluginRelease? release,
+      bool accelerateGithub = false}) async {
     final generation = _generation;
     if (release != null && (release.apiVersion != pluginApiVersion ||
         _remoteUri(url) != release.url)) {
       throw const PluginException('incompatible_release');
     }
-    final download = await _fetch(url, pluginPackageLimit);
+    final original = _remoteUri(url);
+    final requestUrl = accelerateGithub && release != null &&
+        (original.host == 'github.com' || original.host == 'raw.githubusercontent.com') &&
+        !original.hasQuery && !original.hasPort
+        ? AppUpdates.accelerate(original, AppUpdates.defaultMirror).toString()
+        : url;
+    final download = await _fetch(requestUrl, pluginPackageLimit);
     final digest = sha256.convert(download.bytes).toString();
     if (release != null && release.sha256 != digest) {
       throw const PluginException('package_digest_mismatch');

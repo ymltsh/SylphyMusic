@@ -196,6 +196,7 @@ class InstalledPlugin {
     required this.enabled,
     Map<String, Object?> values = const {},
     this.previous,
+    this.catalogSource,
     Set<String> selectedExtensions = const {},
   }) : values = Map.unmodifiable(values),
        selectedExtensions = Set.unmodifiable(selectedExtensions);
@@ -204,6 +205,7 @@ class InstalledPlugin {
   final bool enabled;
   final Map<String, Object?> values;
   final InstalledPlugin? previous;
+  final String? catalogSource;
   final Set<String> selectedExtensions;
   String get id => manifest.id;
 
@@ -214,6 +216,10 @@ class InstalledPlugin {
       throw const FormatException('插件安装记录无效');
     }
     final manifest = PluginManifest.parse(raw['manifest']);
+    final source = raw['catalogSource'];
+    if (source != null && (source is! String || source.length > 8192 || source.isEmpty)) {
+      throw const FormatException('插件来源记录无效');
+    }
     final previousRaw = raw['previous'];
     if (!allowPrevious && previousRaw != null) {
       throw const FormatException('插件版本记录无效');
@@ -229,6 +235,7 @@ class InstalledPlugin {
       enabled: raw['enabled'] as bool,
       values: PluginConfigField.resolve(manifest.configuration, raw['values']),
       previous: previous,
+      catalogSource: source as String?,
       selectedExtensions: parseSelectedExtensions(raw['selectedExtensions'], manifest.permissions),
     );
   }
@@ -239,22 +246,23 @@ class InstalledPlugin {
     enabled: value,
     values: values,
     previous: previous,
+    catalogSource: catalogSource,
     selectedExtensions: selectedExtensions,
   );
 
   InstalledPlugin withValues(Map<String, Object?> value) => InstalledPlugin(
     manifest: manifest, digest: digest, enabled: enabled,
-    values: value, previous: previous,
+    values: value, previous: previous, catalogSource: catalogSource,
     selectedExtensions: selectedExtensions,
   );
 
   InstalledPlugin withExtensions(Set<String> value) => InstalledPlugin(
     manifest: manifest, digest: digest, enabled: enabled,
-    values: values, previous: previous, selectedExtensions: value,
+    values: values, previous: previous, catalogSource: catalogSource, selectedExtensions: value,
   );
 
   InstalledPlugin snapshot() => InstalledPlugin(
-    manifest: manifest, digest: digest, enabled: false, values: values,
+    manifest: manifest, digest: digest, enabled: false, values: values, catalogSource: catalogSource,
   );
 
   Map<String, Object?> toJson() => {
@@ -264,6 +272,7 @@ class InstalledPlugin {
     'values': values,
     if (selectedExtensions.isNotEmpty) 'selectedExtensions': selectedExtensions.toList(),
     if (previous != null) 'previous': previous!.toJson(),
+    if (catalogSource != null) 'catalogSource': catalogSource,
   };
 }
 

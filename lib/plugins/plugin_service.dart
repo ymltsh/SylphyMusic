@@ -18,6 +18,7 @@ import 'plugin_host.dart';
 import 'plugin_configuration.dart';
 import 'plugin_ui.dart';
 import 'plugin_distribution.dart';
+import 'plugin_marketplace.dart';
 import 'plugin_event_contract.dart';
 import 'plugin_extension_points.dart';
 import 'plugin_player_components.dart';
@@ -709,10 +710,58 @@ class PluginService extends ChangeNotifier {
     return catalog;
   }
 
-  Future<DownloadedPlugin> fetchPackage(String url, {PluginRelease? release}) async {
+  Future<List<String>> marketplaceRepositories() async {
     _requireEnabled();
     final generation = _generation;
-    final result = await _distribution.package(url, release: release);
+    final raw = await _db.setting('plugins.marketplace.repositories.v1');
+    if (!enabled || generation != _generation) throw const PluginException('cancelled');
+    return parseMarketplaceRepositories(raw);
+  }
+
+  Future<void> saveMarketplaceRepositories(List<String> urls) => _lock.synchronized(() async {
+    _requireEnabled();
+    final checked = parseMarketplaceRepositories(jsonEncode(urls));
+    final old = parseMarketplaceRepositories(await _db.setting('plugins.marketplace.repositories.v1'));
+    _requireEnabled();
+    await _db.setSetting('plugins.marketplace.repositories.v1', jsonEncode(checked));
+    for (final source in old.where((item) => !checked.contains(item))) {
+      await _db.setSetting('plugins.marketplace.cache.v1.$source', '');
+    }
+  });
+
+  Future<MarketplaceSnapshot?> marketplaceCache(String source) async {
+    _requireEnabled();
+    final generation = _generation;
+    final raw = await _db.setting('plugins.marketplace.cache.v1.$source');
+    if (!enabled || generation != _generation) throw const PluginException('cancelled');
+    return MarketplaceSnapshot.fromCache(raw, source);
+  }
+
+  Future<MarketplaceSnapshot> refreshMarketplace(String source) async {
+    _requireEnabled();
+    final generation = _generation;
+    final catalog = source == officialMarketplaceUrl
+        ? await _distribution.officialCatalog(source, publicKey: marketplacePublicKey)
+        : await _distribution.catalog(source);
+    if (!enabled || generation != _generation) throw const PluginException('cancelled');
+    final snapshot = MarketplaceSnapshot(catalog, DateTime.now(), cached: false);
+    await _lock.synchronized(() async {
+      if (!enabled || generation != _generation) throw const PluginException('cancelled');
+      final encoded = snapshot.encode();
+      if (utf8.encode(encoded).length <= 1024 * 1024) {
+        await _db.setSetting('plugins.marketplace.cache.v1.$source', encoded);
+      }
+    });
+    if (!enabled || generation != _generation) throw const PluginException('cancelled');
+    return snapshot;
+  }
+
+  Future<DownloadedPlugin> fetchPackage(String url, {PluginRelease? release,
+      bool accelerateGithub = false}) async {
+    _requireEnabled();
+    final generation = _generation;
+    final result = await _distribution.package(url, release: release,
+      accelerateGithub: accelerateGithub);
     if (!enabled || generation != _generation) {
       throw const PluginException('cancelled');
     }
@@ -721,7 +770,7 @@ class PluginService extends ChangeNotifier {
 
   /// The UI must show the exact parsed manifest and obtain user confirmation.
   /// Installation never executes a script and never silently replaces one.
-  Future<void> install(PluginPackage package) => _lock.synchronized(() async {
+  Future<void> install(PluginPackage package, {String? catalogSource}) => _lock.synchronized(() async {
     _requireEnabled();
     if (_records.any((item) => item.id == package.manifest.id)) {
       throw StateError('已安装同 ID 插件，请先卸载旧版本');
@@ -730,6 +779,7 @@ class PluginService extends ChangeNotifier {
       manifest: package.manifest,
       digest: package.digest,
       enabled: false,
+      catalogSource: catalogSource,
     );
     final next = [..._records, record.withValues(
       PluginConfigField.resolve(record.manifest.configuration, null),
@@ -753,7 +803,7 @@ class PluginService extends ChangeNotifier {
 
   /// User-approved replacement. Both releases stay disabled until the user
   /// explicitly enables one. Registry replacement is the commit point.
-  Future<void> replace(InstalledPlugin expected, PluginPackage package) =>
+  Future<void> replace(InstalledPlugin expected, PluginPackage package, {String? catalogSource}) =>
       _lock.synchronized(() async {
     _requireEnabled();
     final current = _records.firstWhere((item) => item.id == expected.id);
@@ -761,7 +811,11 @@ class PluginService extends ChangeNotifier {
         package.manifest.version == current.manifest.version) {
       throw StateError('插件版本已变化或版本号相同');
     }
+    if (current.catalogSource != catalogSource) {
+      throw StateError('插件更新来源不同，请勿覆盖原有授权');
+    }
     final next = InstalledPlugin(
+      catalogSource: catalogSource,
       manifest: package.manifest,
       digest: package.digest,
       enabled: false,
@@ -799,6 +853,7 @@ class PluginService extends ChangeNotifier {
     _requireEnabled();
     final restored = InstalledPlugin(
       manifest: previous.manifest, digest: previous.digest, enabled: false,
+      catalogSource: previous.catalogSource,
       values: previous.values, previous: current.snapshot(),
     );
     await _save([for (final item in _records) item.id == current.id ? restored : item]);

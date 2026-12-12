@@ -11,6 +11,7 @@ import '../plugins/plugin_distribution.dart';
 import '../plugins/plugin_extension_points.dart';
 import 'plugin_configuration_dialog.dart';
 import 'plugin_tools_page.dart';
+import 'plugin_marketplace_page.dart';
 import 'plugin_source_forms.dart';
 
 class PluginSettingsPage extends StatefulWidget {
@@ -126,12 +127,17 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
   Future<void> _approvePackage(
     PluginPackage package, {
     DownloadedPlugin? remote,
+    String? catalogSource,
   }) async {
     if (!mounted || !service.enabled) return;
     final manifest = package.manifest;
     final existing = service.installed
         .where((item) => item.id == manifest.id)
         .firstOrNull;
+    if (existing != null && existing.catalogSource != catalogSource) {
+      await _confirm('插件来源不同', const Text('不能直接覆盖其他来源的同 ID 插件。请先备份需要的数据，再卸载旧插件。'), '知道了');
+      return;
+    }
     final approved = await _confirm(
       existing == null ? '安装并授权插件' : '替换并重新授权插件',
       Column(
@@ -173,6 +179,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                       manifest.commands[id]!,
                   ].join('、'),
             ),
+          if (catalogSource != null) SelectableText('商店来源：$catalogSource'),
           if (existing != null) ...[
             Text('原版本：' + existing.manifest.version),
             const Text('替换后停用，保留上一版本。此 ID 的私有数据及既有资源授权将保留；请确认新代码可信。'),
@@ -192,9 +199,9 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     );
     if (approved && mounted && service.enabled) {
       if (existing == null) {
-        await service.install(package);
+        await service.install(package, catalogSource: catalogSource);
       } else {
-        await service.replace(existing, package);
+        await service.replace(existing, package, catalogSource: catalogSource);
       }
     }
   }
@@ -766,6 +773,19 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                         if (!service.ready || disabled)
                           const LinearProgressIndicator(),
                         if (enabled) ...[
+                          ListTile(
+                            leading: const Icon(Icons.storefront_outlined),
+                            title: const Text('插件商店'),
+                            subtitle: const Text('发现插件与检查更新'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: disabled ? null : () => Navigator.of(context).push<void>(
+                              MaterialPageRoute(builder: (_) => PluginMarketplacePage(
+                                service: service,
+                                approve: (remote, source) => _approvePackage(remote.package,
+                                  remote: remote, catalogSource: source),
+                              )),
+                            ),
+                          ),
                           for (final point in PluginExtensionPoint.values)
                             _extensionTile(point, disabled: disabled),
                           if (service.uiPlugins.isNotEmpty)
