@@ -56,6 +56,11 @@ class _LyricsPageState extends State<LyricsPage> {
           )
           .firstOrNull;
 
+  PlayerElement? get _playProgress =>
+      (widget.app.playerLayouts.active ?? playerTemplate()).elements
+          .where((element) => element.type == PlayerPart.progress && !element.hidden)
+          .firstOrNull;
+
   @override
   void initState() {
     super.initState();
@@ -394,7 +399,15 @@ class _LyricsPageState extends State<LyricsPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            PlayerProgress(app: widget.app),
+            PlayerProgress(
+              app: widget.app,
+              style: _playProgress?.progressStyle ?? PlayerProgressStyle.classic,
+              thickness: _playProgress?.progressThickness ?? 2,
+              waveAmplitude: _playProgress?.waveAmplitude ?? 4,
+              waveLength: _playProgress?.waveLength ?? 24,
+              color: _playProgress?.color,
+              showAudioInfo: _playProgress?.progressShowAudioInfo ?? false,
+            ),
             SizedBox(
               height: 72,
               child: PlayerControls(
