@@ -173,7 +173,7 @@ class _MusicSpaceCardState extends State<MusicSpaceCard>
                                   icon: Icons.air_rounded,
                                   materialIcon: SylphyIcon(
                                     Icons.air_rounded,
-                                    color: colors.onSurface,
+                                    color: accent,
                                     size: 30,
                                   ),
                                 ),
