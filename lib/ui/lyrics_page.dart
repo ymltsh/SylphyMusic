@@ -9,6 +9,7 @@ import '../core/player_layout.dart';
 import 'cover_palette.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 import 'lyrics_view.dart';
+import 'lyric_theme_visuals.dart';
 import 'playback_controls.dart';
 import 'player_cover.dart';
 import 'player_visuals.dart';
@@ -257,6 +258,7 @@ class _LyricsPageState extends State<LyricsPage> {
                   initialFontSize: appearance.lyricFontSize,
                   fontWeight: appearance.lyricPageWeight.fontWeight,
                   highlightColor: highlightColor,
+                  visualTheme: appearance.lyricTheme,
                   onSeek: (position) => _seek(track.ref, position),
                 );
                 if (!appearance.lyricSkylineEnabled) return standard;
@@ -283,14 +285,20 @@ class _LyricsPageState extends State<LyricsPage> {
     return SylphyFoldedMoreMenu(
       tooltip: '歌词更多',
       items: [
-        MenuItemButton(
+        SubmenuButton(
+          animated: !MediaQuery.disableAnimationsOf(context),
           leadingIcon: const SylphyIcon(Icons.auto_awesome_outlined),
-          trailingIcon: appearance.lyricSkylineEnabled
-              ? const SylphyIcon(Icons.check_rounded)
-              : null,
-          onPressed: () =>
-              appearance.update(lyricSkyline: !appearance.lyricSkylineEnabled),
-          child: const Text('浮光沉际'),
+          menuChildren: [
+            for (final theme in LyricVisualTheme.values)
+              MenuItemButton(
+                trailingIcon: appearance.lyricTheme == theme
+                    ? const SylphyIcon(Icons.check_rounded)
+                    : null,
+                onPressed: () => appearance.update(lyricTheme: theme),
+                child: Text(theme.label),
+              ),
+          ],
+          child: const Text('歌词主题'),
         ),
         MenuItemButton(
           leadingIcon: SylphyIcon(
@@ -447,6 +455,11 @@ class _LyricsPageState extends State<LyricsPage> {
                 opacity: widget.backgroundOpacity,
                 layoutOwnsBlur: true,
               ),
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: LyricThemeBackdrop(theme: widget.app.appearance.lyricTheme),
             ),
           ),
           SafeArea(
