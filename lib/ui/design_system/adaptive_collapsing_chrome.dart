@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 
 import 'iconography.dart';
+import 'glass_surface.dart';
 import 'miuix_adaptive.dart';
 
 /// Shared MD3/Miuix toolbar interaction. Positive delta means moving down
@@ -86,8 +87,10 @@ class SylphyHeaderAction extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onPressed,
+    this.backdrop,
   });
 
+  final MiuixBackdrop? backdrop;
   final IconData icon;
   final String tooltip;
   final VoidCallback onPressed;
@@ -104,6 +107,23 @@ class SylphyHeaderAction extends StatelessWidget {
       dark,
     );
     final foreground = palette?.onSurface ?? scheme.onSurface;
+    if (backdrop != null) {
+      return SylphyGlassSurface(
+        enabled: true,
+        backdrop: backdrop,
+        radius: 999,
+        child: IconButton(
+          tooltip: tooltip,
+          onPressed: onPressed,
+          style: IconButton.styleFrom(
+            fixedSize: const Size.square(44),
+            foregroundColor: foreground,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          icon: SylphyIcon(icon, size: 24),
+        ),
+      );
+    }
     final shape = CircleBorder(
       side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .45)),
     );
@@ -161,8 +181,10 @@ class SylphyHeaderActionCapsule extends StatelessWidget {
     super.key,
     required this.onSearch,
     required this.onSettings,
+    this.backdrop,
   });
 
+  final MiuixBackdrop? backdrop;
   final VoidCallback onSearch;
   final VoidCallback onSettings;
 
@@ -210,16 +232,26 @@ class SylphyHeaderActionCapsule extends StatelessWidget {
       );
     }
 
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        action(Icons.search_rounded, '搜索', onSearch),
+        action(Icons.settings_rounded, '设置', onSettings),
+      ],
+    );
+    if (backdrop != null) {
+      return SylphyGlassSurface(
+        key: const ValueKey('sylphy-header-action-capsule'),
+        enabled: true,
+        backdrop: backdrop,
+        radius: 999,
+        child: actions,
+      );
+    }
     return DecoratedBox(
       key: const ValueKey('sylphy-header-action-capsule'),
       decoration: ShapeDecoration(shape: shape, color: surface),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          action(Icons.search_rounded, '搜索', onSearch),
-          action(Icons.settings_rounded, '设置', onSettings),
-        ],
-      ),
+      child: actions,
     );
   }
 }
@@ -347,8 +379,10 @@ class SylphyFoldedMoreMenu extends StatelessWidget {
     super.key,
     required this.items,
     this.tooltip = '更多操作',
+    this.backdrop,
   });
 
+  final MiuixBackdrop? backdrop;
   final List<Widget> items;
   final String tooltip;
 
@@ -371,9 +405,15 @@ class SylphyFoldedMoreMenu extends StatelessWidget {
       borderRadius: BorderRadius.circular(22),
     );
     final menuStyle = MenuStyle(
-      backgroundColor: WidgetStatePropertyAll(surface),
+      backgroundColor: WidgetStatePropertyAll(
+        backdrop == null ? surface : Colors.transparent,
+      ),
+      surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
       shape: WidgetStatePropertyAll(shape),
-      elevation: const WidgetStatePropertyAll(10),
+      elevation: WidgetStatePropertyAll(backdrop == null ? 10.0 : 0.0),
+      padding: backdrop == null
+          ? null
+          : const WidgetStatePropertyAll(EdgeInsets.zero),
     );
     final inheritedButtonStyle = MenuButtonTheme.of(context).style;
     final buttonStyle = ButtonStyle(
@@ -400,12 +440,28 @@ class SylphyFoldedMoreMenu extends StatelessWidget {
             alignment: AlignmentDirectional.bottomEnd,
             fixedSize: WidgetStatePropertyAll(Size.fromWidth(menuWidth)),
           ),
-          menuChildren: items,
+          menuChildren: backdrop == null
+              ? items
+              : [
+                  SylphyGlassSurface(
+                    enabled: true,
+                    backdrop: backdrop,
+                    radius: 22,
+                    panel: true,
+                    color: surface,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: items,
+                    ),
+                  ),
+                ],
           builder: (context, controller, _) => KeyedSubtree(
             key: const ValueKey('sylphy-folded-more'),
             child: SylphyHeaderAction(
               icon: Icons.more_horiz_rounded,
               tooltip: tooltip,
+              backdrop: backdrop,
               onPressed: () =>
                   controller.isOpen ? controller.close() : controller.open(),
             ),
