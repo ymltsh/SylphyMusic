@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +17,7 @@ import 'cover_art.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 import 'design_system/miuix_adaptive.dart';
 import 'playing_song_tile.dart';
+import 'library_group_page.dart';
 import 'route_player_bar.dart';
 import 'wide_card_ratio.dart';
 
@@ -74,6 +76,8 @@ class LibraryBrowser extends StatefulWidget {
     this.batchSelection,
     this.selected,
     this.onSelection,
+    this.detailHeader,
+    this.albumDetail = false,
   });
   final SylphyApp app;
   final CatalogQuery query;
@@ -86,6 +90,8 @@ class LibraryBrowser extends StatefulWidget {
   final ValueChanged<LibraryCollapsedActions>? onToolbarActionsChanged;
   final bool coverFlow;
   final ArtistLibraryLayout artistLayout;
+  final bool albumDetail;
+  final Widget Function(BuildContext, CatalogPage, VoidCallback?, VoidCallback?, VoidCallback?)? detailHeader;
 
   /// Space owned by an overlay; a docked route player needs no extra reserve.
   final double? bottomPadding;
@@ -99,6 +105,8 @@ class LibraryBrowser extends StatefulWidget {
 
 class _LibraryBrowserState extends State<LibraryBrowser> {
   final BatchSelection _detailSelection = BatchSelection();
+  final GlobalKey _detailHeaderKey = GlobalKey();
+  bool _startingGroup = false;
 
   bool get _ownsSelection =>
       widget.batchSelection == null &&
@@ -201,7 +209,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
       final at = index - start;
       if (at < rows.length) {
         if (artistCard != null) return artistCard(rows[at]);
-        final tile = _row(rows[at]);
+        final tile = _row(rows[at], index: index);
         // Each scrolling group owns and clips its own ink. Drawing on the
         // Scaffold material can leave a wide highlight between visible rows.
         return widget.query.view == 0
@@ -396,7 +404,8 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         14;
     final position = _scrollController.position;
     final contentOffset =
-        index * extent + (_toolbarFolded ? _headerPadding : 0);
+        index * extent + (_toolbarFolded ? _headerPadding : 0) +
+        (_detailHeaderKey.currentContext?.size?.height ?? 0);
     final offset = (contentOffset - (position.viewportDimension - extent) / 2)
         .clamp(0.0, position.maxScrollExtent)
         .toDouble();
@@ -415,6 +424,23 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
     await widget.app.playback.setQueue(refs, start: start);
   }
 
+  Future<void> _playGroup({required bool shuffle}) async {
+    if (_startingGroup) return;
+    _startingGroup = true;
+    try {
+      final refs = await widget.app.catalog.queue(widget.query.songs);
+      if (refs.isEmpty || !mounted) return;
+      await widget.app.playback.setPlaybackMode(
+        shuffle ? PlaybackMode.shuffle : PlaybackMode.listLoop,
+      );
+      await widget.app.playback.setQueue(
+        refs, start: shuffle ? math.Random().nextInt(refs.length) : 0,
+      );
+    } finally {
+      _startingGroup = false;
+    }
+  }
+
   void _group(CatalogRow row) {
     widget.onResultUsed?.call();
     final album = widget.query.view == 1;
@@ -422,18 +448,27 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
     final query = folder
         ? widget.query.folderIn(row.key)
         : widget.query.songsIn(widget.query.groupType, row.key);
+    if (!folder) {
+      Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => LibraryGroupPage(
+            app: widget.app,
+            query: query,
+            track: album ? row.track : row.portraitTrack,
+            album: album,
+            onAction: widget.onAction,
+          ),
+        ),
+      );
+      return;
+    }
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => Scaffold(
           appBar: sylphyGradientAppBar(
-            title: Text(
-              folder
-                  ? row.folderTitle
-                  : album
-                  ? row.track.album
-                  : row.track.artist,
-            ),
+            title: Text(row.folderTitle),
           ),
           extendBody: true,
           bottomNavigationBar: RoutePlayerBar(app: widget.app),
@@ -514,7 +549,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
     }
   }
 
-  Widget _row(CatalogRow row) {
+  Widget _row(CatalogRow row, {int? index}) {
     final track = row.track;
     if (widget.selected != null) {
       return CheckboxListTile(
@@ -540,7 +575,16 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         app: widget.app,
         track: track,
         title: track.title,
-        subtitle: '${track.artist} · ${track.album} · ${_source(track)}',
+        subtitle: widget.albumDetail
+            ? track.artist
+            : '${track.artist} · ${track.album} · ${_source(track)}',
+        leading: widget.albumDetail && index != null
+            ? Center(
+                child: Text('${index + 1}', style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                )),
+              )
+            : null,
         contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 16),
         selectedInBatch: selecting && batch!.contains(batchKey),
         onLongPress: batch == null ? null : () => batch.toggle(batchKey),
@@ -600,9 +644,11 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
               app: widget.app,
               track: row.portraitTrack,
               artist: true,
-              borderRadius: 24,
+              size: 56,
+              borderRadius: 28,
             )
-          : CoverArt(app: widget.app, track: track),
+          : CoverArt(app: widget.app, track: track, size: album ? 56 : 48,
+              borderRadius: album ? 12 : 10),
       title: Text(
         folder
             ? row.folderTitle
@@ -613,6 +659,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
             : track.title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
+        style: grouped ? const TextStyle(fontWeight: FontWeight.w600) : null,
       ),
       subtitle: Text(
         folder
@@ -891,7 +938,14 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
             : '暂无音乐，可以在设置中添加音乐来源或导入本地音乐。';
         return _withViewControls(
           result.total == 0
-              ? Center(child: Text(emptyMessage))
+              ? widget.detailHeader == null
+                ? Center(child: Text(emptyMessage))
+                : ListView(
+                    children: [
+                      widget.detailHeader!(context, result, null, null, null),
+                      Center(child: Text(emptyMessage)),
+                    ],
+                  )
               : showCoverFlow
               ? CoverFlowView(
                   key: const ValueKey('album-cover-flow'),
@@ -948,7 +1002,34 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                                 .withValues(alpha: .38)
                           : Theme.of(context).colorScheme.onSurfaceVariant
                                 .withValues(alpha: .38),
-                      child: showArtistGrid
+                      child: widget.detailHeader != null
+                          ? CustomScrollView(
+                              key: ValueKey('${widget.query.signature}:$generation:detail'),
+                              controller: _scrollController,
+                              slivers: [
+                                SliverToBoxAdapter(
+                                  child: KeyedSubtree(
+                                    key: _detailHeaderKey,
+                                    child: widget.detailHeader!(
+                                      context,
+                                      result,
+                                      () => _act(() => _playGroup(shuffle: false)),
+                                      () => _act(() => _playGroup(shuffle: true)),
+                                      () => _act(_locateCurrentTrack),
+                                    ),
+                                  ),
+                                ),
+                                SliverFixedExtentList(
+                                  itemExtent: _rowExtent,
+                                  delegate: SliverChildBuilderDelegate(
+                                    (_, index) => _virtualRow(index),
+                                    childCount: result.total,
+                                  ),
+                                ),
+                                SliverToBoxAdapter(child: SizedBox(height: padding.bottom)),
+                              ],
+                            )
+                          : showArtistGrid
                           ? _artistGrid(
                               context,
                               viewport.maxWidth,
@@ -1092,7 +1173,8 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
               ],
             ),
           )
-        else if (widget.selected == null && !widget.query.blocked)
+        else if (widget.selected == null && !widget.query.blocked &&
+            widget.detailHeader == null)
           ListTile(
             key: const ValueKey('song-summary'),
             contentPadding: const EdgeInsetsDirectional.only(
