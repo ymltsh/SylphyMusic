@@ -40,7 +40,7 @@ enum ArtistLibraryLayout { list, grid, compact }
 enum UiStyle { material3, miuix }
 
 /// Icon appearance is independent of the layout and material style.
-enum UiIconFamily { material, cupertino }
+enum UiIconFamily { material, cupertino, pui }
 
 /// The last main-library category and its existing shared sort preferences.
 class LibraryViewPreferences {
