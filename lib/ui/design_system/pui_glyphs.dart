@@ -1110,42 +1110,20 @@ List<(double, Path)> _glyph28() => [
     ..close()),
 ];
 
+// The upstream 'Check' asset depicts a split panel, not a selection tick.
+// Use an original rounded tick for the semantic confirmation role.
 List<(double, Path)> _glyph29() => [
   (1, Path()
-    ..moveTo(15, 22)
-    ..cubicTo(14.59, 22, 14.25, 21.66, 14.25, 21.25)
-    ..lineTo(14.25, 2.75)
-    ..cubicTo(14.25, 2.34, 14.59, 2, 15, 2)
-    ..cubicTo(15.41, 2, 15.75, 2.34, 15.75, 2.75)
-    ..lineTo(15.75, 21.25)
-    ..cubicTo(15.75, 21.66, 15.41, 22, 15, 22)
-    ..close()),
-  (0.4, Path()
-    ..moveTo(6, 20)
-    ..lineTo(12, 20)
-    ..lineTo(12, 4)
-    ..lineTo(6, 4)
-    ..cubicTo(3.79, 4, 2, 5.79, 2, 8)
-    ..lineTo(2, 16)
-    ..cubicTo(2, 18.21, 3.79, 20, 6, 20)
-    ..close()),
-  (0.4, Path()
-    ..moveTo(18, 20)
-    ..lineTo(15, 20)
-    ..lineTo(15, 4)
-    ..lineTo(18, 4)
-    ..cubicTo(20.21, 4, 22, 5.79, 22, 8)
-    ..lineTo(22, 16)
-    ..cubicTo(22, 18.21, 20.21, 20, 18, 20)
-    ..close()),
-  (1, Path()
-    ..moveTo(7, 16.25)
-    ..cubicTo(6.59, 16.25, 6.25, 15.91, 6.25, 15.5)
-    ..lineTo(6.25, 8.5)
-    ..cubicTo(6.25, 8.09, 6.59, 7.75, 7, 7.75)
-    ..cubicTo(7.41, 7.75, 7.75, 8.09, 7.75, 8.5)
-    ..lineTo(7.75, 15.5)
-    ..cubicTo(7.75, 15.91, 7.41, 16.25, 7, 16.25)
+    ..moveTo(3.5, 11.9)
+    ..quadraticBezierTo(4.6, 10.8, 5.7, 11.9)
+    ..lineTo(9.4, 15.6)
+    ..lineTo(18.3, 6.7)
+    ..quadraticBezierTo(19.4, 5.6, 20.5, 6.7)
+    ..quadraticBezierTo(21.6, 7.8, 20.5, 8.9)
+    ..lineTo(10.5, 18.9)
+    ..quadraticBezierTo(9.4, 20, 8.3, 18.9)
+    ..lineTo(3.5, 14.1)
+    ..quadraticBezierTo(2.4, 13, 3.5, 11.9)
     ..close()),
 ];
 
