@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/appearance.dart';
+import 'pui_glyphs.dart';
 
 /// Independent icon family, inherited by routes and overlays. Unmapped
 /// actions retain their original Material glyph instead of disappearing.
@@ -254,6 +255,7 @@ class SylphyIcon extends StatelessWidget {
     this.icon, {
     super.key,
     this.size,
+    this.family,
     this.color,
     this.semanticLabel,
     this.textDirection,
@@ -265,6 +267,7 @@ class SylphyIcon extends StatelessWidget {
   });
 
   final IconData? icon;
+  final UiIconFamily? family;
   final double? size, fill, weight, grade, opticalSize;
   final Color? color;
   final String? semanticLabel;
@@ -272,8 +275,38 @@ class SylphyIcon extends StatelessWidget {
   final List<Shadow>? shadows;
 
   @override
-  Widget build(BuildContext context) => Icon(
-    icon == null ? null : SylphyIconography.resolve(context, icon!),
+  Widget build(BuildContext context) {
+    final chosen = family ?? SylphyIconScope.of(context);
+    final glyph = icon;
+    if (chosen == UiIconFamily.pui && glyph != null) {
+      final name = puiIconName(
+        SylphyIconography.forFamily(UiIconFamily.cupertino, glyph),
+      );
+      if (name != null) {
+        final theme = IconTheme.of(context);
+        final dimension = size ?? theme.size ?? 24;
+        final tint = color ?? theme.color ?? Theme.of(context).colorScheme.onSurface;
+        final effectiveTint = tint.withValues(
+          alpha: tint.a * (theme.opacity ?? 1),
+        );
+        final direction = textDirection ?? Directionality.maybeOf(context);
+        return Semantics(
+          label: semanticLabel,
+          child: SizedBox.square(
+            dimension: dimension,
+            child: CustomPaint(
+              painter: PuiGlyphPainter(
+                name,
+                effectiveTint,
+                mirror: glyph.matchTextDirection && direction == TextDirection.rtl,
+              ),
+            ),
+          ),
+        );
+      }
+    }
+    return Icon(
+    glyph == null ? null : SylphyIconography.forFamily(chosen, glyph),
     size: size,
     color: color,
     semanticLabel: semanticLabel,
@@ -283,5 +316,6 @@ class SylphyIcon extends StatelessWidget {
     weight: weight,
     grade: grade,
     opticalSize: opticalSize,
-  );
+    );
+  }
 }
