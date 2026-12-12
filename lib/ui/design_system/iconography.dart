@@ -417,9 +417,9 @@ class SylphyIcon extends StatelessWidget {
       }
     }
     if (chosen == UiIconFamily.pui && glyph != null) {
-      final name = puiHistoryName(glyph) ?? puiIconName(
-        SylphyIconography.forFamily(UiIconFamily.cupertino, glyph),
-      );
+      final name = puiHistoryName(glyph) ??
+          puiDirectIconName(glyph) ??
+          puiIconName(SylphyIconography.forFamily(UiIconFamily.cupertino, glyph));
       if (name != null) {
         final theme = IconTheme.of(context);
         final dimension = size ?? theme.size ?? 24;
