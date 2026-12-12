@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
 
 import 'design_system/iconography.dart';
 import 'package:flutter_miuix/miuix.dart';
@@ -764,7 +765,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       if (libraryView == 2 && !_librarySelection.active)
         SizedBox.square(
           dimension: 48,
-          child: PopupMenuButton<ArtistLibraryLayout>(
+          child: SylphyPopupMenuButton<ArtistLibraryLayout>(
             key: const ValueKey('library-artist-layout'),
             tooltip: '艺术家布局',
             icon: SylphyIcon(
@@ -787,7 +788,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         ),
       SizedBox.square(
         dimension: 48,
-        child: PopupMenuButton<String>(
+        child: SylphyPopupMenuButton<String>(
           tooltip: '排序',
           icon: const SylphyIcon(Icons.sort),
           onSelected: (v) => _setLibrarySort(v),
@@ -1323,7 +1324,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     onChanged: (_) => batchSelection.toggle(entryKey),
                   ),
                 )
-              : PopupMenuButton<String>(
+              : SylphyPopupMenuButton<String>(
                   onSelected: (v) {
                     if (v == 'multi_select' && batchSelection != null) {
                       batchSelection.begin(entryKey);
