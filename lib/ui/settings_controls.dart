@@ -123,7 +123,7 @@ class SettingsGroup extends StatelessWidget {
             : Opacity(
                 opacity: change == null ? .4 : 1,
                 child: SizedBox.square(
-                  dimension: 28,
+                  dimension: 32,
                   child: Center(child: widget.secondary),
                 ),
               ),
@@ -311,7 +311,10 @@ class SettingsSelect<T> extends StatelessWidget {
           return MiuixBasicComponent(
             title: title,
             summary: description,
-            startAction: icon == null ? null : SettingsIcon(icon!),
+            startAction: icon == null ? null : SizedBox.square(
+              dimension: 32,
+              child: Center(child: SettingsIcon(icon!)),
+            ),
             enabled: onChanged != null,
             insideMargin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             bottomAction: MiuixGlassSegmentedTabRow(
@@ -333,7 +336,10 @@ class SettingsSelect<T> extends StatelessWidget {
         return MiuixWindowDropdownPreference(
           title: title,
           summary: description,
-          startAction: icon == null ? null : SettingsIcon(icon!),
+          startAction: icon == null ? null : SizedBox.square(
+              dimension: 32,
+              child: Center(child: SettingsIcon(icon!)),
+            ),
           items: entries.map((entry) => entry.value).toList(),
           selectedIndex: index,
           enabled: onChanged != null,
@@ -404,7 +410,10 @@ class SettingsSlider extends StatelessWidget {
       final colors = MiuixTheme.of(context).colors;
       return MiuixSliderPreference(
         title: title,
-        startAction: icon == null ? null : SettingsIcon(icon!),
+        startAction: icon == null ? null : SizedBox.square(
+              dimension: 32,
+              child: Center(child: SettingsIcon(icon!)),
+            ),
         endActions: [
           Text(formatValue(value), style: TextStyle(color: colors.primary)),
         ],
