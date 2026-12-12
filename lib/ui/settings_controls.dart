@@ -28,17 +28,25 @@ class SettingsIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!SylphyMiuixStyle.enabled(context)) {
-      return SylphyIcon(icon, size: size, color: color);
-    }
-
-    final colors = MiuixTheme.of(context).colors;
     final directional = icon == Icons.chevron_right ||
         icon == Icons.chevron_right_rounded ||
         icon == Icons.arrow_back ||
         icon == Icons.arrow_back_rounded ||
         icon == Icons.close ||
-        icon == Icons.close_rounded;
+        icon == Icons.close_rounded ||
+        icon == Icons.chevron_left ||
+        icon == Icons.chevron_left_rounded ||
+        icon == Icons.clear;
+    if (!SylphyMiuixStyle.enabled(context)) {
+      return SylphyIcon(
+        icon,
+        size: size,
+        color: color,
+        highlighted: !directional,
+      );
+    }
+
+    final colors = MiuixTheme.of(context).colors;
     final tint = color ?? (directional
         ? colors.onSurfaceVariantActions
         : colors.primary);
