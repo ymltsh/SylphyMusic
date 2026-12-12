@@ -102,7 +102,7 @@ const _settingsGroups = [
       _SettingEntry(
         _Destination.transfer,
         Icons.swap_horiz_rounded,
-        '在设备之间安全迁移音乐源、API 和自定义界面',
+        '在设备之间安全迁移音乐源、API 和部分外观设置',
         '迁移 换手机 换设备 导入配置 导出配置 局域网 配对',
       ),
       _SettingEntry(
