@@ -242,7 +242,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         opened.last.toString(),
-        'https://hub.wgen.top/${AppUpdates.releasePage}',
+        AppUpdates.releasePage,
       );
       expect(tester.takeException(), isNull);
     },
