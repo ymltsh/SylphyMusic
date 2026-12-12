@@ -14,6 +14,7 @@ import '../player_cover.dart';
 import '../player_visuals.dart';
 import '../player_favorite.dart';
 import '../player_quick_actions.dart';
+import '../song_info_sheet.dart';
 import 'metadata_text.dart';
 import 'metadata_links.dart';
 import 'plugin_component_widget.dart';
@@ -84,6 +85,14 @@ class PlayerWidgetRegistry {
         color: elementColor(context, e) ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: .68),
       ),
     ),
+    PlayerPart.audioInfo: (context, e, data) {
+      final label = SongInfoSheet.audioQualityLabel(data.track);
+      if (label.isEmpty && !data.preview) return const SizedBox.shrink();
+      return _text(
+        context, e,
+        label.isEmpty ? 'FLAC · 44.1 kHz / 24-bit · 1705 kbps' : label,
+      );
+    },
     PlayerPart.lyrics: (context, e, data) => _lyrics(context, e, data),
     PlayerPart.progress: (context, e, data) => Center(
       child: ConstrainedBox(
