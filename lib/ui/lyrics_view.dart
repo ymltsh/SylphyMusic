@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
 import '../core/appearance.dart';
 import 'lyric_theme_visuals.dart';
 import 'package:flutter/rendering.dart';
@@ -220,7 +221,7 @@ class _LyricsViewState extends State<LyricsView> {
                     ),
                   ),
                 ),
-                PopupMenuButton<double>(
+                SylphyPopupMenuButton<double>(
                   tooltip: '歌词字号',
                   icon: const Icon(Icons.text_fields_rounded),
                   initialValue: fontSize,
