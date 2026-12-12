@@ -81,6 +81,111 @@ Color _headerControlColor(Color surface, Color accent, bool dark) =>
       surface,
     ).withValues(alpha: dark ? .92 : .98);
 
+// The two header surfaces use identical height, shape and hit-target
+// geometry, irrespective of the menu anchor or current material.
+const _headerActionSize = 44.0;
+const _headerActionGap = 8.0;
+
+class _HeaderControlSurface extends StatelessWidget {
+  const _HeaderControlSurface({
+    super.key,
+    required this.child,
+    required this.count,
+    this.backdrop,
+  });
+
+  final Widget child;
+  final int count;
+  final MiuixBackdrop? backdrop;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final miuix = SylphyMiuixStyle.enabled(context);
+    final palette = miuix ? MiuixTheme.of(context).colors : null;
+    final surface = _headerControlColor(
+      palette?.surface ?? scheme.surface,
+      palette?.primary ?? scheme.primary,
+      theme.brightness == Brightness.dark,
+    );
+    final shape = StadiumBorder(
+      side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .45)),
+    );
+    final contents = backdrop != null
+        ? SylphyGlassSurface(
+            enabled: true,
+            backdrop: backdrop,
+            radius: _headerActionSize / 2,
+            color: surface,
+            child: child,
+          )
+        : DecoratedBox(
+            decoration: ShapeDecoration(shape: shape, color: surface),
+            child: child,
+          );
+    // AppBar and MenuAnchor may impose a taller slot. The actual painted
+    // surface remains centered and exactly 44dp tall in either case.
+    return Center(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: SizedBox(
+        width: count * _headerActionSize,
+        height: _headerActionSize,
+        child: contents,
+      ),
+    );
+  }
+}
+
+class _HeaderControlTarget extends StatelessWidget {
+  const _HeaderControlTarget({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final miuix = SylphyMiuixStyle.enabled(context);
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = miuix
+        ? MiuixTheme.of(context).colors.onSurface
+        : scheme.onSurface;
+    final glyph = SizedBox.square(
+      dimension: _headerActionSize,
+      child: Center(child: SylphyIcon(icon, color: foreground, size: 24)),
+    );
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        label: tooltip,
+        button: true,
+        child: miuix
+            ? MiuixPressable(
+                onPressed: onPressed,
+                shape: const StadiumBorder(),
+                feedbackType: MiuixPressFeedbackType.sink,
+                sinkAmount: .97,
+                child: glyph,
+              )
+            : Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: onPressed,
+                  customBorder: const StadiumBorder(),
+                  child: glyph,
+                ),
+              ),
+      ),
+    );
+  }
+}
+
 class SylphyHeaderAction extends StatelessWidget {
   const SylphyHeaderAction({
     super.key,
@@ -96,83 +201,15 @@ class SylphyHeaderAction extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    final miuix = SylphyMiuixStyle.enabled(context);
-    final scheme = Theme.of(context).colorScheme;
-    final palette = miuix ? MiuixTheme.of(context).colors : null;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final surface = _headerControlColor(
-      palette?.surface ?? scheme.surface,
-      palette?.primary ?? scheme.primary,
-      dark,
-    );
-    final foreground = palette?.onSurface ?? scheme.onSurface;
-    if (backdrop != null) {
-      return SylphyGlassSurface(
-        enabled: true,
-        backdrop: backdrop,
-        radius: 999,
-        child: IconButton(
-          tooltip: tooltip,
-          onPressed: onPressed,
-          style: IconButton.styleFrom(
-            fixedSize: const Size.square(44),
-            foregroundColor: foreground,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          icon: SylphyIcon(icon, size: 24),
-        ),
-      );
-    }
-    final shape = CircleBorder(
-      side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .45)),
-    );
-    if (miuix) {
-      return Tooltip(
-        message: tooltip,
-        child: Semantics(
-          label: tooltip,
-          button: true,
-          child: MiuixPressable(
-            onPressed: onPressed,
-            shape: shape,
-            feedbackType: MiuixPressFeedbackType.sink,
-            sinkAmount: .97,
-            child: SizedBox.square(
-              dimension: 44,
-              child: DecoratedBox(
-                decoration: ShapeDecoration(shape: shape, color: surface),
-                child: Center(
-                  child: SylphyIcon(icon, color: foreground, size: 24),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    return Tooltip(
-      message: tooltip,
-      child: Semantics(
-        label: tooltip,
-        button: true,
-        child: Material(
-          type: MaterialType.transparency,
-          child: Ink(
-            decoration: ShapeDecoration(shape: shape, color: surface),
-            child: InkWell(
-              onTap: onPressed,
-              customBorder: shape,
-              child: SizedBox.square(
-                dimension: 44,
-                child: SylphyIcon(icon, color: foreground, size: 24),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _HeaderControlSurface(
+    count: 1,
+    backdrop: backdrop,
+    child: _HeaderControlTarget(
+      icon: icon,
+      tooltip: tooltip,
+      onPressed: onPressed,
+    ),
+  );
 }
 
 /// Search and Settings share a pill with two independent hit targets.
@@ -189,71 +226,26 @@ class SylphyHeaderActionCapsule extends StatelessWidget {
   final VoidCallback onSettings;
 
   @override
-  Widget build(BuildContext context) {
-    final miuix = SylphyMiuixStyle.enabled(context);
-    final scheme = Theme.of(context).colorScheme;
-    final colors = miuix ? MiuixTheme.of(context).colors : null;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final surface = _headerControlColor(
-      colors?.surface ?? scheme.surface,
-      colors?.primary ?? scheme.primary,
-      dark,
-    );
-    final inkColor = colors?.onSurface ?? scheme.onSurface;
-    final outline = scheme.outlineVariant.withValues(alpha: .45);
-    final shape = StadiumBorder(side: BorderSide(color: outline));
-
-    Widget action(IconData icon, String label, VoidCallback callback) {
-      final glyph = Center(
-        child: SylphyIcon(icon, color: inkColor, size: 24),
-      );
-      return Tooltip(
-        message: label,
-        child: Semantics(
-          label: label,
-          button: true,
-          child: miuix
-              ? MiuixPressable(
-                  onPressed: callback,
-                  feedbackType: MiuixPressFeedbackType.sink,
-                  sinkAmount: .98,
-                  shape: const MiuixSquircleBorder(cornerRadius: 22),
-                  child: SizedBox.square(dimension: 44, child: glyph),
-                )
-              : Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: callback,
-                    customBorder: const CircleBorder(),
-                    child: SizedBox.square(dimension: 44, child: glyph),
-                  ),
-                ),
-        ),
-      );
-    }
-
-    final actions = Row(
+  Widget build(BuildContext context) => _HeaderControlSurface(
+    key: const ValueKey('sylphy-header-action-capsule'),
+    count: 2,
+    backdrop: backdrop,
+    child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        action(Icons.search_rounded, '搜索', onSearch),
-        action(Icons.settings_rounded, '设置', onSettings),
+        _HeaderControlTarget(
+          icon: Icons.search_rounded,
+          tooltip: '搜索',
+          onPressed: onSearch,
+        ),
+        _HeaderControlTarget(
+          icon: Icons.settings_rounded,
+          tooltip: '设置',
+          onPressed: onSettings,
+        ),
       ],
-    );
-    if (backdrop != null) {
-      return SylphyGlassSurface(
-        key: const ValueKey('sylphy-header-action-capsule'),
-        enabled: true,
-        backdrop: backdrop,
-        radius: 999,
-        child: actions,
-      );
-    }
-    return DecoratedBox(
-      key: const ValueKey('sylphy-header-action-capsule'),
-      decoration: ShapeDecoration(shape: shape, color: surface),
-      child: actions,
-    );
-  }
+    ),
+  );
 }
 
 /// Reserves width as More appears while keeping the toolbar height fixed.
@@ -276,14 +268,14 @@ class SylphyFoldedHeaderSlot extends StatelessWidget {
     curve: Curves.easeOutCubic,
     child: visible
         ? Padding(
-            padding: const EdgeInsetsDirectional.only(start: 8),
+            padding: const EdgeInsetsDirectional.only(start: _headerActionGap),
             child: child,
           )
         : null,
     builder: (context, progress, child) {
       // Unmounting the anchor dismisses any open menu when the toolbar expands.
       if (child == null || progress == 0) {
-        return SizedBox(width: 52 * progress);
+        return SizedBox(width: (_headerActionSize + _headerActionGap) * progress);
       }
       return ClipRect(
         child: Align(
