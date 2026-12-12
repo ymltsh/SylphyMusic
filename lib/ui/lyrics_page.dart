@@ -4,6 +4,7 @@ import '../services/llm_lyric_translation.dart';
 import '../services/api_settings.dart';
 
 import 'design_system/iconography.dart';
+import 'design_system/glass_surface.dart';
 
 import '../core/app_controller.dart';
 import '../core/appearance.dart';
@@ -435,7 +436,7 @@ class _LyricsPageState extends State<LyricsPage> {
         IconButton(
           tooltip: '返回播放页',
           onPressed: () => Navigator.maybePop(context),
-          icon: const SylphyIcon(Icons.arrow_back_rounded),
+          icon: const SylphyNavigationGlyph(Icons.arrow_back_rounded),
         ),
         const SizedBox(width: 4),
         PlayerCover(
