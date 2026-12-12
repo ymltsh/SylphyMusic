@@ -8,6 +8,7 @@ import '../services/app_updates.dart';
 import 'app_update_dialog.dart';
 import 'official_qq_group.dart';
 import 'settings_controls.dart';
+import 'design_system/iconography.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 
 /// A project-focused About page with a hidden, music-themed constellation.
@@ -166,9 +167,7 @@ class _AboutPageState extends State<AboutPage> {
                               mirror: widget.updateMirror,
                             ),
                           ),
-                          icon: const SettingsIcon(
-                            Icons.system_update_alt_rounded,
-                          ),
+                          icon: const SylphyIcon(Icons.system_update_alt_rounded),
                           label: const Text('检查更新'),
                         ),
                       ],
