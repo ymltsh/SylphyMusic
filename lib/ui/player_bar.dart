@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import 'design_system/iconography.dart';
+import 'design_system/miuix_adaptive.dart';
 
 import '../core/app_controller.dart';
 import '../core/appearance.dart';
@@ -74,22 +75,26 @@ class PlayerBar extends StatelessWidget {
   Widget _floatingBar(BuildContext context, Widget bar) {
     final track = app.playback.current;
     final scheme = Theme.of(context).colorScheme;
+    final miuix = SylphyMiuixStyle.enabled(context);
+    final shape = SylphyMiuixStyle.cardShape(
+      context, cornerRadius: miuix ? 24 : 20,
+    );
     return Stack(
       children: [
         if (track != null) _NowPlayingCoverWarmup(app: app, track: track),
         DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: [
+          decoration: ShapeDecoration(
+            shape: shape,
+            shadows: [
               BoxShadow(
-                color: scheme.shadow.withValues(alpha: .18),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
+                color: scheme.shadow.withValues(alpha: miuix ? .13 : .09),
+                blurRadius: 12,
+                offset: const Offset(0, 3),
               ),
             ],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(22),
+          child: ClipPath(
+            clipper: ShapeBorderClipper(shape: shape),
             child: app.appearance.glass
                 ? BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
@@ -129,8 +134,8 @@ class PlayerBar extends StatelessWidget {
     }
     if (compact) {
       final bar = Material(
-        color: scheme.surfaceContainerHigh.withValues(
-          alpha: app.appearance.glass ? .8 : 1,
+        color: scheme.surfaceContainer.withValues(
+          alpha: app.appearance.glass ? .88 : 1,
         ),
         child: InkWell(
           onTap: track == null
