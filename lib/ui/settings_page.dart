@@ -549,6 +549,7 @@ class _SettingsPageState extends State<SettingsPage> {
         onTap: _llmSaving ? null : () => _editLlmModel(item),
         trailing: PopupMenuButton<String>(
           tooltip: '模型操作',
+          icon: const SylphyIcon(Icons.more_horiz_rounded),
           enabled: !_llmSaving,
           onSelected: (action) async {
             switch (action) {
