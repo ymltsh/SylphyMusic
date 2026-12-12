@@ -180,7 +180,9 @@ class SettingsGroup extends StatelessWidget {
                   contentColor: colors.onSurface,
                 ),
                 child: Material(
-                  color: Colors.transparent,
+                  // Keep preference ink and highlights on an opaque card
+                  // surface rather than the surrounding page material.
+                  color: cardColor,
                   child: Theme(
                     data: theme.copyWith(
                       listTileTheme: theme.listTileTheme.copyWith(
