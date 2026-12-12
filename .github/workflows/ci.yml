@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+
+env:
+  SYLPHY_PLUGIN_STORE_PUBLIC_KEY: ${{ vars.SYLPHY_PLUGIN_STORE_PUBLIC_KEY }}
 jobs:
   desktop:
     strategy:
@@ -25,10 +28,10 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: Windows build
         if: runner.os == 'Windows'
-        run: flutter build windows --debug
+        run: flutter build windows --debug "--dart-define=SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$env:SYLPHY_PLUGIN_STORE_PUBLIC_KEY"
       - name: Linux build
         if: runner.os == 'Linux'
-        run: flutter build linux --debug
+        run: flutter build linux --debug --dart-define="SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$SYLPHY_PLUGIN_STORE_PUBLIC_KEY"
   android:
     runs-on: ubuntu-24.04
     steps:
@@ -43,4 +46,4 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build apk --debug
+      - run: flutter build apk --debug --dart-define="SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$SYLPHY_PLUGIN_STORE_PUBLIC_KEY"

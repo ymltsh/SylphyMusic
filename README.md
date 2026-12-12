@@ -136,8 +136,8 @@ Android 通过文件选择器导入的音乐会复制到应用管理目录；桌
 
 ### 安装与使用
 
-1. 打开「设置 → 插件管理」，启用插件系统，点击「＋」。
-2. 从本地 `.sylphyplugin` 文件、HTTPS 链接或第三方插件仓库安装，阅读并确认请求权限。
+1. 打开「设置 → 插件管理」，启用插件系统，进入「插件商店」或点击「＋」。
+2. 在商店搜索、分类浏览、检查更新或订阅第三方仓库；也可从本地 `.sylphyplugin` 文件或 HTTPS 链接安装。阅读并确认实际申请权限。
 3. 手动启用插件，按需配置、更新、回滚或卸载。
 4. 在「插件工具」打开独立页面；兼容插件也可扩展音乐源编辑页、添加音乐源入口或播放页编辑器。
 
@@ -153,7 +153,7 @@ Android 通过文件选择器导入的音乐会复制到应用管理目录；桌
 
 宿主提供受限 QuickJS-NG 运行时、权限与会话管理、JSON 消息桥及统一原生 UI。开发者可以用声明式组件构建界面，在自己的仓库独立维护插件，通过 HTTPS 或静态仓库索引分发。API 仍处于实验阶段（0.1.0），不承诺长期向后兼容。
 
-- [开发指南](docs/PLUGIN_FOUNDATION.md) · [TypeScript SDK](examples/plugins/sylphy.d.ts) · [示例与模板](examples/plugins) · [打包分发](docs/PLUGIN_DISTRIBUTION.md)
+- [插件商店与收录](docs/PLUGIN_MARKETPLACE.md) · [开发指南](docs/PLUGIN_FOUNDATION.md) · [TypeScript SDK](examples/plugins/sylphy.d.ts) · [示例与模板](examples/plugins) · [打包分发](docs/PLUGIN_DISTRIBUTION.md)
 - [通用 UI 组件](docs/PLUGIN_UI.md) · [音源界面](docs/PLUGIN_SOURCE_UI.md) · [播放页组件](docs/PLUGIN_PLAYER_COMPONENTS.md)
 - [音乐业务 API](docs/PLUGIN_MUSIC_API.md) · [事件与任务](docs/PLUGIN_TASKS.md) · [音源 Provider](docs/PLUGIN_SOURCE_PROVIDER.md) · [读取路由](docs/PLUGIN_ENDPOINTS.md)
 

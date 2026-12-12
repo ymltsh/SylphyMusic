@@ -43,7 +43,7 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
   Future<void> _refresh() async {
     final generation = ++_generation;
     final source = _source;
-    setState(() { _busy = true; _failed = false; _category = ''; });
+    setState(() { _busy = true; _failed = false; _category = ''; _snapshot = null; });
     try {
       final cached = await service.marketplaceCache(source);
       if (!mounted || generation != _generation) return;
@@ -105,7 +105,7 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
 
   Future<void> _details(PluginRelease release, String status) async {
     final source = _source;
-    final canInstall = !_busy && _snapshot?.cached == false &&
+    final canInstall = !_busy && !_failed && _snapshot?.cached == false &&
         (status == '获取' || status == '更新');
     final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: Text(release.name),

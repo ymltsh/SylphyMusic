@@ -748,7 +748,10 @@ class PluginService extends ChangeNotifier {
     await _lock.synchronized(() async {
       if (!enabled || generation != _generation) throw const PluginException('cancelled');
       final encoded = snapshot.encode();
-      if (utf8.encode(encoded).length <= 1024 * 1024) {
+      // Signed query parameters in package URLs may contain temporary secrets.
+      // Such catalogs remain browsable but are not persisted.
+      if (catalog.releases.every((release) => !release.url.hasQuery) &&
+          utf8.encode(encoded).length <= 1024 * 1024) {
         await _db.setSetting('plugins.marketplace.cache.v1.$source', encoded);
       }
     });

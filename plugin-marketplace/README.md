@@ -12,4 +12,4 @@
     openssl pkey -in /private/store-key.pem -pubout -outform DER | tail -c 32 | base64
     flutter build apk --debug --dart-define=SYLPHY_PLUGIN_STORE_PUBLIC_KEY=<base64>
 
-当前没有生产公钥或签名配置；配置后需在正式构建流程传递同一公钥。签名防篡改，不保证索引新鲜或插件安全；旧索引可被重放，客户端禁止普通商店降级。无需账户、后端或 GitHub API token。
+当前没有生产公钥或签名配置；仓库 Actions Variables 中设置 SYLPHY_PLUGIN_STORE_PUBLIC_KEY 后，Build 与 Publish standard release 会将此值传入 Flutter 构建。必须先在 main 提交与公钥匹配的签名再构建。签名防篡改，不保证索引新鲜或插件安全；旧索引可被重放，客户端禁止普通商店降级。无需账户、后端或 GitHub API token。
