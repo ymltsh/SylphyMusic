@@ -1,6 +1,6 @@
 {
   "format": "sylphy.catalog.v1",
-  "name": "SylphyMusic 社区插件商店",
+  "name": "SylphyMusic 社区插件仓库",
   "releases": [
     {
       "id": "org.sylphy.sourceinfo",
@@ -20,8 +20,8 @@
       "apiVersion": "0.1.0",
       "description": "自动探测已授权的主地址，不可用时回退原音源地址，提供主备连接状态。",
       "category": "音源增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/3b4a70062da1450f9cdd41b497d76961966d1a36/plugin-marketplace/plugins/endpoint-switch-0.4.2.sylphyplugin",
-      "sha256": "c89196c8943fc4b0a3dec4aa029154372e9dcf0ca6f3523f3775f2ec46f6ab37"
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/e1d86cb40d3d828d55dfc3fa522e9217d94fbcbe/plugin-marketplace/plugins/endpoint-switch-0.4.2.sylphyplugin",
+      "sha256": "ce2e0d730950ba4f1b18d2ce3600316d545bd24927d388e71052bd4d0edd5788"
     }
   ]
 }
