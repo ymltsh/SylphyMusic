@@ -15,13 +15,10 @@ class AppBackground extends StatelessWidget {
     final solid = appearance?.solidBackground ?? false;
     final file = solid ? null : appearance?.backgroundFile;
     final themedSurface = Theme.of(context).colorScheme.surface;
-    final solidColor = Theme.of(context).brightness == Brightness.dark
-        ? themedSurface
-        : Colors.white;
     return Stack(
       fit: StackFit.expand,
       children: [
-        ColoredBox(color: solid ? solidColor : themedSurface),
+        ColoredBox(color: themedSurface),
         if (file != null) ...[
           Image.file(
             file,
