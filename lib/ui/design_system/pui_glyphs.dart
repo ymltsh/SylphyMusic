@@ -866,11 +866,13 @@ List<(double, Path)> _glyph17() => [
 ];
 
 // Menu controls provide their own surface; draw only three dots.
+// Give horizontal overflow the same optical weight as the adjacent
+// toolbar glyphs while keeping the original 24-unit icon viewport.
 List<(double, Path)> _glyph18() => [
   (1, Path()
-    ..addOval(Rect.fromCircle(center: const Offset(5.5, 12), radius: 1.65))
-    ..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 1.65))
-    ..addOval(Rect.fromCircle(center: const Offset(18.5, 12), radius: 1.65))),
+    ..addOval(Rect.fromCircle(center: const Offset(5, 12), radius: 2.2))
+    ..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 2.2))
+    ..addOval(Rect.fromCircle(center: const Offset(19, 12), radius: 2.2))),
 ];
 
 List<(double, Path)> _glyph19() => [
