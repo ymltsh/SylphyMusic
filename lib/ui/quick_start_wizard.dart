@@ -5,6 +5,7 @@ import '../core/appearance.dart';
 import 'design_system/ui_style_availability.dart';
 import 'design_system/miuix_adaptive.dart';
 import 'design_system/iconography.dart';
+import 'design_system/glass_surface.dart';
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
@@ -298,7 +299,7 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
                     IconButton(
                       tooltip: '返回欢迎页',
                       onPressed: busy ? null : () => _go(0),
-                      icon: const Icon(Icons.arrow_back_rounded),
+                      icon: const SylphyNavigationGlyph(Icons.arrow_back_rounded),
                     ),
                     const Spacer(),
                     Text(
