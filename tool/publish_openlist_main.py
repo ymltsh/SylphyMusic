@@ -185,7 +185,7 @@ def main():
                   'name': f'风灵音乐 OpenList-Lite 特别版 {version} (arm64-v8a)',
                   'date': date.today().isoformat(), 'notes': notes,
                   'urls': {'android_arm64': f'https://github.com/{REPO}/releases/download/{urllib.parse.quote(tag, safe="")}/sylphy-music-arm64-v8a.apk'},
-                  'page': f'https://github.com/{REPO}/releases/tag/{tag}'}
+                  'page': f'https://github.com/{REPO}/releases/tag/{urllib.parse.quote(tag, safe="")}'}
         hashes = {**expected, 'SHA256SUMS.txt': release.digest(output / 'SHA256SUMS.txt')}
         # Query all pages, including drafts, so a failed upload can resume.
         existing = json.loads(subprocess.check_output(['gh', 'api', '--paginate', '--slurp', f'{prefix}/releases?per_page=100']))

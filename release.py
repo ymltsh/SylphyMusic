@@ -537,7 +537,7 @@ def main(argv=None):
     default_name = f'风灵音乐 OpenList-Lite 特别版 {version} (arm64-v8a)' if args.openlist else f'风灵音乐 v{version}'
     latest = {'version': version, 'build': build, 'name': args.name or default_name,
               'date': date.today().isoformat(), 'notes': args.notes_file.read_text(encoding='utf-8') if args.notes_file else args.notes.replace('\\n', '\n'),
-              'urls': {}, 'page': f'https://github.com/{REPO}/releases/tag/{tag}'}
+              'urls': {}, 'page': f'https://github.com/{REPO}/releases/tag/{urllib.parse.quote(tag, safe="")}'}
     print(f'Version: {version}+{build}\nTag: {tag}\nOutput: {output}')
     if args.dry_run:
         return 0

@@ -40,10 +40,12 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
     });
   }
 
-  Future<void> _open(Uri uri) async {
+  Future<void> _open(Uri uri, {bool accelerate = true}) async {
     var opened = false;
     try {
-      opened = await widget.openUrl(AppUpdates.accelerate(uri, widget.mirror));
+      opened = await widget.openUrl(
+        accelerate ? AppUpdates.accelerate(uri, widget.mirror) : uri,
+      );
     } catch (_) {
       // Present launcher and mirror errors in the same dialog.
     }
@@ -142,7 +144,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
               FilledButton(onPressed: _checkAgain, child: const Text('重试')),
             if (latest != null)
               TextButton(
-                onPressed: () => _open(latest.page),
+                onPressed: () => _open(latest.page, accelerate: false),
                 child: const Text('查看发布页'),
               ),
           ],
