@@ -438,8 +438,11 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         app.appearance.miuixLiquidGlass &&
         !MediaQuery.highContrastOf(context);
     final glassBackdrop = glassEnabled ? _dockBackdrop : null;
+    final extendNavigation = miuixPortrait || (!wide && glassEnabled);
     final dockReserve = miuixPortrait
         ? MiuixDockNavigation.reserveHeight(context)
+        : extendNavigation
+        ? _navigationBarHeight(context) + MediaQuery.viewPaddingOf(context).bottom
         : 0.0;
     final dockPlayer = _usesDockedPlayer(context);
     final playerAnimation = MediaQuery.disableAnimationsOf(context)
@@ -490,7 +493,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                             curve: Curves.easeOutCubic,
                             child: SafeArea(
                               top: false,
-                              bottom: !miuixPortrait,
+                              bottom: !extendNavigation,
                               child: _playerBar(backdrop: glassBackdrop),
                             ),
                           ),
@@ -532,7 +535,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         backgroundColor: Colors.transparent,
         // Make the content visible through the pill's transparent margins.
         // The same SylphyShell still owns every tab and playback action.
-        extendBody: miuixPortrait,
+        extendBody: extendNavigation,
         extendBodyBehindAppBar: !wide,
         appBar: androidLandscape
             ? null
@@ -646,21 +649,30 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
             : Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  NavigationBar(
-                    elevation: 0,
-                    backgroundColor: scheme.surface.withValues(
-                      alpha: customBackground ? .94 : 1,
-                    ),
-                    surfaceTintColor: Colors.transparent,
-                    height: _navigationBarHeight(context),
-                    maintainBottomViewPadding: true,
-                    selectedIndex: tab,
-                    onDestinationSelected: selectDestination,
-                    destinations: List.generate(
-                      labels.length,
-                      (i) => NavigationDestination(
-                        icon: SylphyIcon(icons[i]),
-                        label: labels[i],
+                  SylphyGlassSurface(
+                    enabled: glassEnabled,
+                    backdrop: glassBackdrop,
+                    radius: 0,
+                    panel: true,
+                    color: scheme.surface,
+                    child: NavigationBar(
+                      elevation: 0,
+                      backgroundColor: glassEnabled
+                          ? Colors.transparent
+                          : scheme.surface.withValues(
+                              alpha: customBackground ? .94 : 1,
+                            ),
+                      surfaceTintColor: Colors.transparent,
+                      height: _navigationBarHeight(context),
+                      maintainBottomViewPadding: true,
+                      selectedIndex: tab,
+                      onDestinationSelected: selectDestination,
+                      destinations: List.generate(
+                        labels.length,
+                        (i) => NavigationDestination(
+                          icon: SylphyIcon(icons[i]),
+                          label: labels[i],
+                        ),
                       ),
                     ),
                   ),
