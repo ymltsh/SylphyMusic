@@ -38,32 +38,43 @@ class SylphyMiuixStyle extends InheritedWidget {
     BuildContext context, {
     required String hintText,
     Widget? suffixIcon,
+    bool prominent = false,
   }) {
-    if (!enabled(context)) {
-      return InputDecoration(
-        hintText: hintText,
-        border: InputBorder.none,
-        suffixIcon: suffixIcon,
-      );
-    }
-    final colors = MiuixTheme.of(context).colors;
-    const pillBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(999)),
-      borderSide: BorderSide.none,
+    final miuix = enabled(context);
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final colors = miuix ? MiuixTheme.of(context).colors : null;
+    final foreground = colors?.onSurfaceVariantSummary ?? scheme.onSurfaceVariant;
+    final fill = prominent && miuix && !dark
+        ? Colors.white
+        : colors?.surfaceContainer ?? scheme.surfaceContainerLow;
+    final radius = BorderRadius.circular(miuix ? 999 : 22);
+    final border = OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide(
+        color: scheme.onSurface.withValues(alpha: dark ? .16 : .10),
+      ),
     );
     return InputDecoration(
       hintText: hintText,
-      prefixIcon: SylphyIcon(
-        Icons.search_rounded,
-        color: colors.onSurfaceVariantSummary,
+      hintStyle: TextStyle(color: foreground, fontSize: 14),
+      prefixIcon: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: SylphyIcon(Icons.search_rounded, size: 22, color: foreground),
       ),
+      prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
       suffixIcon: suffixIcon,
+      suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
       filled: true,
-      fillColor: colors.surfaceContainer,
-      border: pillBorder,
-      enabledBorder: pillBorder,
-      focusedBorder: pillBorder,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+      fillColor: fill,
+      isDense: true,
+      border: border,
+      enabledBorder: border,
+      focusedBorder: border.copyWith(
+        borderSide: BorderSide(color: scheme.primary, width: 1.2),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     );
   }
 }
