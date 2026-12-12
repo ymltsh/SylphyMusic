@@ -877,9 +877,9 @@ List<(double, Path)> _glyph18() => [
 
 List<(double, Path)> _glyph19() => [
   (1, Path()
-    ..addOval(Rect.fromCircle(center: const Offset(12, 5.5), radius: 1.65))
-    ..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 1.65))
-    ..addOval(Rect.fromCircle(center: const Offset(12, 18.5), radius: 1.65))),
+    ..addOval(Rect.fromCircle(center: const Offset(12, 5), radius: 2.2))
+    ..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 2.2))
+    ..addOval(Rect.fromCircle(center: const Offset(12, 19), radius: 2.2))),
 ];
 
 List<(double, Path)> _glyph20() => [
