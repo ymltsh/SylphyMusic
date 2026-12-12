@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'design_system/iconography.dart';
+
 import '../core/app_controller.dart';
 import '../core/models.dart';
 import 'player_favorite.dart';
@@ -91,19 +93,19 @@ class PlayerQuickActions extends StatelessWidget {
         tooltip: '睡眠定时',
         isSelected: !preview && app.sleepTimer.active,
         onPressed: preview ? () {} : () => _timerSheet(context),
-        icon: const Icon(Icons.timer_outlined),
-        selectedIcon: const Icon(Icons.timer),
+        icon: const SylphyIcon(Icons.timer_outlined),
+        selectedIcon: const SylphyIcon(Icons.timer),
       ),
       IconButton(
         tooltip: '歌词页',
         onPressed: preview ? () {} : onOpenLyrics,
-        icon: const Icon(Icons.lyrics_outlined),
+        icon: const SylphyIcon(Icons.lyrics_outlined),
       ),
       if (preview || track == null)
         IconButton(
           tooltip: '收藏',
           onPressed: () {},
-          icon: const Icon(Icons.favorite_border_rounded),
+          icon: const SylphyIcon(Icons.favorite_border_rounded),
         )
       else
         PlayerFavorite(app: app, track: track!, color: foregroundColor),
@@ -111,7 +113,7 @@ class PlayerQuickActions extends StatelessWidget {
         IconButton(
           tooltip: '更多',
           onPressed: () {},
-          icon: const Icon(Icons.more_vert),
+          icon: const SylphyIcon(Icons.more_vert),
         )
       else
         PopupMenuButton<String>(
@@ -160,7 +162,7 @@ class PlayerQuickActions extends StatelessWidget {
                       SizedBox(
                         width: 24,
                         child: app.appearance.desktopLyricsEnabled
-                            ? const Icon(Icons.check, size: 24)
+                            ? const SylphyIcon(Icons.check, size: 24)
                             : null,
                       ),
                     ],
