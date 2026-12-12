@@ -134,12 +134,6 @@ final _progressStyle = PlayerProperty(
   read:(e)=>e.progressStyle.name,
   apply:(e,v)=>e.copyWith(progressStyle:_enum(PlayerProgressStyle.values,v)),
 );
-final _showAudioInfo = PlayerProperty(
-  key:'showAudioInfo',label:'进度时间中间显示音质',group:_content,
-  kind:PlayerPropertyKind.flag,
-  read:(e)=>e.progressShowAudioInfo,
-  apply:(e,v)=>e.copyWith(progressShowAudioInfo:v as bool),
-);
 final _thickness = _numeric('thickness','轨道粗细',_content,1,8,14,
     (e)=>e.progressThickness,(e,v)=>e.copyWith(progressThickness:v));
 final _amplitude = _numeric('waveAmplitude','波浪振幅',_content,0,8,16,
@@ -155,7 +149,7 @@ final _schema = <PlayerPart,List<PlayerProperty>>{
   PlayerPart.artist: [_opacity,_color,_fontSize,_fontWeight,_alignment],
   PlayerPart.audioInfo: [_opacity,_color,_fontSize,_fontWeight,_alignment],
   PlayerPart.lyrics: [_opacity,_color,_fontSize,_fontWeight,_alignment,_lineHeight],
-  PlayerPart.progress: [_opacity,_color,_progressStyle,_showAudioInfo,_thickness,_amplitude,_wavelength],
+  PlayerPart.progress: [_opacity,_color,_progressStyle,_thickness,_amplitude,_wavelength],
   PlayerPart.quickActions: [_opacity,_color,_spacing],
   PlayerPart.controls: [_opacity,_color,_buttonColor,_radius,_spacing,_playWidth,_playHeight],
   PlayerPart.queue: [_opacity,_color],
