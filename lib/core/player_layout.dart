@@ -65,6 +65,7 @@ class PlayerElement {
     this.controlSpacing = 12,
     this.quickActionSpacing,
     this.progressStyle = PlayerProgressStyle.classic,
+    this.progressShowAudioInfo = false,
     this.progressThickness = 2,
     this.waveAmplitude = 4,
     this.waveLength = 24,
@@ -91,6 +92,7 @@ class PlayerElement {
   final double fontSize, opacity, radius, playWidth, playHeight, controlSpacing;
   final double? quickActionSpacing;
   final PlayerProgressStyle progressStyle;
+  final bool progressShowAudioInfo;
   final double progressThickness, waveAmplitude, waveLength;
   final double lyricLineHeight;
   final FontWeight? lyricFontWeight;
@@ -118,6 +120,7 @@ class PlayerElement {
     double? quickActionSpacing,
     bool clearQuickActionSpacing = false,
     PlayerProgressStyle? progressStyle,
+    bool? progressShowAudioInfo,
     double? progressThickness,
     double? waveAmplitude,
     double? waveLength,
@@ -152,6 +155,7 @@ class PlayerElement {
         ? null
         : quickActionSpacing ?? this.quickActionSpacing,
     progressStyle: progressStyle ?? this.progressStyle,
+    progressShowAudioInfo: progressShowAudioInfo ?? this.progressShowAudioInfo,
     progressThickness: progressThickness ?? this.progressThickness,
     waveAmplitude: waveAmplitude ?? this.waveAmplitude,
     waveLength: waveLength ?? this.waveLength,
@@ -246,6 +250,10 @@ class PlayerElement {
     ).copyWith(locked: locked, hidden: hidden);
     for (final property in properties) {
       if (!style.containsKey(property.key)) {
+        // Added to v5 without invalidating layouts saved before this option.
+        if (type == PlayerPart.progress && property.key == 'showAudioInfo') {
+          continue;
+        }
         throw const FormatException('缺少组件属性');
       }
       element = property.write(element, style[property.key]);
@@ -417,6 +425,7 @@ PlayerLayout playerTemplate({bool lyrics = false}) => PlayerLayout(
     PlayerElement(
       id: 'progress',
       type: PlayerPart.progress,
+      progressShowAudioInfo: true,
       frame: lyrics
           ? const Rect.fromLTWH(.08, .78, .84, .08)
           : const Rect.fromLTWH(.08, .79, .84, .08),
