@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import '../services/llm_lyric_translation.dart';
+import '../services/api_settings.dart';
 
 import 'design_system/iconography.dart';
 
@@ -44,6 +47,74 @@ class _LyricsPageState extends State<LyricsPage> {
   Track? _track;
   Future<String?>? _lyrics;
   Future<String?>? _refreshing;
+  http.Client? _translationClient;
+  String? _translatedSource, _translatedText;
+  bool _showTranslation = false;
+  void _resetTranslation() {
+    _translationClient?.close();
+    _translationClient = null;
+    _translatedSource = null;
+    _translatedText = null;
+    _showTranslation = false;
+  }
+
+  Future<void> _translate() async {
+    if (_translationClient != null) return;
+    final original = _lyrics;
+    final track = _track;
+    if (original == null || track == null) return;
+    if (_translatedText != null) {
+      setState(() => _showTranslation = !_showTranslation);
+      return;
+    }
+    final settings = widget.app.apiSettings;
+    if (settings.llmRoute(LlmTier.light).primary == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('请先在设置 → 模型连接中选择轻需求主模型'),
+      ));
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('大模型歌词翻译'),
+        content: const Text('将当前歌词文本发送至你配置的轻需求模型，翻译为简体中文。不会发送音频或音源凭据，模型服务可能收费。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('翻译')),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !identical(original, _lyrics) || _translationClient != null) return;
+    final client = http.Client();
+    setState(() => _translationClient = client);
+    bool current() => mounted && identical(_translationClient, client) && identical(_lyrics, original);
+    try {
+      final source = await original;
+      if (!current()) return;
+      if (source == null || source.trim().isEmpty) throw const FormatException('没有可用歌词');
+      final result = await translateLyricsWithLightModel(
+        source: source, settings: settings, vault: widget.app.vault,
+        client: client, isCurrent: current,
+      );
+      if (!current()) return;
+      setState(() {
+        _translatedSource = source.trim();
+        _translatedText = result;
+        _showTranslation = true;
+      });
+      if (result == source.trimRight()) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('歌词无需新增译文')));
+      }
+    } catch (_) {
+      if (current()) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('翻译未完成，请检查轻需求模型或歌词格式后重试'),
+      ));
+    } finally {
+      client.close();
+      if (current()) setState(() => _translationClient = null);
+    }
+  }
   (TrackRef, String, int, Brightness)? _paletteKey;
   Future<CoverPalette?>? _paletteFuture;
   bool _useOpeningTheme = true;
@@ -84,6 +155,7 @@ class _LyricsPageState extends State<LyricsPage> {
     final track = _track;
     setState(() {
       _refreshing = null;
+      _resetTranslation();
       _lyrics = track == null ? null : widget.app.loadDisplayLyrics(track);
     });
   }
@@ -106,6 +178,7 @@ class _LyricsPageState extends State<LyricsPage> {
         _paletteKey = null;
       }
       if (lyricsChanged && _refreshing == null) {
+        _resetTranslation();
         _lyrics = widget.app.loadDisplayLyrics(track);
       }
     });
@@ -121,6 +194,7 @@ class _LyricsPageState extends State<LyricsPage> {
       if (changedSong ||
           current?.resourceVersion != previous?.resourceVersion) {
         _refreshing = null;
+        _resetTranslation();
         _lyrics = current == null ? null : widget.app.loadDisplayLyrics(current);
       }
       if (changedSong || current?.artworkVersion != previous?.artworkVersion) {
@@ -169,6 +243,7 @@ class _LyricsPageState extends State<LyricsPage> {
 
   @override
   void dispose() {
+    _resetTranslation();
     widget.app.playback.viewState.removeListener(_trackChanged);
     widget.app.assets.removeListener(_assetChanged);
     widget.app.plugins.extensionRevision.removeListener(_extensionChanged);
@@ -193,6 +268,7 @@ class _LyricsPageState extends State<LyricsPage> {
     final next = widget.app.loadDisplayLyrics(track, forceRefresh: true);
     setState(() {
       _refreshing = next;
+      _resetTranslation();
       _lyrics = next;
     });
     try {
@@ -242,6 +318,8 @@ class _LyricsPageState extends State<LyricsPage> {
                 ),
               );
             }
+            final displayed = _showTranslation && _translatedSource == text
+                ? _translatedText ?? text : text;
             final appearance = widget.app.appearance;
             final playback = widget.app.playback;
             final highlightColor = switch (appearance.lyricPageColorMode) {
@@ -258,7 +336,7 @@ class _LyricsPageState extends State<LyricsPage> {
                 final standard = LyricsView(
                   key: ValueKey('lyrics/${track.ref.key}'),
                   showToolbar: false,
-                  text: text,
+                  text: displayed,
                   position: playback.position,
                   initialFontSize: appearance.lyricFontSize,
                   fontWeight: appearance.lyricPageWeight.fontWeight,
@@ -268,7 +346,7 @@ class _LyricsPageState extends State<LyricsPage> {
                 );
                 if (!appearance.lyricSkylineEnabled) return standard;
                 return SkylineLyrics(
-                  text: text,
+                  text: displayed,
                   position: playback.position,
                   duration: playback.duration > Duration.zero
                       ? playback.duration
@@ -290,6 +368,13 @@ class _LyricsPageState extends State<LyricsPage> {
     return SylphyFoldedMoreMenu(
       tooltip: '歌词更多',
       items: [
+        MenuItemButton(
+          leadingIcon: const SylphyIcon(Icons.translate_rounded),
+          onPressed: _track == null || _refreshing != null ? null :
+              _translationClient != null ? () => setState(_resetTranslation) : _translate,
+          child: Text(_translationClient != null ? '取消歌词翻译' :
+              _translatedText != null ? (_showTranslation ? '隐藏模型译文' : '显示模型译文') : '大模型歌词翻译'),
+        ),
         SubmenuButton(
           animated: !MediaQuery.disableAnimationsOf(context),
           leadingIcon: const SylphyIcon(Icons.auto_awesome_outlined),
