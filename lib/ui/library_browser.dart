@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import 'design_system/iconography.dart';
 import 'package:flutter_miuix/miuix.dart';
 
 import '../core/app_controller.dart';
@@ -221,7 +223,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         return Center(
           child: IconButton(
             tooltip: '重试加载',
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const SylphyIcon(Icons.refresh_rounded),
             onPressed: retry,
           ),
         );
@@ -592,7 +594,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
           ? null
           : () => batch.toggle(batchKey),
       leading: folder
-          ? const Icon(Icons.folder_outlined)
+          ? const SylphyIcon(Icons.folder_outlined)
           : artist
           ? CoverArt(
               app: widget.app,
@@ -637,11 +639,11 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
               ),
             )
           : grouped
-          ? const Icon(Icons.chevron_right_rounded)
+          ? const SylphyIcon(Icons.chevron_right_rounded)
           : widget.query.blocked
           ? IconButton(
               tooltip: '取消屏蔽',
-              icon: const Icon(Icons.restore),
+              icon: const SylphyIcon(Icons.restore),
               onPressed: () => _act(() => widget.onAction('block', track)),
             )
           : PopupMenuButton<String>(
@@ -709,7 +711,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                           ),
                           child: SizedBox.square(
                             dimension: 22,
-                            child: Icon(
+                            child: SylphyIcon(
                               selected
                                   ? Icons.check_rounded
                                   : Icons.circle_outlined,
@@ -791,7 +793,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         color: scheme.surfaceContainerHigh,
         child: Center(
           child: failedBatch
-              ? Icon(Icons.refresh_rounded, color: scheme.onSurfaceVariant)
+              ? SylphyIcon(Icons.refresh_rounded, color: scheme.onSurfaceVariant)
               : const SizedBox.square(
                   dimension: 22,
                   child: CircularProgressIndicator(strokeWidth: 2),
@@ -1060,7 +1062,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
             ),
             leading: IconButton(
               tooltip: '退出多选',
-              icon: const Icon(Icons.close),
+              icon: const SylphyIcon(Icons.close),
               onPressed: batch!.clear,
             ),
             title: Text(
@@ -1082,7 +1084,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                 if (_ownsSelection)
                   IconButton(
                     tooltip: '多选的更多操作',
-                    icon: const Icon(Icons.more_vert),
+                    icon: const SylphyIcon(Icons.more_vert),
                     onPressed: !canAct || batch.count == 0
                         ? null
                         : _showDetailBatchActions,
@@ -1100,7 +1102,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
             leading: IconButton(
               key: const ValueKey('play-all-library-tracks'),
               tooltip: '播放全部',
-              icon: const Icon(Icons.play_circle),
+              icon: const SylphyIcon(Icons.play_circle),
               onPressed: canAct ? () => _act(_play) : null,
             ),
             title: Text(result == null ? '—' : '${result.total}', maxLines: 1),
@@ -1113,7 +1115,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                     child: IconButton(
                       key: const ValueKey('locate-current-library-track'),
                       tooltip: '定位当前播放歌曲',
-                      icon: const Icon(Icons.gps_fixed_rounded, size: 24),
+                      icon: const SylphyIcon(Icons.gps_fixed_rounded, size: 24),
                       onPressed: canAct
                           ? () => _act(_locateCurrentTrack)
                           : null,
