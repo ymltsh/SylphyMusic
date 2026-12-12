@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
 import 'design_system/iconography.dart';
 
 import '../core/app_controller.dart';
@@ -241,7 +242,7 @@ class _DailyMixPageState extends State<DailyMixPage>
                       icon: const Icon(Icons.thumb_up_outlined),
                     ),
                   ],
-                  footerTrailingAction: PopupMenuButton<String>(
+                  footerTrailingAction: SylphyPopupMenuButton<String>(
                     enabled: !_working,
                     tooltip: '更多',
                     icon: const SylphyIcon(Icons.more_horiz_rounded),
@@ -269,7 +270,7 @@ class _DailyMixPageState extends State<DailyMixPage>
               title: item.track.title,
               subtitle: '${item.track.artist} · ${item.reason}',
               onTap: () => unawaited(_play(mix, start: trackIndex)),
-              trailing: PopupMenuButton<String>(
+              trailing: SylphyPopupMenuButton<String>(
                 tooltip: '推荐反馈',
                 icon: const SylphyIcon(Icons.more_horiz_rounded),
                 onSelected: (value) async {
