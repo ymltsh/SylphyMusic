@@ -1,10 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-
-import 'iconography.dart';
 import 'package:flutter_miuix/miuix.dart';
 
+import 'iconography.dart';
 import 'miuix_adaptive.dart';
 
 /// Shared MD3/Miuix toolbar interaction. Positive delta means moving down
@@ -123,7 +122,11 @@ class SylphyHeaderAction extends StatelessWidget {
               child: DecoratedBox(
                 decoration: ShapeDecoration(shape: shape, color: surface),
                 child: Center(
-                  child: MiuixIcon(icon: icon, tint: foreground, size: 24),
+                  child: MiuixIcon(
+                    icon: SylphyIconography.resolve(context, icon),
+                    tint: foreground,
+                    size: 24,
+                  ),
                 ),
               ),
             ),
@@ -184,7 +187,11 @@ class SylphyHeaderActionCapsule extends StatelessWidget {
     Widget action(IconData icon, String label, VoidCallback callback) {
       final glyph = Center(
         child: miuix
-            ? MiuixIcon(icon: icon, tint: inkColor, size: 24)
+            ? MiuixIcon(
+                icon: SylphyIconography.resolve(context, icon),
+                tint: inkColor,
+                size: 24,
+              )
             : SylphyIcon(icon, color: inkColor, size: 24),
       );
       return Tooltip(
