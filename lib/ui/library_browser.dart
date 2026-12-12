@@ -600,6 +600,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                   onChanged: (_) => batch.toggle(batchKey),
                 )
               : PopupMenuButton<String>(
+                  icon: const SylphyIcon(Icons.more_horiz_rounded),
                   onSelected: (v) {
                     if (v == 'multi_select' && batch != null) {
                       batch.begin(batchKey);
@@ -695,6 +696,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
               onPressed: () => _act(() => widget.onAction('block', track)),
             )
           : PopupMenuButton<String>(
+              icon: const SylphyIcon(Icons.more_horiz_rounded),
               onSelected: (v) {
                 if (v == 'multi_select' && batch != null) {
                   batch.begin(batchKey);
