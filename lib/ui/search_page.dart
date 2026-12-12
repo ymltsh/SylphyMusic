@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
 
 import 'design_system/iconography.dart';
 
@@ -206,7 +207,7 @@ class _SearchPageState extends State<SearchPage> {
                   ],
                 ),
               ),
-              PopupMenuButton<String>(
+              SylphyPopupMenuButton<String>(
                 tooltip: '搜索来源',
                 icon: const SylphyIcon(Icons.filter_list),
                 onSelected: (v) =>
