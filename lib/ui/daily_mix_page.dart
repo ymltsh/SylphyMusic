@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'design_system/iconography.dart';
 
 import '../core/app_controller.dart';
 import '../core/recommendation_models.dart';
@@ -243,6 +244,7 @@ class _DailyMixPageState extends State<DailyMixPage>
                   footerTrailingAction: PopupMenuButton<String>(
                     enabled: !_working,
                     tooltip: '更多',
+                    icon: const SylphyIcon(Icons.more_horiz_rounded),
                     onSelected: (action) => unawaited(_action(action, mix)),
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 'chat', child: Text('与笔友聊天')),
@@ -269,6 +271,7 @@ class _DailyMixPageState extends State<DailyMixPage>
               onTap: () => unawaited(_play(mix, start: trackIndex)),
               trailing: PopupMenuButton<String>(
                 tooltip: '推荐反馈',
+                icon: const SylphyIcon(Icons.more_horiz_rounded),
                 onSelected: (value) async {
                   if (value != 'hide') return;
                   await widget.app.recommendations.hide(item.track.ref);
