@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'design_system/iconography.dart';
 
 import '../core/app_controller.dart';
 import '../core/rp_models.dart';
@@ -256,6 +257,7 @@ class _RpManagementPageState extends State<RpManagementPage> {
                       subtitle: Text('${state.energy} / 100（角色演绎状态）'),
                       trailing: PopupMenuButton<int>(
                         tooltip: '调整叙事精力',
+                        icon: const SylphyIcon(Icons.more_horiz_rounded),
                         onSelected: (value) => _act(
                           () => widget.app.rpRuntime.repository.updateState(
                             _id,
