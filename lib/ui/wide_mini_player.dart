@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
 
 import 'design_system/iconography.dart';
 
@@ -77,7 +78,7 @@ class WideMiniPlayer extends StatelessWidget {
           );
         }
 
-        Widget speedMenu() => PopupMenuButton<double>(
+        Widget speedMenu() => SylphyPopupMenuButton<double>(
           tooltip: '播放速度',
           enabled: enabled,
           onSelected: (value) => _act(context, () => player.setSpeed(value)),
@@ -122,7 +123,7 @@ class WideMiniPlayer extends StatelessWidget {
           ),
         );
 
-        Widget more() => PopupMenuButton<String>(
+        Widget more() => SylphyPopupMenuButton<String>(
           tooltip: '更多播放控制',
           icon: const SylphyIcon(Icons.more_horiz_rounded),
           onSelected: (value) {
