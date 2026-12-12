@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'design_system/glass_surface.dart';
 
 import 'design_system/iconography.dart';
 
@@ -638,6 +639,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
             if (!_selection.active && playlist != null)
               PopupMenuButton<String>(
                 tooltip: '歌单操作',
+                icon: const SylphyNavigationGlyph(Icons.more_horiz_rounded),
                 onSelected: (action) {
                   if (action == 'search_playlist') {
                     unawaited(_searchPlaylist(playlist));
