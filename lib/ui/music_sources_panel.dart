@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
 
 import 'package:flutter/rendering.dart';
 
@@ -229,7 +230,7 @@ class _SourceCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            trailing: PopupMenuButton<String>(
+            trailing: SylphyPopupMenuButton<String>(
               tooltip: '更多来源操作',
               icon: const SylphyIcon(Icons.more_vert),
               enabled: !changing,
