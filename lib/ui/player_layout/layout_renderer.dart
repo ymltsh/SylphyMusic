@@ -99,7 +99,6 @@ class PlayerWidgetRegistry {
         constraints: const BoxConstraints(),
         child: PlayerProgress(
           style: e.progressStyle,
-          showAudioInfo: e.progressShowAudioInfo,
           thickness: e.progressThickness,
           waveAmplitude: e.waveAmplitude,
           waveLength: e.waveLength,
