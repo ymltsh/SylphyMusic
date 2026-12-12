@@ -207,7 +207,7 @@ class _SettingsPageState extends State<SettingsPage> {
       ..._directory(),
       if (app.plugins.uiPlugins.isNotEmpty)
         ListTile(
-          leading: const SylphyIcon(Icons.extension_outlined),
+          leading: const SylphyIcon(Icons.extension_outlined, highlighted: true),
           title: const Text('插件工具'),
           onTap: () => Navigator.of(context).push<void>(
             MaterialPageRoute(builder: (_) => PluginToolsPage(service: app.plugins)),
@@ -296,10 +296,7 @@ class _SettingsPageState extends State<SettingsPage> {
         child: SettingsIcon(
           entry.icon,
           size: 23,
-          color: SylphyMiuixStyle.enabled(context)
-              ? Theme.of(context).colorScheme.primary
-              : Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+         ),
       ),
     ),
     title: Text(entry.title),
@@ -314,12 +311,7 @@ class _SettingsPageState extends State<SettingsPage> {
     IconData icon,
     String summary,
   ) => ListTile(
-    leading: SettingsIcon(
-      icon,
-      color: SylphyMiuixStyle.enabled(context)
-          ? Theme.of(context).colorScheme.primary
-          : null,
-    ),
+    leading: SettingsIcon(icon),
     title: Text(destination.title),
     subtitle: Text(summary),
     trailing: const SettingsIcon(Icons.chevron_right),
