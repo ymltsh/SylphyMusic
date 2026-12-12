@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'design_system/iconography.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 
@@ -258,6 +259,7 @@ class _PenpalCardsPageState extends State<PenpalCardsPage> {
                   ),
             trailing: PopupMenuButton<String>(
               tooltip: '角色操作',
+              icon: const SylphyIcon(Icons.more_horiz_rounded),
               enabled: !_busy,
               onSelected: (value) => unawaited(_menu(card, value)),
               itemBuilder: (_) => [
