@@ -4,6 +4,7 @@ import 'package:flutter_miuix/miuix.dart';
 import '../core/appearance.dart';
 import 'design_system/miuix_adaptive.dart';
 import 'design_system/iconography.dart';
+import 'design_system/glass_surface.dart';
 import 'miuix/miuix_iconography.dart';
 
 /// Settings use a neutral page and raised (not elevated) group surfaces.
@@ -78,8 +79,8 @@ Widget? settingsBackButton(BuildContext context) {
 
   return ActionIconTheme(
     data: ActionIconThemeData(
-      backButtonIconBuilder: (_) => const SettingsIcon(Icons.arrow_back),
-      closeButtonIconBuilder: (_) => const SettingsIcon(Icons.close),
+      backButtonIconBuilder: (_) => const SylphyNavigationGlyph(Icons.arrow_back),
+      closeButtonIconBuilder: (_) => const SylphyNavigationGlyph(Icons.close),
     ),
     child: route is PageRoute && route.fullscreenDialog
         ? const CloseButton()
