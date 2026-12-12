@@ -56,6 +56,7 @@ class _BootstrapState extends State<_Bootstrap> {
             if (app == null) return AppSystemBars(child: route);
             final content = SylphyIconScope(
               family: app.appearance.iconFamily,
+              overflowDirection: app.appearance.overflowDirection,
               child: MiuixThemeScope(
                 appearance: app.appearance,
                 child: AppSystemBars(child: route),
