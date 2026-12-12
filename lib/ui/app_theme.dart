@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/appearance.dart';
+import 'design_system/iconography.dart';
 
 ThemeData sylphyTheme(
   Appearance? appearance,
@@ -32,11 +33,21 @@ ThemeData sylphyTheme(
         : null,
     surfaceDim: dark ? const Color(0xff0f1417) : null,
     surfaceBright: dark ? const Color(0xff343e43) : null,
-    surfaceContainerLowest: dark ? const Color(0xff12191d) : md3 ? Colors.white : null,
-    surfaceContainerLow: dark ? const Color(0xff1c2023) : md3 ? lightSurface(.045) : null,
-    surfaceContainer: dark ? const Color(0xff22292d) : md3 ? lightSurface(.065) : null,
-    surfaceContainerHigh: dark ? const Color(0xff2b3135) : md3 ? lightSurface(.085) : null,
-    surfaceContainerHighest: dark ? const Color(0xff323b40) : md3 ? lightSurface(.11) : null,
+    surfaceContainerLowest: dark
+        ? const Color(0xff12191d)
+        : md3 ? Colors.white : null,
+    surfaceContainerLow: dark
+        ? const Color(0xff1c2023)
+        : md3 ? lightSurface(.045) : null,
+    surfaceContainer: dark
+        ? const Color(0xff22292d)
+        : md3 ? lightSurface(.065) : null,
+    surfaceContainerHigh: dark
+        ? const Color(0xff2b3135)
+        : md3 ? lightSurface(.085) : null,
+    surfaceContainerHighest: dark
+        ? const Color(0xff323b40)
+        : md3 ? lightSurface(.11) : null,
     onSurface: dark ? const Color(0xffe7ebee) : null,
     onSurfaceVariant: dark ? const Color(0xffb0bac0) : null,
     outlineVariant: dark ? const Color(0xff424c52) : null,
@@ -47,6 +58,12 @@ ThemeData sylphyTheme(
     brightness: brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
+    actionIconTheme: appearance?.iconFamily == UiIconFamily.cupertino
+        ? ActionIconThemeData(
+            backButtonIconBuilder: (_) => const SylphyIcon(Icons.arrow_back),
+            closeButtonIconBuilder: (_) => const SylphyIcon(Icons.close),
+          )
+        : null,
     cardTheme: md3
         ? CardThemeData(
             elevation: 0,
