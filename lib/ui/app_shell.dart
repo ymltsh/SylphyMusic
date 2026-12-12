@@ -249,7 +249,13 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
 
   Future<void> _loadWelcome() async {
     final done = await app.db.setting('ui_onboarded') == 'true';
-    if (mounted) setState(() => onboarding = !done && app.sources.isEmpty);
+    final firstRun = !done && app.sources.isEmpty;
+    // Existing users, including imported preferences, keep their own style.
+    if (firstRun && UiStyleAvailability.miuixAvailable &&
+        await app.db.setting('ui_style') == null) {
+      await app.appearance.setUiStyle(UiStyle.miuix);
+    }
+    if (mounted) setState(() => onboarding = firstRun);
   }
 
   Future<void> _finishWelcome() async {
