@@ -410,8 +410,9 @@ def publish(args, record, output, tag, latest):
     refs = api('GET', prefix + '/git/matching-refs/tags/' + urllib.parse.quote(tag, safe=''), token)
     if any(ref['ref'] == 'refs/tags/' + tag for ref in refs):
         raise ValueError('The release tag already exists; no existing assets were overwritten.')
+    source_commit = getattr(args, 'source_commit', None) or run(['git', 'rev-parse', 'HEAD'], True).stdout.strip()
     release = api('POST', prefix + '/releases', token, {
-        'tag_name': tag, 'target_commitish': run(['git', 'rev-parse', 'HEAD'], True).stdout.strip(),
+        'tag_name': tag, 'target_commitish': source_commit,
         'name': latest['name'], 'body': latest['notes'],
         'draft': True, 'prerelease': prerelease})
     print(f'Created draft for {tag} (release ID {release["id"]}).', flush=True)
@@ -462,6 +463,7 @@ def main(argv=None):
     mode.add_argument('--dry-run', action='store_true')
     mode.add_argument('--verify-only', action='store_true', help='Check remote manifests against the local latest release')
     parser.add_argument('--skip-build', action='store_true', help='Reuse the release artifacts for this version')
+    parser.add_argument('--source-commit', help='Exact source commit of an already verified OpenList artifact (recovery only)')
     parser.add_argument('--openlist-source-archive', type=Path, help='ZIP with the matching OpenList backend and frontend source')
     parser.add_argument('--skip-checks', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--no-push', action='store_true', help='Update the local manifest without committing or pushing it')
@@ -493,6 +495,14 @@ def main(argv=None):
         if title:
             argv.extend(['--name', title])
     args = parser.parse_args(argv)
+    if args.source_commit:
+        if not (args.openlist and args.skip_build and re.fullmatch(r'[0-9a-f]{40}', args.source_commit)):
+            parser.error('--source-commit requires --openlist --skip-build and a full commit SHA.')
+        run(['git', 'merge-base', '--is-ancestor', args.source_commit, 'HEAD'])
+        changed = set(run(['git', 'diff', '--name-only', args.source_commit, 'HEAD'], True).stdout.splitlines())
+        allowed = {'release.py', '.github/workflows/openlist-release.yml', '.github/workflows/openlist-release-recovery.yml'}
+        if changed - allowed:
+            raise ValueError('Application source changed since the recovered artifact; rebuild required.')
     if args.openlist_source_archive and (not args.openlist or args.skip_build or args.verify_only):
         parser.error('--openlist-source-archive is only used for an OpenList build.')
     if not args.version and not args.verify_only:

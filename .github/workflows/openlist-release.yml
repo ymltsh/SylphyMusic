@@ -227,4 +227,9 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then sdkmanager 'build-tools;36.0.0'; fi
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          test "$(command -v apksigner)" = "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          output="build/releases/$RELEASE_VERSION-$RELEASE_BUILD"
+          (cd "$output" && sha256sum -c SHA256SUMS.txt)
+          python3 tool/verify_android_signing.py --apksigner "$ANDROID_HOME/build-tools/36.0.0/apksigner" "$output/sylphy-music-arm64-v8a.apk"
           python3 release.py --openlist --version "$RELEASE_VERSION" --build "$RELEASE_BUILD" --notes-file "docs/releases/$RELEASE_VERSION.md" --skip-build
