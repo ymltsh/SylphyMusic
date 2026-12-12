@@ -13,11 +13,17 @@ class SylphyIconScope extends InheritedWidget {
     super.key,
     required this.family,
     this.overflowDirection = OverflowIconDirection.horizontal,
+    this.surfaceMaterial = UiSurfaceMaterial.liquidGlass,
     required super.child,
   });
 
   final UiIconFamily family;
   final OverflowIconDirection overflowDirection;
+  final UiSurfaceMaterial surfaceMaterial;
+
+  static UiSurfaceMaterial materialOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SylphyIconScope>()?.surfaceMaterial ??
+      UiSurfaceMaterial.liquidGlass;
 
   static IconData orient(BuildContext context, IconData icon) {
     if (icon != Icons.more_vert && icon != Icons.more_vert_rounded &&
@@ -36,7 +42,8 @@ class SylphyIconScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(SylphyIconScope oldWidget) =>
-      family != oldWidget.family || overflowDirection != oldWidget.overflowDirection;
+      family != oldWidget.family || overflowDirection != oldWidget.overflowDirection ||
+      surfaceMaterial != oldWidget.surfaceMaterial;
 }
 
 abstract final class SylphyIconography {
