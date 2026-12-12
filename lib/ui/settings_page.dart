@@ -175,7 +175,7 @@ class _SettingsPageState extends State<SettingsPage> {
       ..._directory(),
       if (app.plugins.uiPlugins.isNotEmpty)
         ListTile(
-          leading: const Icon(Icons.extension_outlined),
+          leading: const SylphyIcon(Icons.extension_outlined),
           title: const Text('插件工具'),
           onTap: () => Navigator.of(context).push<void>(
             MaterialPageRoute(builder: (_) => PluginToolsPage(service: app.plugins)),
@@ -903,7 +903,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ListTile(
             title: const Text('调整 EQ'),
             subtitle: const Text('预设与 10 段均衡器'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const SylphyIcon(Icons.chevron_right),
             onTap: _openEqSettings,
           ),
       ]),
