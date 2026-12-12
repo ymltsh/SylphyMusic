@@ -374,7 +374,7 @@ class SylphyToolbarScrollTracker {
 
 /// One More menu with the same actions for both styles. The shell and
 /// LibraryBrowser supply callbacks, so it never owns business state.
-class SylphyFoldedMoreMenu extends StatelessWidget {
+class SylphyFoldedMoreMenu extends StatefulWidget {
   const SylphyFoldedMoreMenu({
     super.key,
     required this.items,
@@ -387,6 +387,52 @@ class SylphyFoldedMoreMenu extends StatelessWidget {
   final String tooltip;
 
   @override
+  State<SylphyFoldedMoreMenu> createState() => _SylphyFoldedMoreMenuState();
+}
+
+class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
+  int? _submenuIndex;
+
+  // MenuItemButton normally closes its entire anchor on activation. On a
+  // compact glass menu, replace only the branch buttons with drill-in rows
+  // so the next level stays in the same anchored panel.
+  List<Widget> _compactItems(SubmenuButton? submenu) {
+    if (submenu != null) {
+      return [
+        MenuItemButton(
+          closeOnActivate: false,
+          leadingIcon: const SylphyIcon(Icons.arrow_back_rounded, size: 20),
+          onPressed: () {
+            if (mounted) setState(() => _submenuIndex = null);
+          },
+          child: submenu.child ?? const Text('返回'),
+        ),
+        const Divider(height: 1),
+        ...submenu.menuChildren,
+      ];
+    }
+    return [
+      for (var i = 0; i < widget.items.length; i++)
+        if (widget.items[i] case final SubmenuButton branch)
+          MenuItemButton(
+            key: branch.key,
+            leadingIcon: branch.leadingIcon,
+            trailingIcon: const SylphyIcon(Icons.chevron_right_rounded, size: 20),
+            closeOnActivate: false,
+            style: branch.style,
+            onPressed: branch.menuChildren.isEmpty
+                ? null
+                : () {
+                    if (mounted) setState(() => _submenuIndex = i);
+                  },
+            child: branch.child,
+          )
+        else
+          widget.items[i],
+    ];
+  }
+
+  @override
   Widget build(BuildContext context) {
     final miuix = SylphyMiuixStyle.enabled(context);
     final palette = miuix ? MiuixTheme.of(context).colors : null;
@@ -394,6 +440,8 @@ class SylphyFoldedMoreMenu extends StatelessWidget {
     final surface = palette?.surfaceContainer ?? scheme.surfaceContainer;
     final foreground = palette?.onSurface ?? scheme.onSurface;
     final media = MediaQuery.of(context);
+    final glass = widget.backdrop != null;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     const screenMargin = 16.0;
     final availableWidth =
         media.size.width - media.viewPadding.horizontal - 2 * screenMargin;
@@ -401,19 +449,53 @@ class SylphyFoldedMoreMenu extends StatelessWidget {
       64 + 10 * media.textScaler.scale(14),
       math.max(0.0, availableWidth),
     );
+    // Only use a lateral cascade if there is room for two complete panels.
+    final compact = glass && availableWidth < menuWidth * 2 + 16;
+    final index = _submenuIndex;
+    final selected = compact &&
+            index != null &&
+            index < widget.items.length &&
+            widget.items[index] is SubmenuButton
+        ? widget.items[index] as SubmenuButton
+        : null;
+    final items = compact ? _compactItems(selected) : widget.items;
+
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(22),
     );
+    // SubmenuButton inherits MenuTheme. Never put a transparent root-only
+    // style in that theme: the secondary popup has no glass wrapper.
     final menuStyle = MenuStyle(
-      backgroundColor: WidgetStatePropertyAll(
-        backdrop == null ? surface : Colors.transparent,
-      ),
+      backgroundColor: WidgetStatePropertyAll(surface.withValues(alpha: 1)),
       surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
       shape: WidgetStatePropertyAll(shape),
-      elevation: WidgetStatePropertyAll(backdrop == null ? 10.0 : 0.0),
-      padding: backdrop == null
-          ? null
-          : const WidgetStatePropertyAll(EdgeInsets.zero),
+      elevation: const WidgetStatePropertyAll(10.0),
+    );
+    final submenuStyle = glass
+        ? menuStyle.copyWith(
+            shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            ),
+            side: WidgetStatePropertyAll(
+              BorderSide(color: foreground.withValues(alpha: .12)),
+            ),
+            elevation: const WidgetStatePropertyAll(8.0),
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(vertical: 6),
+            ),
+            alignment: AlignmentDirectional.topEnd,
+          )
+        : menuStyle;
+    final rootStyle = menuStyle.copyWith(
+      backgroundColor: WidgetStatePropertyAll(
+        glass ? Colors.transparent : surface,
+      ),
+      elevation: WidgetStatePropertyAll(glass ? 0.0 : 10.0),
+      padding: glass
+          ? const WidgetStatePropertyAll(EdgeInsets.zero)
+          : null,
+      alignment: AlignmentDirectional.bottomEnd,
+      fixedSize: WidgetStatePropertyAll(Size.fromWidth(menuWidth)),
     );
     final inheritedButtonStyle = MenuButtonTheme.of(context).style;
     final buttonStyle = ButtonStyle(
@@ -426,7 +508,7 @@ class SylphyFoldedMoreMenu extends StatelessWidget {
         style: inheritedButtonStyle?.merge(buttonStyle) ?? buttonStyle,
       ),
       child: MenuTheme(
-        data: MenuThemeData(style: menuStyle),
+        data: MenuThemeData(style: submenuStyle),
         child: MenuAnchor(
           animated: !media.disableAnimations,
           crossAxisUnconstrained: false,
@@ -434,25 +516,31 @@ class SylphyFoldedMoreMenu extends StatelessWidget {
             horizontal: screenMargin,
             vertical: 8,
           ),
-          // Offset the full panel width from the anchor's trailing edge.
+          // Keep both levels aligned with the same trailing header button.
           alignmentOffset: Offset(-menuWidth, 6),
-          style: menuStyle.copyWith(
-            alignment: AlignmentDirectional.bottomEnd,
-            fixedSize: WidgetStatePropertyAll(Size.fromWidth(menuWidth)),
-          ),
-          menuChildren: backdrop == null
+          style: rootStyle,
+          menuChildren: !glass
               ? items
               : [
                   SylphyGlassSurface(
                     enabled: true,
-                    backdrop: backdrop,
+                    backdrop: widget.backdrop,
                     radius: 22,
                     panel: true,
                     color: surface,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: items,
+                    // Paint a separate readable tint above the sampled
+                    // background, not an opacity on the menu text.
+                    child: ColoredBox(
+                      color: surface.withValues(
+                        alpha: selected != null
+                            ? (dark ? .94 : .96)
+                            : (dark ? .24 : .30),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: items,
+                      ),
                     ),
                   ),
                 ],
@@ -460,10 +548,18 @@ class SylphyFoldedMoreMenu extends StatelessWidget {
             key: const ValueKey('sylphy-folded-more'),
             child: SylphyHeaderAction(
               icon: Icons.more_horiz_rounded,
-              tooltip: tooltip,
-              backdrop: backdrop,
-              onPressed: () =>
-                  controller.isOpen ? controller.close() : controller.open(),
+              tooltip: widget.tooltip,
+              backdrop: widget.backdrop,
+              onPressed: () {
+                if (controller.isOpen) {
+                  controller.close();
+                } else {
+                  if (_submenuIndex != null) {
+                    setState(() => _submenuIndex = null);
+                  }
+                  controller.open();
+                }
+              },
             ),
           ),
         ),
