@@ -45,6 +45,38 @@ const transferConfigKeys = <String>{
   PlayerLayoutStore.settingsKey,
 };
 
+/// Validate the stored envelope and re-encode its known layout fields. The
+/// layout decoder handles only explicitly retired properties; unknown
+/// attributes and invalid values remain errors.
+String _normalizeTransferredLayouts(String value) {
+  if (value.length > 256 * 1024) {
+    throw const FormatException('设置字段过大');
+  }
+  final layout = jsonDecode(value);
+  if (layout is! Map<String, dynamic> ||
+      layout['templates'] is! List ||
+      (layout['templates'] as List).length > 20 ||
+      layout['version'] != PlayerLayoutStore.storageVersion) {
+    throw const FormatException('播放器布局版本不兼容');
+  }
+  final templates = (layout['templates'] as List)
+      .map(PlayerLayout.fromJson)
+      .toList();
+  if (templates.map((template) => template.id).toSet().length != templates.length) {
+    throw const FormatException('模板重复');
+  }
+  final activeId = layout['activeId'];
+  if (activeId != null &&
+      (activeId is! String || !templates.any((template) => template.id == activeId))) {
+    throw const FormatException('模板不存在');
+  }
+  return jsonEncode({
+    'version': PlayerLayoutStore.storageVersion,
+    'activeId': activeId,
+    'templates': templates.map((template) => template.toJson()).toList(),
+  });
+}
+
 enum TransferScope { sources, all }
 
 class TransferBundle {
@@ -191,7 +223,11 @@ class DeviceTransferConfig {
     if (scope == TransferScope.all) {
       for (final key in transferConfigKeys) {
         final value = await app.db.setting(key);
-        if (value != null) settings[key] = value;
+        if (value != null) {
+          settings[key] = key == PlayerLayoutStore.settingsKey
+              ? _normalizeTransferredLayouts(value)
+              : value;
+        }
       }
       for (final name in ['llm', 'lrcapi']) {
         final value = await app.vault.read(name, 'token');
@@ -386,16 +422,7 @@ class DeviceTransferConfig {
           }
           break;
         case PlayerLayoutStore.settingsKey:
-          final layout = jsonDecode(value);
-          if (layout is! Map ||
-              layout['templates'] is! List ||
-              (layout['templates'] as List).length > 20 ||
-              layout['version'] != PlayerLayoutStore.storageVersion) {
-            throw const FormatException('播放器布局版本不兼容');
-          }
-          for (final template in layout['templates'] as List) {
-            PlayerLayout.fromJson(Map<String, dynamic>.from(template as Map));
-          }
+          _normalizeTransferredLayouts(value);
           break;
         default:
           if (value.length > 256) {
@@ -461,6 +488,11 @@ class DeviceTransferConfig {
     final hasModelCatalog =
         await app.db.setting(ApiSettings.llmCatalogSetting) != null;
     final importedSettings = {...bundle.settings};
+    final layoutConfig = importedSettings[PlayerLayoutStore.settingsKey];
+    if (layoutConfig != null) {
+      importedSettings[PlayerLayoutStore.settingsKey] =
+          _normalizeTransferredLayouts(layoutConfig);
+    }
     final importedKeys = {...bundle.keys};
     if (hasModelCatalog) {
       importedSettings.remove('api_llm_url');
