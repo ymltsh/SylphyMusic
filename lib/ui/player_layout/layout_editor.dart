@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../design_system/material_popup_menu.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/app_controller.dart';
@@ -878,7 +879,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
     scrollDirection: Axis.horizontal,
     child: Row(
       children: [
-        PopupMenuButton<PlayerLayout>(
+        SylphyPopupMenuButton<PlayerLayout>(
           tooltip: '选择布局模板',
           onSelected: (layout) {
             draft.change(layout);
@@ -913,7 +914,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
           onPressed: () => setState(() => snapping = !snapping),
           icon: const SylphyIcon(Icons.grid_4x4),
         ),
-        PopupMenuButton<_CanvasMode>(
+        SylphyPopupMenuButton<_CanvasMode>(
           tooltip: '选择编辑画布',
           initialValue: canvasMode,
           onSelected: (value) => setState(() => canvasMode = value),
@@ -931,7 +932,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
             }),
           ),
         ),
-        PopupMenuButton<int>(
+        SylphyPopupMenuButton<int>(
           tooltip: '选择宫格',
           initialValue: divisions,
           onSelected: (value) => setState(() => divisions = value),
@@ -944,7 +945,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
             child: Text(divisions == 3 ? '9宫格' : '16宫格'),
           ),
         ),
-        PopupMenuButton<String>(
+        SylphyPopupMenuButton<String>(
           tooltip: '布局操作',
           onSelected: (action) {
             switch (action) {
