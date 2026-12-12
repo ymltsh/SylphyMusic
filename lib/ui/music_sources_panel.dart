@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'design_system/iconography.dart';
 import 'package:flutter/rendering.dart';
+
+import 'design_system/iconography.dart';
+import 'design_system/miuix_adaptive.dart';
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
@@ -53,8 +55,8 @@ class MusicSourcesPanel extends StatelessWidget {
                 ],
               ),
             ),
-            Card.filled(
-              margin: EdgeInsets.zero,
+            SylphyAdaptiveCard(
+              materialFilled: true,
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: LayoutBuilder(
@@ -118,7 +120,8 @@ class MusicSourcesPanel extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             if (app.sources.isEmpty)
-              Card.outlined(
+              SylphyAdaptiveCard(
+                materialFilled: true,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     vertical: 40,
@@ -205,8 +208,8 @@ class _SourceCard extends StatelessWidget {
         : source.kind == SourceKind.plugin
             ? '插件音源 · ' + (providerAvailable ? '提供者可用' : '提供者未启用')
             : '${source.url}${source.url.startsWith('http:') ? ' · 未加密连接' : ''}$scanScope';
-    return Card.outlined(
-      margin: EdgeInsets.zero,
+    return SylphyAdaptiveCard(
+      materialFilled: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -228,6 +231,7 @@ class _SourceCard extends StatelessWidget {
             ),
             trailing: PopupMenuButton<String>(
               tooltip: '更多来源操作',
+              icon: const SylphyIcon(Icons.more_vert),
               enabled: !changing,
               onSelected: onAction,
               itemBuilder: (context) => [
@@ -281,7 +285,12 @@ class _SourceCard extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
-          Divider(color: colors.outlineVariant, height: 1),
+          Divider(
+            color: colors.outlineVariant.withValues(alpha: .55),
+            height: 1,
+            indent: 16,
+            endIndent: 16,
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 0, 12, 0),
             child: Row(
