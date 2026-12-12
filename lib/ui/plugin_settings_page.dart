@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'design_system/iconography.dart';
 
 import '../core/models.dart';
 import '../plugins/plugin_service.dart';
@@ -597,6 +598,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                   ),
                 PopupMenuButton<Future<void> Function()>(
                   tooltip: '插件操作',
+                  icon: const SylphyIcon(Icons.more_horiz_rounded),
                   enabled: !disabled,
                   onSelected: (action) {
                     if (mounted && service.enabled && !_switchBusy)
