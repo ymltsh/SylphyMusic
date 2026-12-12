@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
@@ -136,22 +138,27 @@ class MusicSourcesPanel extends StatelessWidget {
                 ),
               )
             else
-              ...app.sources.map(
-                (source) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _SourceCard(
-                    source: source,
-                    providerAvailable: app.plugins.sourceProviderAvailable(source),
-                    progress:
-                        app.sourceSyncMessages[source.id] ??
-                        app.index.progress[source.id]?.message,
-                    syncing: app.sourceSyncing(source.id),
-                    changing: app.sourceChanging(source.id),
-                    canStartSync: !app.busy,
-                    onOpen: () => onSelect(source),
-                    onAction: (action) => onAction(source, action),
-                  ),
-                ),
+              MusicSourceCardMotion(
+                children: [
+                  for (final source in app.sources)
+                    Padding(
+                      key: ValueKey(source.id),
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _SourceCard(
+                        source: source,
+                        providerAvailable:
+                            app.plugins.sourceProviderAvailable(source),
+                        progress:
+                            app.sourceSyncMessages[source.id] ??
+                            app.index.progress[source.id]?.message,
+                        syncing: app.sourceSyncing(source.id),
+                        changing: app.sourceChanging(source.id),
+                        canStartSync: !app.busy,
+                        onOpen: () => onSelect(source),
+                        onAction: (action) => onAction(source, action),
+                      ),
+                    ),
+                ],
               ),
           ],
         ),
@@ -217,7 +224,6 @@ class _SourceCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            onTap: onOpen,
             trailing: PopupMenuButton<String>(
               tooltip: '更多来源操作',
               enabled: !changing,
@@ -310,4 +316,191 @@ class _SourceCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A small, non-lazy column for the source cards. Keyed children retain their
+/// render objects across reordering; their real layout offsets are interpolated
+/// instead of removing and reinserting them. Different card heights are fine.
+class MusicSourceCardMotion extends StatefulWidget {
+  const MusicSourceCardMotion({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  State<MusicSourceCardMotion> createState() => _MusicSourceCardMotionState();
+}
+
+class _MusicSourceCardMotionState extends State<MusicSourceCardMotion>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 380),
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _MotionColumn(
+    controller: _controller,
+    reduceMotion: MediaQuery.disableAnimationsOf(context),
+    children: widget.children,
+  );
+}
+
+class _MotionColumn extends MultiChildRenderObjectWidget {
+  const _MotionColumn({
+    required this.controller,
+    required this.reduceMotion,
+    required super.children,
+  });
+
+  final AnimationController controller;
+  final bool reduceMotion;
+
+  @override
+  _RenderMotionColumn createRenderObject(BuildContext context) =>
+      _RenderMotionColumn(controller, reduceMotion);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderMotionColumn renderObject,
+  ) {
+    renderObject.reduceMotion = reduceMotion;
+  }
+}
+
+class _MotionParentData extends ContainerBoxParentData<RenderBox> {
+  Offset? target;
+  Offset start = Offset.zero;
+}
+
+class _RenderMotionColumn extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _MotionParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _MotionParentData> {
+  _RenderMotionColumn(this._controller, this._reduceMotion);
+
+  final AnimationController _controller;
+  bool _reduceMotion;
+  List<RenderBox> _previousOrder = [];
+
+  set reduceMotion(bool value) {
+    if (_reduceMotion == value) return;
+    _reduceMotion = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _MotionParentData) {
+      child.parentData = _MotionParentData();
+    }
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _controller.addListener(_tick);
+  }
+
+  @override
+  void detach() {
+    _controller.removeListener(_tick);
+    super.detach();
+  }
+
+  Iterable<RenderBox> get _children sync* {
+    var child = firstChild;
+    while (child != null) {
+      yield child;
+      child = childAfter(child);
+    }
+  }
+
+  BoxConstraints _cardConstraints(BoxConstraints constraints) =>
+      BoxConstraints.tightFor(width: constraints.maxWidth);
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final childConstraints = _cardConstraints(constraints);
+    var height = 0.0;
+    for (final child in _children) {
+      height += child.getDryLayout(childConstraints).height;
+    }
+    return constraints.constrain(Size(constraints.maxWidth, height));
+  }
+
+  @override
+  void performLayout() {
+    final children = _children.toList();
+    final previous = _previousOrder.toSet();
+    final current = children.toSet();
+    final reordered = !listEquals(
+      _previousOrder.where(current.contains).toList(),
+      children.where(previous.contains).toList(),
+    );
+    _previousOrder = children;
+
+    final childConstraints = _cardConstraints(constraints);
+    var height = 0.0;
+    var targetChanged = false;
+    for (final child in children) {
+      child.layout(childConstraints, parentUsesSize: true);
+      final data = child.parentData! as _MotionParentData;
+      final target = Offset(0, height);
+      if (data.target != null && data.target != target) {
+        targetChanged = true;
+      }
+      data.target = target;
+      if (!previous.contains(child)) {
+        // New cards have no previous visual position.
+        data.offset = target;
+        data.start = target;
+      }
+      height += child.size.height;
+    }
+    size = constraints.constrain(Size(constraints.maxWidth, height));
+
+    if (!_reduceMotion &&
+        targetChanged &&
+        (reordered || _controller.isAnimating)) {
+      // Retarget from the currently painted position on successive toggles.
+      for (final child in children) {
+        final data = child.parentData! as _MotionParentData;
+        data.start = data.offset;
+      }
+      _controller.forward(from: 0);
+    } else if (_reduceMotion || !_controller.isAnimating) {
+      _controller.stop();
+      for (final child in children) {
+        final data = child.parentData! as _MotionParentData;
+        data.offset = data.start = data.target!;
+      }
+    }
+  }
+
+  void _tick() {
+    final progress = Curves.easeInOutCubic.transform(_controller.value);
+    for (final child in _children) {
+      final data = child.parentData! as _MotionParentData;
+      if (data.target != null) {
+        data.offset = Offset.lerp(data.start, data.target, progress)!;
+      }
+    }
+    markNeedsPaint();
+    markNeedsSemanticsUpdate();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }
