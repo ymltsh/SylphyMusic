@@ -572,6 +572,7 @@ class _GlassOverflowPanelState extends State<_GlassOverflowPanel> {
   final _levels = <SubmenuButton>[];
   bool _closing = false;
   bool _returning = false;
+  bool _levelChanged = false;
 
   void _activate(MenuItemButton item) {
     if (_closing || !mounted || ModalRoute.of(context)?.isCurrent != true) return;
@@ -597,6 +598,7 @@ class _GlassOverflowPanelState extends State<_GlassOverflowPanel> {
           if (mounted && !_closing) {
             setState(() {
               _returning = false;
+              _levelChanged = true;
               _levels.add(item);
             });
           }
@@ -639,6 +641,7 @@ class _GlassOverflowPanelState extends State<_GlassOverflowPanel> {
               if (mounted && !_closing && _levels.isNotEmpty) {
                 setState(() {
                   _returning = true;
+                  _levelChanged = true;
                   _levels.removeLast();
                 });
               }
@@ -681,50 +684,50 @@ class _GlassOverflowPanelState extends State<_GlassOverflowPanel> {
                     openAbove ? 1 : -1,
                   ),
                   child: Material(
-                  type: MaterialType.transparency,
-                  child: MenuButtonTheme(
-                    data: MenuButtonThemeData(style: widget.buttonStyle),
-                    child: AnimatedSize(
-                      duration: media.disableAnimations
-                          ? Duration.zero : const Duration(milliseconds: 220),
-                      reverseDuration: media.disableAnimations
-                          ? Duration.zero : const Duration(milliseconds: 180),
-                      curve: Curves.easeOutCubic,
-                      alignment: openAbove ? Alignment.bottomCenter : Alignment.topCenter,
-                      child: SylphyGlassSurface(
-                        enabled: true,
-                        materialOverride: widget.material,
-                        panel: true,
-                        radius: 22,
-                        color: widget.surface,
-                        child: Material(
-                          type: MaterialType.transparency,
-                          child: SingleChildScrollView(
-                            key: ValueKey(_levels.length),
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: TweenAnimationBuilder<double>(
-                              key: ValueKey(selected),
-                              tween: Tween(begin: 0, end: 1),
-                              duration: media.disableAnimations
-                                  ? Duration.zero : const Duration(milliseconds: 180),
-                              curve: Curves.easeOutCubic,
-                              builder: (context, value, child) => Opacity(
-                                opacity: value,
-                                child: Transform.translate(
-                                  offset: Offset(
-                                    (_returning ? -1 : 1) * direction * 12 * (1 - value),
-                                    0,
+                    type: MaterialType.transparency,
+                    child: MenuButtonTheme(
+                      data: MenuButtonThemeData(style: widget.buttonStyle),
+                      child: AnimatedSize(
+                        duration: media.disableAnimations
+                            ? Duration.zero : const Duration(milliseconds: 220),
+                        reverseDuration: media.disableAnimations
+                            ? Duration.zero : const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                        alignment: openAbove ? Alignment.bottomCenter : Alignment.topCenter,
+                        child: SylphyGlassSurface(
+                          enabled: true,
+                          materialOverride: widget.material,
+                          panel: true,
+                          radius: 22,
+                          color: widget.surface,
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: SingleChildScrollView(
+                              key: ValueKey(_levels.length),
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: TweenAnimationBuilder<double>(
+                                key: ValueKey(selected),
+                                tween: Tween(begin: _levelChanged ? 0 : 1, end: 1),
+                                duration: media.disableAnimations
+                                    ? Duration.zero : const Duration(milliseconds: 180),
+                                curve: Curves.easeOutCubic,
+                                builder: (context, value, child) => Opacity(
+                                  opacity: value,
+                                  child: Transform.translate(
+                                    offset: Offset(
+                                      (_returning ? -1 : 1) * direction * 12 * (1 - value),
+                                      0,
+                                    ),
+                                    child: child,
                                   ),
-                                  child: child,
                                 ),
+                                child: content,
                               ),
-                              child: content,
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
                   ),
                 ),
               ),
