@@ -39,6 +39,7 @@ import 'plugin_source_forms.dart';
 import 'quick_start_wizard.dart';
 import '../data/library_catalog.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
+import 'design_system/glass_surface.dart';
 import 'design_system/ui_style_availability.dart';
 import 'design_system/miuix_adaptive.dart';
 import 'miuix/miuix_ambient_background.dart';
@@ -56,6 +57,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   final BatchSelection _librarySelection = BatchSelection();
   final _pageBodyKey = GlobalKey();
   final _mainContentKey = GlobalKey();
+  final _tabContentKey = GlobalKey();
   static const double _floatingPlayerInset = 12;
   final MiuixLayerBackdrop _dockBackdrop = MiuixLayerBackdrop();
   int libraryView = 0;
@@ -432,9 +434,10 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     final miuixPortrait =
         !wide &&
         UiStyleAvailability.effective(app.appearance.uiStyle) == UiStyle.miuix;
-    final glassBackdrop = miuixPortrait && app.appearance.miuixLiquidGlass
-        ? _dockBackdrop
-        : null;
+    final glassEnabled = UiStyleAvailability.miuixAvailable &&
+        app.appearance.miuixLiquidGlass &&
+        !MediaQuery.highContrastOf(context);
+    final glassBackdrop = glassEnabled ? _dockBackdrop : null;
     final dockReserve = miuixPortrait
         ? MiuixDockNavigation.reserveHeight(context)
         : 0.0;
@@ -448,6 +451,15 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       retainedTab: libraryView == 3 ? 1 : null,
       child: _scrollAwarePage(dockReserve, !wide),
     );
+    // Capture content only. Mini player, FAB, header and dock sample the
+    // same backdrop from outside this subtree to avoid feedback.
+    final retainedPage = KeyedSubtree(key: _tabContentKey, child: tabPage);
+    final content = glassBackdrop == null
+        ? retainedPage
+        : MiuixLayerBackdropCapture(
+            backdrop: glassBackdrop,
+            child: retainedPage,
+          );
     final main = Column(
       key: _mainContentKey,
       children: [
@@ -456,10 +468,10 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           // Navigation width does not force the user's normal floating bar
           // into the dedicated PC footer.
           child: dockPlayer
-              ? tabPage
+              ? content
               : Stack(
                   children: [
-                    Positioned.fill(child: tabPage),
+                    Positioned.fill(child: content),
                     Positioned(
                       left: _floatingPlayerInset,
                       right: _floatingPlayerInset,
@@ -479,7 +491,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                             child: SafeArea(
                               top: false,
                               bottom: !miuixPortrait,
-                              child: _playerBar(),
+                              child: _playerBar(backdrop: glassBackdrop),
                             ),
                           ),
                         ),
@@ -549,6 +561,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                   SylphyHeaderActionCapsule(
                     onSearch: _openSearch,
                     onSettings: _openSettings,
+                    backdrop: glassBackdrop,
                   ),
                   SylphyFoldedHeaderSlot(
                     visible: foldedHeader,
@@ -558,11 +571,13 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                             builder: (context, actions, _) =>
                                 SylphyFoldedMoreMenu(
                                   tooltip: '音乐库更多操作',
+                                  backdrop: glassBackdrop,
                                   items: _libraryMenuItems(actions),
                                 ),
                           )
                         : SylphyFoldedMoreMenu(
                             tooltip: '歌单更多操作',
+                            backdrop: glassBackdrop,
                             items: _playlistMenuItems(),
                           ),
                   ),
@@ -609,11 +624,11 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     ],
                   ),
                 )
-              : glassBackdrop != null
-              ? MiuixLayerBackdropCapture(backdrop: glassBackdrop, child: main)
               : main,
         ),
-        floatingActionButton: playerCollapsed ? _collapsedPlayerFab() : null,
+        floatingActionButton: playerCollapsed
+            ? _collapsedPlayerFab(backdrop: glassBackdrop)
+            : null,
         bottomNavigationBar: wide
             ? (dockPlayer && !playerCollapsed ? _desktopPlayerBar() : null)
             : miuixPortrait
@@ -1943,11 +1958,12 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     );
   }
 
-  Widget _playerBar() => ListenableBuilder(
+  Widget _playerBar({MiuixBackdrop? backdrop}) => ListenableBuilder(
     listenable: app.appearance,
     builder: (context, _) => PlayerBar(
       app: app,
       compact: true,
+      glassBackdrop: backdrop,
       onCollapse: () => setState(() => playerCollapsed = true),
     ),
   );
@@ -1962,15 +1978,17 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     ),
   );
 
-  Widget _collapsedPlayerFab() {
+  Widget _collapsedPlayerFab({MiuixBackdrop? backdrop}) {
     final player = app.playback, track = player.current;
-    return FloatingActionButton(
+    final button = FloatingActionButton(
       key: const ValueKey('collapsed-player-fab'),
       heroTag: 'collapsed-player-fab',
       tooltip: '展开播放器',
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+      backgroundColor: backdrop != null
+          ? Colors.transparent
+          : Theme.of(context).colorScheme.surfaceContainerHigh,
       foregroundColor: Theme.of(context).colorScheme.onSurface,
-      elevation: 4,
+      elevation: backdrop != null ? 0 : 4,
       shape: const CircleBorder(),
       onPressed: () => setState(() => playerCollapsed = false),
       child: track == null
@@ -1983,6 +2001,13 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
               rotate: true,
               playing: player.playing,
             ),
+    );
+    if (backdrop == null) return button;
+    return SylphyGlassSurface(
+      enabled: true,
+      backdrop: backdrop,
+      radius: 999,
+      child: button,
     );
   }
 }
