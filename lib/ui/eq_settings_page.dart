@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../core/app_controller.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 import 'settings_controls.dart';
+import 'design_system/iconography.dart';
+import 'design_system/miuix_adaptive.dart';
 
 class EqSettingsPage extends StatelessWidget {
   const EqSettingsPage({super.key, required this.app});
@@ -37,9 +39,11 @@ class EqSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final playback = app.playback;
     return Scaffold(
+      backgroundColor: SylphyMiuixStyle.enabled(context)
+          ? miuixSettingsBackground(context) : null,
       appBar: sylphyGradientAppBar(
         leading: settingsBackButton(context),
-        title: const Text('EQ 均衡器'),
+        title: const Text('均衡器'),
       ),
       body: SafeArea(
         top: false,
@@ -55,7 +59,9 @@ class EqSettingsPage extends StatelessWidget {
                   SettingsGroup(
                     children: [
                       SwitchListTile(
-                        title: const Text('启用 EQ'),
+                        title: const Text('启用均衡器'),
+                        subtitle: const Text('10 段频率调节 · ±12 dB'),
+                        secondary: const SettingsIcon(Icons.equalizer_rounded),
                         value: playback.eqEnabled,
                         onChanged: (enabled) => _apply(
                           context,
@@ -65,6 +71,7 @@ class EqSettingsPage extends StatelessWidget {
                     ],
                   ),
                   SettingsGroup(
+                    title: '音效预设',
                     children: [
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -92,6 +99,11 @@ class EqSettingsPage extends StatelessWidget {
                           ],
                         ),
                       ),
+                    ],
+                  ),
+                  SettingsGroup(
+                    title: '频段调节',
+                    children: [
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Wrap(
@@ -99,7 +111,7 @@ class EqSettingsPage extends StatelessWidget {
                           spacing: 8,
                           children: [
                             TextButton.icon(
-                              icon: const Icon(Icons.undo_rounded),
+                              icon: const SylphyIcon(Icons.undo_rounded),
                               label: const Text('撤销'),
                               onPressed:
                                   playback.eqEnabled && playback.eqCanUndo
@@ -154,7 +166,7 @@ const _frequencies = [
   '16 kHz',
 ];
 const _maxGain = 12;
-const _faderHeight = 152.0;
+const _faderHeight = 168.0;
 const _trackInset = 14.0;
 
 String _gainLabel(int gain) => switch (gain) {
@@ -163,11 +175,18 @@ String _gainLabel(int gain) => switch (gain) {
   _ => '0',
 };
 
-class _EqFaders extends StatelessWidget {
+class _EqFaders extends StatefulWidget {
   const _EqFaders({required this.gains, required this.onGainChanged});
 
   final List<int> gains;
   final Future<void> Function(int band, int gain)? onGainChanged;
+
+  @override
+  State<_EqFaders> createState() => _EqFadersState();
+}
+
+class _EqFadersState extends State<_EqFaders> {
+  final _previews = <int, int>{};
 
   @override
   Widget build(BuildContext context) {
@@ -184,12 +203,43 @@ class _EqFaders extends StatelessWidget {
     final rulerWidth = scaler.scale(30);
     final columnWidth = scaler.scale(48).clamp(48.0, double.infinity);
 
-    final commit = onGainChanged;
+    final commit = widget.onGainChanged;
+    final curveGains = [for (var i = 0; i < widget.gains.length; i++)
+      if (commit != null) _previews[i] ?? widget.gains[i] else widget.gains[i]];
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 10, 8, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('增益曲线', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 136,
+                  child: CustomPaint(
+                    painter: _EqCurvePainter(
+                      gains: curveGains,
+                      accent: commit == null ? colors.onSurfaceVariant : colors.primary,
+                      grid: colors.outlineVariant,
+                    ),
+                  ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [for (final label in ['31 Hz', '250 Hz', '2 kHz', '16 kHz'])
+                    Text(label, style: caption)],
+                ),
+                const SizedBox(height: 8),
+                Text('曲线为各频段设置值的示意，并非实测频响。',
+                    style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
           Padding(
             padding: const EdgeInsets.only(left: 8, bottom: 8),
             child: Text('频段增益（dB）', style: theme.textTheme.labelLarge),
@@ -283,7 +333,14 @@ class _EqFaders extends StatelessWidget {
                                         child: _EqBandFader(
                                           key: ValueKey(band),
                                           frequency: _frequencies[band],
-                                          gain: gains[band],
+                                          gain: widget.gains[band],
+                                          onPreview: (gain) {
+                                            if (!mounted) return;
+                                            setState(() {
+                                              if (gain == null) { _previews.remove(band); }
+                                              else { _previews[band] = gain; }
+                                            });
+                                          },
                                           caption: caption,
                                           labelHeight: labelHeight,
                                           onSaved: commit == null
@@ -317,6 +374,7 @@ class _EqBandFader extends StatefulWidget {
     required this.caption,
     required this.labelHeight,
     required this.onSaved,
+    required this.onPreview,
   });
 
   final String frequency;
@@ -324,6 +382,7 @@ class _EqBandFader extends StatefulWidget {
   final TextStyle caption;
   final double labelHeight;
   final Future<void> Function(int gain)? onSaved;
+  final ValueChanged<int?> onPreview;
 
   @override
   State<_EqBandFader> createState() => _EqBandFaderState();
@@ -343,6 +402,7 @@ class _EqBandFaderState extends State<_EqBandFader> {
     } finally {
       if (mounted && adjustment == _adjustment && _previewGain != null) {
         setState(() => _previewGain = null);
+        widget.onPreview(null);
       }
     }
   }
@@ -377,9 +437,9 @@ class _EqBandFaderState extends State<_EqBandFader> {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: colors.outlineVariant,
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(4),
                   ),
-                  child: const SizedBox(width: 4),
+                  child: const SizedBox(width: 8),
                 ),
               ),
               if (fill != 0)
@@ -389,9 +449,9 @@ class _EqBandFaderState extends State<_EqBandFader> {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: accent,
-                      borderRadius: BorderRadius.circular(2),
+                      borderRadius: BorderRadius.circular(4),
                     ),
-                    child: const SizedBox(width: 4),
+                    child: const SizedBox(width: 8),
                   ),
                 ),
               Positioned.fill(
@@ -411,10 +471,13 @@ class _EqBandFaderState extends State<_EqBandFader> {
                       semanticFormatterCallback: (value) =>
                           '${_gainLabel(value.round())} dB',
                       onChanged: enabled
-                          ? (value) => setState(() {
-                              _adjustment++;
-                              _previewGain = value.round();
-                            })
+                          ? (value) {
+                              setState(() {
+                                _adjustment++;
+                                _previewGain = value.round();
+                              });
+                              widget.onPreview(value.round());
+                            }
                           : null,
                       onChangeEnd: _save,
                     ),
@@ -433,4 +496,52 @@ class _EqBandFaderState extends State<_EqBandFader> {
       ],
     );
   }
+}
+
+
+class _EqCurvePainter extends CustomPainter {
+  const _EqCurvePainter({required this.gains, required this.accent, required this.grid});
+  final List<int> gains;
+  final Color accent, grid;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (gains.length < 2 || size.width < 24 || size.height < 24) return;
+    final rect = Rect.fromLTRB(8, 10, size.width - 8, size.height - 10);
+    final gridPaint = Paint()..color = grid.withValues(alpha: .65)..strokeWidth = 1;
+    for (var i = 0; i <= 4; i++) {
+      final y = rect.top + rect.height * i / 4;
+      canvas.drawLine(Offset(rect.left, y), Offset(rect.right, y), gridPaint);
+    }
+    final points = [
+      for (var i = 0; i < gains.length; i++)
+        Offset(rect.left + rect.width * i / (gains.length - 1),
+          rect.center.dy - rect.height * gains[i].clamp(-12, 12) / 24),
+    ];
+    final line = Path()..moveTo(points.first.dx, points.first.dy);
+    for (var i = 1; i < points.length; i++) {
+      final a = points[i - 1], b = points[i];
+      final mid = (a.dx + b.dx) / 2;
+      line.cubicTo(mid, a.dy, mid, b.dy, b.dx, b.dy);
+    }
+    final area = Path.from(line)
+      ..lineTo(rect.right, rect.center.dy)
+      ..lineTo(rect.left, rect.center.dy)
+      ..close();
+    canvas.drawPath(area, Paint()..color = accent.withValues(alpha: .12));
+    canvas.drawPath(line, Paint()
+      ..color = accent
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.8
+      ..strokeCap = StrokeCap.round);
+    for (final point in points) {
+      canvas.drawCircle(point, 3.4, Paint()..color = accent);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _EqCurvePainter oldDelegate) =>
+      oldDelegate.accent != accent || oldDelegate.grid != grid ||
+      oldDelegate.gains.length != gains.length ||
+      gains.asMap().entries.any((entry) => oldDelegate.gains[entry.key] != entry.value);
 }
