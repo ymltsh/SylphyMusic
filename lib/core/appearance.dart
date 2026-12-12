@@ -15,6 +15,20 @@ import '../data/app_db.dart';
 /// system/fixed; album colour is only used on the in-app full-lyrics page.
 enum LyricColorMode { album, system, fixed }
 
+/// Full-screen lyric presentation, independent of font size and color policy.
+enum LyricVisualTheme {
+  classic('经典'),
+  mist('雾光'),
+  ocean('深海'),
+  sunset('余晖'),
+  neon('霓虹'),
+  starlight('星辉'),
+  skyline('浮光沉际');
+
+  const LyricVisualTheme(this.label);
+  final String label;
+}
+
 enum LyricPageWeight {
   light('细', FontWeight.w300),
   regular('常规', FontWeight.w400),
@@ -234,7 +248,8 @@ class Appearance extends ChangeNotifier {
 
   double lyricFontSize = 24;
   LyricPageWeight lyricPageWeight = LyricPageWeight.standard;
-  bool lyricSkylineEnabled = false;
+  LyricVisualTheme lyricTheme = LyricVisualTheme.classic;
+  bool get lyricSkylineEnabled => lyricTheme == LyricVisualTheme.skyline;
   double miniLyricFontSize = 20;
   static const _largeLyricFont = 28.0;
   static const _extraLargeLyricFont = _largeLyricFont * 2;
@@ -401,8 +416,14 @@ class Appearance extends ChangeNotifier {
     if (desktopFont != null && desktopFont.isFinite) {
       desktopLyricFontSize = desktopFont.clamp(12.0, 40.0);
     }
-    lyricSkylineEnabled =
-        await db.setting('ui_lyric_skyline_enabled') == 'true';
+    final savedLyricTheme = await db.setting('ui_lyric_theme');
+    final legacySkyline = await db.setting('ui_lyric_skyline_enabled') == 'true';
+    lyricTheme = LyricVisualTheme.values.firstWhere(
+      (theme) => theme.name == savedLyricTheme,
+      orElse: () => legacySkyline
+          ? LyricVisualTheme.skyline
+          : LyricVisualTheme.classic,
+    );
     final font = double.tryParse(await db.setting('ui_lyrics_font_size') ?? '');
     if (font != null && font.isFinite) {
       lyricFontSize = nearestLyricFontSize(font);
@@ -432,6 +453,7 @@ class Appearance extends ChangeNotifier {
     double? lyricFont,
     LyricPageWeight? lyricPageWeight,
     bool? lyricSkyline,
+    LyricVisualTheme? lyricTheme,
     double? miniLyricFont,
     LyricColorMode? lyricPageColorMode,
     Color? lyricPageFixedColor,
@@ -481,8 +503,15 @@ class Appearance extends ChangeNotifier {
     if (lyricPageWeight != null) {
       await db.setSetting('ui_lyric_page_weight', lyricPageWeight.name);
     }
-    if (lyricSkyline != null) {
-      await db.setSetting('ui_lyric_skyline_enabled', '$lyricSkyline');
+    final nextLyricTheme = lyricTheme ?? (lyricSkyline == null
+        ? null
+        : lyricSkyline ? LyricVisualTheme.skyline : LyricVisualTheme.classic);
+    if (nextLyricTheme != null) {
+      await db.setSetting('ui_lyric_theme', nextLyricTheme.name);
+      await db.setSetting(
+        'ui_lyric_skyline_enabled',
+        '${nextLyricTheme == LyricVisualTheme.skyline}',
+      );
     }
     if (miniLyricFont != null) {
       await db.setSetting('ui_mini_lyrics_font_size', '$miniLyricFont');
@@ -526,7 +555,7 @@ class Appearance extends ChangeNotifier {
     this.miniPlayerBarStyle = miniPlayerBarStyle ?? this.miniPlayerBarStyle;
     lyricFontSize = lyricFont ?? lyricFontSize;
     this.lyricPageWeight = lyricPageWeight ?? this.lyricPageWeight;
-    lyricSkylineEnabled = lyricSkyline ?? lyricSkylineEnabled;
+    this.lyricTheme = nextLyricTheme ?? this.lyricTheme;
     miniLyricFontSize = miniLyricFont ?? miniLyricFontSize;
     this.lyricPageColorMode = lyricPageColorMode ?? this.lyricPageColorMode;
     this.lyricPageFixedColor = lyricPageFixedColor ?? this.lyricPageFixedColor;
