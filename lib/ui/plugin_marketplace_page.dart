@@ -28,7 +28,7 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
   bool _failed = false;
   String _failureMessage = '';
   bool _updatesOnly = false;
-  String _query = '', _category = '';
+  String _query = '';
   int _generation = 0;
 
   @override
@@ -51,7 +51,7 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
   Future<void> _refresh() async {
     final generation = ++_generation;
     final source = _source;
-    setState(() { _busy = true; _failed = false; _failureMessage = ''; _category = ''; _snapshot = null; });
+    setState(() { _busy = true; _failed = false; _failureMessage = ''; _snapshot = null; });
     try {
       final cached = await service.marketplaceCache(source);
       if (!mounted || generation != _generation) return;
@@ -177,7 +177,6 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
         children: [
           Text('版本：${release.version}'),
           if (release.author.isNotEmpty) Text('作者：${release.author}'),
-          if (release.category.isNotEmpty) Text('分类：${release.category}'),
           Text(release.description),
           if (!canExport && status == '不兼容') const Text('此插件暂不支持当前应用版本。'),
           if (_failed) const Text('请刷新仓库后获取插件。'),
@@ -219,12 +218,10 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
     builder: (context, _) {
       final snapshot = _snapshot;
       final releases = snapshot == null ? <PluginRelease>[] : marketplaceLatest(snapshot.catalog);
-      final categories = releases.map((r) => r.category).where((v) => v.isNotEmpty).toSet().toList()..sort();
       final rows = releases.where((r) {
         final installed = service.installed.where((p) => p.id == r.id).firstOrNull;
         final status = marketplaceStatus(r, installed, _source);
         return (!_updatesOnly || status == '更新') &&
-          (_category.isEmpty || _category == r.category) &&
           '${r.name} ${r.id} ${r.author} ${r.description}'.toLowerCase().contains(_query.toLowerCase());
       }).toList();
       return Scaffold(
@@ -257,9 +254,16 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
                 decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: '搜索插件')),
               const SizedBox(height: 8),
               Wrap(spacing: 8, children: [
-                ChoiceChip(label: const Text('全部分类'), selected: _category.isEmpty, onSelected: (_) => setState(() => _category = '')),
-                for (final category in categories) ChoiceChip(label: Text(category), selected: _category == category, onSelected: (_) => setState(() => _category = category)),
-                FilterChip(label: const Text('仅可更新'), selected: _updatesOnly, onSelected: (v) => setState(() => _updatesOnly = v)),
+                ChoiceChip(
+                  label: const Text('全部'),
+                  selected: !_updatesOnly,
+                  onSelected: (_) => setState(() => _updatesOnly = false),
+                ),
+                ChoiceChip(
+                  label: const Text('可更新'),
+                  selected: _updatesOnly,
+                  onSelected: (_) => setState(() => _updatesOnly = true),
+                ),
               ]),
               if (_busy) const LinearProgressIndicator(),
               if (_failed) ListTile(title: const Text('无法刷新仓库'), subtitle: Text(_failureMessage), trailing: IconButton(tooltip: '重试', onPressed: _busy ? null : _refresh, icon: const Icon(Icons.refresh))),
