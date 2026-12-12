@@ -620,6 +620,14 @@ class _SettingsPageState extends State<SettingsPage> {
 
   List<Widget> _lyricCards() => [
     _group('歌词页面', [
+      SettingsSelect<LyricVisualTheme>(
+        icon: Icons.auto_awesome_outlined,
+        title: '歌词主题',
+        value: app.appearance.lyricTheme,
+        labels: {for (final theme in LyricVisualTheme.values) theme: theme.label},
+        onChanged: (value) =>
+            _act(() => app.appearance.update(lyricTheme: value)),
+      ),
       ListTile(
         leading: const SettingsIcon(Icons.lyrics_outlined),
         title: const Text('完整歌词字号'),
