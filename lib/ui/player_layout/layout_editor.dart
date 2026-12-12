@@ -10,6 +10,8 @@ import '../system_bars.dart';
 import 'layout_editing.dart';
 import 'layout_renderer.dart';
 import '../design_system/adaptive_collapsing_chrome.dart';
+import '../design_system/miuix_adaptive.dart';
+import '../design_system/iconography.dart';
 
 enum _CanvasMode { current, portrait, wide }
 
@@ -222,7 +224,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
             for (final component in plugin.manifest.playerComponents.values)
               if (widget.app.plugins.playerComponent(plugin.id, component.id) != null)
                 ListTile(
-                  leading: const Icon(Icons.extension_outlined),
+                  leading: const SylphyIcon(Icons.extension_outlined),
                   title: Text(component.label),
                   subtitle: Text(plugin.manifest.name),
                   onTap: () {
@@ -434,7 +436,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                             color: theme.colorScheme.primary,
                             borderRadius: BorderRadius.circular(8 / scale),
                           ),
-                          child: Icon(
+                          child: SylphyIcon(
                             Icons.open_in_full,
                             color: theme.colorScheme.onPrimary,
                             size: 18 / scale,
@@ -519,8 +521,12 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
         ),
       ),
       SizedBox(
-        width: valueLabel == null ? 36 : 48,
-        child: Text(valueLabel ?? value.toStringAsFixed(value <= 1 ? 2 : 0)),
+        width: valueLabel == null ? 44 : 68,
+        child: Text(
+          valueLabel ?? value.toStringAsFixed(value <= 1 ? 2 : 0),
+          textAlign: TextAlign.end,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
       ),
     ],
   );
@@ -556,11 +562,37 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
     draft.update(property.write(current, value));
   }
 
-  Widget _section(String title) => Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 8),
-    child: Align(
-      alignment: Alignment.centerLeft,
-      child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+  Widget _sectionCard(
+    String title,
+    List<Widget> children, {
+    Widget? action,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: SylphyAdaptiveCard(
+      materialFilled: true,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (action != null) action,
+              ],
+            ),
+            const SizedBox(height: 8),
+            ...children,
+          ],
+        ),
+      ),
     ),
   );
 
@@ -645,7 +677,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
               _pill(label: Text(option.value), selected: option.key == value,
                 onSelected: (_) => update(option.key)),
             for (final color in const [0xffffffff, 0xff000000, 0xff82c7e4, 0xffe8bca3, 0xffb3d6a6])
-              _pill(width: 48, label: Icon(Icons.circle, color: Color(color)),
+              _pill(width: 48, label: SylphyIcon(Icons.circle, color: Color(color)),
                 selected: color == value, onSelected: (_) => update(color)),
             _pill(label: const Text('自定义'), selected: value is int &&
                 !property.choices.containsKey(value) &&
@@ -690,22 +722,10 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
       key: const ValueKey('player-inspector'),
       padding: const EdgeInsets.all(16),
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                '组件',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            TextButton.icon(
-              onPressed: _add,
-              icon: const Icon(Icons.add),
-              label: const Text('添加'),
-            ),
-          ],
-        ),
-        Wrap(
+        _sectionCard(
+          '组件',
+          [
+            Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
@@ -726,60 +746,96 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
               ),
           ],
         ),
-        const SizedBox(height: 12),
-        if (e != null) ...[
-          Row(
+            if (e != null) ...[
+              const SizedBox(height: 8),
+              Row(
             children: [
               IconButton(
                 tooltip: e.locked ? '解锁组件' : '锁定组件',
                 onPressed: () => draft.update(e.copyWith(locked: !e.locked)),
-                icon: Icon(e.locked ? Icons.lock : Icons.lock_open),
+                icon: SylphyIcon(e.locked ? Icons.lock : Icons.lock_open),
               ),
               IconButton(
                 tooltip: e.hidden ? '显示组件' : '隐藏组件',
                 onPressed: e.locked
                     ? null
                     : () => draft.update(e.copyWith(hidden: !e.hidden)),
-                icon: Icon(e.hidden ? Icons.visibility_off : Icons.visibility),
+                icon: SylphyIcon(e.hidden ? Icons.visibility_off : Icons.visibility),
               ),
               IconButton(
                 tooltip: '删除组件',
                 onPressed: e.locked ? null : draft.remove,
-                icon: const Icon(Icons.delete_outline),
+                icon: const SylphyIcon(Icons.delete_outline),
               ),
               const Spacer(),
             ],
           ),
+            ],
+          ],
+          action: TextButton.icon(
+            onPressed: _add,
+            icon: const SylphyIcon(Icons.add),
+            label: const Text('添加'),
+          ),
+        ),
+        if (e != null)
           AbsorbPointer(
             absorbing: e.locked,
-            child: Opacity(opacity: e.locked ? .4 : 1, child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _section('位置与尺寸'),
-                _geometry(e, canvas),
-                _section('图层'),
-                Wrap(spacing: 8, children: [
-                  TextButton.icon(onPressed: () => draft.moveLayer(-1), icon: const Icon(Icons.arrow_downward), label: const Text('下移')),
-                  TextButton.icon(onPressed: () => draft.moveLayer(1), icon: const Icon(Icons.arrow_upward), label: const Text('上移')),
+            child: Opacity(
+              opacity: e.locked ? .4 : 1,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _sectionCard('位置与尺寸', [_geometry(e, canvas)]),
+                  _sectionCard('图层', [
+                    Wrap(spacing: 8, children: [
+                  TextButton.icon(onPressed: () => draft.moveLayer(-1), icon: const SylphyIcon(Icons.arrow_downward), label: const Text('下移')),
+                  TextButton.icon(onPressed: () => draft.moveLayer(1), icon: const SylphyIcon(Icons.arrow_upward), label: const Text('上移')),
                   TextButton(onPressed: () => draft.update(PlayerElement.create(id:e.id,type:e.type,frame:e.frame,wideFrame:e.wideFrame,pluginId:e.pluginId,componentId:e.componentId).copyWith(hidden:e.hidden)), child: const Text('重置样式')),
                 ]),
-                for (final group in PlayerPropertyGroup.values)
-                  if (playerProperties(e.type).any((p) => p.group == group && p.visible(e))) ...[
-                    _section(group.label),
-                    for (final property in playerProperties(e.type).where((p) => p.group == group && p.visible(e)))
-                      Padding(padding: const EdgeInsets.only(bottom: 8), child: _property(e, property)),
-                  ],
-              ],
-            )),
+                  ]),
+                  for (final group in PlayerPropertyGroup.values)
+                    if (playerProperties(e.type).any(
+                      (p) => p.group == group && p.visible(e),
+                    ))
+                      _sectionCard(group.label, [
+                        for (final property in playerProperties(e.type).where(
+                          (p) => p.group == group && p.visible(e),
+                        ))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: _property(e, property),
+                          ),
+                      ]),
+                ],
+              ),
+            ),
           ),
-        ],
-        const Divider(height: 32),
-        _section('页面背景'),
-        _choices({for (final entry in const {PlayerBackground.album:'封面模糊',PlayerBackground.gradient:'主题渐变',PlayerBackground.solid:'纯色'}.entries) entry.key:entry.value},
-          draft.value.background, (value) => draft.change(draft.value.copyWith(background: value as PlayerBackground))),
-        if (draft.value.background != PlayerBackground.solid)
-          _slider('浓度',draft.value.backgroundOpacity,.1,1,(v) => draft.change(draft.value.copyWith(backgroundOpacity:v))),
-        const Text('拖动移动，右下角缩放。', style: TextStyle(fontSize:12)),
+        _sectionCard('页面背景', [
+          _choices(
+            const {
+              PlayerBackground.album: '封面模糊',
+              PlayerBackground.gradient: '主题渐变',
+              PlayerBackground.solid: '纯色',
+            },
+            draft.value.background,
+            (value) => draft.change(
+              draft.value.copyWith(background: value as PlayerBackground),
+            ),
+          ),
+          if (draft.value.background != PlayerBackground.solid)
+            _slider(
+              '浓度',
+              draft.value.backgroundOpacity,
+              .1,
+              1,
+              (v) => draft.change(draft.value.copyWith(backgroundOpacity: v)),
+            ),
+        ]),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4),
+          child: Text('拖动移动，右下角缩放。', style: TextStyle(fontSize: 12)),
+        ),
       ],
     );
   }
@@ -840,18 +896,18 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
         IconButton(
           tooltip: '撤销',
           onPressed: draft.canUndo ? draft.undo : null,
-          icon: const Icon(Icons.undo),
+          icon: const SylphyIcon(Icons.undo),
         ),
         IconButton(
           tooltip: '重做',
           onPressed: draft.canRedo ? draft.redo : null,
-          icon: const Icon(Icons.redo),
+          icon: const SylphyIcon(Icons.redo),
         ),
         IconButton(
           tooltip: '吸附开关',
           isSelected: snapping,
           onPressed: () => setState(() => snapping = !snapping),
-          icon: const Icon(Icons.grid_4x4),
+          icon: const SylphyIcon(Icons.grid_4x4),
         ),
         PopupMenuButton<_CanvasMode>(
           tooltip: '选择编辑画布',
@@ -947,21 +1003,21 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                 leading: IconButton(
                   tooltip: '关闭编辑器',
                   onPressed: _leave,
-                  icon: const Icon(Icons.close),
+                  icon: const SylphyIcon(Icons.close),
                 ),
                 title: const Text('播放页编辑器'),
                 actions: [
                   IconButton(
                     tooltip: preview ? '继续编辑' : '预览布局',
                     onPressed: () => setState(() => preview = !preview),
-                    icon: Icon(
+                    icon: SylphyIcon(
                       preview ? Icons.edit_outlined : Icons.visibility_outlined,
                     ),
                   ),
                   IconButton(
                     tooltip: '保存并应用',
                     onPressed: saving ? null : _save,
-                    icon: const Icon(Icons.check),
+                    icon: const SylphyIcon(Icons.check),
                   ),
                 ],
               ),
@@ -984,7 +1040,13 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                         padding: EdgeInsets.all(8),
                         child: Text('原布局无法读取，暂用默认布局；原数据保留，保存后才替换。'),
                       ),
-                    _toolbar(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                      child: SylphyAdaptiveCard(
+                        materialFilled: true,
+                        child: _toolbar(),
+                      ),
+                    ),
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, constraints) {
@@ -1018,13 +1080,21 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                               );
                             },
                           );
+                          // Keep preview scaling and gesture coordinates in the
+                          // original canvas LayoutBuilder; card only wraps it.
+                          final previewCard = Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                            child: SylphyAdaptiveCard(
+                              materialFilled: true,
+                              child: canvas,
+                            ),
+                          );
                           if (wide) {
                             return Row(
                               children: [
-                                Expanded(child: canvas),
-                                const VerticalDivider(width: 1),
+                                Expanded(child: previewCard),
                                 SizedBox(
-                                  width: 320,
+                                  width: 360,
                                   child: _inspector(canvasSize, wide: true),
                                 ),
                               ],
@@ -1032,8 +1102,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                           }
                           return Column(
                             children: [
-                              Expanded(child: canvas),
-                              const Divider(height: 1),
+                              Expanded(child: previewCard),
                               SizedBox(
                                 height: math.min(
                                   360,
