@@ -258,11 +258,14 @@ class _SettingsPageState extends State<SettingsPage> {
   ];
 
   Widget _entry(_SettingEntry entry, String detail) => ListTile(
-    leading: SizedBox(
-      width: SylphyMiuixStyle.enabled(context) ? 28 : null,
-      child: SettingsIcon(
-        entry.icon,
-        color: Theme.of(context).colorScheme.primary,
+    leading: SizedBox.square(
+      dimension: 32,
+      child: Center(
+        child: SettingsIcon(
+          entry.icon,
+          size: 23,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       ),
     ),
     title: Text(entry.title),
@@ -709,9 +712,12 @@ class _SettingsPageState extends State<SettingsPage> {
                   suffixIcon: clearButton,
                 )
               : InputDecoration(
-                  labelText: '搜索设置',
+                  hintText: '搜索设置',
                   prefixIcon: const SettingsIcon(Icons.search),
-                  border: const OutlineInputBorder(),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    borderSide: BorderSide.none,
+                  ),
                   suffixIcon: clearButton,
                 ),
         ),
