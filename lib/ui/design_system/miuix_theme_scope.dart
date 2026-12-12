@@ -87,8 +87,11 @@ class MiuixThemeScope extends StatelessWidget {
                 style: MenuStyle(
                   backgroundColor: WidgetStatePropertyAll(colors.surfaceContainer),
                   surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+                  // Material MenuStyle requires an OutlinedBorder.
                   shape: const WidgetStatePropertyAll(
-                    MiuixSquircleBorder(cornerRadius: 20),
+                    RoundedRectangleBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(20)),
+                    ),
                   ),
                 ),
               ),
