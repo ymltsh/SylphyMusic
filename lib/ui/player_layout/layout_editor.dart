@@ -158,6 +158,10 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
         px(width * .08, height * .68, width * .84, 130),
         canvas,
       ),
+      PlayerPart.audioInfo => _normalised(
+        px(width * .18, height * .76, width * .64, 28),
+        canvas,
+      ),
       PlayerPart.progress => _normalised(
         px(width * .08, height * .84, width * .84, 68),
         canvas,
