@@ -9,8 +9,6 @@ import 'package:path/path.dart' as p;
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
-import '../core/player_layout.dart';
-import '../core/player_layout_store.dart';
 import 'api_settings.dart';
 
 const _bundleVersion = 1;
@@ -42,40 +40,11 @@ const transferConfigKeys = <String>{
   'ui_desktop_lyric_color_mode',
   'ui_desktop_lyric_fixed_color',
   'ui_desktop_lyrics_font_size',
-  PlayerLayoutStore.settingsKey,
 };
 
-/// Validate the stored envelope and re-encode its known layout fields. The
-/// layout decoder handles only explicitly retired properties; unknown
-/// attributes and invalid values remain errors.
-String _normalizeTransferredLayouts(String value) {
-  if (value.length > 256 * 1024) {
-    throw const FormatException('设置字段过大');
-  }
-  final layout = jsonDecode(value);
-  if (layout is! Map<String, dynamic> ||
-      layout['templates'] is! List ||
-      (layout['templates'] as List).length > 20 ||
-      layout['version'] != PlayerLayoutStore.storageVersion) {
-    throw const FormatException('播放器布局版本不兼容');
-  }
-  final templates = (layout['templates'] as List)
-      .map(PlayerLayout.fromJson)
-      .toList();
-  if (templates.map((template) => template.id).toSet().length != templates.length) {
-    throw const FormatException('模板重复');
-  }
-  final activeId = layout['activeId'];
-  if (activeId != null &&
-      (activeId is! String || !templates.any((template) => template.id == activeId))) {
-    throw const FormatException('模板不存在');
-  }
-  return jsonEncode({
-    'version': PlayerLayoutStore.storageVersion,
-    'activeId': activeId,
-    'templates': templates.map((template) => template.toJson()).toList(),
-  });
-}
+// Old senders included these private playback-layout settings by mistake.
+// Discard them at the receiving boundary without decoding their contents.
+const _excludedLayoutKeys = {'player_layouts_v2', 'player_layouts_v3'};
 
 enum TransferScope { sources, all }
 
@@ -135,7 +104,10 @@ class TransferBundle {
       });
     }
 
-    final settings = strings(json['settings']);
+    final rawSettings = json['settings'];
+    final settings = strings(rawSettings is Map
+        ? (Map.of(rawSettings)..removeWhere((key, _) => _excludedLayoutKeys.contains(key)))
+        : rawSettings);
     final keys = strings(json['keys']);
     final images = strings(json['images']);
     final rawCards = json['cards'];
@@ -223,11 +195,7 @@ class DeviceTransferConfig {
     if (scope == TransferScope.all) {
       for (final key in transferConfigKeys) {
         final value = await app.db.setting(key);
-        if (value != null) {
-          settings[key] = key == PlayerLayoutStore.settingsKey
-              ? _normalizeTransferredLayouts(value)
-              : value;
-        }
+        if (value != null) settings[key] = value;
       }
       for (final name in ['llm', 'lrcapi']) {
         final value = await app.vault.read(name, 'token');
@@ -421,9 +389,6 @@ class DeviceTransferConfig {
             throw const FormatException('迷你播放器横条样式无效');
           }
           break;
-        case PlayerLayoutStore.settingsKey:
-          _normalizeTransferredLayouts(value);
-          break;
         default:
           if (value.length > 256) {
             throw const FormatException('外观字段过大');
@@ -488,11 +453,6 @@ class DeviceTransferConfig {
     final hasModelCatalog =
         await app.db.setting(ApiSettings.llmCatalogSetting) != null;
     final importedSettings = {...bundle.settings};
-    final layoutConfig = importedSettings[PlayerLayoutStore.settingsKey];
-    if (layoutConfig != null) {
-      importedSettings[PlayerLayoutStore.settingsKey] =
-          _normalizeTransferredLayouts(layoutConfig);
-    }
     final importedKeys = {...bundle.keys};
     if (hasModelCatalog) {
       importedSettings.remove('api_llm_url');
@@ -634,7 +594,6 @@ class DeviceTransferConfig {
       if (bundle.scope == TransferScope.all) {
         await app.appearance.initialize();
         await app.apiSettings.initialize();
-        await app.playerLayouts.initialize();
       }
       // Import background via the existing safe image normalization workflow.
       final encodedBackground = bundle.images['background'];
