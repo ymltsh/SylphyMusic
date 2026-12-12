@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 
 import '../miuix/miuix_iconography.dart';
+import '../../core/appearance.dart';
+import 'iconography.dart';
 
 /// Reports the effective selection while the theme bridge stays mounted.
 class SylphyMiuixStyle extends InheritedWidget {
@@ -92,7 +94,9 @@ class SylphyAdaptiveQuickIcon extends StatelessWidget {
       child: SizedBox.square(
         dimension: compact ? 38 : 46,
         child: MiuixIcon(
-          icon: SylphyMiuixIconography.rounded(icon),
+          icon: SylphyIconScope.of(context) == UiIconFamily.material
+              ? SylphyMiuixIconography.rounded(icon)
+              : SylphyIconography.resolve(context, icon),
           tint: primary,
           size: compact ? 20 : 24,
         ),
@@ -120,8 +124,15 @@ class SylphyAdaptiveCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!SylphyMiuixStyle.enabled(context)) {
+      final scheme = Theme.of(context).colorScheme;
+      final shape = RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(cornerRadius),
+      );
       if (materialFilled) {
         return Card.filled(
+          color: scheme.surfaceContainerLow,
+          elevation: 0,
+          shape: shape,
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           child: child,
@@ -129,12 +140,20 @@ class SylphyAdaptiveCard extends StatelessWidget {
       }
       if (materialOutlined) {
         return Card.outlined(
+          color: scheme.surfaceContainerLow,
+          elevation: 0,
+          shape: shape.copyWith(
+            side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .6)),
+          ),
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           child: child,
         );
       }
       return Card(
+        color: scheme.surfaceContainerLow,
+        elevation: 0,
+        shape: shape,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         child: child,
