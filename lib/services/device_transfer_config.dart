@@ -27,6 +27,8 @@ const transferConfigKeys = <String>{
   'api_llm_system_prompt',
   'api_llm_user_prompt',
   'ui_theme',
+  'ui_surface_material',
+  'ui_overflow_direction',
   'ui_mini_player_bar_style',
   'ui_seed',
   'ui_background_visibility',
