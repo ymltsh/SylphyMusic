@@ -125,12 +125,12 @@ class _SearchPageState extends State<SearchPage> {
           for (final entry in entries)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const SylphyIcon(Icons.history),
+              leading: const SylphyIcon(Icons.history, size: 22),
               title: Text(entry, maxLines: 1, overflow: TextOverflow.ellipsis),
               onTap: () => _submit(entry),
               trailing: IconButton(
                 tooltip: '删除这条历史',
-                icon: const SylphyIcon(Icons.close),
+                icon: const SylphyIcon(Icons.close, size: 20),
                 onPressed: () =>
                     _editHistory(() => widget.app.searchHistory.remove(entry)),
               ),
@@ -154,7 +154,7 @@ class _SearchPageState extends State<SearchPage> {
           hintText: '搜索歌曲、专辑、艺术家',
           suffixIcon: IconButton(
             tooltip: '清空搜索',
-            icon: const SylphyIcon(Icons.close),
+            icon: const SylphyIcon(Icons.close, size: 20),
             onPressed: () {
               _remember(input.text);
               input.clear();
@@ -168,7 +168,7 @@ class _SearchPageState extends State<SearchPage> {
       actions: [
         IconButton(
           tooltip: '搜索历史',
-          icon: const SylphyIcon(Icons.history_rounded),
+          icon: const SylphyIcon(Icons.history_rounded, size: 22),
           onPressed: () {
             _remember(input.text);
             _submit('');
