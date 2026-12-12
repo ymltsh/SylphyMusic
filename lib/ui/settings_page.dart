@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -547,7 +548,7 @@ class _SettingsPageState extends State<SettingsPage> {
         title: Text(item.label),
         subtitle: Text(llmModelDescription(item)),
         onTap: _llmSaving ? null : () => _editLlmModel(item),
-        trailing: PopupMenuButton<String>(
+        trailing: SylphyPopupMenuButton<String>(
           tooltip: '模型操作',
           icon: const SylphyIcon(Icons.more_horiz_rounded),
           enabled: !_llmSaving,
