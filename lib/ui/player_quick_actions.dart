@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
 
 import 'design_system/iconography.dart';
 
@@ -116,7 +117,7 @@ class PlayerQuickActions extends StatelessWidget {
           icon: const SylphyIcon(Icons.more_vert),
         )
       else
-        PopupMenuButton<String>(
+        SylphyPopupMenuButton<String>(
           tooltip: '更多',
           icon: SylphyIcon(Icons.more_horiz_rounded, color: foregroundColor),
           iconColor: foregroundColor,
