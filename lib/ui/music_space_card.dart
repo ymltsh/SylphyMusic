@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'design_system/iconography.dart';
+
 import '../core/models.dart';
 import 'music_source_ui.dart';
 import 'design_system/miuix_adaptive.dart';
@@ -169,7 +171,7 @@ class _MusicSpaceCardState extends State<MusicSpaceCard>
                               children: [
                                 SylphyAdaptiveQuickIcon(
                                   icon: Icons.air_rounded,
-                                  materialIcon: Icon(
+                                  materialIcon: SylphyIcon(
                                     Icons.air_rounded,
                                     color: colors.onSurface,
                                     size: 30,
@@ -199,7 +201,7 @@ class _MusicSpaceCardState extends State<MusicSpaceCard>
                                       ),
                                     ),
                                     const SizedBox(width: 4),
-                                    const Icon(
+                                    const SylphyIcon(
                                       Icons.arrow_forward_rounded,
                                       size: 16,
                                     ),
@@ -215,7 +217,7 @@ class _MusicSpaceCardState extends State<MusicSpaceCard>
                               height: widget.compact ? 110 : 146,
                               child: sources.isEmpty
                                   ? Center(
-                                      child: Icon(
+                                      child: SylphyIcon(
                                         Icons.library_music_outlined,
                                         size: 64,
                                         color: accent,
