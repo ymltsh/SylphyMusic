@@ -495,7 +495,8 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
     final surface = palette?.surfaceContainer ?? scheme.surfaceContainer;
     final foreground = palette?.onSurface ?? scheme.onSurface;
     final media = MediaQuery.of(context);
-    final glass = widget.backdrop != null;
+    final glass = !media.highContrast &&
+        SylphyIconScope.materialOf(context) != UiSurfaceMaterial.standard;
     final dark = Theme.of(context).brightness == Brightness.dark;
     const screenMargin = 16.0;
     final availableWidth =
