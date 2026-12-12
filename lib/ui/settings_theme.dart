@@ -71,17 +71,21 @@ extension _ThemeSettings on _SettingsPageState {
                     Icons.library_music_outlined,
                     Icons.favorite_outline,
                   ]) ...[
-                    Icon(SylphyIconography.forFamily(family, glyph), size: 20),
+                    SylphyIcon(glyph, family: family, size: 20),
                     const SizedBox(width: 4),
                   ],
                 ],
               ),
-              title: family == UiIconFamily.material
-                  ? 'Material'
-                  : 'Cupertino',
-              subtitle: family == UiIconFamily.material
-                  ? '经典 Material 图标'
-                  : '类苹果风格图标',
+              title: switch (family) {
+                UiIconFamily.material => 'Material',
+                UiIconFamily.cupertino => 'Cupertino',
+                UiIconFamily.pui => 'PUI',
+              },
+              subtitle: switch (family) {
+                UiIconFamily.material => '经典 Material 图标',
+                UiIconFamily.cupertino => '类苹果风格图标',
+                UiIconFamily.pui => '双色实心图标',
+              },
               selected: appearance.iconFamily == family,
               onTap: () => _act(() => appearance.setIconFamily(family)),
             ),
