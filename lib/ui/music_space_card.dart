@@ -145,9 +145,9 @@ class _MusicSpaceCardState extends State<MusicSpaceCard>
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    tint(accent, .10),
-                    tint(secondary, .20),
-                    tint(accent, .32),
+                    tint(accent, .07),
+                    tint(secondary, .13),
+                    tint(accent, .22),
                   ],
                 ),
               ),
@@ -181,7 +181,7 @@ class _MusicSpaceCardState extends State<MusicSpaceCard>
                                 Text(
                                   '我的音乐空间',
                                   style: theme.textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                                 SizedBox(height: widget.compact ? 4 : 8),
