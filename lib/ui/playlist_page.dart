@@ -992,7 +992,7 @@ class _PlaylistSearchPageState extends State<_PlaylistSearchPage> {
           hintText: '歌单内搜索',
           suffixIcon: IconButton(
             tooltip: '清空搜索',
-            icon: const SylphyIcon(Icons.close_rounded),
+            icon: const SylphyIcon(Icons.close_rounded, size: 20),
             onPressed: () {
               _input.clear();
               _search('');
