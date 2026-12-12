@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
 import 'design_system/glass_surface.dart';
 import 'design_system/iconography.dart';
 
@@ -173,7 +174,7 @@ class _RecommendationLettersPageState extends State<RecommendationLettersPage> {
   Widget _letterMore(RecommendationLetter letter) =>
       letter.cardId != _currentCard
       ? const SizedBox.shrink()
-      : PopupMenuButton<String>(
+      : SylphyPopupMenuButton<String>(
           tooltip: '更多',
           icon: const SylphyIcon(Icons.more_horiz_rounded),
           onSelected: (action) =>
@@ -325,7 +326,7 @@ class _RecommendationLettersPageState extends State<RecommendationLettersPage> {
                 ),
               ),
             ),
-          PopupMenuButton<bool>(
+          SylphyPopupMenuButton<bool>(
             tooltip: '切换来信来源',
             icon: const SylphyNavigationGlyph(Icons.more_horiz_rounded),
             onSelected: (legacy) {
