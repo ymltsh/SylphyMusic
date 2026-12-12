@@ -67,11 +67,20 @@ class SettingsGroup extends StatelessWidget {
   final IconData? icon;
   final List<Widget> children;
 
+  // Only separate adjacent preference rows. Composite controls and their
+  // explanatory text remain grouped, with no extra divider inserted.
+  bool _isPreferenceRow(Widget widget) =>
+      widget is ListTile ||
+      widget is SwitchListTile ||
+      widget is CheckboxListTile;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final miuix = SylphyMiuixStyle.enabled(context);
+    final headingColor = theme.colorScheme.onSurfaceVariant;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -84,7 +93,7 @@ class SettingsGroup extends StatelessWidget {
                     SettingsIcon(
                       icon,
                       size: 18,
-                      color: theme.colorScheme.primary,
+                      color: headingColor,
                     ),
                     const SizedBox(width: 8),
                   ],
@@ -92,7 +101,8 @@ class SettingsGroup extends StatelessWidget {
                     child: Text(
                       title,
                       style: theme.textTheme.titleSmall?.copyWith(
-                        color: theme.colorScheme.primary,
+                        color: headingColor,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -100,9 +110,24 @@ class SettingsGroup extends StatelessWidget {
               ),
             ),
           SylphyAdaptiveCard(
+            cornerRadius: miuix ? 24 : 20,
+            materialFilled: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0 &&
+                      _isPreferenceRow(children[i - 1]) &&
+                      _isPreferenceRow(children[i]))
+                    Divider(
+                      height: 1,
+                      indent: 16,
+                      endIndent: 16,
+                      color: theme.colorScheme.outlineVariant.withValues(alpha: .40),
+                    ),
+                  children[i],
+                ],
+              ],
             ),
           ),
         ],
