@@ -57,6 +57,7 @@ class _BootstrapState extends State<_Bootstrap> {
             final content = SylphyIconScope(
               family: app.appearance.iconFamily,
               overflowDirection: app.appearance.overflowDirection,
+              surfaceMaterial: app.appearance.surfaceMaterial,
               child: MiuixThemeScope(
                 appearance: app.appearance,
                 child: AppSystemBars(child: route),
