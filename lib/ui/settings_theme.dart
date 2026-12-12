@@ -185,32 +185,7 @@ extension _ThemeSettings on _SettingsPageState {
       onTap: onTap,
     );
     if (!miuix) return tile;
-    // Inset every choice equally so selection never changes row geometry.
-    // The group card stays visible on all four sides, including when the
-    // first or last row is selected.
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      child: AnimatedContainer(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 160),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          color: selected
-              ? scheme.primary.withValues(
-                  alpha: theme.brightness == Brightness.dark ? .16 : .09,
-                )
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          borderRadius: BorderRadius.circular(16),
-          clipBehavior: Clip.antiAlias,
-          child: tile,
-        ),
-      ),
-    );
+    return SettingsChoiceHighlight(selected: selected, child: tile);
   }
 
   Widget _toolbarFoldSetting() {
