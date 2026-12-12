@@ -56,6 +56,10 @@ enum UiStyle { material3, miuix }
 /// Icon appearance is independent of the layout and material style.
 enum UiIconFamily { material, cupertino, pui, miui }
 
+enum UiSurfaceMaterial { standard, liquidGlass, hyperGlass, softGlass }
+
+enum OverflowIconDirection { horizontal, vertical }
+
 /// The last main-library category and its existing shared sort preferences.
 class LibraryViewPreferences {
   const LibraryViewPreferences({
@@ -141,8 +145,11 @@ class Appearance extends ChangeNotifier {
     _libraryViewWork = operation.catchError((Object _) {});
     return operation;
   }
-  bool _miuixLiquidGlass = false;
-  bool get miuixLiquidGlass => _miuixLiquidGlass;
+  UiSurfaceMaterial _surfaceMaterial = UiSurfaceMaterial.standard;
+  UiSurfaceMaterial get surfaceMaterial => _surfaceMaterial;
+  bool get miuixLiquidGlass => _surfaceMaterial != UiSurfaceMaterial.standard;
+  OverflowIconDirection _overflowDirection = OverflowIconDirection.horizontal;
+  OverflowIconDirection get overflowDirection => _overflowDirection;
   MiuixDockWidth _miuixDockWidth = MiuixDockWidth.short;
   MiuixDockWidth get miuixDockWidth => _miuixDockWidth;
   static const _toolbarFoldModeKey = 'ui_toolbar_fold_mode';
@@ -202,10 +209,21 @@ class Appearance extends ChangeNotifier {
     return true;
   });
 
-  Future<void> setMiuixLiquidGlass(bool enabled) => _updateUiStyle(() async {
-    if (_miuixLiquidGlass == enabled) return false;
-    await db.setSetting('ui_miuix_liquid_glass', '$enabled');
-    _miuixLiquidGlass = enabled;
+  Future<void> setMiuixLiquidGlass(bool enabled) =>
+      setSurfaceMaterial(enabled ? UiSurfaceMaterial.liquidGlass : UiSurfaceMaterial.standard);
+
+  Future<void> setSurfaceMaterial(UiSurfaceMaterial material) => _updateUiStyle(() async {
+    if (_surfaceMaterial == material) return false;
+    await db.setSetting('ui_surface_material', material.name);
+    await db.setSetting('ui_miuix_liquid_glass', '${material != UiSurfaceMaterial.standard}');
+    _surfaceMaterial = material;
+    return true;
+  });
+
+  Future<void> setOverflowDirection(OverflowIconDirection direction) => _updateUiStyle(() async {
+    if (_overflowDirection == direction) return false;
+    await db.setSetting('ui_overflow_direction', direction.name);
+    _overflowDirection = direction;
     return true;
   });
 
@@ -321,7 +339,17 @@ class Appearance extends ChangeNotifier {
       (value) => value.name == savedStyle,
       orElse: () => UiStyle.material3,
     );
-    _miuixLiquidGlass = await db.setting('ui_miuix_liquid_glass') == 'true';
+    final savedMaterial = await db.setting('ui_surface_material');
+    final legacyGlass = await db.setting('ui_miuix_liquid_glass') == 'true';
+    _surfaceMaterial = UiSurfaceMaterial.values.firstWhere(
+      (material) => material.name == savedMaterial,
+      orElse: () => legacyGlass ? UiSurfaceMaterial.liquidGlass : UiSurfaceMaterial.standard,
+    );
+    final savedOverflow = await db.setting('ui_overflow_direction');
+    _overflowDirection = OverflowIconDirection.values.firstWhere(
+      (direction) => direction.name == savedOverflow,
+      orElse: () => OverflowIconDirection.horizontal,
+    );
     final savedDockWidth = await db.setting('ui_miuix_dock_width');
     _miuixDockWidth = MiuixDockWidth.values.firstWhere(
       (width) => width.name == savedDockWidth,
