@@ -393,6 +393,65 @@ class SylphyFoldedMoreMenu extends StatefulWidget {
 class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
   int? _submenuIndex;
 
+  // Keep the glass shell and its backdrop mounted while changing levels.
+  // Only the menu contents cross-fade; the outer panel follows their height.
+  Widget _menuLevel({
+    required List<Widget> items,
+    required int? level,
+    required bool reduceMotion,
+  }) {
+    final content = Column(
+      key: ValueKey<int?>(level),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: items,
+    );
+    if (reduceMotion) return content;
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      reverseDuration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      clipBehavior: Clip.hardEdge,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 160),
+        reverseDuration: const Duration(milliseconds: 100),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeIn,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: child,
+        ),
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          clipBehavior: Clip.hardEdge,
+          children: [
+            // Outgoing levels must neither determine the panel height nor
+            // receive taps, keyboard focus or accessibility traversal.
+            for (final child in previous)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ExcludeFocus(
+                    child: ExcludeSemantics(
+                      child: ClipRect(
+                        child: OverflowBox(
+                          alignment: Alignment.topCenter,
+                          minHeight: 0,
+                          maxHeight: double.infinity,
+                          child: child,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (current != null) current,
+          ],
+        ),
+      ),
+    );
+  }
+
   // MenuItemButton normally closes its entire anchor on activation. On a
   // compact glass menu, replace only the branch buttons with drill-in rows
   // so the next level stays in the same anchored panel.
@@ -498,10 +557,25 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
       fixedSize: WidgetStatePropertyAll(Size.fromWidth(menuWidth)),
     );
     final inheritedButtonStyle = MenuButtonTheme.of(context).style;
+    final neutralForeground = WidgetStateProperty.resolveWith<Color?>(
+      (states) => states.contains(WidgetState.disabled)
+          ? foreground.withValues(alpha: .38)
+          : foreground,
+    );
     final buttonStyle = ButtonStyle(
-      foregroundColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.disabled) ? null : foreground,
-      ),
+      foregroundColor: neutralForeground,
+      iconColor: neutralForeground,
+      overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(WidgetState.disabled)) return Colors.transparent;
+        if (states.contains(WidgetState.pressed)) {
+          return foreground.withValues(alpha: .10);
+        }
+        if (states.contains(WidgetState.hovered) ||
+            states.contains(WidgetState.focused)) {
+          return foreground.withValues(alpha: .06);
+        }
+        return Colors.transparent;
+      }),
     );
     return MenuButtonTheme(
       data: MenuButtonThemeData(
@@ -530,16 +604,20 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
                     color: surface,
                     // Paint a separate readable tint above the sampled
                     // background, not an opacity on the menu text.
-                    child: ColoredBox(
+                    child: AnimatedContainer(
+                      duration: media.disableAnimations
+                          ? Duration.zero
+                          : const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
                       color: surface.withValues(
                         alpha: selected != null
                             ? (dark ? .94 : .96)
                             : (dark ? .24 : .30),
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: items,
+                      child: _menuLevel(
+                        items: items,
+                        level: selected == null ? null : index,
+                        reduceMotion: media.disableAnimations,
                       ),
                     ),
                   ),
