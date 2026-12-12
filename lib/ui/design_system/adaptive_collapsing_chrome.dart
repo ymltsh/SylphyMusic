@@ -122,11 +122,7 @@ class SylphyHeaderAction extends StatelessWidget {
               child: DecoratedBox(
                 decoration: ShapeDecoration(shape: shape, color: surface),
                 child: Center(
-                  child: MiuixIcon(
-                    icon: SylphyIconography.resolve(context, icon),
-                    tint: foreground,
-                    size: 24,
-                  ),
+                  child: SylphyIcon(icon, color: foreground, size: 24),
                 ),
               ),
             ),
@@ -186,13 +182,7 @@ class SylphyHeaderActionCapsule extends StatelessWidget {
 
     Widget action(IconData icon, String label, VoidCallback callback) {
       final glyph = Center(
-        child: miuix
-            ? MiuixIcon(
-                icon: SylphyIconography.resolve(context, icon),
-                tint: inkColor,
-                size: 24,
-              )
-            : SylphyIcon(icon, color: inkColor, size: 24),
+        child: SylphyIcon(icon, color: inkColor, size: 24),
       );
       return Tooltip(
         message: label,
