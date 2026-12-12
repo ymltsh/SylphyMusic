@@ -1,16 +1,27 @@
 {
   "latest": {
-    "version": "1.0.87-openlist.67",
-    "build": 100,
-    "name": "风灵音乐 OpenList-Lite 特别版 1.0.87-openlist.67 (arm64-v8a)",
-    "date": "2026-12-08",
-    "notes": "- 新增听歌报告，可按日、周、月、年查看收听时长、趋势和歌曲、歌手排行，入口位于「我的 → 音乐管理」。\n- 听歌报告支持保存为图片并分享，可选择主题和清晰度，使用音乐笔友资料中的称呼生成个人报告。\n- 新增歌曲搜索历史，可点击关键词再次搜索，也可删除单条记录或清空历史。\n- 精简设置与「我的」页面的辅助文案，调整应用图标选择页的展示。\n",
+    "version": "1.1.4-openlist.68",
+    "build": 119,
+    "name": "风灵音乐 OpenList-Lite 特别版 1.1.4-openlist.68 (arm64-v8a)",
+    "date": "2026-12-12",
+    "notes": "### 网盘管理\n\n- 改进 OpenList 服务启停，减少快速关闭、重新启用或智能运行恢复时出现端口占用的情况。\n- 精简网盘管理界面和错误提示，清晰显示已关闭、待启动、运行中及处理中。\n\n### 插件与音乐源\n\n- 新增插件管理及社区插件仓库，支持可信第三方音源、歌词扩展、工具页面、播放页组件及音源地址切换。插件系统默认关闭，安装需确认权限。\n- 音乐库支持按添加时间排序，艺术家支持网格视图，歌单支持搜索及定位当前播放歌曲。\n\n### 播放与体验\n\n- 改进播放队列、曲库同步及歌单操作，优化歌词编码兼容和每日精选体验。\n- 更新播放页编辑器，支持组件样式、图层及独立竖屏、宽屏布局。\n- 从旧版播放布局升级时需要重新布置模板；已有音乐源、曲库、歌单和收藏不因布局更新而清除。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.87-openlist.67%2B100/sylphy-music-arm64-v8a.apk"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.4-openlist.68%2B119/sylphy-music-arm64-v8a.apk"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.87-openlist.67+100"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.4-openlist.68+119"
   },
   "history": [
+    {
+      "version": "1.0.87-openlist.67",
+      "build": 100,
+      "name": "风灵音乐 OpenList-Lite 特别版 1.0.87-openlist.67 (arm64-v8a)",
+      "date": "2026-12-08",
+      "notes": "- 新增听歌报告，可按日、周、月、年查看收听时长、趋势和歌曲、歌手排行，入口位于「我的 → 音乐管理」。\n- 听歌报告支持保存为图片并分享，可选择主题和清晰度，使用音乐笔友资料中的称呼生成个人报告。\n- 新增歌曲搜索历史，可点击关键词再次搜索，也可删除单条记录或清空历史。\n- 精简设置与「我的」页面的辅助文案，调整应用图标选择页的展示。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.87-openlist.67%2B100/sylphy-music-arm64-v8a.apk"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.87-openlist.67+100"
+    },
     {
       "version": "1.0.86-openlist.66",
       "build": 99,
