@@ -216,11 +216,12 @@ jobs:
           path: build/releases/${{ needs.build.outputs.version }}-${{ needs.build.outputs.build }}
       - name: Publish signed OpenList and update independent manifests
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.OPENLIST_RELEASE_TOKEN }}
           RELEASE_VERSION: ${{ needs.build.outputs.version }}
           RELEASE_BUILD: ${{ needs.build.outputs.build }}
         run: |
           set -euo pipefail
+          : "${GH_TOKEN:?Configure repository secret OPENLIST_RELEASE_TOKEN (Contents and Workflows: read/write)}"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git fetch origin main
           git worktree add -B main ../sylphy_music origin/main

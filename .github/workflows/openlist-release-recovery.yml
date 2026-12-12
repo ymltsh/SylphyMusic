@@ -64,9 +64,10 @@ jobs:
           (cd "$output" && sha256sum -c SHA256SUMS.txt)
       - name: Reverify with the exact signing tool and publish
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.OPENLIST_RELEASE_TOKEN }}
         run: |
           set -euo pipefail
+          : "${GH_TOKEN:?Configure repository secret OPENLIST_RELEASE_TOKEN (Contents and Workflows: read/write)}"
           if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then sdkmanager 'build-tools;36.0.0'; fi
           export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
           test "$(command -v apksigner)" = "$ANDROID_HOME/build-tools/36.0.0/apksigner"
