@@ -216,8 +216,17 @@ class _PlayerProgressState extends State<PlayerProgress> {
                         style: widget.style,
                         amplitude: widget.waveAmplitude,
                         waveLength: widget.waveLength,
+                        phase: MediaQuery.disableAnimationsOf(context)
+                            ? 0
+                            : p.position.inMilliseconds / 600,
+                        motion: !MediaQuery.disableAnimationsOf(context) &&
+                            p.playing && !p.buffering && _scrubValue == null,
                       ),
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
+                thumbShape: RoundSliderThumbShape(
+                  enabledThumbRadius: widget.style == PlayerProgressStyle.hyper
+                      ? 0
+                      : widget.style == PlayerProgressStyle.one ? 3 : 4,
+                ),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 24),
               ),
               child: Slider(
