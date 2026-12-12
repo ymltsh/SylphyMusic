@@ -103,16 +103,17 @@ extension _ThemeSettings on _SettingsPageState {
         icon: Icons.dock_outlined,
         children: [
           if (SylphyMiuixStyle.enabled(context)) ...[
-            MiuixWindowDropdownPreference(
+            SettingsSelect<MiuixDockWidth>(
               title: '悬浮 Dock 栏宽度',
-              summary: '长款与迷你播放器等宽',
-              startAction: const SettingsIcon(Icons.width_normal_rounded),
-              items: const ['短款', '长款'],
-              selectedIndex: appearance.miuixDockWidth.index,
-              onSelectedIndexChange: (index) => _act(
-                () =>
-                    appearance.setMiuixDockWidth(MiuixDockWidth.values[index]),
-              ),
+              description: '长款与迷你播放器等宽',
+              icon: Icons.width_normal_rounded,
+              value: appearance.miuixDockWidth,
+              labels: const {
+                MiuixDockWidth.short: '短款',
+                MiuixDockWidth.long: '长款',
+              },
+              onChanged: (width) =>
+                  _act(() => appearance.setMiuixDockWidth(width)),
             ),
           ],
           if (UiStyleAvailability.miuixAvailable)
