@@ -75,7 +75,7 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
       title: const Text('添加第三方仓库'),
       content: TextField(autofocus: true, autocorrect: false,
         keyboardType: TextInputType.url, onChanged: (text) => value = text,
-        decoration: const InputDecoration(labelText: 'HTTPS JSON 索引地址')),
+        decoration: const InputDecoration(labelText: '仓库地址（HTTPS）')),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
         FilledButton(onPressed: () => Navigator.pop(ctx, value), child: const Text('添加')),
@@ -90,7 +90,7 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
       setState(() { _repositories = next; _source = url; _snapshot = null; });
       await _refresh();
     } catch (_) {
-      if (mounted) _message('无法添加仓库，请检查地址或数量限制。');
+      if (mounted) _message('无法添加仓库，请检查地址（最多添加 8 个）。');
     }
   }
 
@@ -117,14 +117,14 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
     if (error is TimeoutException) return '连接超时。$network';
     if (error is HandshakeException) return 'HTTPS 安全连接失败。$network';
     if (error is SocketException || error is HttpException) return '网络连接失败。$network';
-    if (error is FormatException) return '仓库或响应格式无效。$network';
+    if (error is FormatException) return '仓库内容无法读取，请检查仓库地址。';
     if (error is PluginException) {
-      if (error.code.startsWith('http_')) return '服务器返回 HTTP ${error.code.substring(5)}。$network';
+      if (error.code.startsWith('http_')) return '服务器暂时无法访问。$network';
       return switch (error.code) {
-        'catalog_key_invalid' || 'catalog_signature_invalid' => '官方仓库验证失败，请联系维护者。',
+        'catalog_key_invalid' || 'catalog_signature_invalid' => '仓库校验失败，请联系维护者。',
         'download_too_large' => '文件超过大小限制。',
-        'package_digest_mismatch' => '插件文件摘要不匹配，已停止操作。',
-        'release_manifest_mismatch' || 'incompatible_release' => '插件版本或信息不匹配。',
+        'package_digest_mismatch' => '插件文件校验失败，请刷新仓库后重试。',
+        'release_manifest_mismatch' || 'incompatible_release' => '插件信息有误或版本不兼容。',
         'cancelled' => '操作已取消。',
         _ => '下载失败。$network',
       };
@@ -143,11 +143,11 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('欢迎在官方 QQ 交流群分享你开发的插件。请发送 .sylphyplugin 文件、功能简介及版本信息，供维护者收录。'),
+            Text('欢迎在官方 QQ 群投稿，请附上插件文件、功能介绍和版本。'),
             SizedBox(height: 12),
             SelectableText('群号：${OfficialQqGroup.number}'),
             SizedBox(height: 8),
-            Text('投稿前请移除源码中的私人地址、密钥及账号信息。'),
+            Text('投稿前请删除个人账号和密码等信息。'),
           ],
         ),
         actions: [
@@ -175,15 +175,12 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
       content: SingleChildScrollView(child: Column(
         crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
         children: [
-          Text('版本：${release.version} · API ${release.apiVersion}'),
+          Text('版本：${release.version}'),
           if (release.author.isNotEmpty) Text('作者：${release.author}'),
           if (release.category.isNotEmpty) Text('分类：${release.category}'),
           Text(release.description),
-          SelectableText(release.id),
-          SelectableText(release.url.toString()),
-          const Text('下载后可以分享或保存完整插件文件，不会执行插件。'),
-          const Text(pluginInstallWarning),
-          if (source != officialMarketplaceUrl) const Text('第三方仓库未经官方审核。'),
+          if (!canExport && status == '不兼容') const Text('此插件暂不支持当前应用版本。'),
+          if (_failed) const Text('请刷新仓库后获取插件。'),
         ],
       )),
       actions: [
@@ -266,8 +263,7 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
               ]),
               if (_busy) const LinearProgressIndicator(),
               if (_failed) ListTile(title: const Text('无法刷新仓库'), subtitle: Text(_failureMessage), trailing: IconButton(tooltip: '重试', onPressed: _busy ? null : _refresh, icon: const Icon(Icons.refresh))),
-              if (snapshot?.cached == true) ListTile(title: const Text('离线缓存（仅浏览）'), subtitle: Text(snapshot!.fetchedAt.toLocal().toString())),
-              if (!_busy && rows.isEmpty) const ListTile(title: Text('没有符合条件的插件')),
+              if (!_busy && !_failed && rows.isEmpty) const ListTile(title: Text('没有符合条件的插件')),
               for (final r in rows) Builder(builder: (context) {
                 final installed = service.installed.where((p) => p.id == r.id).firstOrNull;
                 final status = marketplaceStatus(r, installed, _source);

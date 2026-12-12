@@ -7,7 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../plugins/plugin_store.dart';
 
 const pluginInstallWarning =
-    '社区插件可能拥有较高的业务权限。请确认来源可信；如果不了解代码，可以先分享或保存插件文件，交给信任的 AI 助手分析，再决定是否安装。AI 分析不能保证插件安全。';
+    '请安装信任的插件。也可以先分享或保存插件文件，交给 AI 助手分析。';
 
 class PluginPackageExport {
   static String fileName(PluginPackage package) =>

@@ -7,7 +7,7 @@ import '../core/models.dart';
 import '../plugins/plugin_service.dart';
 import '../plugins/plugin_endpoints.dart';
 import '../plugins/plugin_store.dart';
-import '../plugins/plugin_distribution.dart';
+import '../plugins/plugin_marketplace.dart';
 import '../plugins/plugin_extension_points.dart';
 import 'plugin_configuration_dialog.dart';
 import 'plugin_tools_page.dart';
@@ -89,27 +89,27 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
   }
 
   String _permissionLabel(String id) => switch (id) {
-    'sources.read' => '读取音乐源名称、类型、启用状态及远程地址',
-    'sources.endpoint.route' => '在逐地址授权后切换原生音乐源的读取连接',
-    'sources.provide' => '提供独立的音乐源、曲库及媒体地址',
-    'sources.configure' => '在音乐源编辑页提供独立配置与操作',
-    'sources.endpoint.probe' => '使用已授权音乐源凭据探测单独批准的地址，不读取凭据内容',
-    'library.read' => '读取曲库歌曲及其元数据',
-    'player.components' => '在用户添加的播放页组件中提供内容',
-    'player.read' => '读取当前播放状态及队列',
-    'player.control' => '控制播放、音量、进度、播放模式及队列',
-    'playlists.read' => '读取歌单与收藏的名称及条目',
-    'playlists.write' => '创建本地歌单及其初始条目',
-    'playlists.edit' => '重命名本地歌单、追加和移除歌单条目',
-    'favorites.read' => '查询本地收藏状态',
-    'favorites.write' => '添加或取消本地收藏（不写云端）',
-    'lyrics.provide' => '在用户选择后接收歌曲信息并提供缺失歌词',
-    'lyrics.transform' => '在用户选择后读取并修改歌词展示内容',
-    'lyrics.read' => '读取歌曲歌词，可能触发现有歌词获取服务',
-    'artwork.read' => '读取缓存中的专辑封面图片内容',
-    'tasks.schedule' => '在应用进程存活期间执行延迟及周期任务，可触发已授权操作',
-    'storage.readwrite' => '读写此插件独立的本地数据（非加密）',
-    'network.access' => '访问任意 HTTP / HTTPS 地址（包括局域网），可发送插件获得的数据',
+    'sources.read' => '读取音乐源信息及服务器地址',
+    'sources.endpoint.route' => '切换音乐源连接地址',
+    'sources.provide' => '添加新的音乐源类型',
+    'sources.configure' => '在音乐源编辑页添加设置和操作',
+    'sources.endpoint.probe' => '使用音乐源的登录信息检测已授权的服务器',
+    'library.read' => '读取曲库和歌曲信息',
+    'player.components' => '提供播放页组件',
+    'player.read' => '读取播放状态和播放队列',
+    'player.control' => '控制播放、音量、进度和队列',
+    'playlists.read' => '读取歌单和收藏',
+    'playlists.write' => '创建本地歌单',
+    'playlists.edit' => '编辑本地歌单及歌曲',
+    'favorites.read' => '读取收藏状态',
+    'favorites.write' => '添加或取消本地收藏',
+    'lyrics.provide' => '为歌曲提供歌词',
+    'lyrics.transform' => '调整歌词显示内容',
+    'lyrics.read' => '读取歌曲歌词',
+    'artwork.read' => '读取已缓存的专辑封面',
+    'tasks.schedule' => '应用运行时定时执行任务',
+    'storage.readwrite' => '保存和读取插件自己的数据',
+    'network.access' => '访问网络（含局域网），可发送插件获得的数据',
     _ => id,
   };
 
@@ -127,7 +127,6 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
 
   Future<void> _approvePackage(
     PluginPackage package, {
-    DownloadedPlugin? remote,
     String? catalogSource,
   }) async {
     if (!mounted || !service.enabled) return;
@@ -136,70 +135,35 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
         .where((item) => item.id == manifest.id)
         .firstOrNull;
     if (existing != null && existing.catalogSource != catalogSource) {
-      await _confirm('插件来源不同', const Text('不能直接覆盖其他来源的同 ID 插件。请先备份需要的数据，再卸载旧插件。'), '知道了');
+      await _confirm('插件来源不同', const Text('已安装其他来源的同一插件。如需更换来源，请先备份并卸载旧插件。'), '知道了');
       return;
     }
     final approved = await _confirm(
-      existing == null ? '安装并授权插件' : '替换并重新授权插件',
+      existing == null ? '安装插件' : '更新插件',
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(manifest.name),
-          Text('ID：' + manifest.id),
-          Text('版本：' + manifest.version),
-          if (manifest.sourceEditor != null)
-            Text('扩展音乐源编辑页：' + manifest.sourceEditor!.kinds.join('、')),
-          if (manifest.sourceProviders.isNotEmpty)
-            Text('音源提供者：' + manifest.sourceProviders.values.join('、')),
-          if (manifest.playerComponents.isNotEmpty) ...[
-            Text(
-              '播放页组件：' +
-                  manifest.playerComponents.values
-                      .map((item) => item.label)
-                      .join('、'),
-            ),
-            const Text('启用后，引用相同插件 ID 和组件 ID 的布局可调用此版本。'),
-          ],
-          if (remote != null) ...[
-            const Text('下载来源：'),
-            SelectableText(remote.origin.toString()),
-            SelectableText('包 SHA-256：' + remote.packageDigest),
-            Text(
-              remote.catalogVerified
-                  ? '与所选仓库索引摘要一致（不代表发布者认证）'
-                  : '直接下载，未通过仓库摘要比对',
-            ),
-          ],
-          if (!manifest.ui.isEmpty)
-            Text(
-              '工具入口：' +
-                  [
-                    ...manifest.ui.pages.values,
-                    for (final id in manifest.ui.shortcuts)
-                      manifest.commands[id]!,
-                  ].join('、'),
-            ),
-          if (catalogSource != null) SelectableText('商店来源：$catalogSource'),
-          if (existing != null) ...[
-            Text('原版本：' + existing.manifest.version),
-            const Text('替换后停用，保留上一版本。此 ID 的私有数据及既有资源授权将保留；请确认新代码可信。'),
-          ],
+          Text(manifest.name, style: Theme.of(context).textTheme.titleMedium),
+          Text(existing == null
+              ? '版本：' + manifest.version
+              : existing.manifest.version + ' → ' + manifest.version),
+          if (catalogSource != null)
+            Text(catalogSource == officialMarketplaceUrl ? '社区插件仓库' : '第三方插件仓库'),
+          if (existing != null)
+            const Text('更新后需重新启用，原有设置和授权将保留。'),
           const SizedBox(height: 12),
-          const Text('申请权限：'),
+          const Text('所需权限'),
           if (manifest.permissions.isEmpty) const Text('无额外权限'),
           for (final permission in manifest.permissions)
             Text('• ' + _permissionLabel(permission)),
           const SizedBox(height: 12),
           const Text(pluginInstallWarning),
           PluginPackageExportActions(package: package),
-          const Text('安装后仍需手动启用。'),
-          const SizedBox(height: 8),
-          if (remote == null) SelectableText('包 SHA-256：' + package.packageDigest),
-          SelectableText('脚本 SHA-256：' + package.digest),
+          if (existing == null) const Text('安装后可在插件管理中启用。'),
         ],
       ),
-      existing == null ? '授权并安装' : '授权并替换',
+      existing == null ? '授权并安装' : '授权并更新',
     );
     if (approved && mounted && service.enabled) {
       if (existing == null) {
@@ -242,7 +206,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     final url = await _urlDialog('从链接安装插件');
     if (url == null || !mounted || !service.enabled) return;
     final remote = await service.fetchPackage(url);
-    await _approvePackage(remote.package, remote: remote);
+    await _approvePackage(remote.package);
   }
 
   Future<void> _browseCatalog() async {
@@ -261,13 +225,11 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SelectableText(catalog.origin.toString()),
-                const Text('第三方仓库内容未经官方审核。'),
                 if (catalog.releases.isEmpty) const Text('没有插件。'),
                 for (final release in catalog.releases)
                   ListTile(
                     title: Text(release.name + ' · ' + release.version),
-                    subtitle: Text(release.id + '\n' + release.description),
+                    subtitle: Text(release.description),
                     enabled:
                         release.apiVersion == pluginApiVersion &&
                         !service.installed.any(
@@ -295,7 +257,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
       release.url.toString(),
       release: release,
     );
-    await _approvePackage(remote.package, remote: remote);
+    await _approvePackage(remote.package);
   }
 
   Future<void> _selectExtension(PluginExtensionPoint point) async {
@@ -366,10 +328,9 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('恢复版本：' + previous.manifest.version),
-          const Text('恢复旧脚本、旧声明配置及以下权限；回滚后保持停用。私有存储和外部操作不会回滚。'),
+          const Text('恢复旧版本和权限，需重新启用。插件数据保持现状。'),
           for (final permission in previous.manifest.permissions)
             Text('• ' + _permissionLabel(permission)),
-          SelectableText('SHA-256：' + previous.digest),
         ],
       ),
       '确认回滚',
@@ -427,13 +388,11 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     );
     if (raw == null || !mounted || !service.enabled) return;
     final uri = parsePluginEndpoint(raw);
-    final weakIdentity =
-        source.kind == SourceKind.webdav || source.kind == SourceKind.subsonic;
     final routing = plugin.manifest.permissions.contains(
       endpointRoutePermission,
     );
     final approved = await _confirm(
-      routing ? '允许使用凭据及临时读取路由？' : '允许使用音乐源凭据？',
+      routing ? '允许切换服务器地址？' : '允许检测服务器连接？',
       Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -446,12 +405,11 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           SelectableText(uri.toString()),
           const SizedBox(height: 12),
           const Text(
-            '允许此插件请求应用使用该音乐源当前及后续更新的凭据访问上述地址。请确认它属于你信任的服务。插件不会获得密码或令牌内容。',
+            '应用将使用此音乐源的登录信息连接新地址。请确认两个地址属于同一音乐库和账号。',
           ),
           if (routing)
-            const Text('允许插件将该来源的后续索引、播放、下载、封面与歌词读取临时指向此地址。写操作仍使用原地址。'),
-          if (weakIdentity) const Text('此协议无法证明服务器稳定身份。你必须确认两个地址对应同一账号及音乐目录。'),
-          if (uri.scheme == 'http') const Text('此地址使用明文 HTTP，网络中间方可能读取认证信息。'),
+            const Text('插件可将播放、同步和下载切换到新地址。'),
+          if (uri.scheme == 'http') const Text('HTTP 连接未加密，请确认网络可信。'),
         ],
       ),
       '确认授权',
@@ -472,7 +430,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     final choice = await showDialog<EndpointGrant>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
-        title: const Text('端点授权'),
+        title: const Text('已授权的服务器'),
         children: [
           if (grants.isEmpty)
             const Padding(padding: EdgeInsets.all(16), child: Text('尚无授权地址。')),
@@ -481,7 +439,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
               onPressed: () => Navigator.pop(dialogContext, grant),
               child: Text(
                 grant.endpoint.toString() +
-                    (grant.allowRouting ? ' · 可路由' : ' · 仅探测') +
+                    (grant.allowRouting ? ' · 可切换' : ' · 仅探测') +
                     '\n点击撤销',
               ),
             ),
@@ -490,7 +448,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     );
     if (choice == null || !mounted || !service.enabled) return;
     if (await _confirm(
-          '撤销端点授权',
+          '撤销地址授权',
           SelectableText(choice.endpoint.toString()),
           '撤销',
         ) &&
@@ -572,9 +530,8 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              SelectableText(manifest.id),
               Text('版本：${manifest.version}'),
-              if (failure != null) Text(failure),
+              if (failure != null) const Text('运行异常，可在诊断中查看原因。'),
               const SizedBox(height: 12),
               Text('权限', style: Theme.of(ctx).textTheme.titleSmall),
               if (manifest.permissions.isEmpty) const Text('无额外权限'),
@@ -786,7 +743,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                               MaterialPageRoute(builder: (_) => PluginMarketplacePage(
                                 service: service,
                                 approve: (remote, source) => _approvePackage(remote.package,
-                                  remote: remote, catalogSource: source),
+                                  catalogSource: source),
                               )),
                             ),
                           ),

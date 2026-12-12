@@ -402,13 +402,10 @@ class _EditorState extends State<_SourceEditorCard> {
       if (mounted) setState(() => _message = '主地址不能与原地址相同。');
       return;
     }
-    final weak =
-        widget.source.kind == SourceKind.webdav ||
-        widget.source.kind == SourceKind.subsonic;
     final approved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('允许使用凭据及临时读取路由？'),
+        title: const Text('允许切换服务器地址？'),
         content: SingleChildScrollView(
           child: Text(
             '插件：' +
@@ -419,9 +416,8 @@ class _EditorState extends State<_SourceEditorCard> {
                 widget.source.url +
                 '\n授权地址：' +
                 uri.toString() +
-                '\n允许应用使用该音源当前及后续凭据连接此地址。插件不会获得原生密码或令牌。请确认属于同一音乐库和账号。' +
-                (weak ? '\n此协议不能独立证明稳定服务器身份。' : '') +
-                (uri.scheme == 'http' ? '\n明文 HTTP 可能泄露认证信息。' : ''),
+                '\n应用将使用此音源的登录信息连接新地址，并在需要时切换播放和同步。请确认两个地址属于同一音乐库和账号。' +
+                (uri.scheme == 'http' ? '\nHTTP 连接未加密，请确认网络可信。' : ''),
           ),
         ),
         actions: [

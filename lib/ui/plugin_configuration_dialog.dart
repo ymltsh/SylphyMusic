@@ -34,7 +34,7 @@ class _PluginConfigurationDialogState extends State<PluginConfigurationDialog> {
                 values: _values,
                 changed: () => setState(() {}),
               ),
-              const Text('配置以普通文本保存在本机，请勿填写秘密凭据。'),
+              const Text('请勿在普通设置项中填写密码或密钥。'),
             ],
           ),
         ),
