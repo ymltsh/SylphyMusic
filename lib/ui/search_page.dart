@@ -165,6 +165,16 @@ class _SearchPageState extends State<SearchPage> {
         onChanged: _search,
         onSubmitted: _submit,
       ),
+      actions: [
+        IconButton(
+          tooltip: '搜索历史',
+          icon: const SylphyIcon(Icons.history_rounded),
+          onPressed: () {
+            _remember(input.text);
+            _submit('');
+          },
+        ),
+      ],
     ),
     body: Column(
       children: [
