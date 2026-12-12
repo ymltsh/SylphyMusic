@@ -323,6 +323,19 @@ abstract final class SylphyIconography {
   };
 }
 
+/// Highlight feature-entry icons without recoloring neutral navigation,
+/// playback controls, destructive actions or disabled affordances.
+Color sylphyFeatureIconColor(BuildContext context) {
+  final theme = Theme.of(context);
+  final inherited = IconTheme.of(context);
+  final foreground = inherited.color;
+  if (foreground == theme.disabledColor ||
+      (foreground != null && foreground.a <= .4)) {
+    return foreground!;
+  }
+  return theme.colorScheme.primary;
+}
+
 /// Drop-in icon for application-owned controls. The underlying Icon preserves
 /// inherited colors, sizing, RTL and accessibility semantics.
 class SylphyIcon extends StatelessWidget {
@@ -331,6 +344,7 @@ class SylphyIcon extends StatelessWidget {
     super.key,
     this.size,
     this.family,
+    this.highlighted = false,
     this.color,
     this.semanticLabel,
     this.textDirection,
@@ -343,6 +357,7 @@ class SylphyIcon extends StatelessWidget {
 
   final IconData? icon;
   final UiIconFamily? family;
+  final bool highlighted;
   final double? size, fill, weight, grade, opticalSize;
   final Color? color;
   final String? semanticLabel;
@@ -353,11 +368,12 @@ class SylphyIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final chosen = family ?? SylphyIconScope.of(context);
     final glyph = icon;
+    final tintOverride = color ?? (highlighted ? sylphyFeatureIconColor(context) : null);
     if (chosen == UiIconFamily.miui && glyph != null) {
       final vector = SylphyIconography.miuiVector(glyph);
       if (vector != null) {
         final theme = IconTheme.of(context);
-        final tint = color ?? theme.color ??
+        final tint = tintOverride ?? theme.color ??
             Theme.of(context).colorScheme.onSurface;
         final effectiveTint = tint.withValues(alpha: tint.a * (theme.opacity ?? 1));
         final direction = textDirection ?? Directionality.maybeOf(context)
@@ -386,7 +402,7 @@ class SylphyIcon extends StatelessWidget {
       if (name != null) {
         final theme = IconTheme.of(context);
         final dimension = size ?? theme.size ?? 24;
-        final tint = color ?? theme.color ??
+        final tint = tintOverride ?? theme.color ??
             Theme.of(context).colorScheme.onSurface;
         final effectiveTint = tint.withValues(
           alpha: tint.a * (theme.opacity ?? 1),
@@ -415,7 +431,7 @@ class SylphyIcon extends StatelessWidget {
     return Icon(
       glyph == null ? null : SylphyIconography.forFamily(chosen, glyph),
       size: size,
-      color: color,
+      color: tintOverride,
       semanticLabel: semanticLabel,
       textDirection: textDirection,
       shadows: shadows,
