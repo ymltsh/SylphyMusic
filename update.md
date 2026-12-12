@@ -22,7 +22,7 @@ App 启动不主动检查；用户在“设置 → 关于风灵音乐 → 检查
 ### 选择发布方式（普通版）
 
 - **本地**：在具备现有 Android 正式签名、Flutter、Android SDK / JDK、Visual Studio C++ 和 Inno Setup 6 的 Windows 工作区运行 `release.py`。不想将正式签名材料交给 CI 时，选这个方式。
-- **GitHub Actions**：将新版本号写入并提交到 `main` 的 `pubspec.yaml`，并提交 `docs/releases/<版本>.md` 用户更新说明。到仓库 **Actions → Publish standard release → Run workflow**，选择 `main`。默认 `build_only` 只生成已验签的安装包；选 `publish` 才会发布正式 Release 并推送 `version.json`。可选 `include_linux_deb` 附带实验性 Linux amd64 `.deb`，不写入 Linux 应用内更新入口。macOS 实验包不属于正式发布流程。本地方式仍支持 OpenList 及测试频道，Actions 入口仅支持普通正式频道。
+- **GitHub Actions**：将新版本号写入并提交到 `main` 的 `pubspec.yaml`，并提交 `docs/releases/<版本>.md` 用户更新说明。到仓库 **Actions → Publish standard release → Run workflow**，选择 `main`。默认 `build_only` 只生成已验签的安装包；选 `publish` 才会发布正式 Release 并推送 `version.json`。可选 `include_linux_deb` 附带实验性 Linux amd64 `.deb`，不写入 Linux 应用内更新入口。macOS 实验包不属于正式发布流程。本地方式仍支持 OpenList 及测试频道；OpenList 另有独立 Actions 发布入口（见下节）。
 
 Actions 签名由维护者在 GitHub **Settings → Environments** 创建 `android-release`，限制部署分支为 `main`，建议启用环境审核。在该环境添加以下加密 Secrets：
 
@@ -122,6 +122,8 @@ Invoke-RestMethod "https://hub.wgen.top/https://raw.githubusercontent.com/ymltsh
 确认 latest 是新版本、下载链接对应已上传资产即可。
 
 ## OpenList 独立清单
+
+OpenList 云端发布使用 **Publish OpenList Android release** 工作流。提交新的 `pubspec.yaml` 特别版版本及 `docs/releases/<版本>.md` 会触发发布流程；手动运行默认 `build_only`，可选择 `publish`。正式签名阶段复用 `android-release` 环境及同一正式证书；维护者须在环境部署分支规则中明确允许 `feature/android-openlist-lite`，保留原有审核与签名 Secrets。没有权限、签名不匹配或编译失败时不会发布或修改更新清单。签名通过后使用 `release.py --openlist --skip-build` 生成预发布并核对三处清单，不覆盖普通版 Latest。
 
 `main/version-openlist.json` 是 OpenList 独立更新入口，结构与 `version.json` 相同，保存特别版的 latest / history，仅指向特别版附件。普通版仍读取 main/version.json。OpenList 客户端正式更新读取新入口；测试更新仍使用 feature/android-openlist-lite/version-beta.json。
 

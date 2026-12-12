@@ -1,0 +1,204 @@
+name: Publish OpenList Android release
+on:
+  push:
+    branches: ['feature/android-openlist-lite']
+    paths: ['docs/releases/*-openlist.*.md']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Build signed artifacts or publish and update OpenList manifests
+        type: choice
+        options: [build_only, publish]
+        default: build_only
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: sylphy-openlist-release
+  cancel-in-progress: false
+env:
+  SYLPHY_PLUGIN_STORE_PUBLIC_KEY: ${{ vars.SYLPHY_PLUGIN_STORE_PUBLIC_KEY }}
+jobs:
+  build:
+    if: github.repository == 'ymltsh/SylphyMusic' && github.ref == 'refs/heads/feature/android-openlist-lite'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check release candidate
+        id: version
+        run: |
+          python3 - <<'PY'
+          import os, release
+          from pathlib import Path
+          v = release.PUB_VERSION.search(Path('pubspec.yaml').read_text())
+          assert v and release.OPENLIST_VERSION.fullmatch(v[1])
+          version, build = v[1], int(v[2])
+          assert 1 <= build <= 2099998000
+          old = release.read_manifest(Path('version-openlist.json'))['latest']
+          assert build > old['build'] and release.release_order({'version': version, 'build': build}) > release.release_order(old)
+          assert Path(f'docs/releases/{version}.md').read_text().strip()
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write(f'version={version}\nbuild={build}\n')
+          PY
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - name: Use runner SDK and NDK
+        run: |
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -d "$sdk"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          if [[ ! -d "${ANDROID_NDK_HOME:-}" ]]; then
+            ndk="$(find "$sdk/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+            test -d "$ndk/toolchains/llvm"
+            echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          fi
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: '3.47.8'
+          channel: stable
+          cache: true
+      - name: Build pinned OpenList native library
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261011034528-197770444867
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          bash tools/openlist_lite/build_openlist_aar.sh
+      - run: flutter pub get --enforce-lockfile
+      - name: Build unsigned ARM64 release
+        env:
+          SYLPHY_ALLOW_UNSIGNED_RELEASE: '1'
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          test ! -e android/key.properties
+          flutter build apk --release --split-per-abi --target-platform android-arm64 --dart-define="SYLPHY_RELEASE_VERSION=$RELEASE_VERSION" --dart-define="SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$SYLPHY_PLUGIN_STORE_PUBLIC_KEY"
+          mkdir -p dist/openlist
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/openlist/unsigned.apk
+      - name: Package corresponding application, backend and frontend sources
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_BUILD: ${{ steps.version.outputs.build }}
+        run: |
+          curl -fL --retry 3 -o "$RUNNER_TEMP/OpenList-Frontend-v4.2.9-source.tar.gz" https://api.github.com/repos/OpenListTeam/OpenList-Frontend/tarball/v4.2.9
+          python3 - <<'PY'
+          import os, subprocess, zipfile, release
+          from pathlib import Path
+          work = Path('.private/openlist-native').resolve()
+          temp = Path(os.environ['RUNNER_TEMP'])
+          upstream = temp / 'upstream.zip'
+          names = set(subprocess.check_output(['git', '-C', str(work), 'ls-files', '-z']).decode().split('\0'))
+          names.update({'go.mod', 'go.sum', 'openlistlib/bridge.go'})
+          names.update(str(p.relative_to(work)) for p in (work / 'public/dist').rglob('*') if p.is_file())
+          with zipfile.ZipFile(upstream, 'w', zipfile.ZIP_DEFLATED) as z:
+              for name in sorted(names):
+                  if name and (work / name).is_file():
+                      z.write(work / name, 'OpenList/' + name)
+              frontend = temp / 'OpenList-Frontend-v4.2.9-source.tar.gz'
+              z.write(frontend, frontend.name)
+          release.openlist_source_archive(Path('dist/openlist').resolve(), os.environ['RELEASE_VERSION'], int(os.environ['RELEASE_BUILD']), upstream)
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: openlist-unsigned
+          path: dist/openlist/*
+          if-no-files-found: error
+  sign:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: android-release
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: openlist-unsigned
+          path: incoming
+      - name: Sign and verify OpenList package
+        env:
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+          RELEASE_BUILD: ${{ needs.build.outputs.build }}
+          ANDROID_RELEASE_KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_B64 }}
+          ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${ANDROID_RELEASE_KEYSTORE_B64:?Missing production keystore}"
+          : "${ANDROID_RELEASE_STORE_PASSWORD:?Missing keystore password}"
+          : "${ANDROID_RELEASE_KEY_PASSWORD:?Missing key password}"
+          work="$(mktemp -d "$RUNNER_TEMP/sylphy-signing.XXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          printf '%s' "$ANDROID_RELEASE_KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$work/release.p12"
+          unset ANDROID_RELEASE_KEYSTORE_B64
+          keytool -exportcert -storetype PKCS12 -keystore "$work/release.p12" -storepass:env ANDROID_RELEASE_STORE_PASSWORD -alias sylphy-release -file "$work/cert.der"
+          openssl x509 -in android/signing/release-cert.pem -outform DER -out "$work/expected.der"
+          cmp "$work/cert.der" "$work/expected.der"
+          buildtools="$ANDROID_HOME/build-tools/36.0.0"
+          if [[ ! -x "$buildtools/apksigner" ]]; then sdkmanager 'build-tools;36.0.0'; fi
+          "$buildtools/aapt" dump badging incoming/unsigned.apk > "$work/package-info"
+          expected_code=$((RELEASE_BUILD + 2000))
+          grep -F "package: name='com.ymltsh.sylphymusic.openlist' versionCode='$expected_code' versionName='$RELEASE_VERSION'" "$work/package-info"
+          mkdir -p dist/signed
+          "$buildtools/zipalign" -P 16 -f 4 incoming/unsigned.apk "$work/aligned.apk"
+          apk="dist/signed/sylphy-music-arm64-v8a.apk"
+          "$buildtools/apksigner" sign --ks "$work/release.p12" --ks-key-alias sylphy-release --ks-pass env:ANDROID_RELEASE_STORE_PASSWORD --key-pass env:ANDROID_RELEASE_KEY_PASSWORD --out "$apk" "$work/aligned.apk"
+          "$buildtools/zipalign" -c -P 16 4 "$apk"
+          python3 tool/verify_android_signing.py --apksigner "$buildtools/apksigner" "$apk"
+          cp incoming/sylphy-music-openlist-source.zip dist/signed/
+          python3 - <<'PY'
+          import release, os
+          from pathlib import Path
+          release.existing_packages(Path('dist/signed'), os.environ['RELEASE_VERSION'], int(os.environ['RELEASE_BUILD']))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: openlist-signed
+          path: dist/signed/*
+          if-no-files-found: error
+  publish:
+    if: github.event_name == 'push' || inputs.mode == 'publish'
+    needs: [build, sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: feature/android-openlist-lite
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: openlist-signed
+          path: build/releases/${{ needs.build.outputs.version }}-${{ needs.build.outputs.build }}
+      - name: Publish signed OpenList and update independent manifests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+          RELEASE_BUILD: ${{ needs.build.outputs.build }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git fetch origin main
+          git worktree add -B main ../sylphy_music origin/main
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then sdkmanager 'build-tools;36.0.0'; fi
+          python3 release.py --openlist --version "$RELEASE_VERSION" --build "$RELEASE_BUILD" --notes-file "docs/releases/$RELEASE_VERSION.md" --skip-build
