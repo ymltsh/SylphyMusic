@@ -106,6 +106,7 @@ class LibraryBrowser extends StatefulWidget {
 class _LibraryBrowserState extends State<LibraryBrowser> {
   final BatchSelection _detailSelection = BatchSelection();
   final GlobalKey _detailHeaderKey = GlobalKey();
+  double _detailHeaderExtent = 0;
   bool _startingGroup = false;
 
   bool get _ownsSelection =>
@@ -405,7 +406,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
     final position = _scrollController.position;
     final contentOffset =
         index * extent + (_toolbarFolded ? _headerPadding : 0) +
-        (_detailHeaderKey.currentContext?.size?.height ?? 0);
+        (_detailHeaderKey.currentContext?.size?.height ?? _detailHeaderExtent);
     final offset = (contentOffset - (position.viewportDimension - extent) / 2)
         .clamp(0.0, position.maxScrollExtent)
         .toDouble();
@@ -781,8 +782,18 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                   style: theme.textTheme.labelMedium?.copyWith(
                     fontSize: fontSize,
                     height: 1.25,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
+                if (widget.artistLayout != ArtistLibraryLayout.compact)
+                  Text(
+                    '${row.count} 首',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -821,7 +832,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         crossAxisCount: columns,
         crossAxisSpacing: spacing,
         mainAxisSpacing: spacing,
-        mainAxisExtent: size + 14 + scaled * 2.5,
+        mainAxisExtent: size + 14 + scaled * (dense ? 2.5 : 3.7),
       ),
       itemCount: total,
       itemBuilder: (_, index) => _virtualRow(
@@ -989,6 +1000,13 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                         overlayPadding: widget.bottomOverlayPadding,
                       ),
                     );
+                    if (widget.detailHeader != null) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (!mounted) return;
+                        final height = _detailHeaderKey.currentContext?.size?.height;
+                        if (height != null) _detailHeaderExtent = height;
+                      });
+                    }
                     return RawScrollbar(
                       controller: _scrollController,
                       thumbVisibility: true,
