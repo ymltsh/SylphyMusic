@@ -114,15 +114,26 @@ extension _ThemeSettings on _SettingsPageState {
                     appearance.setMiuixDockWidth(MiuixDockWidth.values[index]),
               ),
             ),
-            MiuixSwitchPreference(
-              title: '液态玻璃',
-              summary: '用于竖屏悬浮 Dock',
-              startAction: const SettingsIcon(Icons.blur_on_rounded),
-              value: appearance.miuixLiquidGlass,
-              onChanged: (enabled) =>
-                  _act(() => appearance.setMiuixLiquidGlass(enabled)),
-            ),
           ],
+          if (UiStyleAvailability.miuixAvailable)
+            if (SylphyMiuixStyle.enabled(context))
+              MiuixSwitchPreference(
+                title: '液态玻璃',
+                summary: '悬浮导航、迷你播放器、工具栏与更多菜单',
+                startAction: const SettingsIcon(Icons.blur_on_rounded),
+                value: appearance.miuixLiquidGlass,
+                onChanged: (enabled) =>
+                    _act(() => appearance.setMiuixLiquidGlass(enabled)),
+              )
+            else
+              SwitchListTile(
+                title: const Text('液态玻璃'),
+                subtitle: const Text('用于悬浮播放器、工具栏与更多菜单'),
+                secondary: const SettingsIcon(Icons.blur_on_rounded),
+                value: appearance.miuixLiquidGlass,
+                onChanged: (enabled) =>
+                    _act(() => appearance.setMiuixLiquidGlass(enabled)),
+              ),
           _toolbarFoldSetting(),
         ],
       ),
