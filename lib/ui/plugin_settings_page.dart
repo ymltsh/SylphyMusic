@@ -210,54 +210,18 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
   }
 
   Future<void> _browseCatalog() async {
-    final url = await _urlDialog('打开插件仓库');
-    if (url == null || !mounted || !service.enabled) return;
-    final catalog = await service.fetchCatalog(url);
     if (!mounted || !service.enabled) return;
-    final release = await showDialog<PluginRelease>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(catalog.name),
-        content: SizedBox(
-          width: 560,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (catalog.releases.isEmpty) const Text('没有插件。'),
-                for (final release in catalog.releases)
-                  ListTile(
-                    title: Text(release.name + ' · ' + release.version),
-                    subtitle: Text(release.description),
-                    enabled:
-                        release.apiVersion == pluginApiVersion &&
-                        !service.installed.any(
-                          (p) =>
-                              p.id == release.id &&
-                              p.manifest.version == release.version,
-                        ),
-                    trailing: const Icon(Icons.download_outlined),
-                    onTap: () => Navigator.pop(dialogContext, release),
-                  ),
-              ],
-            ),
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => PluginMarketplacePage(
+          service: service,
+          approve: (remote, source) => _approvePackage(
+            remote.package,
+            catalogSource: source,
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('关闭'),
-          ),
-        ],
       ),
     );
-    if (release == null || !mounted || !service.enabled) return;
-    final remote = await service.fetchPackage(
-      release.url.toString(),
-      release: release,
-    );
-    await _approvePackage(remote.package);
   }
 
   Future<void> _selectExtension(PluginExtensionPoint point) async {
@@ -739,13 +703,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                             title: const Text('插件仓库'),
                             subtitle: const Text('发现插件与检查更新'),
                             trailing: const Icon(Icons.chevron_right),
-                            onTap: disabled ? null : () => Navigator.of(context).push<void>(
-                              MaterialPageRoute(builder: (_) => PluginMarketplacePage(
-                                service: service,
-                                approve: (remote, source) => _approvePackage(remote.package,
-                                  catalogSource: source),
-                              )),
-                            ),
+                            onTap: disabled ? null : _browseCatalog,
                           ),
                           for (final point in PluginExtensionPoint.values)
                             _extensionTile(point, disabled: disabled),
