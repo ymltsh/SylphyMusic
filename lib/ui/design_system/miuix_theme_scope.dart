@@ -51,7 +51,15 @@ class MiuixThemeScope extends StatelessWidget {
             secondary: colors.secondary,
             onSecondary: colors.onSecondary,
             surface: colors.surface,
+            surfaceDim: colors.surface,
+            surfaceBright: colors.surfaceContainerHighest,
+            surfaceContainerLowest: colors.surface,
+            surfaceContainerLow: Color.lerp(
+              colors.surface, colors.surfaceContainer, .65,
+            ),
             onSurface: colors.onSurface,
+            onSurfaceVariant: colors.onSurfaceVariantSummary,
+            outlineVariant: colors.outline.withValues(alpha: .45),
             surfaceContainer: colors.surfaceContainer,
             surfaceContainerHigh: colors.surfaceContainerHigh,
             surfaceContainerHighest: colors.surfaceContainerHighest,
@@ -61,7 +69,33 @@ class MiuixThemeScope extends StatelessWidget {
             data: old.copyWith(
               colorScheme: colorScheme,
               scaffoldBackgroundColor: colors.surface,
-              // Temporary M3 compatibility while content migrates to Miuix.
+              iconTheme: old.iconTheme.copyWith(color: colors.onSurfaceVariantActions),
+              listTileTheme: old.listTileTheme.copyWith(
+                iconColor: colors.onSurfaceVariantActions,
+                textColor: colors.onSurface,
+                minVerticalPadding: 12,
+              ),
+              dividerTheme: old.dividerTheme.copyWith(
+                color: colors.outline.withValues(alpha: .30),
+              ),
+              popupMenuTheme: old.popupMenuTheme.copyWith(
+                color: colors.surfaceContainer,
+                surfaceTintColor: Colors.transparent,
+                shape: const MiuixSquircleBorder(cornerRadius: 20),
+              ),
+              menuTheme: MenuThemeData(
+                style: MenuStyle(
+                  backgroundColor: WidgetStatePropertyAll(colors.surfaceContainer),
+                  surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+                  shape: const WidgetStatePropertyAll(
+                    MiuixSquircleBorder(cornerRadius: 20),
+                  ),
+                ),
+              ),
+              inputDecorationTheme: old.inputDecorationTheme.copyWith(
+                fillColor: colors.surfaceContainer,
+              ),
+              // Material compatibility for pages not yet migrated to native widgets.
               cardTheme: old.cardTheme.copyWith(
                 color: colors.surfaceContainer.withValues(alpha: .92),
                 elevation: 0,
@@ -72,6 +106,9 @@ class MiuixThemeScope extends StatelessWidget {
               appBarTheme: old.appBarTheme.copyWith(
                 backgroundColor: colors.surface,
                 foregroundColor: colors.onSurface,
+                titleTextStyle: old.appBarTheme.titleTextStyle?.copyWith(
+                  color: colors.onSurface,
+                ),
               ),
             ),
             child: scopedChild,
