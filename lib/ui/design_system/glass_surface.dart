@@ -19,6 +19,7 @@ class SylphyGlassSurface extends StatelessWidget {
     this.radius = 24,
     this.panel = false,
     this.color,
+    this.materialOverride,
   });
 
   final Widget child;
@@ -26,6 +27,7 @@ class SylphyGlassSurface extends StatelessWidget {
   final bool enabled, panel;
   final double radius;
   final Color? color;
+  final UiSurfaceMaterial? materialOverride;
 
   static final _blur = ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16);
   static final _softBlur = ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28);
@@ -33,7 +35,7 @@ class SylphyGlassSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final material = SylphyIconScope.materialOf(context);
+    final material = materialOverride ?? SylphyIconScope.materialOf(context);
     if (!enabled || material == UiSurfaceMaterial.standard ||
         MediaQuery.highContrastOf(context)) return child;
     final theme = Theme.of(context);
@@ -67,10 +69,16 @@ class SylphyGlassSurface extends StatelessWidget {
         },
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: fill.withValues(alpha: material == UiSurfaceMaterial.softGlass
-                ? (dark ? .91 : .88)
-                : material == UiSurfaceMaterial.hyperGlass
-                    ? (dark ? .78 : .70) : (dark ? .87 : .84)),
+            color: fill.withValues(alpha: panel
+                ? switch (material) {
+                    UiSurfaceMaterial.softGlass => dark ? .95 : .94,
+                    UiSurfaceMaterial.hyperGlass => dark ? .88 : .86,
+                    _ => dark ? .92 : .90,
+                  }
+                : material == UiSurfaceMaterial.softGlass
+                    ? (dark ? .91 : .88)
+                    : material == UiSurfaceMaterial.hyperGlass
+                        ? (dark ? .78 : .70) : (dark ? .87 : .84)),
             border: Border.all(
               color: theme.colorScheme.onSurface.withValues(alpha: .09),
             ),
