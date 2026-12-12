@@ -387,104 +387,58 @@ class SylphyFoldedMoreMenu extends StatefulWidget {
 }
 
 class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
-  int? _submenuIndex;
+  final _anchorKey = GlobalKey();
+  bool _opening = false;
 
-  // Keep the glass shell and its backdrop mounted while changing levels.
-  // Only the menu contents cross-fade; the outer panel follows their height.
-  Widget _menuLevel({
-    required List<Widget> items,
-    required int? level,
-    required bool reduceMotion,
-  }) {
-    final content = Column(
-      key: ValueKey<int?>(level),
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: items,
+  Future<void> _openGlassMenu(
+    UiSurfaceMaterial material,
+    Color surface,
+    ButtonStyle buttonStyle,
+    double menuWidth,
+  ) async {
+    if (_opening || !mounted || widget.items.isEmpty) return;
+    final anchor = _anchorKey.currentContext?.findRenderObject();
+    final navigator = Navigator.of(context);
+    final overlay = navigator.overlay?.context.findRenderObject();
+    if (anchor is! RenderBox || overlay is! RenderBox ||
+        !anchor.attached || !overlay.attached ||
+        !anchor.hasSize || !overlay.hasSize) return;
+
+    final bounds = Rect.fromPoints(
+      anchor.localToGlobal(Offset.zero, ancestor: overlay),
+      anchor.localToGlobal(anchor.size.bottomRight(Offset.zero), ancestor: overlay),
     );
-    if (reduceMotion) return content;
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 200),
-      reverseDuration: const Duration(milliseconds: 160),
-      curve: Curves.easeOutCubic,
-      alignment: Alignment.topCenter,
-      clipBehavior: Clip.hardEdge,
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 160),
-        reverseDuration: const Duration(milliseconds: 100),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeIn,
-        transitionBuilder: (child, animation) => FadeTransition(
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final themes = InheritedTheme.capture(from: context, to: navigator.context);
+    _opening = true;
+    try {
+      final action = await showGeneralDialog<VoidCallback>(
+        context: context,
+        useRootNavigator: false,
+        barrierDismissible: true,
+        barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+        barrierColor: Colors.transparent,
+        transitionDuration: reduceMotion
+            ? Duration.zero : const Duration(milliseconds: 180),
+        pageBuilder: (context, _, _) => themes.wrap(
+          _GlassOverflowPanel(
+            anchor: bounds,
+            width: menuWidth,
+            material: material,
+            surface: surface,
+            buttonStyle: buttonStyle,
+            items: widget.items,
+          ),
+        ),
+        transitionBuilder: (context, animation, _, child) => FadeTransition(
           opacity: animation,
           child: child,
         ),
-        layoutBuilder: (current, previous) => Stack(
-          alignment: Alignment.topCenter,
-          clipBehavior: Clip.hardEdge,
-          children: [
-            // Outgoing levels must neither determine the panel height nor
-            // receive taps, keyboard focus or accessibility traversal.
-            for (final child in previous)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: ExcludeFocus(
-                    child: ExcludeSemantics(
-                      child: ClipRect(
-                        child: OverflowBox(
-                          alignment: Alignment.topCenter,
-                          minHeight: 0,
-                          maxHeight: double.infinity,
-                          child: child,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            if (current != null) current,
-          ],
-        ),
-      ),
-    );
-  }
-
-  // MenuItemButton normally closes its entire anchor on activation. On a
-  // compact glass menu, replace only the branch buttons with drill-in rows
-  // so the next level stays in the same anchored panel.
-  List<Widget> _compactItems(SubmenuButton? submenu) {
-    if (submenu != null) {
-      return [
-        MenuItemButton(
-          closeOnActivate: false,
-          leadingIcon: const SylphyIcon(Icons.arrow_back_rounded, size: 20),
-          onPressed: () {
-            if (mounted) setState(() => _submenuIndex = null);
-          },
-          child: submenu.child ?? const Text('返回'),
-        ),
-        const Divider(height: 1),
-        ...submenu.menuChildren,
-      ];
+      );
+      if (mounted) action?.call();
+    } finally {
+      _opening = false;
     }
-    return [
-      for (var i = 0; i < widget.items.length; i++)
-        if (widget.items[i] case final SubmenuButton branch)
-          MenuItemButton(
-            key: branch.key,
-            leadingIcon: branch.leadingIcon,
-            trailingIcon: const SylphyIcon(Icons.chevron_right_rounded, size: 20),
-            closeOnActivate: false,
-            style: branch.style,
-            onPressed: branch.menuChildren.isEmpty
-                ? null
-                : () {
-                    if (mounted) setState(() => _submenuIndex = i);
-                  },
-            child: branch.child,
-          )
-        else
-          widget.items[i],
-    ];
   }
 
   @override
@@ -497,7 +451,6 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
     final media = MediaQuery.of(context);
     final glass = !media.highContrast &&
         SylphyIconScope.materialOf(context) != UiSurfaceMaterial.standard;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     const screenMargin = 16.0;
     final availableWidth =
         media.size.width - media.viewPadding.horizontal - 2 * screenMargin;
@@ -505,51 +458,16 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
       64 + 10 * media.textScaler.scale(14),
       math.max(0.0, availableWidth),
     );
-    // Only use a lateral cascade if there is room for two complete panels.
-    final compact = glass && availableWidth < menuWidth * 2 + 16;
-    final index = _submenuIndex;
-    final selected = compact &&
-            index != null &&
-            index < widget.items.length &&
-            widget.items[index] is SubmenuButton
-        ? widget.items[index] as SubmenuButton
-        : null;
-    final items = compact ? _compactItems(selected) : widget.items;
-
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(22),
     );
-    // SubmenuButton inherits MenuTheme. Never put a transparent root-only
-    // style in that theme: the secondary popup has no glass wrapper.
     final menuStyle = MenuStyle(
       backgroundColor: WidgetStatePropertyAll(surface.withValues(alpha: 1)),
       surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
       shape: WidgetStatePropertyAll(shape),
       elevation: const WidgetStatePropertyAll(10.0),
     );
-    final submenuStyle = glass
-        ? menuStyle.copyWith(
-            shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            ),
-            side: WidgetStatePropertyAll(
-              BorderSide(color: foreground.withValues(alpha: .12)),
-            ),
-            elevation: const WidgetStatePropertyAll(8.0),
-            padding: const WidgetStatePropertyAll(
-              EdgeInsets.symmetric(vertical: 6),
-            ),
-            alignment: AlignmentDirectional.topEnd,
-          )
-        : menuStyle;
     final rootStyle = menuStyle.copyWith(
-      backgroundColor: WidgetStatePropertyAll(
-        glass ? Colors.transparent : surface,
-      ),
-      elevation: WidgetStatePropertyAll(glass ? 0.0 : 10.0),
-      padding: glass
-          ? const WidgetStatePropertyAll(EdgeInsets.zero)
-          : null,
       alignment: AlignmentDirectional.bottomEnd,
       fixedSize: WidgetStatePropertyAll(Size.fromWidth(menuWidth)),
     );
@@ -574,12 +492,22 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
         return Colors.transparent;
       }),
     );
+    final effectiveStyle = inheritedButtonStyle?.merge(buttonStyle) ?? buttonStyle;
+    if (glass) {
+      return SylphyHeaderAction(
+        key: _anchorKey,
+        icon: Icons.more_horiz_rounded,
+        tooltip: widget.tooltip,
+        backdrop: widget.backdrop,
+        onPressed: () => _openGlassMenu(
+          SylphyIconScope.materialOf(context), surface, effectiveStyle, menuWidth,
+        ),
+      );
+    }
     return MenuButtonTheme(
-      data: MenuButtonThemeData(
-        style: inheritedButtonStyle?.merge(buttonStyle) ?? buttonStyle,
-      ),
+      data: MenuButtonThemeData(style: effectiveStyle),
       child: MenuTheme(
-        data: MenuThemeData(style: submenuStyle),
+        data: MenuThemeData(style: menuStyle),
         child: MenuAnchor(
           animated: !media.disableAnimations,
           crossAxisUnconstrained: false,
@@ -587,38 +515,9 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
             horizontal: screenMargin,
             vertical: 8,
           ),
-          // Keep both levels aligned with the same trailing header button.
           alignmentOffset: Offset(-menuWidth, 6),
           style: rootStyle,
-          menuChildren: !glass
-              ? items
-              : [
-                  SylphyGlassSurface(
-                    enabled: true,
-                    backdrop: widget.backdrop,
-                    radius: 22,
-                    panel: true,
-                    color: surface,
-                    // Paint a separate readable tint above the sampled
-                    // background, not an opacity on the menu text.
-                    child: AnimatedContainer(
-                      duration: media.disableAnimations
-                          ? Duration.zero
-                          : const Duration(milliseconds: 180),
-                      curve: Curves.easeOutCubic,
-                      color: surface.withValues(
-                        alpha: selected != null
-                            ? (dark ? .94 : .96)
-                            : (dark ? .24 : .30),
-                      ),
-                      child: _menuLevel(
-                        items: items,
-                        level: selected == null ? null : index,
-                        reduceMotion: media.disableAnimations,
-                      ),
-                    ),
-                  ),
-                ],
+          menuChildren: widget.items,
           builder: (context, controller, _) => KeyedSubtree(
             key: const ValueKey('sylphy-folded-more'),
             child: SylphyHeaderAction(
@@ -629,9 +528,6 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
                 if (controller.isOpen) {
                   controller.close();
                 } else {
-                  if (_submenuIndex != null) {
-                    setState(() => _submenuIndex = null);
-                  }
                   controller.open();
                 }
               },
@@ -639,6 +535,169 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The glass surface lives in a normal modal overlay, outside MenuAnchor's
+/// intrinsic sizing and the shell's sampled backdrop subtree. Constrain the
+/// viewport before laying out the panel, including during submenu animation.
+class _GlassOverflowPanel extends StatefulWidget {
+  const _GlassOverflowPanel({
+    required this.anchor,
+    required this.width,
+    required this.material,
+    required this.surface,
+    required this.buttonStyle,
+    required this.items,
+  });
+
+  final Rect anchor;
+  final double width;
+  final UiSurfaceMaterial material;
+  final Color surface;
+  final ButtonStyle buttonStyle;
+  final List<Widget> items;
+
+  @override
+  State<_GlassOverflowPanel> createState() => _GlassOverflowPanelState();
+}
+
+class _GlassOverflowPanelState extends State<_GlassOverflowPanel> {
+  final _levels = <SubmenuButton>[];
+  bool _closing = false;
+
+  void _activate(MenuItemButton item) {
+    if (_closing || !mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    final action = item.onPressed;
+    if (action == null) return;
+    if (!item.closeOnActivate) {
+      action();
+      return;
+    }
+    _closing = true;
+    Navigator.of(context).pop<VoidCallback>(action);
+  }
+
+  Widget _row(Widget item) {
+    if (item is SubmenuButton) {
+      return MenuItemButton(
+        leadingIcon: item.leadingIcon,
+        trailingIcon: const SylphyIcon(Icons.chevron_right_rounded, size: 20),
+        style: item.style,
+        closeOnActivate: false,
+        overflowAxis: Axis.vertical,
+        onPressed: item.menuChildren.isEmpty ? null : () {
+          if (mounted && !_closing) setState(() => _levels.add(item));
+        },
+        child: item.child,
+      );
+    }
+    if (item is MenuItemButton) {
+      return MenuItemButton(
+        leadingIcon: item.leadingIcon,
+        trailingIcon: item.trailingIcon,
+        style: item.style,
+        semanticsLabel: item.semanticsLabel,
+        shortcut: item.shortcut,
+        closeOnActivate: false,
+        overflowAxis: Axis.vertical,
+        onPressed: item.onPressed == null ? null : () => _activate(item),
+        child: item.child,
+      );
+    }
+    return item;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final selected = _levels.lastOrNull;
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (selected != null) ...[
+          MenuItemButton(
+            leadingIcon: const SylphyIcon(Icons.arrow_back_rounded, size: 20),
+            closeOnActivate: false,
+            overflowAxis: Axis.vertical,
+            onPressed: () {
+              if (mounted && !_closing && _levels.isNotEmpty) {
+                setState(() => _levels.removeLast());
+              }
+            },
+            child: selected.child ?? const Text('返回'),
+          ),
+          const Divider(height: 1),
+        ],
+        for (final item in selected?.menuChildren ?? widget.items) _row(item),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final leftLimit = media.padding.left + 12;
+        final rightLimit = math.max(leftLimit, constraints.maxWidth - media.padding.right - 12);
+        final topLimit = media.padding.top + 8;
+        final bottomLimit = math.max(topLimit,
+            constraints.maxHeight - math.max(media.padding.bottom, media.viewInsets.bottom) - 8);
+        final width = math.min(widget.width, rightLimit - leftLimit);
+        final left = (widget.anchor.right - width).clamp(leftLimit, rightLimit - width).toDouble();
+        final below = (widget.anchor.bottom + 6).clamp(topLimit, bottomLimit).toDouble();
+        final above = (widget.anchor.top - 6).clamp(topLimit, bottomLimit).toDouble();
+        final openAbove = bottomLimit - below < 240 && above - topLimit > bottomLimit - below;
+        final maxHeight = openAbove ? above - topLimit : bottomLimit - below;
+        if (width <= 0 || maxHeight <= 0) return const SizedBox.shrink();
+        return Stack(
+          children: [
+            Positioned(
+              left: left,
+              top: openAbove ? null : below,
+              bottom: openAbove ? constraints.maxHeight - above : null,
+              width: width,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: maxHeight),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: MenuButtonTheme(
+                    data: MenuButtonThemeData(style: widget.buttonStyle),
+                    child: AnimatedSize(
+                      duration: media.disableAnimations
+                          ? Duration.zero : const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
+                      alignment: openAbove ? Alignment.bottomCenter : Alignment.topCenter,
+                      child: SylphyGlassSurface(
+                        enabled: true,
+                        materialOverride: widget.material,
+                        panel: true,
+                        radius: 22,
+                        color: widget.surface,
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: SingleChildScrollView(
+                            key: ValueKey(_levels.length),
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: TweenAnimationBuilder<double>(
+                              key: ValueKey(selected),
+                              tween: Tween(begin: 0, end: 1),
+                              duration: media.disableAnimations
+                                  ? Duration.zero : const Duration(milliseconds: 160),
+                              curve: Curves.easeOutCubic,
+                              builder: (context, value, child) =>
+                                  Opacity(opacity: value, child: child),
+                              child: content,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
