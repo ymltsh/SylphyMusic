@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 
 import 'miuix_iconography.dart';
+import '../design_system/iconography.dart';
+import '../../core/appearance.dart';
 
 /// KSU-inspired Miuix dock. Only paints navigation chrome; SylphyShell owns
 /// selectedIndex and the page state. Do not add a second Navigator or SafeArea.
@@ -85,7 +87,9 @@ class MiuixDockNavigation extends StatelessWidget {
             label: labels[i],
             contentDescription: labels[i],
             icon: MiuixIcon(
-              icon: SylphyMiuixIconography.dock(labels[i], icons[i]),
+              icon: SylphyIconScope.of(context) == UiIconFamily.material
+                  ? SylphyMiuixIconography.dock(labels[i], icons[i])
+                  : SylphyIconography.resolve(context, icons[i]),
               size: 28,
             ),
           ),
