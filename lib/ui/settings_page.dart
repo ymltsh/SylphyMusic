@@ -143,11 +143,22 @@ class _SettingsPageState extends State<SettingsPage> {
     ]),
     builder: (context, _) {
       final destination = widget._destination;
+      final miuix = SylphyMiuixStyle.enabled(context);
+      final background = miuix ? miuixSettingsBackground(context) : null;
       return Scaffold(
-        appBar: sylphyGradientAppBar(
-          leading: settingsBackButton(context),
-          title: Text(destination?.title ?? '设置'),
-        ),
+        backgroundColor: background,
+        appBar: miuix
+            ? AppBar(
+                backgroundColor: background,
+                surfaceTintColor: Colors.transparent,
+                scrolledUnderElevation: 0,
+                leading: settingsBackButton(context),
+                title: Text(destination?.title ?? '设置'),
+              )
+            : sylphyGradientAppBar(
+                leading: settingsBackButton(context),
+                title: Text(destination?.title ?? '设置'),
+              ),
         body: SafeArea(
           top: false,
           child: Align(
@@ -264,7 +275,9 @@ class _SettingsPageState extends State<SettingsPage> {
         child: SettingsIcon(
           entry.icon,
           size: 23,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          color: SylphyMiuixStyle.enabled(context)
+              ? Theme.of(context).colorScheme.primary
+              : Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       ),
     ),
