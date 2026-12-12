@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'design_system/iconography.dart';
+
 import '../core/app_controller.dart';
 import '../core/player_layout.dart';
 import 'player_progress_track.dart';
@@ -57,7 +59,7 @@ class PlayerControls extends StatelessWidget {
                   IconButton(
                     tooltip: '上一首',
                     onPressed: action(p.previous),
-                    icon: const Icon(Icons.skip_previous),
+                    icon: const SylphyIcon(Icons.skip_previous),
                   ),
                 ),
                 PlayerActionItem(playWidth,playHeight,IconButton.filled(
@@ -85,7 +87,7 @@ class PlayerControls extends StatelessWidget {
                         : Colors.black,
                   ),
                   onPressed: action(p.toggle),
-                  icon: Icon(
+                  icon: SylphyIcon(
                     !preview && p.playing
                         ? Icons.pause_rounded
                         : Icons.play_arrow_rounded,
@@ -95,7 +97,7 @@ class PlayerControls extends StatelessWidget {
                   IconButton(
                     tooltip: '下一首',
                     onPressed: action(p.next),
-                    icon: const Icon(Icons.skip_next),
+                    icon: const SylphyIcon(Icons.skip_next),
                   ),
                 ),
                 PlayerActionItem(40,48,
@@ -104,7 +106,7 @@ class PlayerControls extends StatelessWidget {
                     onPressed: preview
                         ? () {}
                         : () => PlayerBar(app: app).showQueue(context),
-                    icon: const Icon(Icons.queue_music_rounded),
+                    icon: const SylphyIcon(Icons.queue_music_rounded),
                   ),
                 ),
       ],
