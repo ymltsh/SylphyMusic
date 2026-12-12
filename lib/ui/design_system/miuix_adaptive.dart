@@ -53,7 +53,7 @@ class SylphyMiuixStyle extends InheritedWidget {
     );
     return InputDecoration(
       hintText: hintText,
-      prefixIcon: Icon(
+      prefixIcon: SylphyIcon(
         Icons.search_rounded,
         color: colors.onSurfaceVariantSummary,
       ),
@@ -113,7 +113,7 @@ class SylphyAdaptiveCard extends StatelessWidget {
   const SylphyAdaptiveCard({
     super.key,
     required this.child,
-    this.cornerRadius = 24,
+    this.cornerRadius = 20,
     this.materialFilled = false,
     this.materialOutlined = false,
   }) : assert(!(materialFilled && materialOutlined));
