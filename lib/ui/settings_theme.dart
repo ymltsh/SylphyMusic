@@ -140,11 +140,12 @@ extension _ThemeSettings on _SettingsPageState {
     return ListTile(
       key: key,
       leading: leading,
-      title: Text(title),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
       subtitle: subtitle == null ? null : Text(subtitle),
       selected: selected,
       selectedColor: scheme.onSurface,
-      selectedTileColor: scheme.primary.withValues(alpha: .08),
+      selectedTileColor: scheme.primary.withValues(alpha: .07),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       trailing: selected
           ? SettingsIcon(
               Icons.check_rounded,
