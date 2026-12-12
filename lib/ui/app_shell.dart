@@ -1038,7 +1038,6 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
 
   Widget _personalShortcut(IconData icon, String title, VoidCallback onTap) {
     final scheme = Theme.of(context).colorScheme;
-    final miuix = SylphyMiuixStyle.enabled(context);
     final compact = useWideCardRatio(
       context,
       app.desktopPreferences.compactPageCards,
