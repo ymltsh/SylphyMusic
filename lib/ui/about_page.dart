@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/app_updates.dart';
 import 'app_update_dialog.dart';
+import 'official_qq_group.dart';
 import 'settings_controls.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 
@@ -18,7 +18,7 @@ class AboutPage extends StatefulWidget {
     this.updateMirror = AppUpdates.defaultMirror,
   });
 
-  static const qqGroup = '1130281898';
+  static const qqGroup = OfficialQqGroup.number;
   final Future<UpdateCheck> Function({bool beta}) onCheckForUpdates;
   final String updateMirror;
 
@@ -50,20 +50,9 @@ class _AboutPageState extends State<AboutPage> {
     }
   }
 
-  Future<void> _copyQqGroup() async {
-    try {
-      await Clipboard.setData(const ClipboardData(text: AboutPage.qqGroup));
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已复制群号，可在 QQ 中搜索加入')),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('复制失败，请手动搜索群号 ${AboutPage.qqGroup}')),
-      );
-    }
-  }
+  Future<void> _copyQqGroup() => OfficialQqGroup.copy(context);
+
+  Future<void> _joinQqGroup() => OfficialQqGroup.join(context);
 
   Future<void> _showConstellation() async {
     var releaseLine = '1.1';
@@ -256,7 +245,7 @@ class _AboutPageState extends State<AboutPage> {
                           icon: const Icon(Icons.copy_rounded, size: 20),
                           onPressed: _copyQqGroup,
                         ),
-                        onTap: _copyQqGroup,
+                        onTap: _joinQqGroup,
                       ),
                     ],
                   ),

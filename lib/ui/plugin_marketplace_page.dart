@@ -1,13 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../plugins/plugin_distribution.dart';
 import '../plugins/plugin_marketplace.dart';
 import '../plugins/plugin_service.dart';
 import '../plugins/plugin_store.dart';
-import 'about_page.dart';
+import 'official_qq_group.dart';
 import 'plugin_package_export.dart';
 
 class PluginMarketplacePage extends StatefulWidget {
@@ -110,7 +109,7 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
   void _message(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
   Future<void> _submitPlugin() async {
-    final copy = await showDialog<bool>(
+    final action = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('投稿插件'),
@@ -120,23 +119,23 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
           children: [
             Text('欢迎在官方 QQ 交流群分享你开发的插件。请发送 .sylphyplugin 文件、功能简介及版本信息，供维护者收录。'),
             SizedBox(height: 12),
-            SelectableText('群号：${AboutPage.qqGroup}'),
+            SelectableText('群号：${OfficialQqGroup.number}'),
             SizedBox(height: 8),
             Text('投稿前请移除源码中的私人地址、密钥及账号信息。'),
           ],
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('关闭')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('复制群号')),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'copy'), child: const Text('复制群号')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, 'join'), child: const Text('加入 QQ 群')),
         ],
       ),
     );
-    if (copy != true || !mounted) return;
-    try {
-      await Clipboard.setData(const ClipboardData(text: AboutPage.qqGroup));
-      if (mounted) _message('已复制群号，可在 QQ 中搜索加入');
-    } catch (_) {
-      if (mounted) _message('复制失败，请手动搜索群号 ${AboutPage.qqGroup}');
+    if (!mounted) return;
+    if (action == 'join') {
+      await OfficialQqGroup.join(context);
+    } else if (action == 'copy') {
+      await OfficialQqGroup.copy(context);
     }
   }
 
