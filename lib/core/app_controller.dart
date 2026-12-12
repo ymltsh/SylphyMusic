@@ -90,6 +90,7 @@ class SylphyApp extends ChangeNotifier {
   PluginMusicEvents? _pluginMusicEvents;
   late final plugins = PluginService(
     db, Directory(p.join(root.path, 'plugins')), _pluginManager, vault,
+    githubMirror: () => apiSettings.githubMirror,
   );
   final CacheManager cache;
   final DiagnosticLogs diagnostics;

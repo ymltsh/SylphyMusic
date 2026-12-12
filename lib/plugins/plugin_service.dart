@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../data/app_db.dart';
 import '../core/models.dart';
 import '../services/sources.dart';
+import '../services/app_updates.dart';
 import 'plugin_manager.dart';
 import 'plugin_capabilities.dart';
 import 'plugin_store.dart';
@@ -28,8 +29,10 @@ import 'plugin_source_ui.dart';
 /// The global switch is an execution gate, separate from each approved
 /// plugin's saved preference. No package discovery or engine startup when off.
 class PluginService extends ChangeNotifier {
-  PluginService(this._db, Directory root, this._manager, AuthVault vault)
-      : _store = PluginStore(root),
+  PluginService(this._db, Directory root, this._manager, AuthVault vault,
+      {String Function()? githubMirror})
+      : _githubMirror = githubMirror ?? (() => AppUpdates.defaultMirror),
+        _store = PluginStore(root),
         _capabilities = PluginCapabilities(_db),
         _endpoints = PluginEndpoints(_db, vault) {
     _capabilities.register(_manager.host);
@@ -86,6 +89,7 @@ class PluginService extends ChangeNotifier {
   static const _registryKey = 'plugins.registry.v1';
   static const _activationKey = 'plugins.activating.v1';
   final AppDb _db;
+  final String Function() _githubMirror;
   final PluginStore _store;
   final PluginManager _manager;
   final PluginCapabilities _capabilities;
@@ -741,7 +745,8 @@ class PluginService extends ChangeNotifier {
     _requireEnabled();
     final generation = _generation;
     final catalog = source == officialMarketplaceUrl
-        ? await _distribution.officialCatalog(source, publicKey: marketplacePublicKey)
+        ? await _distribution.officialCatalog(source, publicKey: marketplacePublicKey,
+            githubMirror: _githubMirror())
         : await _distribution.catalog(source);
     if (!enabled || generation != _generation) throw const PluginException('cancelled');
     final snapshot = MarketplaceSnapshot(catalog, DateTime.now(), cached: false);
@@ -764,7 +769,7 @@ class PluginService extends ChangeNotifier {
     _requireEnabled();
     final generation = _generation;
     final result = await _distribution.package(url, release: release,
-      accelerateGithub: accelerateGithub);
+      accelerateGithub: accelerateGithub, githubMirror: _githubMirror());
     if (!enabled || generation != _generation) {
       throw const PluginException('cancelled');
     }

@@ -156,8 +156,11 @@ class PluginDistribution {
           uri = _remoteUri(uri.resolve(location).toString());
           continue;
         }
-        if (response.statusCode != 200 || response.contentLength > limit) {
-          throw const PluginException('download_failed');
+        if (response.statusCode != 200) {
+          throw PluginException('http_${response.statusCode}');
+        }
+        if (response.contentLength > limit) {
+          throw const PluginException('download_too_large');
         }
         final buffer = BytesBuilder(copy: false);
         await for (final chunk in response) {
@@ -188,37 +191,47 @@ class PluginDistribution {
     return PluginCatalog.parse(download.bytes, download.url);
   }
 
-  /// Without a configured public key, the index is fetched directly from
-  /// GitHub. A mirror is never trusted to supply an unsigned official index.
-  Future<PluginCatalog> officialCatalog(String url, {required String publicKey}) async {
+  /// The configured HTTPS gateway is the same trust boundary as app updates.
+  /// A configured signing key additionally pins the catalog publisher.
+  Future<PluginCatalog> officialCatalog(String url, {
+    required String publicKey,
+    String githubMirror = AppUpdates.defaultMirror,
+  }) async {
     final generation = _generation;
     final origin = _remoteUri(url);
-    if (publicKey.isEmpty) {
-      final download = await _fetch(url, _catalogLimit);
-      if (generation != _generation) throw const PluginException('cancelled');
-      return PluginCatalog.parse(download.bytes, origin);
+    List<int>? key;
+    if (publicKey.isNotEmpty) {
+      try {
+        key = base64Decode(publicKey);
+      } on FormatException {
+        throw const PluginException('catalog_key_invalid');
+      }
+      if (key.length != 32) {
+        throw const PluginException('catalog_key_invalid');
+      }
     }
-    final key = base64Decode(publicKey);
-    if (key.length != 32) throw const FormatException('官方商店公钥无效');
     final download = await _fetch(
-      AppUpdates.accelerate(origin, AppUpdates.defaultMirror).toString(), _catalogLimit);
+      AppUpdates.accelerate(origin, githubMirror).toString(), _catalogLimit);
     if (generation != _generation) throw const PluginException('cancelled');
-    final sigUrl = origin.replace(path: origin.path + '.sig');
-    final sig = await _fetch(
-      AppUpdates.accelerate(sigUrl, AppUpdates.defaultMirror).toString(), 128);
-    if (sig.bytes.length != 64 || !await cryptography.Ed25519().verify(
-      download.bytes,
-      signature: cryptography.Signature(sig.bytes,
-        publicKey: cryptography.SimplePublicKey(key, type: cryptography.KeyPairType.ed25519)),
-    )) {
-      throw const PluginException('catalog_signature_invalid');
+    if (key != null) {
+      final sigUrl = origin.replace(path: origin.path + '.sig');
+      final sig = await _fetch(
+        AppUpdates.accelerate(sigUrl, githubMirror).toString(), 128);
+      if (sig.bytes.length != 64 || !await cryptography.Ed25519().verify(
+        download.bytes,
+        signature: cryptography.Signature(sig.bytes,
+          publicKey: cryptography.SimplePublicKey(key, type: cryptography.KeyPairType.ed25519)),
+      )) {
+        throw const PluginException('catalog_signature_invalid');
+      }
     }
     if (generation != _generation) throw const PluginException('cancelled');
+    // Resolve relative package URLs against the original repository, not the proxy.
     return PluginCatalog.parse(download.bytes, origin);
   }
 
   Future<DownloadedPlugin> package(String url, {PluginRelease? release,
-      bool accelerateGithub = false}) async {
+      bool accelerateGithub = false, String githubMirror = AppUpdates.defaultMirror}) async {
     final generation = _generation;
     if (release != null && (release.apiVersion != pluginApiVersion ||
         _remoteUri(url) != release.url)) {
@@ -228,7 +241,7 @@ class PluginDistribution {
     final requestUrl = accelerateGithub && release != null &&
         (original.host == 'github.com' || original.host == 'raw.githubusercontent.com') &&
         !original.hasQuery && !original.hasPort
-        ? AppUpdates.accelerate(original, AppUpdates.defaultMirror).toString()
+        ? AppUpdates.accelerate(original, githubMirror).toString()
         : url;
     final download = await _fetch(requestUrl, pluginPackageLimit);
     final digest = sha256.convert(download.bytes).toString();

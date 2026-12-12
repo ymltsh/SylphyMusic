@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 
 import '../plugins/plugin_distribution.dart';
+import '../plugins/plugin_host.dart';
 import '../plugins/plugin_marketplace.dart';
 import '../plugins/plugin_service.dart';
 import '../plugins/plugin_store.dart';
@@ -24,6 +26,7 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
   MarketplaceSnapshot? _snapshot;
   bool _busy = true;
   bool _failed = false;
+  String _failureMessage = '';
   bool _updatesOnly = false;
   String _query = '', _category = '';
   int _generation = 0;
@@ -41,14 +44,14 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
       setState(() => _repositories = repositories);
       await _refresh();
     } catch (_) {
-      if (mounted) setState(() { _failed = true; _busy = false; });
+      if (mounted) setState(() { _failed = true; _busy = false; _failureMessage = '无法读取本地仓库设置，请重试。'; });
     }
   }
 
   Future<void> _refresh() async {
     final generation = ++_generation;
     final source = _source;
-    setState(() { _busy = true; _failed = false; _category = ''; _snapshot = null; });
+    setState(() { _busy = true; _failed = false; _failureMessage = ''; _category = ''; _snapshot = null; });
     try {
       final cached = await service.marketplaceCache(source);
       if (!mounted || generation != _generation) return;
@@ -56,8 +59,11 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
       final snapshot = await service.refreshMarketplace(source);
       if (!mounted || generation != _generation) return;
       setState(() => _snapshot = snapshot);
-    } catch (_) {
-      if (mounted && generation == _generation) setState(() => _failed = true);
+    } catch (error) {
+      if (mounted && generation == _generation) setState(() {
+        _failed = true;
+        _failureMessage = _distributionError(error, official: source == officialMarketplaceUrl);
+      });
     } finally {
       if (mounted && generation == _generation) setState(() => _busy = false);
     }
@@ -104,6 +110,26 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
     } catch (_) {
       if (mounted) _message('无法移除仓库。');
     }
+  }
+
+  String _distributionError(Object error, {required bool official}) {
+    final network = official ? '请检查网络或 API 设置中的 GitHub 加速地址。' : '请检查网络或仓库地址。';
+    if (error is TimeoutException) return '连接超时。$network';
+    if (error is HandshakeException) return 'HTTPS 安全连接失败。$network';
+    if (error is SocketException || error is HttpException) return '网络连接失败。$network';
+    if (error is FormatException) return '仓库或响应格式无效。$network';
+    if (error is PluginException) {
+      if (error.code.startsWith('http_')) return '服务器返回 HTTP ${error.code.substring(5)}。$network';
+      return switch (error.code) {
+        'catalog_key_invalid' || 'catalog_signature_invalid' => '官方仓库验证失败，请联系维护者。',
+        'download_too_large' => '文件超过大小限制。',
+        'package_digest_mismatch' => '插件文件摘要不匹配，已停止操作。',
+        'release_manifest_mismatch' || 'incompatible_release' => '插件版本或信息不匹配。',
+        'cancelled' => '操作已取消。',
+        _ => '下载失败。$network',
+      };
+    }
+    return '操作失败，请重试。';
   }
 
   void _message(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
@@ -183,8 +209,8 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
         case 'install':
           await widget.approve(remote, source);
       }
-    } catch (_) {
-      if (mounted) _message('插件操作失败，请检查网络、摘要、版本或文件权限。');
+    } catch (error) {
+      if (mounted) _message(_distributionError(error, official: source == officialMarketplaceUrl));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -239,7 +265,7 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
                 FilterChip(label: const Text('仅可更新'), selected: _updatesOnly, onSelected: (v) => setState(() => _updatesOnly = v)),
               ]),
               if (_busy) const LinearProgressIndicator(),
-              if (_failed) const ListTile(title: Text('无法刷新仓库'), subtitle: Text('请检查网络或签名配置后重试。')),
+              if (_failed) ListTile(title: const Text('无法刷新仓库'), subtitle: Text(_failureMessage), trailing: IconButton(tooltip: '重试', onPressed: _busy ? null : _refresh, icon: const Icon(Icons.refresh))),
               if (snapshot?.cached == true) ListTile(title: const Text('离线缓存（仅浏览）'), subtitle: Text(snapshot!.fetchedAt.toLocal().toString())),
               if (!_busy && rows.isEmpty) const ListTile(title: Text('没有符合条件的插件')),
               for (final r in rows) Builder(builder: (context) {
