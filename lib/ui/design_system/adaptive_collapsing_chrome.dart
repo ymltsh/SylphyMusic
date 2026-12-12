@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 
+import '../../core/appearance.dart';
 import 'iconography.dart';
 import 'glass_surface.dart';
 import 'miuix_adaptive.dart';
@@ -112,7 +113,10 @@ class _HeaderControlSurface extends StatelessWidget {
     final shape = StadiumBorder(
       side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .45)),
     );
-    final contents = backdrop != null
+    final useGlass = !MediaQuery.highContrastOf(context) &&
+        SylphyIconScope.materialOf(context) != UiSurfaceMaterial.standard &&
+        (backdrop != null || miuix);
+    final contents = useGlass
         ? SylphyGlassSurface(
             enabled: true,
             backdrop: backdrop,
