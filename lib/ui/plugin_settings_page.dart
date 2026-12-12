@@ -571,7 +571,10 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
       child: Column(
         children: [
           SwitchListTile(
-            title: Text(manifest.name),
+            title: Text(
+              manifest.name,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             subtitle: Text('${manifest.version} · $status'),
             value: plugin.enabled,
             onChanged: disabled
@@ -629,9 +632,9 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                       ),
                   ],
                 ),
-                IconButton(
-                  tooltip: '卸载插件',
+                TextButton.icon(
                   icon: const Icon(Icons.delete_outline),
+                  label: const Text('卸载'),
                   onPressed: disabled
                       ? null
                       : () => _act(() async {
@@ -654,6 +657,43 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     );
   }
 
+  Future<void> _openSettings() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (_) => SafeArea(
+        top: false,
+        child: ListenableBuilder(
+          listenable: service,
+          builder: (context, _) {
+            final enabled = service.enabled;
+            return ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Text(
+                    '插件设置',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                SwitchListTile(
+                  title: const Text('启用插件系统'),
+                  value: enabled,
+                  onChanged: service.ready ? _toggleGlobal : null,
+                ),
+                if (enabled)
+                  for (final point in PluginExtensionPoint.values)
+                    _extensionTile(point, disabled: !service.ready),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: service,
@@ -662,7 +702,33 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
       final disabled = _busy || _switchBusy;
       final installed = service.installed;
       return Scaffold(
-        appBar: AppBar(title: const Text('插件管理')),
+        appBar: AppBar(
+          title: const Text('插件管理'),
+          actions: [
+            IconButton(
+              tooltip: '插件仓库',
+              icon: const Icon(Icons.storefront_outlined),
+              onPressed: enabled && !disabled ? _browseCatalog : null,
+            ),
+            if (enabled && service.uiPlugins.isNotEmpty)
+              IconButton(
+                tooltip: '插件工具',
+                icon: const Icon(Icons.extension_outlined),
+                onPressed: disabled
+                    ? null
+                    : () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => PluginToolsPage(service: service),
+                          ),
+                        ),
+              ),
+            IconButton(
+              tooltip: '插件设置',
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: disabled ? null : _openSettings,
+            ),
+          ],
+        ),
         floatingActionButton: enabled && !disabled
             ? FloatingActionButton(
                 tooltip: '添加插件',
@@ -676,61 +742,48 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
               constraints: const BoxConstraints(maxWidth: 760),
               child: CustomScrollView(
                 slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    sliver: SliverList.list(
-                      children: [
-                        SwitchListTile(
-                          title: const Text('启用插件系统'),
-                          value: enabled,
-                          onChanged:
-                              _switchBusy ||
-                                  !service.ready ||
-                                  (_busy && !enabled)
-                              ? null
-                              : _toggleGlobal,
-                        ),
-                        if (service.notice case final notice?)
-                          Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Text(notice),
-                          ),
-                        if (!service.ready || disabled)
-                          const LinearProgressIndicator(),
-                        if (enabled) ...[
-                          ListTile(
-                            leading: const Icon(Icons.storefront_outlined),
-                            title: const Text('插件仓库'),
-                            subtitle: const Text('发现插件与检查更新'),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: disabled ? null : _browseCatalog,
-                          ),
-                          for (final point in PluginExtensionPoint.values)
-                            _extensionTile(point, disabled: disabled),
-                          if (service.uiPlugins.isNotEmpty)
-                            ListTile(
-                              leading: const Icon(Icons.extension_outlined),
-                              title: const Text('插件工具'),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: disabled
-                                  ? null
-                                  : () => Navigator.of(context).push<void>(
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            PluginToolsPage(service: service),
-                                      ),
-                                    ),
+                  if (service.notice != null || !service.ready || disabled)
+                    SliverToBoxAdapter(
+                      child: Column(
+                        children: [
+                          if (service.notice case final notice?)
+                            Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Text(notice),
                             ),
-                          const Divider(),
-                          if (installed.isEmpty)
-                            const ListTile(title: Text('尚未安装插件')),
+                          if (!service.ready || disabled)
+                            const LinearProgressIndicator(),
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                  if (enabled)
+                  if (service.ready && (!enabled || installed.isEmpty))
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.extension_outlined,
+                              size: 48,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(enabled ? '尚未安装插件' : '插件系统已关闭'),
+                            const SizedBox(height: 8),
+                            TextButton(
+                              onPressed: disabled
+                                  ? null
+                                  : enabled ? _browseCatalog : _openSettings,
+                              child: Text(enabled ? '浏览插件仓库' : '打开插件设置'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (enabled && installed.isNotEmpty)
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
                       sliver: SliverList.builder(
                         itemCount: installed.length,
                         itemBuilder: (context, index) =>
