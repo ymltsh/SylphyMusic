@@ -14,7 +14,7 @@ import 'daily_mix_page.dart';
 import 'recommendation_showcase.dart';
 import 'recommendation_delivery.dart';
 import 'cover_art.dart';
-import 'library_browser.dart';
+import 'library_group_page.dart';
 import 'playing_song_tile.dart';
 import 'now_playing.dart';
 import 'wide_card_ratio.dart';
@@ -218,39 +218,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       onTap: () => Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => Scaffold(
-            appBar: sylphyGradientAppBar(title: Text(album)),
-            body: Column(
-              children: [
-                if (_albumReasons['${track.ref.sourceId}|${row.key}'] != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SylphyIcon(Icons.music_note_outlined, size: 20, highlighted: true),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            _albumReasons['${track.ref.sourceId}|${row.key}']!,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                Expanded(
-                  child: LibraryBrowser(
-                    app: app,
-                    query: CatalogQuery(
-                      view: 1,
-                      sourceId: track.ref.sourceId,
-                      sort: 'track_number',
-                    ).songsIn('album', row.key),
-                    onAction: widget.onAction,
-                  ),
-                ),
-              ],
-            ),
+          builder: (_) => LibraryGroupPage(
+            app: app,
+            track: track,
+            album: true,
+            reason: _albumReasons['${track.ref.sourceId}|${row.key}'],
+            query: CatalogQuery(
+              view: 1,
+              sourceId: track.ref.sourceId,
+              sort: 'track_number',
+            ).songsIn('album', row.key),
+            onAction: widget.onAction,
           ),
         ),
       ),
