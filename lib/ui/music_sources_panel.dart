@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import 'design_system/iconography.dart';
 import 'package:flutter/rendering.dart';
 
 import '../core/app_controller.dart';
@@ -79,19 +81,19 @@ class MusicSourcesPanel extends StatelessWidget {
                           FilledButton.icon(
                             style: style,
                             onPressed: app.busy ? null : onAdd,
-                            icon: const Icon(Icons.add, size: 18),
+                            icon: const SylphyIcon(Icons.add, size: 18),
                             label: const Text('添加来源', maxLines: 1),
                           ),
                           OutlinedButton.icon(
                             style: style,
                             onPressed: app.busy ? null : onSyncAll,
-                            icon: const Icon(Icons.sync, size: 18),
+                            icon: const SylphyIcon(Icons.sync, size: 18),
                             label: const Text('同步全部', maxLines: 1),
                           ),
                           OutlinedButton.icon(
                             style: style,
                             onPressed: app.busy ? null : onImportFiles,
-                            icon: const Icon(
+                            icon: const SylphyIcon(
                               Icons.audio_file_outlined,
                               size: 18,
                             ),
@@ -100,7 +102,7 @@ class MusicSourcesPanel extends StatelessWidget {
                           OutlinedButton.icon(
                             style: style,
                             onPressed: app.busy ? null : onImportFolder,
-                            icon: const Icon(
+                            icon: const SylphyIcon(
                               Icons.create_new_folder_outlined,
                               size: 18,
                             ),
@@ -124,7 +126,7 @@ class MusicSourcesPanel extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      Icon(
+                      SylphyIcon(
                         Icons.library_music_outlined,
                         color: theme.colorScheme.primary,
                         size: 42,
@@ -286,7 +288,7 @@ class _SourceCard extends StatelessWidget {
               children: [
                 TextButton.icon(
                   onPressed: onOpen,
-                  icon: const Icon(Icons.library_music_outlined, size: 18),
+                  icon: const SylphyIcon(Icons.library_music_outlined, size: 18),
                   label: const Text('查看曲库'),
                 ),
                 const Spacer(),
