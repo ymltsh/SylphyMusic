@@ -20,6 +20,7 @@ import 'cache_tasks.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 import 'design_system/miuix_adaptive.dart';
 import 'design_system/iconography.dart';
+import 'design_system/glass_surface.dart';
 import 'design_system/ui_style_availability.dart';
 import 'desktop_settings_page.dart';
 import 'device_transfer_page.dart';
@@ -164,13 +165,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 surfaceTintColor: Colors.transparent,
                 scrolledUnderElevation: 0,
                 flexibleSpace: frostedHeader
-                    ? ClipRect(
-                        child: BackdropFilter(
-                          filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                          child: ColoredBox(
-                            color: background!.withValues(alpha: .78),
-                          ),
-                        ),
+                    ? SylphyGlassSurface(
+                        enabled: true,
+                        panel: true,
+                        radius: 0,
+                        color: background,
+                        child: const SizedBox.expand(),
                       )
                     : null,
                 leading: settingsBackButton(context),
