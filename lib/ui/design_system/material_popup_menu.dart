@@ -122,8 +122,9 @@ class _SylphyPopupMenuState<T> extends PopupMenuButtonState<T> {
       popUpAnimationStyle: media.disableAnimations
           ? AnimationStyle.noAnimation
           : widget.popUpAnimationStyle ?? const AnimationStyle(
-              duration: Duration(milliseconds: 200),
-              reverseDuration: Duration(milliseconds: 130),
+              duration: Duration(milliseconds: 260),
+              reverseDuration: Duration(milliseconds: 180),
+              reverseCurve: Curves.linear,
             ),
     ).then<void>((value) {
       _glassOpen = false;
@@ -198,14 +199,17 @@ class _GlassMenuEntryState<T> extends State<_GlassMenuEntry<T>> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (var i = 0; i < widget.entries.length; i++)
-                if (i == selectedIndex)
-                  ColoredBox(
-                    key: _selectionKey,
-                    color: theme.colorScheme.onSurface.withValues(alpha: .07),
-                    child: widget.entries[i],
-                  )
-                else
-                  widget.entries[i],
+                SylphyMenuRowMotion(
+                  index: i,
+                  count: widget.entries.length,
+                  child: i == selectedIndex
+                      ? ColoredBox(
+                          key: _selectionKey,
+                          color: theme.colorScheme.onSurface.withValues(alpha: .07),
+                          child: widget.entries[i],
+                        )
+                      : widget.entries[i],
+                ),
             ],
           ),
         ),
