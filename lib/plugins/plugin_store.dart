@@ -143,9 +143,15 @@ class PluginManifest {
 }
 
 class PluginPackage {
-  PluginPackage._(this.manifest, this.script, this.digest);
+  PluginPackage._(this.manifest, this.script, this.digest, Uint8List bytes)
+      : _bytes = Uint8List.fromList(bytes);
   final PluginManifest manifest;
   final String script, digest;
+  final Uint8List _bytes;
+
+  /// Original package, not reconstructed from installed settings or script.
+  Uint8List exportBytes() => Uint8List.fromList(_bytes);
+  String get packageDigest => sha256.convert(_bytes).toString();
 
   /// Parse off the UI isolate. This first format is a bounded, single-file
   /// JSON package, not a ZIP; no arbitrary archive extraction is involved.
@@ -186,7 +192,7 @@ PluginPackage _parsePackage(Uint8List bytes) {
   if (scriptBytes.length > pluginScriptLimit) {
     throw const FormatException('插件脚本过大');
   }
-  return PluginPackage._(manifest, script, sha256.convert(scriptBytes).toString());
+  return PluginPackage._(manifest, script, sha256.convert(scriptBytes).toString(), bytes);
 }
 
 class InstalledPlugin {

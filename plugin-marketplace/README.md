@@ -1,6 +1,6 @@
 # SylphyMusic 插件商店索引
 
-使用 GitHub Raw 提供 catalog.json，独立于 App 发布。开发者使用现有 pack.mjs 工具生成安装包，将固定版本文件上传 GitHub Releases 后提交索引 PR。不要使用 latest 或可变分支作为包 URL。首个条目为已有公开的音源信息示例（固定提交）；未发布用户私有插件。
+使用 GitHub Raw 提供 catalog.json，独立于 App 发布。开发者使用现有 pack.mjs 工具生成安装包，可通过应用中「插件仓库 → 投稿插件」获取关于页面的官方 QQ 交流群群号，在群内分享文件、功能简介与版本信息。维护者决定是否收录，并更新固定提交或 GitHub Releases 地址及完整包摘要。不要使用 latest 或可变分支作为包 URL。首个条目为已有公开的音源信息示例（固定提交）；未发布用户私有插件。
 
 索引沿用 sylphy.catalog.v1，新增可选 author、category。sha256 必须为安装包完整原始字节摘要。索引上限 512 KiB / 128 个版本记录。CI 静态检查清单与下载摘要，不执行插件 JS。
 

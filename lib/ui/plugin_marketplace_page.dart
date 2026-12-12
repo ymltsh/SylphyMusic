@@ -1,8 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../plugins/plugin_distribution.dart';
 import '../plugins/plugin_marketplace.dart';
 import '../plugins/plugin_service.dart';
+import '../plugins/plugin_store.dart';
+import 'about_page.dart';
+import 'plugin_package_export.dart';
 
 class PluginMarketplacePage extends StatefulWidget {
   const PluginMarketplacePage({super.key, required this.service, required this.approve});
@@ -103,11 +109,43 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
 
   void _message(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
+  Future<void> _submitPlugin() async {
+    final copy = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('投稿插件'),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('欢迎在官方 QQ 交流群分享你开发的插件。请发送 .sylphyplugin 文件、功能简介及版本信息，供维护者收录。'),
+            SizedBox(height: 12),
+            SelectableText('群号：${AboutPage.qqGroup}'),
+            SizedBox(height: 8),
+            Text('投稿前请移除源码中的私人地址、密钥及账号信息。'),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('关闭')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('复制群号')),
+        ],
+      ),
+    );
+    if (copy != true || !mounted) return;
+    try {
+      await Clipboard.setData(const ClipboardData(text: AboutPage.qqGroup));
+      if (mounted) _message('已复制群号，可在 QQ 中搜索加入');
+    } catch (_) {
+      if (mounted) _message('复制失败，请手动搜索群号 ${AboutPage.qqGroup}');
+    }
+  }
+
   Future<void> _details(PluginRelease release, String status) async {
     final source = _source;
-    final canInstall = !_busy && !_failed && _snapshot?.cached == false &&
-        (status == '获取' || status == '更新');
-    final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+    final canExport = !_busy && !_failed && _snapshot?.cached == false &&
+        release.apiVersion == pluginApiVersion;
+    final canInstall = canExport && (status == '获取' || status == '更新');
+    final accepted = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
       title: Text(release.name),
       content: SingleChildScrollView(child: Column(
         crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
@@ -118,24 +156,36 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
           Text(release.description),
           SelectableText(release.id),
           SelectableText(release.url.toString()),
-          const Text('下载后将展示实际申请权限，确认后安装，默认停用。'),
+          const Text('下载后可以分享或保存完整插件文件，不会执行插件。'),
+          const Text(pluginInstallWarning),
           if (source != officialMarketplaceUrl) const Text('第三方仓库未经官方审核。'),
         ],
       )),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('关闭')),
-        if (canInstall) FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(status)),
+        if (canExport && !Platform.isLinux)
+          TextButton(onPressed: () => Navigator.pop(ctx, 'share'), child: const Text('分享')),
+        if (canExport)
+          TextButton(onPressed: () => Navigator.pop(ctx, 'save'), child: const Text('保存')),
+        if (canInstall) FilledButton(onPressed: () => Navigator.pop(ctx, 'install'), child: Text(status)),
       ],
     ));
-    if (accepted != true || !mounted || !service.enabled || source != _source || _busy) return;
+    if (accepted == null || !mounted || !service.enabled || source != _source || _busy) return;
     setState(() => _busy = true);
     try {
       final remote = await service.fetchPackage(release.url.toString(),
         release: release, accelerateGithub: source == officialMarketplaceUrl);
       if (!mounted || !service.enabled) return;
-      await widget.approve(remote, source);
+      switch (accepted) {
+        case 'share':
+          await PluginPackageExport.share(context, remote.package);
+        case 'save':
+          await PluginPackageExport.save(context, remote.package);
+        case 'install':
+          await widget.approve(remote, source);
+      }
     } catch (_) {
-      if (mounted) _message('无法安装插件，请检查网络、摘要、版本及权限。');
+      if (mounted) _message('插件操作失败，请检查网络、摘要、版本或文件权限。');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -156,7 +206,8 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
           '${r.name} ${r.id} ${r.author} ${r.description}'.toLowerCase().contains(_query.toLowerCase());
       }).toList();
       return Scaffold(
-        appBar: AppBar(title: const Text('插件商店'), actions: [
+        appBar: AppBar(title: const Text('插件仓库'), actions: [
+          IconButton(tooltip: '投稿插件', onPressed: !service.enabled ? null : _submitPlugin, icon: const Icon(Icons.groups_outlined)),
           IconButton(tooltip: '刷新 / 检查更新', onPressed: _busy || !service.enabled ? null : _refresh, icon: const Icon(Icons.refresh)),
           IconButton(tooltip: '添加仓库', onPressed: _busy || !service.enabled ? null : _addRepository, icon: const Icon(Icons.add_link)),
         ]),
@@ -168,7 +219,7 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
                   initialValue: _source, isExpanded: true, key: ValueKey(_source),
                   decoration: const InputDecoration(labelText: '插件仓库'),
                   items: [
-                    const DropdownMenuItem(value: officialMarketplaceUrl, child: Text('SylphyMusic 官方商店')),
+                    const DropdownMenuItem(value: officialMarketplaceUrl, child: Text('SylphyMusic 社区仓库')),
                     for (final source in _repositories) DropdownMenuItem(value: source, child: Text(source, overflow: TextOverflow.ellipsis)),
                   ],
                   onChanged: _busy ? null : (value) {

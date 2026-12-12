@@ -18,6 +18,7 @@ class AboutPage extends StatefulWidget {
     this.updateMirror = AppUpdates.defaultMirror,
   });
 
+  static const qqGroup = '1130281898';
   final Future<UpdateCheck> Function({bool beta}) onCheckForUpdates;
   final String updateMirror;
 
@@ -26,7 +27,6 @@ class AboutPage extends StatefulWidget {
 }
 
 class _AboutPageState extends State<AboutPage> {
-  static const _qqGroup = '1130281898';
   late final Future<AppVersion> _version;
 
   @override
@@ -52,7 +52,7 @@ class _AboutPageState extends State<AboutPage> {
 
   Future<void> _copyQqGroup() async {
     try {
-      await Clipboard.setData(const ClipboardData(text: _qqGroup));
+      await Clipboard.setData(const ClipboardData(text: AboutPage.qqGroup));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('已复制群号，可在 QQ 中搜索加入')),
@@ -60,7 +60,7 @@ class _AboutPageState extends State<AboutPage> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('复制失败，请手动搜索群号 1130281898')),
+        const SnackBar(content: Text('复制失败，请手动搜索群号 ${AboutPage.qqGroup}')),
       );
     }
   }
@@ -250,7 +250,7 @@ class _AboutPageState extends State<AboutPage> {
                           icon: Icons.groups_outlined,
                         ),
                         title: const Text('QQ 交流群'),
-                        subtitle: const Text('群号：$_qqGroup'),
+                        subtitle: const Text('群号：${AboutPage.qqGroup}'),
                         trailing: IconButton(
                           tooltip: '复制 QQ 群号',
                           icon: const Icon(Icons.copy_rounded, size: 20),

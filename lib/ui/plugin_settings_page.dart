@@ -12,6 +12,7 @@ import '../plugins/plugin_extension_points.dart';
 import 'plugin_configuration_dialog.dart';
 import 'plugin_tools_page.dart';
 import 'plugin_marketplace_page.dart';
+import 'plugin_package_export.dart';
 import 'plugin_source_forms.dart';
 
 class PluginSettingsPage extends StatefulWidget {
@@ -190,9 +191,12 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           for (final permission in manifest.permissions)
             Text('• ' + _permissionLabel(permission)),
           const SizedBox(height: 12),
-          const Text('仅安装信任来源的脚本。安装后仍需手动启用。'),
+          const Text(pluginInstallWarning),
+          PluginPackageExportActions(package: package),
+          const Text('安装后仍需手动启用。'),
           const SizedBox(height: 8),
-          SelectableText('SHA-256：' + package.digest),
+          if (remote == null) SelectableText('包 SHA-256：' + package.packageDigest),
+          SelectableText('脚本 SHA-256：' + package.digest),
         ],
       ),
       existing == null ? '授权并安装' : '授权并替换',
@@ -775,7 +779,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                         if (enabled) ...[
                           ListTile(
                             leading: const Icon(Icons.storefront_outlined),
-                            title: const Text('插件商店'),
+                            title: const Text('插件仓库'),
                             subtitle: const Text('发现插件与检查更新'),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: disabled ? null : () => Navigator.of(context).push<void>(

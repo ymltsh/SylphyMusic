@@ -78,41 +78,7 @@ class MarketplaceVersion implements Comparable<MarketplaceVersion> {
     if (pre.isEmpty != other.pre.isEmpty) return pre.isEmpty ? 1 : -1;
     for (var i = 0; i < pre.length && i < other.pre.length; i++) {
       final a = pre[i], b = other.pre[i];
-      final numeric = RegExp(r'^[0-9]+
-      final c = an != null && bn != null ? an.compareTo(bn) :
-          an != null ? -1 : bn != null ? 1 : a.compareTo(b);
-      if (c != 0) return c;
-    }
-    return pre.length.compareTo(other.pre.length);
-  }
-}
-
-List<PluginRelease> marketplaceLatest(PluginCatalog catalog) {
-  final grouped = <String, PluginRelease>{};
-  for (final release in catalog.releases) {
-    final version = MarketplaceVersion.parse(release.version);
-    if (version == null) continue;
-    final old = grouped[release.id];
-    if (old == null ||
-        (release.apiVersion == pluginApiVersion && old.apiVersion != pluginApiVersion) ||
-        ((release.apiVersion == pluginApiVersion) == (old.apiVersion == pluginApiVersion) &&
-         version.compareTo(MarketplaceVersion.parse(old.version)!) > 0)) {
-      grouped[release.id] = release;
-    }
-  }
-  return grouped.values.toList()..sort((a, b) => a.name.compareTo(b.name));
-}
-
-String marketplaceStatus(PluginRelease release, InstalledPlugin? installed, String source) {
-  if (release.apiVersion != pluginApiVersion) return '不兼容';
-  if (installed == null) return '获取';
-  if (installed.catalogSource != source) return '其他来源已安装';
-  if (release.version == installed.manifest.version) return '已安装';
-  final current = MarketplaceVersion.parse(installed.manifest.version);
-  final next = MarketplaceVersion.parse(release.version);
-  return current != null && next != null && next.compareTo(current) > 0 ? '更新' : '已安装较新或同等版本';
-}
-);
+      final numeric = RegExp(r'^[0-9]+$');
       final an = numeric.hasMatch(a) ? BigInt.parse(a) : null;
       final bn = numeric.hasMatch(b) ? BigInt.parse(b) : null;
       final c = an != null && bn != null ? an.compareTo(bn) :
