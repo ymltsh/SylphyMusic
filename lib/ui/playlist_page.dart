@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import 'design_system/iconography.dart';
+
 import '../core/app_controller.dart';
 import '../core/models.dart';
 import 'batch_selection.dart';
@@ -124,7 +126,7 @@ class _PlaylistGridCardState extends State<PlaylistGridCard> {
                           ColoredBox(
                             color: scheme.surfaceContainerHigh,
                             child: Center(
-                              child: Icon(
+                              child: SylphyIcon(
                                 _playlistIcon(widget.playlist.kind),
                                 size: constraints.maxWidth * .34,
                                 color: scheme.onSurfaceVariant,
@@ -140,7 +142,7 @@ class _PlaylistGridCardState extends State<PlaylistGridCard> {
                               tooltip: '歌单操作',
                               onSelected: widget.onAction,
                               padding: EdgeInsets.zero,
-                              icon: const Icon(
+                              icon: const SylphyIcon(
                                 Icons.more_vert,
                                 size: 21,
                                 color: Colors.white,
@@ -267,7 +269,7 @@ class _PlaylistCoverFlowArtState extends State<PlaylistCoverFlowArt> {
               ? ColoredBox(
                   color: scheme.surfaceContainerHigh,
                   child: Center(
-                    child: Icon(
+                    child: SylphyIcon(
                       _playlistIcon(widget.playlist.kind),
                       size: widget.size * .34,
                       color: scheme.onSurfaceVariant,
@@ -565,7 +567,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
         child: ColoredBox(
           color: scheme.surfaceContainerHigh,
           child: Center(
-            child: Icon(
+            child: SylphyIcon(
               Icons.queue_music_rounded,
               size: size * .34,
               color: scheme.onSurfaceVariant,
@@ -627,7 +629,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
           leading: _selection.active
               ? IconButton(
                   tooltip: '退出多选',
-                  icon: const Icon(Icons.close),
+                  icon: const SylphyIcon(Icons.close),
                   onPressed: _selection.clear,
                 )
               : null,
@@ -755,7 +757,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                                                   items,
                                                   shuffle: true,
                                                 ),
-                                          icon: const Icon(
+                                          icon: const SylphyIcon(
                                             Icons.shuffle_rounded,
                                           ),
                                         ),
@@ -764,7 +766,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                                           onPressed: items.isEmpty || starting
                                               ? null
                                               : () => _startPlayback(items),
-                                          icon: const Icon(
+                                          icon: const SylphyIcon(
                                             Icons.play_arrow_rounded,
                                           ),
                                           label: const Text('播放'),
@@ -801,7 +803,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                             IconButton(
                               key: const ValueKey('playlist-batch-more'),
                               tooltip: '多选的更多操作',
-                              icon: const Icon(Icons.more_vert),
+                              icon: const SylphyIcon(Icons.more_vert),
                               onPressed:
                                   _selection.count == 0 || playlist == null
                                   ? null
@@ -990,7 +992,7 @@ class _PlaylistSearchPageState extends State<_PlaylistSearchPage> {
           hintText: '歌单内搜索',
           suffixIcon: IconButton(
             tooltip: '清空搜索',
-            icon: const Icon(Icons.close_rounded),
+            icon: const SylphyIcon(Icons.close_rounded),
             onPressed: () {
               _input.clear();
               _search('');
