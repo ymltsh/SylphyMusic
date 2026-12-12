@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'design_system/glass_surface.dart';
 import 'package:flutter/services.dart';
 
 import '../core/app_controller.dart';
@@ -330,6 +331,7 @@ class _PenpalChatPageState extends State<PenpalChatPage> {
         ),
         actions: [
           PopupMenuButton<String>(
+            icon: const SylphyNavigationGlyph(Icons.more_horiz_rounded),
             enabled: !_busy && !_loading,
             onSelected: (action) async {
               if (action == 'clear') {
