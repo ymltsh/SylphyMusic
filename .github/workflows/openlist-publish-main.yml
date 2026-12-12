@@ -1,0 +1,49 @@
+name: Publish OpenList from main
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/openlist-publish-main.yml']
+  workflow_run:
+    workflows: ['Build signed OpenList Android release']
+    branches: ['feature/android-openlist-lite']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Signed OpenList build run ID (blank recovers release 119)
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: sylphy-openlist-main-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'ymltsh/SylphyMusic' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'feature/android-openlist-lite'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify and publish OpenList from trusted main code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: ${{ github.event.workflow_run.id || inputs.run_id || '48960343396' }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then sdkmanager 'build-tools;36.0.0'; fi
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          python3 tool/publish_openlist_main.py
