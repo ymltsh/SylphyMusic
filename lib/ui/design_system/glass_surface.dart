@@ -128,3 +128,93 @@ class SylphyNavigationGlyph extends StatelessWidget {
     );
   }
 }
+
+/// Reveal a bounded glass menu from the trigger edge without scaling or
+/// fading the backdrop filter itself. Only its visible clip changes.
+class SylphyMenuReveal extends StatelessWidget {
+  const SylphyMenuReveal({
+    super.key,
+    required this.animation,
+    required this.alignment,
+    required this.child,
+  });
+
+  final Animation<double> animation;
+  final Alignment alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return ClipRect(
+      clipper: _MenuRevealClipper(animation, alignment),
+      child: child,
+    );
+  }
+}
+
+class _MenuRevealClipper extends CustomClipper<Rect> {
+  _MenuRevealClipper(this.animation, this.alignment)
+      : super(reclip: animation);
+
+  final Animation<double> animation;
+  final Alignment alignment;
+
+  @override
+  Rect getClip(Size size) {
+    final value = animation.value.clamp(0.0, 1.0).toDouble();
+    final horizontal = Curves.easeOutCubic.transform(
+      (value / .65).clamp(0.0, 1.0).toDouble(),
+    );
+    final vertical = Curves.easeOutCubic.transform(value);
+    return alignment.inscribe(
+      Size(size.width * (.65 + .35 * horizontal), size.height * vertical),
+      Offset.zero & size,
+    );
+  }
+
+  @override
+  bool shouldReclip(covariant _MenuRevealClipper oldClipper) =>
+      oldClipper.animation != animation || oldClipper.alignment != alignment;
+}
+
+/// Restore native-style stagger after multiple entries are wrapped in one
+/// glass surface. Only menu rows fade; the sampled background stays stable.
+class SylphyMenuRowMotion extends StatelessWidget {
+  const SylphyMenuRowMotion({
+    super.key,
+    required this.index,
+    required this.count,
+    required this.child,
+  });
+
+  final int index, count;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final animation = ModalRoute.of(context)?.animation;
+    if (animation == null || MediaQuery.disableAnimationsOf(context)) {
+      return child;
+    }
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, child) {
+        final start = .10 + .38 * index / (count > 1 ? count - 1 : 1);
+        final t = Interval(start, start + .45, curve: Curves.easeOutCubic)
+            .transform(animation.value.clamp(0.0, 1.0).toDouble());
+        return IgnorePointer(
+          ignoring: t < .65,
+          child: Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset(0, -6 * (1 - t)),
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
