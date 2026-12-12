@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../core/appearance.dart';
+import 'lyric_theme_visuals.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
@@ -39,6 +41,7 @@ class LyricsView extends StatefulWidget {
     this.highlightColor,
     this.textAlign = TextAlign.center,
     this.showToolbar = true,
+    this.visualTheme = LyricVisualTheme.classic,
   });
   final String text;
   final Duration position;
@@ -48,6 +51,7 @@ class LyricsView extends StatefulWidget {
   final Color? highlightColor;
   final TextAlign textAlign;
   final bool showToolbar;
+  final LyricVisualTheme visualTheme;
   @override
   State<LyricsView> createState() => _LyricsViewState();
 }
@@ -378,8 +382,14 @@ class _LyricsViewState extends State<LyricsView> {
                                                             scheme.primary
                                                       : scheme.onSurface
                                                             .withValues(
-                                                              alpha: .48,
+                                                              alpha: lyricInactiveOpacity(widget.visualTheme),
                                                             ),
+                                                  shadows: selected
+                                                      ? lyricHighlightShadows(
+                                                          widget.visualTheme,
+                                                          widget.highlightColor ?? scheme.primary,
+                                                        )
+                                                      : const [],
                                                 ),
                                                 textAlign: widget.textAlign,
                                                 child: Text.rich(
