@@ -117,24 +117,29 @@ extension _ThemeSettings on _SettingsPageState {
             ),
           ],
           if (UiStyleAvailability.miuixAvailable)
-            if (SylphyMiuixStyle.enabled(context))
-              MiuixSwitchPreference(
-                title: '液态玻璃',
-                summary: '悬浮导航、迷你播放器、工具栏与更多菜单',
-                startAction: const SettingsIcon(Icons.blur_on_rounded),
-                value: appearance.miuixLiquidGlass,
-                onChanged: (enabled) =>
-                    _act(() => appearance.setMiuixLiquidGlass(enabled)),
-              )
-            else
-              SwitchListTile(
-                title: const Text('液态玻璃'),
-                subtitle: const Text('用于悬浮播放器、工具栏与更多菜单'),
-                secondary: const SettingsIcon(Icons.blur_on_rounded),
-                value: appearance.miuixLiquidGlass,
-                onChanged: (enabled) =>
-                    _act(() => appearance.setMiuixLiquidGlass(enabled)),
-              ),
+            SettingsSelect<UiSurfaceMaterial>(
+              title: '材质',
+              description: '悬浮导航、迷你播放器、工具栏与更多菜单',
+              icon: Icons.blur_on_rounded,
+              value: appearance.surfaceMaterial,
+              labels: const {
+                UiSurfaceMaterial.standard: '标准',
+                UiSurfaceMaterial.liquidGlass: 'Liquid Glass',
+                UiSurfaceMaterial.hyperGlass: 'Hyper Glass',
+                UiSurfaceMaterial.softGlass: '柔光玻璃',
+              },
+              onChanged: (value) => _act(() => appearance.setSurfaceMaterial(value)),
+            ),
+          SettingsSelect<OverflowIconDirection>(
+            title: '更多按钮方向',
+            icon: Icons.more_horiz_rounded,
+            value: appearance.overflowDirection,
+            labels: const {
+              OverflowIconDirection.horizontal: '横向',
+              OverflowIconDirection.vertical: '纵向',
+            },
+            onChanged: (value) => _act(() => appearance.setOverflowDirection(value)),
+          ),
           _toolbarFoldSetting(),
         ],
       ),
