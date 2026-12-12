@@ -113,22 +113,24 @@ class SylphyAdaptiveCard extends StatelessWidget {
   const SylphyAdaptiveCard({
     super.key,
     required this.child,
-    this.cornerRadius = 20,
+    this.cornerRadius,
     this.materialFilled = false,
     this.materialOutlined = false,
   }) : assert(!(materialFilled && materialOutlined));
 
   final Widget child;
-  final double cornerRadius;
+  final double? cornerRadius;
   final bool materialFilled;
   final bool materialOutlined;
 
   @override
   Widget build(BuildContext context) {
-    if (!SylphyMiuixStyle.enabled(context)) {
+    final miuix = SylphyMiuixStyle.enabled(context);
+    final radius = cornerRadius ?? (miuix ? 24.0 : 20.0);
+    if (!miuix) {
       final scheme = Theme.of(context).colorScheme;
       final shape = RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(cornerRadius),
+        borderRadius: BorderRadius.circular(radius),
       );
       if (materialFilled) {
         return Card.filled(
@@ -161,11 +163,11 @@ class SylphyAdaptiveCard extends StatelessWidget {
         child: child,
       );
     }
-    final shape = MiuixSquircleBorder(cornerRadius: cornerRadius);
+    final shape = MiuixSquircleBorder(cornerRadius: radius);
     return ClipPath(
       clipper: ShapeBorderClipper(shape: shape),
       child: MiuixCard(
-        cornerRadius: cornerRadius,
+        cornerRadius: radius,
         // Put settings tiles' ink above the Miuix surface.
         child: Material(type: MaterialType.transparency, child: child),
       ),
