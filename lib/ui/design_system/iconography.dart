@@ -364,11 +364,17 @@ class SylphyIcon extends StatelessWidget {
             ?? TextDirection.ltr;
         return Directionality(
           textDirection: direction,
-          child: MiuixIcon(
-            vector: vector,
-            size: size ?? theme.size ?? 24,
-            tint: effectiveTint,
-            contentDescription: semanticLabel,
+          // A tight parent (e.g. InputDecorator's 48dp prefix slot) must
+          // not enlarge the glyph. Align loosens the child's constraints.
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: MiuixIcon(
+              vector: vector,
+              size: size ?? theme.size ?? 24,
+              tint: effectiveTint,
+              contentDescription: semanticLabel,
+            ),
           ),
         );
       }
@@ -388,14 +394,18 @@ class SylphyIcon extends StatelessWidget {
         final direction = textDirection ?? Directionality.maybeOf(context);
         return Semantics(
           label: semanticLabel,
-          child: SizedBox.square(
-            dimension: dimension,
-            child: CustomPaint(
-              painter: PuiGlyphPainter(
-                name,
-                effectiveTint,
-                mirror: glyph.matchTextDirection &&
-                    direction == TextDirection.rtl,
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: SizedBox.square(
+              dimension: dimension,
+              child: CustomPaint(
+                painter: PuiGlyphPainter(
+                  name,
+                  effectiveTint,
+                  mirror: glyph.matchTextDirection &&
+                      direction == TextDirection.rtl,
+                ),
               ),
             ),
           ),
