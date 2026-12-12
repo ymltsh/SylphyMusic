@@ -1,0 +1,255 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/material.dart';
+
+import '../../core/appearance.dart';
+
+/// Independent icon family, inherited by routes and overlays. Unmapped
+/// actions retain their original Material glyph instead of disappearing.
+class SylphyIconScope extends InheritedWidget {
+  const SylphyIconScope({
+    super.key,
+    required this.family,
+    required super.child,
+  });
+
+  final UiIconFamily family;
+
+  static UiIconFamily of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SylphyIconScope>()?.family ??
+      UiIconFamily.material;
+
+  @override
+  bool updateShouldNotify(SylphyIconScope oldWidget) =>
+      family != oldWidget.family;
+}
+
+abstract final class SylphyIconography {
+  static IconData resolve(BuildContext context, IconData icon) =>
+      forFamily(SylphyIconScope.of(context), icon);
+
+  static IconData forFamily(UiIconFamily family, IconData icon) =>
+      family == UiIconFamily.cupertino ? _cupertino[icon] ?? icon : icon;
+
+  static final _cupertino = <IconData, IconData>{
+    Icons.home: CupertinoIcons.house,
+    Icons.home_outlined: CupertinoIcons.house,
+    Icons.home_rounded: CupertinoIcons.house,
+    Icons.cottage_rounded: CupertinoIcons.house,
+    Icons.library_music: CupertinoIcons.music_albums,
+    Icons.library_music_outlined: CupertinoIcons.music_albums,
+    Icons.library_music_rounded: CupertinoIcons.music_albums,
+    Icons.queue_music: CupertinoIcons.music_note_list,
+    Icons.queue_music_outlined: CupertinoIcons.music_note_list,
+    Icons.queue_music_rounded: CupertinoIcons.music_note_list,
+    Icons.playlist_play: CupertinoIcons.music_note_list,
+    Icons.playlist_play_rounded: CupertinoIcons.music_note_list,
+    Icons.person: CupertinoIcons.person,
+    Icons.person_outline: CupertinoIcons.person,
+    Icons.person_rounded: CupertinoIcons.person,
+    Icons.search: CupertinoIcons.search,
+    Icons.search_outlined: CupertinoIcons.search,
+    Icons.search_rounded: CupertinoIcons.search,
+    Icons.settings: CupertinoIcons.gear_alt,
+    Icons.settings_outlined: CupertinoIcons.gear_alt,
+    Icons.settings_rounded: CupertinoIcons.gear_alt,
+    Icons.favorite_border: CupertinoIcons.heart,
+    Icons.favorite_border_rounded: CupertinoIcons.heart,
+    Icons.favorite_outline: CupertinoIcons.heart,
+    Icons.favorite: CupertinoIcons.heart_fill,
+    Icons.favorite_rounded: CupertinoIcons.heart_fill,
+    Icons.history: CupertinoIcons.clock,
+    Icons.history_rounded: CupertinoIcons.clock,
+    Icons.access_time: CupertinoIcons.clock,
+    Icons.access_time_rounded: CupertinoIcons.clock,
+    Icons.schedule: CupertinoIcons.clock,
+    Icons.download: CupertinoIcons.arrow_down_circle,
+    Icons.download_outlined: CupertinoIcons.arrow_down_circle,
+    Icons.download_rounded: CupertinoIcons.arrow_down_circle,
+    Icons.file_download_outlined: CupertinoIcons.arrow_down_circle,
+    Icons.save_alt: CupertinoIcons.arrow_down_circle,
+    Icons.play_arrow: CupertinoIcons.play_fill,
+    Icons.play_arrow_rounded: CupertinoIcons.play_fill,
+    Icons.pause: CupertinoIcons.pause_fill,
+    Icons.pause_rounded: CupertinoIcons.pause_fill,
+    Icons.skip_previous: CupertinoIcons.backward_end_fill,
+    Icons.skip_previous_rounded: CupertinoIcons.backward_end_fill,
+    Icons.skip_next: CupertinoIcons.forward_end_fill,
+    Icons.skip_next_rounded: CupertinoIcons.forward_end_fill,
+    Icons.play_circle: CupertinoIcons.play_circle_fill,
+    Icons.play_circle_rounded: CupertinoIcons.play_circle_fill,
+    Icons.shuffle: CupertinoIcons.shuffle,
+    Icons.shuffle_rounded: CupertinoIcons.shuffle,
+    Icons.repeat: CupertinoIcons.repeat,
+    Icons.repeat_rounded: CupertinoIcons.repeat,
+    Icons.repeat_one: CupertinoIcons.repeat_1,
+    Icons.repeat_one_rounded: CupertinoIcons.repeat_1,
+    Icons.more_horiz: CupertinoIcons.ellipsis,
+    Icons.more_horiz_rounded: CupertinoIcons.ellipsis,
+    Icons.more_vert: CupertinoIcons.ellipsis_vertical,
+    Icons.more_vert_rounded: CupertinoIcons.ellipsis_vertical,
+    Icons.chevron_right: CupertinoIcons.chevron_right,
+    Icons.chevron_right_rounded: CupertinoIcons.chevron_right,
+    Icons.navigate_next: CupertinoIcons.chevron_right,
+    Icons.chevron_left: CupertinoIcons.chevron_left,
+    Icons.chevron_left_rounded: CupertinoIcons.chevron_left,
+    Icons.navigate_before: CupertinoIcons.chevron_left,
+    Icons.expand_more: CupertinoIcons.chevron_down,
+    Icons.expand_more_rounded: CupertinoIcons.chevron_down,
+    Icons.keyboard_arrow_down: CupertinoIcons.chevron_down,
+    Icons.expand_less: CupertinoIcons.chevron_up,
+    Icons.expand_less_rounded: CupertinoIcons.chevron_up,
+    Icons.keyboard_arrow_up: CupertinoIcons.chevron_up,
+    Icons.arrow_back: CupertinoIcons.back,
+    Icons.arrow_back_rounded: CupertinoIcons.back,
+    Icons.arrow_back_ios: CupertinoIcons.back,
+    Icons.arrow_back_ios_new: CupertinoIcons.back,
+    Icons.arrow_forward: CupertinoIcons.arrow_right,
+    Icons.arrow_forward_rounded: CupertinoIcons.arrow_right,
+    Icons.arrow_upward: CupertinoIcons.arrow_up,
+    Icons.arrow_upward_rounded: CupertinoIcons.arrow_up,
+    Icons.arrow_downward: CupertinoIcons.arrow_down,
+    Icons.arrow_downward_rounded: CupertinoIcons.arrow_down,
+    Icons.close: CupertinoIcons.xmark,
+    Icons.close_rounded: CupertinoIcons.xmark,
+    Icons.clear: CupertinoIcons.xmark,
+    Icons.clear_rounded: CupertinoIcons.xmark,
+    Icons.check: CupertinoIcons.check_mark,
+    Icons.check_rounded: CupertinoIcons.check_mark,
+    Icons.done: CupertinoIcons.check_mark,
+    Icons.check_circle: CupertinoIcons.check_mark_circled,
+    Icons.check_circle_outline: CupertinoIcons.check_mark_circled,
+    Icons.add: CupertinoIcons.plus,
+    Icons.add_rounded: CupertinoIcons.plus,
+    Icons.remove: CupertinoIcons.minus,
+    Icons.remove_rounded: CupertinoIcons.minus,
+    Icons.delete: CupertinoIcons.trash,
+    Icons.delete_outline: CupertinoIcons.trash,
+    Icons.delete_rounded: CupertinoIcons.trash,
+    Icons.edit: CupertinoIcons.pencil,
+    Icons.edit_outlined: CupertinoIcons.pencil,
+    Icons.edit_rounded: CupertinoIcons.pencil,
+    Icons.folder: CupertinoIcons.folder,
+    Icons.folder_outlined: CupertinoIcons.folder,
+    Icons.folder_rounded: CupertinoIcons.folder,
+    Icons.music_note: CupertinoIcons.music_note,
+    Icons.music_note_outlined: CupertinoIcons.music_note,
+    Icons.music_note_rounded: CupertinoIcons.music_note,
+    Icons.audiotrack_outlined: CupertinoIcons.music_note,
+    Icons.album: CupertinoIcons.music_note_2,
+    Icons.album_outlined: CupertinoIcons.music_note_2,
+    Icons.album_rounded: CupertinoIcons.music_note_2,
+    Icons.headphones: CupertinoIcons.headphones,
+    Icons.headphones_rounded: CupertinoIcons.headphones,
+    Icons.cloud: CupertinoIcons.cloud,
+    Icons.cloud_outlined: CupertinoIcons.cloud,
+    Icons.cloud_download: CupertinoIcons.cloud_download,
+    Icons.cloud_download_outlined: CupertinoIcons.cloud_download,
+    Icons.refresh: CupertinoIcons.arrow_clockwise,
+    Icons.refresh_rounded: CupertinoIcons.arrow_clockwise,
+    Icons.sync: CupertinoIcons.arrow_clockwise,
+    Icons.sync_rounded: CupertinoIcons.arrow_clockwise,
+    Icons.grid_view: CupertinoIcons.square_grid_2x2,
+    Icons.grid_view_rounded: CupertinoIcons.square_grid_2x2,
+    Icons.apps: CupertinoIcons.square_grid_2x2,
+    Icons.apps_rounded: CupertinoIcons.square_grid_2x2,
+    Icons.widgets_outlined: CupertinoIcons.square_grid_2x2,
+    Icons.view_list: CupertinoIcons.list_bullet,
+    Icons.view_list_rounded: CupertinoIcons.list_bullet,
+    Icons.list: CupertinoIcons.list_bullet,
+    Icons.list_alt: CupertinoIcons.list_bullet,
+    Icons.sort: CupertinoIcons.line_horizontal_3_decrease,
+    Icons.sort_rounded: CupertinoIcons.line_horizontal_3_decrease,
+    Icons.gps_fixed: CupertinoIcons.location,
+    Icons.gps_fixed_rounded: CupertinoIcons.location,
+    Icons.my_location: CupertinoIcons.location,
+    Icons.info: CupertinoIcons.info,
+    Icons.info_outline_rounded: CupertinoIcons.info,
+    Icons.share: CupertinoIcons.share,
+    Icons.share_outlined: CupertinoIcons.share,
+    Icons.share_rounded: CupertinoIcons.share,
+    Icons.link: CupertinoIcons.link,
+    Icons.link_outlined: CupertinoIcons.link,
+    Icons.lock: CupertinoIcons.lock,
+    Icons.lock_outline: CupertinoIcons.lock,
+    Icons.image: CupertinoIcons.photo,
+    Icons.image_outlined: CupertinoIcons.photo,
+    Icons.wallpaper_outlined: CupertinoIcons.photo,
+    Icons.volume_up: CupertinoIcons.speaker_2,
+    Icons.volume_up_rounded: CupertinoIcons.speaker_2,
+    Icons.volume_off: CupertinoIcons.speaker_slash,
+    Icons.volume_off_rounded: CupertinoIcons.speaker_slash,
+    Icons.notifications: CupertinoIcons.bell,
+    Icons.notifications_outlined: CupertinoIcons.bell,
+    Icons.tune: CupertinoIcons.slider_horizontal_3,
+    Icons.tune_rounded: CupertinoIcons.slider_horizontal_3,
+    Icons.equalizer: CupertinoIcons.slider_horizontal_3,
+    Icons.equalizer_rounded: CupertinoIcons.slider_horizontal_3,
+    Icons.palette: CupertinoIcons.paintbrush,
+    Icons.palette_outlined: CupertinoIcons.paintbrush,
+    Icons.format_color_fill_outlined: CupertinoIcons.paintbrush,
+    Icons.brightness_6: CupertinoIcons.sun_max,
+    Icons.brightness_6_outlined: CupertinoIcons.sun_max,
+    Icons.light_mode: CupertinoIcons.sun_max,
+    Icons.dark_mode: CupertinoIcons.moon,
+    Icons.timer: CupertinoIcons.timer,
+    Icons.timer_outlined: CupertinoIcons.timer,
+    Icons.description: CupertinoIcons.doc,
+    Icons.description_outlined: CupertinoIcons.doc,
+    Icons.audio_file_outlined: CupertinoIcons.doc,
+    Icons.lyrics: CupertinoIcons.text_bubble,
+    Icons.lyrics_outlined: CupertinoIcons.text_bubble,
+    Icons.smartphone: CupertinoIcons.device_phone_portrait,
+    Icons.desktop_windows: CupertinoIcons.desktopcomputer,
+    Icons.desktop_windows_outlined: CupertinoIcons.desktopcomputer,
+    Icons.layers: CupertinoIcons.square_stack,
+    Icons.layers_outlined: CupertinoIcons.square_stack,
+    Icons.open_in_new: CupertinoIcons.square_arrow_up,
+    Icons.open_in_new_rounded: CupertinoIcons.square_arrow_up,
+    Icons.help_outline: CupertinoIcons.question_circle,
+    Icons.help_outline_rounded: CupertinoIcons.question_circle,
+    Icons.warning: CupertinoIcons.exclamationmark_triangle,
+    Icons.warning_amber_rounded: CupertinoIcons.exclamationmark_triangle,
+    Icons.error_outline: CupertinoIcons.exclamationmark_triangle,
+    Icons.mail: CupertinoIcons.envelope,
+    Icons.mail_outline: CupertinoIcons.envelope,
+  };
+}
+
+/// Drop-in icon for application-owned controls. The underlying Icon preserves
+/// inherited colors, sizing, RTL and accessibility semantics.
+class SylphyIcon extends StatelessWidget {
+  const SylphyIcon(
+    this.icon, {
+    super.key,
+    this.size,
+    this.color,
+    this.semanticLabel,
+    this.textDirection,
+    this.shadows,
+    this.fill,
+    this.weight,
+    this.grade,
+    this.opticalSize,
+  });
+
+  final IconData? icon;
+  final double? size, fill, weight, grade, opticalSize;
+  final Color? color;
+  final String? semanticLabel;
+  final TextDirection? textDirection;
+  final List<Shadow>? shadows;
+
+  @override
+  Widget build(BuildContext context) => Icon(
+    icon == null ? null : SylphyIconography.resolve(context, icon!),
+    size: size,
+    color: color,
+    semanticLabel: semanticLabel,
+    textDirection: textDirection,
+    shadows: shadows,
+    fill: fill,
+    weight: weight,
+    grade: grade,
+    opticalSize: opticalSize,
+  );
+}
