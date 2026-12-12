@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'design_system/iconography.dart';
+
 import '../core/app_controller.dart';
 import '../core/models.dart';
 import '../data/library_catalog.dart';
@@ -123,12 +125,12 @@ class _SearchPageState extends State<SearchPage> {
           for (final entry in entries)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.history),
+              leading: const SylphyIcon(Icons.history),
               title: Text(entry, maxLines: 1, overflow: TextOverflow.ellipsis),
               onTap: () => _submit(entry),
               trailing: IconButton(
                 tooltip: '删除这条历史',
-                icon: const Icon(Icons.close),
+                icon: const SylphyIcon(Icons.close),
                 onPressed: () =>
                     _editHistory(() => widget.app.searchHistory.remove(entry)),
               ),
@@ -152,7 +154,7 @@ class _SearchPageState extends State<SearchPage> {
           hintText: '搜索歌曲、专辑、艺术家',
           suffixIcon: IconButton(
             tooltip: '清空搜索',
-            icon: const Icon(Icons.close),
+            icon: const SylphyIcon(Icons.close),
             onPressed: () {
               _remember(input.text);
               input.clear();
@@ -196,7 +198,7 @@ class _SearchPageState extends State<SearchPage> {
               ),
               PopupMenuButton<String>(
                 tooltip: '搜索来源',
-                icon: const Icon(Icons.filter_list),
+                icon: const SylphyIcon(Icons.filter_list),
                 onSelected: (v) =>
                     setState(() => source = v == 'all' ? null : v),
                 itemBuilder: (_) => [
