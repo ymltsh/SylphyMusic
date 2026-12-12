@@ -78,6 +78,7 @@ class _LibraryGroupPageState extends State<LibraryGroupPage> {
     CatalogPage result,
     VoidCallback? play,
     VoidCallback? shuffle,
+    VoidCallback? locate,
   ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -149,6 +150,11 @@ class _LibraryGroupPageState extends State<LibraryGroupPage> {
                     icon: const SylphyIcon(Icons.shuffle_rounded, size: 20),
                     label: const Text('随机播放'),
                   ),
+                  IconButton.filledTonal(
+                    tooltip: '定位当前播放歌曲',
+                    onPressed: locate,
+                    icon: const SylphyIcon(Icons.gps_fixed_rounded, size: 20),
+                  ),
                 ],
               ),
             ],
@@ -195,7 +201,7 @@ class _LibraryGroupPageState extends State<LibraryGroupPage> {
           final appearance = widget.app.appearance;
           final ambient = !appearance.solidBackground &&
               appearance.backgroundFile == null && palette != null;
-          final scheme = ambient ? palette.applyTo(base.colorScheme) : base.colorScheme;
+          final scheme = ambient ? palette!.applyTo(base.colorScheme) : base.colorScheme;
           final dark = base.brightness == Brightness.dark;
           return Theme(
             data: base.copyWith(colorScheme: scheme),
@@ -203,7 +209,9 @@ class _LibraryGroupPageState extends State<LibraryGroupPage> {
               backgroundColor: scheme.surface,
               appBar: AppBar(
                 title: Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                backgroundColor: scheme.surface,
+                backgroundColor: ambient
+                    ? Color.alphaBlend(scheme.primary.withValues(alpha: dark ? .22 : .14), scheme.surface)
+                    : scheme.surface,
                 surfaceTintColor: Colors.transparent,
                 scrolledUnderElevation: 0,
               ),
