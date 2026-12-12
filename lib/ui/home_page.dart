@@ -228,7 +228,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const SylphyIcon(Icons.music_note_outlined, size: 20),
+                        const SylphyIcon(Icons.music_note_outlined, size: 20, highlighted: true),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -679,7 +679,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 child: ListTile(
                   contentPadding: const EdgeInsets.all(12),
                   leading: current == null
-                      ? const SylphyIcon(Icons.headphones_rounded, size: 40)
+                      ? const SylphyIcon(Icons.headphones_rounded, size: 40, highlighted: true)
                       : CoverArt(app: app, track: current, size: 56),
                   title: Text(
                     current?.title ?? '留一点时间，听喜欢的歌',
