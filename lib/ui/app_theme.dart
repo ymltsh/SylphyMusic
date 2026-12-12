@@ -58,7 +58,7 @@ ThemeData sylphyTheme(
     brightness: brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
-    actionIconTheme: appearance?.iconFamily == UiIconFamily.cupertino
+    actionIconTheme: appearance != null && appearance.iconFamily != UiIconFamily.material
         ? ActionIconThemeData(
             backButtonIconBuilder: (_) => const SylphyIcon(Icons.arrow_back),
             closeButtonIconBuilder: (_) => const SylphyIcon(Icons.close),
