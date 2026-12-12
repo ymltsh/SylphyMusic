@@ -6,6 +6,8 @@ import '../core/app_controller.dart';
 import '../data/cache_catalog.dart';
 import '../services/unified_cache_quota.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
+import 'design_system/miuix_adaptive.dart';
+import 'design_system/iconography.dart';
 
 class _CacheListResult {
   const _CacheListResult(this.catalog, this.usage);
@@ -147,9 +149,9 @@ class _CacheStoragePageState extends State<CacheStoragePage> {
                               controller: _search,
                               onChanged: _searchChanged,
                               textInputAction: TextInputAction.search,
-                              decoration: InputDecoration(
+                              decoration: SylphyMiuixStyle.searchDecoration(
+                                context,
                                 hintText: '搜索歌曲、歌手、专辑或来源',
-                                prefixIcon: const Icon(Icons.search_rounded),
                                 suffixIcon: _search.text.isEmpty
                                     ? null
                                     : IconButton(
@@ -158,16 +160,8 @@ class _CacheStoragePageState extends State<CacheStoragePage> {
                                           _search.clear();
                                           _searchChanged('');
                                         },
-                                        icon: const Icon(Icons.close_rounded),
+                                        icon: const SylphyIcon(Icons.close_rounded, size: 20),
                                       ),
-                                filled: true,
-                                fillColor: Theme.of(context)
-                                    .colorScheme
-                                    .surfaceContainerLow,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                  borderSide: BorderSide.none,
-                                ),
                               ),
                             ),
                             const SizedBox(height: 12),
