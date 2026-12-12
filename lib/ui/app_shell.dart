@@ -86,6 +86,27 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     (ArtistLibraryLayout.compact, '紧凑网格', Icons.apps_rounded),
   ];
 
+  void _saveLibraryView() {
+    final preferences = LibraryViewPreferences(
+      view: libraryView,
+      sort: sort,
+      descending: descending,
+      songsByAdded: _songsByAdded,
+      addedDescending: _addedDescending,
+    );
+    unawaited(_act(() => app.appearance.saveLibraryView(preferences)));
+  }
+
+  void _setLibraryView(int value, {bool resetToolbar = false}) {
+    if (!app.appearance.libraryCategories.contains(value)) return;
+    _librarySelection.clear();
+    setState(() {
+      libraryView = value;
+      if (resetToolbar) _resetToolbar();
+    });
+    _saveLibraryView();
+  }
+
   void _setLibrarySort(String value, {bool resetToolbar = false}) {
     _librarySelection.clear();
     setState(() {
@@ -93,6 +114,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       if (value != 'added') sort = value;
       if (resetToolbar) _resetToolbar();
     });
+    _saveLibraryView();
   }
 
   void _reverseLibrarySort({bool resetToolbar = false}) {
@@ -105,6 +127,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       }
       if (resetToolbar) _resetToolbar();
     });
+    _saveLibraryView();
   }
 
   void _setArtistLayout(ArtistLibraryLayout layout) {
@@ -148,7 +171,14 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     app.addListener(_update);
     app.playback.viewState.addListener(_update);
-    libraryView = app.appearance.libraryCategories.first;
+    final preferences = app.appearance.libraryViewPreferences;
+    libraryView = app.appearance.libraryCategories.contains(preferences.view)
+        ? preferences.view
+        : app.appearance.libraryCategories.first;
+    sort = preferences.sort;
+    descending = preferences.descending;
+    _songsByAdded = preferences.songsByAdded;
+    _addedDescending = preferences.addedDescending;
     playerCollapsed = _defaultPlayerFab = app.appearance.playerFab;
     _toolbarFoldMode = app.appearance.toolbarFoldMode;
     app.appearance.addListener(_appearanceChanged);
@@ -184,6 +214,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     if (!app.appearance.libraryCategories.contains(libraryView)) {
       _librarySelection.clear();
       libraryView = app.appearance.libraryCategories.first;
+      _saveLibraryView();
     }
     if (_defaultPlayerFab != app.appearance.playerFab) {
       playerCollapsed = _defaultPlayerFab = app.appearance.playerFab;
@@ -254,6 +285,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           ? view
           : app.appearance.libraryCategories.first;
     });
+    _saveLibraryView();
   }
 
   void _favorites() {
@@ -663,10 +695,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
               child: CapsuleToggle<int>(
                 keyPrefix: 'library-filter',
                 selected: libraryView,
-                onChanged: (value) {
-                  _librarySelection.clear();
-                  setState(() => libraryView = value);
-                },
+                onChanged: _setLibraryView,
                 options: [
                   for (final category in app.appearance.libraryCategories)
                     CapsuleOption(
@@ -850,13 +879,8 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
               trailingIcon: category == libraryView
                   ? const Icon(Icons.check_rounded)
                   : null,
-              onPressed: () {
-                _librarySelection.clear();
-                setState(() {
-                  libraryView = category;
-                  _resetToolbar();
-                });
-              },
+              onPressed: () =>
+                  _setLibraryView(category, resetToolbar: true),
               child: Text(Appearance.libraryCategoryNames[category]),
             ),
         ],
@@ -1793,7 +1817,6 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       setState(() {
         tab = 1;
         _resetToolbar();
-        libraryView = app.appearance.libraryCategories.first;
       });
       // Sources can be opened above nested settings routes. Reveal the shell's
       // library rather than just exposing the previous settings page.
