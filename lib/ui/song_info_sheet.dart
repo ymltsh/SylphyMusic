@@ -13,6 +13,36 @@ class SongInfoSheet extends StatelessWidget {
   final Track track;
   final SourceProfile? source;
 
+  /// Source/file metadata, not a claim about the active audio output.
+  static String audioQualityLabel(Track? track) {
+    if (track == null) return '';
+    final remote = track.remote;
+    final mediaSources = remote['MediaSources'];
+    final media = mediaSources is List
+        ? mediaSources.whereType<Map>().firstOrNull
+        : null;
+    final streams = remote['MediaStreams'] ?? media?['MediaStreams'];
+    final audio = streams is List
+        ? streams.whereType<Map>().where((s) => s['Type'] == 'Audio').firstOrNull
+        : null;
+    final format = _text(remote['format']) ??
+        _text(remote['Container']) ??
+        _text(media?['Container']) ??
+        _text(audio?['Codec']);
+    final rate = _sampleRate(remote['sampleRate'] ?? audio?['SampleRate']);
+    final depth = _number(remote['bitDepth'] ?? audio?['BitDepth']);
+    final bitrate = _bitRate(remote['bitrate'] ?? audio?['BitRate'] ?? media?['Bitrate']);
+    return [
+      if (format != null) format.toUpperCase(),
+      if (rate != null || (depth != null && depth > 0))
+        [
+          if (rate != null) rate,
+          if (depth != null && depth > 0) '$depth-bit',
+        ].join(' / '),
+      if (bitrate != null) bitrate,
+    ].join(' · ');
+  }
+
   static String? _text(Object? value) {
     if (value == null) return null;
     final text = value.toString().trim();
