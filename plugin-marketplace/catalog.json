@@ -16,12 +16,12 @@
     {
       "id": "org.sylphytest.endpoint_switch",
       "name": "内外网音源自动切换",
-      "version": "0.4.2",
+      "version": "0.4.3",
       "apiVersion": "0.1.0",
       "description": "自动检测服务器连接，在内外网地址之间切换，并显示当前连接状态。",
       "category": "音源增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/88ecfaaee7257a01ff4035e38bf02f8b699545ea/plugin-marketplace/plugins/endpoint-switch-0.4.2.sylphyplugin",
-      "sha256": "ce2e0d730950ba4f1b18d2ce3600316d545bd24927d388e71052bd4d0edd5788"
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/c0da1e437e769c24a05b95ca340a4cd84dd27aa5/plugin-marketplace/plugins/endpoint-switch-0.4.3.sylphyplugin",
+      "sha256": "2d19512890635b5f2faa1bbdae3bb051a3a8888460e227514705b61b85e4b26e"
     }
   ]
 }
