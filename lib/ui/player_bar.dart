@@ -3,9 +3,12 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 
 import 'design_system/iconography.dart';
 import 'design_system/miuix_adaptive.dart';
+import 'design_system/glass_surface.dart';
+import 'design_system/ui_style_availability.dart';
 
 import '../core/app_controller.dart';
 import '../core/appearance.dart';
@@ -52,7 +55,9 @@ class PlayerBar extends StatelessWidget {
     this.immersive = false,
     this.docked = false,
     this.onCollapse,
+    this.glassBackdrop,
   });
+  final MiuixBackdrop? glassBackdrop;
   final SylphyApp app;
   final bool compact;
   final bool immersive;
@@ -72,6 +77,11 @@ class PlayerBar extends StatelessWidget {
     }
   }
 
+  bool _liquidGlass(BuildContext context) =>
+      UiStyleAvailability.miuixAvailable &&
+      app.appearance.miuixLiquidGlass &&
+      !MediaQuery.highContrastOf(context);
+
   Widget _floatingBar(BuildContext context, Widget bar) {
     final track = app.playback.current;
     final scheme = Theme.of(context).colorScheme;
@@ -82,6 +92,14 @@ class PlayerBar extends StatelessWidget {
     return Stack(
       children: [
         if (track != null) _NowPlayingCoverWarmup(app: app, track: track),
+        if (_liquidGlass(context))
+          SylphyGlassSurface(
+            enabled: true,
+            backdrop: glassBackdrop,
+            radius: miuix ? 24 : 20,
+            child: bar,
+          )
+        else
         DecoratedBox(
           decoration: ShapeDecoration(
             shape: shape,
@@ -129,14 +147,17 @@ class PlayerBar extends StatelessWidget {
         onOpen: () => Navigator.of(context).push(_nowPlayingRoute(app)),
         onQueue: () => showQueue(context),
         onCollapse: onCollapse,
+        transparentSurface: !docked && _liquidGlass(context),
       );
       return docked ? bar : _floatingBar(context, bar);
     }
     if (compact) {
       final bar = Material(
-        color: scheme.surfaceContainer.withValues(
-          alpha: app.appearance.glass ? .88 : 1,
-        ),
+        color: _liquidGlass(context)
+            ? Colors.transparent
+            : scheme.surfaceContainer.withValues(
+                alpha: app.appearance.glass ? .88 : 1,
+              ),
         child: InkWell(
           onTap: track == null
               ? null
@@ -379,14 +400,46 @@ class PlayerBar extends StatelessWidget {
   }
 
   void showQueue(BuildContext context) {
+    final glass = _liquidGlass(context);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => SizedBox(
-        height: MediaQuery.sizeOf(context).height * .7,
-        child: _PlaybackQueueSheet(app: app),
-      ),
+      showDragHandle: !glass,
+      backgroundColor: glass ? Colors.transparent : null,
+      elevation: glass ? 0 : null,
+      builder: (context) {
+        final queue = SizedBox(
+          height: MediaQuery.sizeOf(context).height * .7,
+          child: _PlaybackQueueSheet(app: app),
+        );
+        if (!glass) return queue;
+        return SylphyGlassSurface(
+          enabled: true,
+          panel: true,
+          radius: 28,
+          child: Material(
+            color: Colors.transparent,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Container(
+                    width: 32,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant
+                          .withValues(alpha: .4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                queue,
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
