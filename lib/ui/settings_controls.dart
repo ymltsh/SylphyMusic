@@ -301,7 +301,6 @@ class SettingsSelect<T> extends StatelessWidget {
       final entries = labels.entries.toList();
       final index = entries.indexWhere((entry) => entry.key == value);
       if (miuix && index >= 0) {
-        final colors = MiuixTheme.of(context).colors;
         // Use a full-width segmented pill for compact, readable choices.
         final scale = MediaQuery.textScalerOf(context).scale(14);
         final widthPerOption = (constraints.maxWidth - 40) / entries.length;
@@ -317,19 +316,12 @@ class SettingsSelect<T> extends StatelessWidget {
             ),
             enabled: onChanged != null,
             insideMargin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            bottomAction: MiuixGlassSegmentedTabRow(
-              tabs: entries.map((entry) => entry.value).toList(),
+            bottomAction: _MiuixSettingsSegments(
+              labels: entries.map((entry) => entry.value).toList(),
               selectedIndex: index,
               onSelect: onChanged == null
                   ? null
                   : (i) => onChanged!(entries[i].key),
-              surfaceAlpha: 0,
-              showStroke: false,
-              shadow: null,
-              trackColor: colors.secondary,
-              indicatorColor: _miuixSettingsCard(context),
-              contentColor: colors.onSurfaceVariantSummary,
-              selectedContentColor: colors.onSurface,
             ),
           );
         }
@@ -380,6 +372,87 @@ class SettingsSelect<T> extends StatelessWidget {
       );
     },
   );
+}
+
+/// Resting HyperOS segmented control: one neutral track, inset selection,
+/// no glass shader or individual outlines. Native Miuix press handling.
+class _MiuixSettingsSegments extends StatelessWidget {
+  const _MiuixSettingsSegments({
+    required this.labels,
+    required this.selectedIndex,
+    required this.onSelect,
+  });
+
+  final List<String> labels;
+  final int selectedIndex;
+  final ValueChanged<int>? onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MiuixTheme.of(context).colors;
+    final enabled = onSelect != null;
+    return Opacity(
+      opacity: enabled ? 1 : .5,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: colors.secondary,
+          shape: const StadiumBorder(),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Row(
+            children: [
+              for (var i = 0; i < labels.length; i++)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: i == selectedIndex,
+                    enabled: enabled,
+                    child: MiuixPressable(
+                      onPressed: enabled ? () => onSelect!(i) : null,
+                      enabled: enabled,
+                      shape: const StadiumBorder(),
+                      feedbackType: MiuixPressFeedbackType.sink,
+                      sinkAmount: .98,
+                      child: AnimatedContainer(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 160),
+                        curve: Curves.easeOutCubic,
+                        constraints: const BoxConstraints(minHeight: 36),
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 6,
+                        ),
+                        decoration: ShapeDecoration(
+                          shape: const StadiumBorder(),
+                          color: i == selectedIndex
+                              ? _miuixSettingsCard(context)
+                              : Colors.transparent,
+                        ),
+                        child: Text(
+                          labels[i],
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: i == selectedIndex
+                                ? colors.onSurface
+                                : colors.onSurfaceVariantSummary,
+                            fontWeight: i == selectedIndex
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class SettingsSlider extends StatelessWidget {
