@@ -461,7 +461,13 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         ? retainedPage
         : MiuixLayerBackdropCapture(
             backdrop: glassBackdrop,
-            child: retainedPage,
+            // Include the page base in the snapshot, not transparent holes
+            // between album covers or rows. Glass remains outside capture.
+            child: MiuixAmbientBackground(
+              appearance: app.appearance,
+              enabled: miuixPortrait,
+              child: retainedPage,
+            ),
           );
     final main = Column(
       key: _mainContentKey,
