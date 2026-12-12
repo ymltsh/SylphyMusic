@@ -15,6 +15,7 @@ import 'design_system/adaptive_collapsing_chrome.dart';
 import 'lyrics_view.dart';
 import 'lyric_theme_visuals.dart';
 import 'playback_controls.dart';
+import 'player_layout/layout_renderer.dart';
 import 'player_cover.dart';
 import 'player_visuals.dart';
 import 'settings_controls.dart';
@@ -131,6 +132,11 @@ class _LyricsPageState extends State<LyricsPage> {
   PlayerElement? get _playProgress =>
       (widget.app.playerLayouts.active ?? playerTemplate()).elements
           .where((element) => element.type == PlayerPart.progress && !element.hidden)
+          .firstOrNull;
+
+  PlayerElement? get _playAudioInfo =>
+      (widget.app.playerLayouts.active ?? playerTemplate()).elements
+          .where((element) => element.type == PlayerPart.audioInfo && !element.hidden)
           .firstOrNull;
 
   @override
@@ -492,8 +498,19 @@ class _LyricsPageState extends State<LyricsPage> {
               waveAmplitude: _playProgress?.waveAmplitude ?? 4,
               waveLength: _playProgress?.waveLength ?? 24,
               color: _playProgress?.color,
-              showAudioInfo: _playProgress?.progressShowAudioInfo ?? false,
             ),
+            if (_playAudioInfo case final element?)
+              SizedBox(
+                height: (element.fontSize * 1.4).clamp(24.0, 56.0).toDouble(),
+                width: double.infinity,
+                child: Builder(
+                  builder: (context) => PlayerWidgetRegistry.build(
+                    context,
+                    element,
+                    PlayerWidgetContext(app: widget.app, track: _track),
+                  ),
+                ),
+              ),
             SizedBox(
               height: 72,
               child: PlayerControls(
