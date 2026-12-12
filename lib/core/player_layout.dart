@@ -18,9 +18,10 @@ enum PlayerPart {
   favorite,
   decoration,
   plugin,
+  audioInfo,
 }
 
-enum PlayerProgressStyle { classic, wave, segmented }
+enum PlayerProgressStyle { classic, wave, segmented, one, hyper }
 
 enum PlayerBackground { album, gradient, solid }
 
@@ -43,6 +44,7 @@ const partLabels = {
   PlayerPart.favorite: '收藏',
   PlayerPart.decoration: '装饰色块',
   PlayerPart.plugin: '插件组件',
+  PlayerPart.audioInfo: '音质信息',
 };
 
 class PlayerElement {
@@ -175,6 +177,7 @@ class PlayerElement {
     PlayerPart.cover when square => const Size(48, 48),
     PlayerPart.controls => Size(208, math.max(48.0, playHeight)),
     PlayerPart.progress => const Size(120, 64),
+    PlayerPart.audioInfo => const Size(100, 24),
     PlayerPart.quickActions => const Size(96, 48),
     PlayerPart.lyrics => const Size(80, 48),
     PlayerPart.queue || PlayerPart.favorite => const Size(48, 48),
@@ -189,6 +192,7 @@ class PlayerElement {
     pluginId: pluginId, componentId: componentId,
     fontSize: switch (type) {
       PlayerPart.artist => 14,
+      PlayerPart.audioInfo => 12,
       PlayerPart.lyrics => 20,
       _ => 22,
     },
