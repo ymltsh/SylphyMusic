@@ -75,6 +75,56 @@ jobs:
           go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261011034528-197770444867
           export PATH="$(go env GOPATH)/bin:$PATH"
           bash tools/openlist_lite/build_openlist_aar.sh
+      - name: Package corresponding application, backend and frontend sources
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_BUILD: ${{ steps.version.outputs.build }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/openlist-release"
+          df -h .
+          curl -fL --retry 3 -o "$RUNNER_TEMP/OpenList-Frontend-v4.2.9-source.tar.gz" https://api.github.com/repos/OpenListTeam/OpenList-Frontend/tarball/v4.2.9
+          python3 - <<'PY'
+          import os, subprocess, zipfile
+          from pathlib import Path
+          from tool.package_source import write_application_sources
+          work = Path('.private/openlist-native').resolve()
+          temp = Path(os.environ['RUNNER_TEMP'])
+          frontend = temp / 'OpenList-Frontend-v4.2.9-source.tar.gz'
+          target = temp / 'openlist-release/sylphy-music-openlist-source.zip'
+          names = set(subprocess.check_output(['git', '-C', str(work), 'ls-files', '-z']).decode().split('\0'))
+          names.update({'go.mod', 'go.sum', 'openlistlib/bridge.go'})
+          names.update(str(p.relative_to(work)) for p in (work / 'public/dist').rglob('*') if p.is_file())
+          with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as z:
+              for name in sorted(names):
+                  path = work / name
+                  if name and path.is_file():
+                      z.write(path, 'OpenList/' + name)
+              z.write(frontend, frontend.name)
+              z.writestr('README-SOURCE.txt',
+                  f"Source snapshot for Sylphy Music {os.environ['RELEASE_VERSION']}+{os.environ['RELEASE_BUILD']}.\n"
+                  'SylphyMusic/ contains the application source.\n'
+                  'OpenList/ contains the backend, Go module locks, embedded frontend and native bridge.\n'
+                  f'Frontend source: {frontend.name}.\n'
+                  'See SylphyMusic/docs/OPENLIST_LITE_ANDROID.md and '
+                  'SylphyMusic/tools/openlist_lite/build_openlist_aar.sh for build instructions.\n')
+              write_application_sources(z, tracked_only=True)
+          with zipfile.ZipFile(target) as z:
+              names = z.namelist()
+              required = {'OpenList/go.mod', 'OpenList/go.sum', 'OpenList/openlistlib/bridge.go',
+                          'OpenList/public/dist/index.html', frontend.name,
+                          'SylphyMusic/pubspec.yaml'}
+              if not required.issubset(names):
+                  raise ValueError('Incomplete OpenList source archive: ' + str(required - set(names)))
+              if any(n.startswith('SylphyMusic/dist/') for n in names):
+                  raise ValueError('Release output leaked into source archive')
+              if z.testzip() is not None:
+                  raise ValueError('Corrupt OpenList source archive')
+          if target.stat().st_size >= 2 * 1024**3:
+              raise ValueError('Source archive exceeds GitHub release asset limit')
+          print(f'Source archive: {target.stat().st_size:,} bytes')
+          PY
+          df -h .
       - run: flutter pub get --enforce-lockfile
       - name: Build unsigned ARM64 release
         env:
@@ -83,35 +133,11 @@ jobs:
         run: |
           test ! -e android/key.properties
           flutter build apk --release --split-per-abi --target-platform android-arm64 --dart-define="SYLPHY_RELEASE_VERSION=$RELEASE_VERSION" --dart-define="SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$SYLPHY_PLUGIN_STORE_PUBLIC_KEY"
-          mkdir -p dist/openlist
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/openlist/unsigned.apk
-      - name: Package corresponding application, backend and frontend sources
-        env:
-          RELEASE_VERSION: ${{ steps.version.outputs.version }}
-          RELEASE_BUILD: ${{ steps.version.outputs.build }}
-        run: |
-          curl -fL --retry 3 -o "$RUNNER_TEMP/OpenList-Frontend-v4.2.9-source.tar.gz" https://api.github.com/repos/OpenListTeam/OpenList-Frontend/tarball/v4.2.9
-          python3 - <<'PY'
-          import os, subprocess, zipfile, release
-          from pathlib import Path
-          work = Path('.private/openlist-native').resolve()
-          temp = Path(os.environ['RUNNER_TEMP'])
-          upstream = temp / 'upstream.zip'
-          names = set(subprocess.check_output(['git', '-C', str(work), 'ls-files', '-z']).decode().split('\0'))
-          names.update({'go.mod', 'go.sum', 'openlistlib/bridge.go'})
-          names.update(str(p.relative_to(work)) for p in (work / 'public/dist').rglob('*') if p.is_file())
-          with zipfile.ZipFile(upstream, 'w', zipfile.ZIP_DEFLATED) as z:
-              for name in sorted(names):
-                  if name and (work / name).is_file():
-                      z.write(work / name, 'OpenList/' + name)
-              frontend = temp / 'OpenList-Frontend-v4.2.9-source.tar.gz'
-              z.write(frontend, frontend.name)
-          release.openlist_source_archive(Path('dist/openlist').resolve(), os.environ['RELEASE_VERSION'], int(os.environ['RELEASE_BUILD']), upstream)
-          PY
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$RUNNER_TEMP/openlist-release/unsigned.apk"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: openlist-unsigned
-          path: dist/openlist/*
+          path: ${{ runner.temp }}/openlist-release/*
           if-no-files-found: error
   sign:
     needs: build
