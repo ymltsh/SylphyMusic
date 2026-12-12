@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart'
@@ -145,13 +146,33 @@ class _SettingsPageState extends State<SettingsPage> {
       final destination = widget._destination;
       final miuix = SylphyMiuixStyle.enabled(context);
       final background = miuix ? miuixSettingsBackground(context) : null;
+      final frostedHeader = miuix &&
+          app.appearance.miuixLiquidGlass &&
+          destination != _Destination.icon &&
+          !MediaQuery.highContrastOf(context);
+      final topInset = frostedHeader
+          ? MediaQuery.paddingOf(context).top + kToolbarHeight
+          : 0.0;
       return Scaffold(
         backgroundColor: background,
+        extendBodyBehindAppBar: frostedHeader,
         appBar: miuix
             ? AppBar(
-                backgroundColor: background,
+                toolbarHeight: kToolbarHeight,
+                forceMaterialTransparency: frostedHeader,
+                backgroundColor: frostedHeader ? Colors.transparent : background,
                 surfaceTintColor: Colors.transparent,
                 scrolledUnderElevation: 0,
+                flexibleSpace: frostedHeader
+                    ? ClipRect(
+                        child: BackdropFilter(
+                          filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                          child: ColoredBox(
+                            color: background!.withValues(alpha: .78),
+                          ),
+                        ),
+                      )
+                    : null,
                 leading: settingsBackButton(context),
                 title: Text(destination?.title ?? '设置'),
               )
@@ -169,7 +190,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   ? LauncherIconPicker(apiSettings: app.apiSettings)
                   : ListView(
                       key: PageStorageKey(destination ?? 'settings'),
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      padding: EdgeInsets.fromLTRB(16, 8 + topInset, 16, 24),
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
                       children: _pageContent(destination),
