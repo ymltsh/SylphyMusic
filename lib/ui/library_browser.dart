@@ -594,7 +594,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
           ? null
           : () => batch.toggle(batchKey),
       leading: folder
-          ? const SylphyIcon(Icons.folder_outlined)
+          ? const SylphyIcon(Icons.folder_outlined, highlighted: true)
           : artist
           ? CoverArt(
               app: widget.app,
@@ -1102,7 +1102,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
             leading: IconButton(
               key: const ValueKey('play-all-library-tracks'),
               tooltip: '播放全部',
-              icon: const SylphyIcon(Icons.play_circle),
+              icon: const SylphyIcon(Icons.play_circle, highlighted: true),
               onPressed: canAct ? () => _act(_play) : null,
             ),
             title: Text(result == null ? '—' : '${result.total}', maxLines: 1),
@@ -1115,7 +1115,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                     child: IconButton(
                       key: const ValueKey('locate-current-library-track'),
                       tooltip: '定位当前播放歌曲',
-                      icon: const SylphyIcon(Icons.gps_fixed_rounded, size: 24),
+                      icon: const SylphyIcon(Icons.gps_fixed_rounded, size: 24, highlighted: true),
                       onPressed: canAct
                           ? () => _act(_locateCurrentTrack)
                           : null,
