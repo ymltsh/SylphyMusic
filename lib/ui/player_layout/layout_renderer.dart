@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../design_system/iconography.dart';
+
 import '../../core/app_controller.dart';
 import '../../core/models.dart';
 import '../../core/player_layout.dart';
@@ -134,13 +136,13 @@ class PlayerWidgetRegistry {
         onPressed: data.preview
             ? () {}
             : () => PlayerBar(app: data.app).showQueue(context),
-        icon: const Icon(Icons.queue_music_rounded),
+        icon: const SylphyIcon(Icons.queue_music_rounded),
       ),
     ),
     PlayerPart.favorite: (context, e, data) => Center(
       child: data.preview || data.track == null
           ? IconButton(tooltip: '收藏', onPressed: data.preview ? () {} : null,
-              icon: const Icon(Icons.favorite_border_rounded), color: elementColor(context,e))
+              icon: const SylphyIcon(Icons.favorite_border_rounded), color: elementColor(context,e))
           : PlayerFavorite(app: data.app, track: data.track!, color: elementColor(context,e)),
     ),
     PlayerPart.plugin: (context, e, data) => PluginComponentWidget(
