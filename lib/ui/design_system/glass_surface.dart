@@ -3,6 +3,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 
+import '../../core/appearance.dart';
+import 'iconography.dart';
+import 'miuix_adaptive.dart';
+
 /// A shared surface for floating chrome. A sampled OS4 surface must always
 /// be a sibling of its capture, never a descendant of the captured content.
 /// Overlays without a safe snapshot can use clipped live frost instead.
@@ -24,23 +28,29 @@ class SylphyGlassSurface extends StatelessWidget {
   final Color? color;
 
   static final _blur = ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16);
+  static final _softBlur = ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28);
+  static final _hyperBlur = ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24);
 
   @override
   Widget build(BuildContext context) {
-    if (!enabled) return child;
+    final material = SylphyIconScope.materialOf(context);
+    if (!enabled || material == UiSurfaceMaterial.standard ||
+        MediaQuery.highContrastOf(context)) return child;
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final fill = color ?? theme.colorScheme.surfaceContainer;
     final shape = MiuixGlassShape(cornerRadius: radius);
-    if (backdrop != null) {
+    if (backdrop != null && material != UiSurfaceMaterial.softGlass) {
       return MiuixGlass(
         backdrop: backdrop,
         shape: shape,
         fill: fill,
         // Menus and full-width bars use readable OS4 material blending.
         // Floating controls use the native refractive glass shader.
-        material: panel ? MiuixGlassMaterials.popupViewGlass(dark) : null,
-        shading: !panel,
+        material: panel ? MiuixGlassMaterials.popupViewGlass(dark)
+            : material == UiSurfaceMaterial.hyperGlass
+                ? MiuixGlassMaterials.puredThinGlass(dark) : null,
+        shading: !panel && material == UiSurfaceMaterial.liquidGlass,
         stroke: MiuixGlassStrokes.small(dark),
         child: child,
       );
@@ -50,16 +60,61 @@ class SylphyGlassSurface extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(
-        filter: _blur,
+        filter: switch (material) {
+          UiSurfaceMaterial.softGlass => _softBlur,
+          UiSurfaceMaterial.hyperGlass => _hyperBlur,
+          _ => _blur,
+        },
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: fill.withValues(alpha: dark ? .87 : .84),
+            color: fill.withValues(alpha: material == UiSurfaceMaterial.softGlass
+                ? (dark ? .91 : .88)
+                : material == UiSurfaceMaterial.hyperGlass
+                    ? (dark ? .78 : .70) : (dark ? .87 : .84)),
             border: Border.all(
               color: theme.colorScheme.onSurface.withValues(alpha: .09),
             ),
             borderRadius: BorderRadius.circular(radius),
           ),
           child: child,
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Icon-only capsule for navigation-level actions. The enclosing IconButton
+/// or PopupMenuButton retains the gesture, focus and accessibility behavior.
+class SylphyNavigationGlyph extends StatelessWidget {
+  const SylphyNavigationGlyph(this.icon, {super.key});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final glyph = SylphyIcon(icon, size: 22);
+    if (!SylphyMiuixStyle.enabled(context)) return glyph;
+    final scheme = Theme.of(context).colorScheme;
+    final material = SylphyIconScope.materialOf(context);
+    final glass = material != UiSurfaceMaterial.standard &&
+        !MediaQuery.highContrastOf(context);
+    return Center(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: SizedBox.square(
+        dimension: 40,
+        child: SylphyGlassSurface(
+          enabled: glass,
+          radius: 20,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: glass ? Colors.transparent : scheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: scheme.outlineVariant.withValues(alpha: .45)),
+            ),
+            child: Center(child: glyph),
+          ),
         ),
       ),
     );
