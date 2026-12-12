@@ -93,13 +93,15 @@ class SylphyAdaptiveQuickIcon extends StatelessWidget {
       ),
       child: SizedBox.square(
         dimension: compact ? 38 : 46,
-        child: MiuixIcon(
-          icon: SylphyIconScope.of(context) == UiIconFamily.material
-              ? SylphyMiuixIconography.rounded(icon)
-              : SylphyIconography.resolve(context, icon),
-          tint: primary,
-          size: compact ? 20 : 24,
-        ),
+        child: SylphyIconScope.of(context) == UiIconFamily.material
+            ? MiuixIcon(
+                icon: SylphyMiuixIconography.rounded(icon),
+                tint: primary,
+                size: compact ? 20 : 24,
+              )
+            : Center(
+                child: SylphyIcon(icon, color: primary, size: compact ? 20 : 24),
+              ),
       ),
     );
   }
