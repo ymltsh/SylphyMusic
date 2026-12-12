@@ -4,6 +4,8 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import 'design_system/iconography.dart';
+
 import '../core/app_controller.dart';
 import '../core/appearance.dart';
 import '../core/models.dart';
@@ -147,7 +149,7 @@ class PlayerBar extends StatelessWidget {
                     else
                       const SizedBox.square(
                         dimension: 44,
-                        child: Icon(Icons.headphones_rounded),
+                        child: SylphyIcon(Icons.headphones_rounded),
                       ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -181,7 +183,7 @@ class PlayerBar extends StatelessWidget {
                             onPressed: enabled
                                 ? () => _act(context, player.toggle)
                                 : null,
-                            icon: Icon(
+                            icon: SylphyIcon(
                               player.playing
                                   ? Icons.pause_rounded
                                   : Icons.play_arrow_rounded,
@@ -190,7 +192,7 @@ class PlayerBar extends StatelessWidget {
                           IconButton(
                             tooltip: '播放队列',
                             onPressed: () => showQueue(context),
-                            icon: const Icon(Icons.queue_music),
+                            icon: const SylphyIcon(Icons.queue_music),
                           ),
                         ],
                       ),
@@ -225,7 +227,7 @@ class PlayerBar extends StatelessWidget {
         IconButton(
           tooltip: '上一首',
           onPressed: enabled ? () => _act(context, player.previous) : null,
-          icon: const Icon(Icons.skip_previous),
+          icon: const SylphyIcon(Icons.skip_previous),
         ),
         IconButton.filled(
           style: IconButton.styleFrom(
@@ -237,19 +239,19 @@ class PlayerBar extends StatelessWidget {
           ),
           tooltip: player.playing ? '暂停' : '播放',
           onPressed: enabled ? () => _act(context, player.toggle) : null,
-          icon: Icon(
+          icon: SylphyIcon(
             player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
           ),
         ),
         IconButton(
           tooltip: '下一首',
           onPressed: enabled ? () => _act(context, player.next) : null,
-          icon: const Icon(Icons.skip_next),
+          icon: const SylphyIcon(Icons.skip_next),
         ),
         IconButton(
           tooltip: '播放队列',
           onPressed: () => showQueue(context),
-          icon: const Icon(Icons.queue_music_rounded),
+          icon: const SylphyIcon(Icons.queue_music_rounded),
         ),
       ],
     );
@@ -531,7 +533,7 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
                 children: [
                   IconButton(
                     tooltip: '定位当前播放歌曲',
-                    icon: const Icon(Icons.gps_fixed_rounded, size: 24),
+                    icon: const SylphyIcon(Icons.gps_fixed_rounded, size: 24),
                     onPressed: snapshot.tracks.isEmpty
                         ? null
                         : () => _scrollToCurrent(),
@@ -574,7 +576,7 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
                         leading: track == null
                             ? const SizedBox.square(
                                 dimension: 48,
-                                child: Icon(Icons.music_note_outlined),
+                                child: SylphyIcon(Icons.music_note_outlined),
                               )
                             : SizedBox.square(
                                 dimension: 48,
@@ -622,7 +624,7 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
                         onTap: () => _act(() => player.jumpTo(index)),
                         trailing: IconButton(
                           tooltip: '移出队列',
-                          icon: const Icon(Icons.close),
+                          icon: const SylphyIcon(Icons.close),
                           onPressed: () => _act(() => player.removeAt(index)),
                         ),
                       ),
