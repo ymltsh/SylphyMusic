@@ -37,10 +37,10 @@ class SylphyGlassSurface extends StatelessWidget {
         backdrop: backdrop,
         shape: shape,
         fill: fill,
-        material: panel
-            ? MiuixGlassMaterials.popupViewGlass(dark)
-            : MiuixGlassMaterials.puredThinGlass(dark),
-        shading: false,
+        // Menus and full-width bars use readable OS4 material blending.
+        // Floating controls use the native refractive glass shader.
+        material: panel ? MiuixGlassMaterials.popupViewGlass(dark) : null,
+        shading: !panel,
         stroke: MiuixGlassStrokes.small(dark),
         child: child,
       );
