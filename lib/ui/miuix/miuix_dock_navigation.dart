@@ -86,12 +86,16 @@ class MiuixDockNavigation extends StatelessWidget {
           MiuixGlassNavigationItem(
             label: labels[i],
             contentDescription: labels[i],
-            icon: MiuixIcon(
-              icon: SylphyIconScope.of(context) == UiIconFamily.material
-                  ? SylphyMiuixIconography.dock(labels[i], icons[i])
-                  : SylphyIconography.resolve(context, icons[i]),
-              size: 28,
-            ),
+            icon: SylphyIconScope.of(context) == UiIconFamily.material
+                ? MiuixIcon(
+                    icon: SylphyMiuixIconography.dock(labels[i], icons[i]),
+                    size: 28,
+                  )
+                : SylphyIcon(
+                    icons[i],
+                    color: selectedIndex == i ? colors.primary : colors.onSurface,
+                    size: 28,
+                  ),
           ),
       ],
     );
