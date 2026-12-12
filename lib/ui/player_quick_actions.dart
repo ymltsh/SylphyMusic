@@ -118,6 +118,7 @@ class PlayerQuickActions extends StatelessWidget {
       else
         PopupMenuButton<String>(
           tooltip: '更多',
+          icon: SylphyIcon(Icons.more_horiz_rounded, color: foregroundColor),
           iconColor: foregroundColor,
           onSelected: (value) async {
             if (value == 'edit') {
