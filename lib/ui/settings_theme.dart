@@ -322,7 +322,7 @@ class _ThemeAppearancePreview extends StatelessWidget {
                       child: Text(
                         '主题预览',
                         style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -458,7 +458,7 @@ class _ThemeAppearancePreview extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Row(
         children: [
-          Icon(Icons.music_note_rounded, size: 14, color: scheme.primary),
+          SylphyIcon(Icons.music_note_rounded, size: 14, color: scheme.primary),
           const SizedBox(width: 7),
           Expanded(
             child: LinearProgressIndicator(
@@ -469,9 +469,9 @@ class _ThemeAppearancePreview extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Icon(Icons.play_circle_fill_rounded, size: 21, color: scheme.primary),
+          SylphyIcon(Icons.play_circle_fill_rounded, size: 21, color: scheme.primary),
           const SizedBox(width: 6),
-          Icon(Icons.skip_next_rounded, size: 15, color: scheme.onSurface),
+          SylphyIcon(Icons.skip_next_rounded, size: 15, color: scheme.onSurface),
         ],
       ),
     ),
@@ -499,7 +499,7 @@ class _ThemeAppearancePreview extends StatelessWidget {
               Icons.queue_music_rounded,
               Icons.person_rounded,
             ].indexed)
-              Icon(
+              SylphyIcon(
                 icon,
                 size: 16,
                 color: index == 0 ? scheme.primary : scheme.onSurfaceVariant,
@@ -559,7 +559,7 @@ class _PreviewRecord extends StatelessWidget {
                       shape: BoxShape.circle,
                       color: scheme.primary,
                     ),
-                    child: Icon(
+                    child: SylphyIcon(
                       Icons.music_note_rounded,
                       size: 12,
                       color: scheme.onPrimary,
