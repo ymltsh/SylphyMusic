@@ -87,6 +87,50 @@ Widget? settingsBackButton(BuildContext context) {
   );
 }
 
+/// Inset selection surface for grouped Miuix choices. A dedicated widget
+/// lets SettingsGroup retain its ordinary preference-row separators.
+class SettingsChoiceHighlight extends StatelessWidget {
+  const SettingsChoiceHighlight({
+    super.key,
+    required this.selected,
+    required this.child,
+  });
+
+  final bool selected;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      child: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: selected
+              ? Color.alphaBlend(
+                  theme.colorScheme.primary.withValues(
+                    alpha: theme.brightness == Brightness.dark ? .16 : .09,
+                  ),
+                  _miuixSettingsCard(context),
+                )
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 class SettingsGroup extends StatelessWidget {
   const SettingsGroup({
     super.key,
@@ -104,7 +148,8 @@ class SettingsGroup extends StatelessWidget {
   bool _isPreferenceRow(Widget widget) =>
       widget is ListTile ||
       widget is SwitchListTile ||
-      widget is CheckboxListTile;
+      widget is CheckboxListTile ||
+      widget is SettingsChoiceHighlight;
 
   bool _isMiuixPreferenceRow(Widget widget) =>
       _isPreferenceRow(widget) ||
