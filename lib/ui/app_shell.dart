@@ -879,13 +879,13 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         const Divider(height: 1),
       ] else ...[
         MenuItemButton(
-          leadingIcon: const SylphyIcon(Icons.play_circle_rounded, highlighted: true),
+          leadingIcon: const SylphyIcon(Icons.play_circle_rounded),
           onPressed: actions.playAll,
           child: const Text('播放全部'),
         ),
         if (libraryView == 0)
           MenuItemButton(
-            leadingIcon: const SylphyIcon(Icons.gps_fixed_rounded, highlighted: true),
+            leadingIcon: const SylphyIcon(Icons.gps_fixed_rounded),
             onPressed: actions.locateCurrent,
             child: const Text('定位当前播放歌曲'),
           ),
@@ -893,7 +893,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       ],
       SubmenuButton(
         animated: !MediaQuery.disableAnimationsOf(context),
-        leadingIcon: const SylphyIcon(Icons.library_music_rounded, highlighted: true),
+        leadingIcon: const SylphyIcon(Icons.library_music_rounded),
         menuChildren: [
           for (final category in app.appearance.libraryCategories)
             MenuItemButton(
@@ -910,7 +910,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       ),
       SubmenuButton(
         animated: !MediaQuery.disableAnimationsOf(context),
-        leadingIcon: const SylphyIcon(Icons.sort_rounded, highlighted: true),
+        leadingIcon: const SylphyIcon(Icons.sort_rounded),
         menuChildren: [
           for (final (value, label) in _librarySortOptions)
             MenuItemButton(
@@ -935,7 +935,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       if (libraryView == 2 && !batchActive)
         SubmenuButton(
           animated: !MediaQuery.disableAnimationsOf(context),
-          leadingIcon: const SylphyIcon(Icons.grid_view_rounded, highlighted: true),
+          leadingIcon: const SylphyIcon(Icons.grid_view_rounded),
           menuChildren: [
             for (final (layout, label, icon) in _artistLayoutOptions)
               MenuItemButton(
@@ -951,7 +951,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         ),
       if (libraryView == 1 && !batchActive)
         MenuItemButton(
-          leadingIcon: const SylphyIcon(Icons.view_carousel_rounded, highlighted: true),
+          leadingIcon: const SylphyIcon(Icons.view_carousel_rounded),
           onPressed: () {
             setState(_resetToolbar);
             unawaited(
@@ -1430,12 +1430,12 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
 
   List<Widget> _newPlaylistMenuItems() => [
     MenuItemButton(
-      leadingIcon: const SylphyIcon(Icons.add_rounded, highlighted: true),
+      leadingIcon: const SylphyIcon(Icons.add_rounded),
       onPressed: _newPlaylist,
       child: const Text('创建歌单'),
     ),
     MenuItemButton(
-      leadingIcon: const SylphyIcon(Icons.file_open_outlined, highlighted: true),
+      leadingIcon: const SylphyIcon(Icons.file_open_outlined),
       onPressed: _importPlaylist,
       child: const Text('导入歌单（JSON）'),
     ),
@@ -1444,7 +1444,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   List<Widget> _playlistMenuItems() => [
     SubmenuButton(
       animated: !MediaQuery.disableAnimationsOf(context),
-      leadingIcon: const SylphyIcon(Icons.add_rounded, highlighted: true),
+      leadingIcon: const SylphyIcon(Icons.add_rounded),
       menuChildren: _newPlaylistMenuItems(),
       child: const Text('新建歌单'),
     ),
@@ -1461,7 +1461,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       child: Text(playlistCoverFlow ? '切换到歌单网格' : '切换到 Cover Flow'),
     ),
     MenuItemButton(
-      leadingIcon: const SylphyIcon(Icons.cloud_sync_rounded, highlighted: true),
+      leadingIcon: const SylphyIcon(Icons.cloud_sync_rounded),
       onPressed: app.busy
           ? null
           : () => unawaited(
