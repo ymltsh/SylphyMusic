@@ -270,7 +270,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _entry(_SettingEntry entry, String detail) => ListTile(
     leading: SizedBox.square(
-      dimension: 32,
+      dimension: SylphyMiuixStyle.enabled(context) ? 28 : 32,
       child: Center(
         child: SettingsIcon(
           entry.icon,
