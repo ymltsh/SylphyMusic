@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'design_system/glass_surface.dart';
+import 'design_system/iconography.dart';
 
 import '../core/app_controller.dart';
 import 'letter_image.dart';
@@ -173,6 +175,7 @@ class _RecommendationLettersPageState extends State<RecommendationLettersPage> {
       ? const SizedBox.shrink()
       : PopupMenuButton<String>(
           tooltip: '更多',
+          icon: const SylphyIcon(Icons.more_horiz_rounded),
           onSelected: (action) =>
               action == 'chat' ? _replyToLetter(letter) : _leaveNote(letter),
           itemBuilder: (_) => const [
@@ -324,6 +327,7 @@ class _RecommendationLettersPageState extends State<RecommendationLettersPage> {
             ),
           PopupMenuButton<bool>(
             tooltip: '切换来信来源',
+            icon: const SylphyNavigationGlyph(Icons.more_horiz_rounded),
             onSelected: (legacy) {
               if (_showLegacy == legacy) return;
               _showLegacy = legacy;
