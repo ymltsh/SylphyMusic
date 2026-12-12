@@ -148,6 +148,7 @@ class PlayerBar extends StatelessWidget {
         onQueue: () => showQueue(context),
         onCollapse: onCollapse,
         transparentSurface: !docked && _liquidGlass(context),
+        includeBottomInset: docked,
       );
       return docked ? bar : _floatingBar(context, bar);
     }
