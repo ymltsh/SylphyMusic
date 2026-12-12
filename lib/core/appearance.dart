@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -38,6 +39,53 @@ enum ArtistLibraryLayout { list, grid, compact }
 /// User preference. Whether Miuix can render is decided by UiStyleAvailability.
 enum UiStyle { material3, miuix }
 
+/// The last main-library category and its existing shared sort preferences.
+class LibraryViewPreferences {
+  const LibraryViewPreferences({
+    this.view = 0,
+    this.sort = 'name',
+    this.descending = false,
+    this.songsByAdded = false,
+    this.addedDescending = true,
+  });
+
+  final int view;
+  final String sort;
+  final bool descending;
+  final bool songsByAdded;
+  final bool addedDescending;
+
+  static const sortOptions = {'name', 'artist', 'album', 'duration', 'year'};
+
+  factory LibraryViewPreferences.decode(String? saved) {
+    try {
+      final data = jsonDecode(saved ?? '{}');
+      if (data is Map<String, dynamic>) {
+        final view = data['view'];
+        final sort = data['sort'];
+        return LibraryViewPreferences(
+          view: view is int && view >= 0 && view < 4 ? view : 0,
+          sort: sort is String && sortOptions.contains(sort) ? sort : 'name',
+          descending: data['descending'] == true,
+          songsByAdded: data['songsByAdded'] == true,
+          addedDescending: data['addedDescending'] != false,
+        );
+      }
+    } on FormatException {
+      // Old or corrupt settings should not prevent startup.
+    }
+    return const LibraryViewPreferences();
+  }
+
+  String encode() => jsonEncode({
+    'view': view,
+    'sort': sort,
+    'descending': descending,
+    'songsByAdded': songsByAdded,
+    'addedDescending': addedDescending,
+  });
+}
+
 class Appearance extends ChangeNotifier {
   Appearance(this.db);
   final AppDb db;
@@ -57,6 +105,23 @@ class Appearance extends ChangeNotifier {
   Future<void> _backgroundWork = Future.value();
   Future<void> _coverFlowWork = Future.value();
   Future<void> _uiStyleWork = Future.value();
+  Future<void> _libraryViewWork = Future.value();
+  static const _libraryViewKey = 'ui_library_view_preferences';
+  LibraryViewPreferences _libraryViewPreferences =
+      const LibraryViewPreferences();
+  LibraryViewPreferences get libraryViewPreferences => _libraryViewPreferences;
+
+  /// Update immediately and serialize snapshots so quick successive selections
+  /// cannot overwrite the most recent one. Shutdown drains pending writes.
+  Future<void> saveLibraryView(LibraryViewPreferences preferences) {
+    if (_closed) return Future.value();
+    _libraryViewPreferences = preferences;
+    final operation = _libraryViewWork.then(
+      (_) => db.setSetting(_libraryViewKey, preferences.encode()),
+    );
+    _libraryViewWork = operation.catchError((Object _) {});
+    return operation;
+  }
   bool _miuixLiquidGlass = false;
   bool get miuixLiquidGlass => _miuixLiquidGlass;
   MiuixDockWidth _miuixDockWidth = MiuixDockWidth.short;
@@ -209,6 +274,9 @@ class Appearance extends ChangeNotifier {
   }
 
   Future<void> initialize() async {
+    _libraryViewPreferences = LibraryViewPreferences.decode(
+      await db.setting(_libraryViewKey),
+    );
     final savedArtistLayout = await db.setting(_artistLibraryLayoutKey);
     _artistLibraryLayout = ArtistLibraryLayout.values.firstWhere(
       (layout) => layout.name == savedArtistLayout,
@@ -553,6 +621,7 @@ class Appearance extends ChangeNotifier {
     await _backgroundWork;
     await _coverFlowWork;
     await _uiStyleWork;
+    await _libraryViewWork;
     dispose();
   }
 }
