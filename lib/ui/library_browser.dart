@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
 
 import 'design_system/iconography.dart';
 import 'package:flutter_miuix/miuix.dart';
@@ -599,7 +600,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                   value: batch!.contains(batchKey),
                   onChanged: (_) => batch.toggle(batchKey),
                 )
-              : PopupMenuButton<String>(
+              : SylphyPopupMenuButton<String>(
                   icon: const SylphyIcon(Icons.more_horiz_rounded),
                   onSelected: (v) {
                     if (v == 'multi_select' && batch != null) {
@@ -695,7 +696,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
               icon: const SylphyIcon(Icons.restore),
               onPressed: () => _act(() => widget.onAction('block', track)),
             )
-          : PopupMenuButton<String>(
+          : SylphyPopupMenuButton<String>(
               icon: const SylphyIcon(Icons.more_horiz_rounded),
               onSelected: (v) {
                 if (v == 'multi_select' && batch != null) {
