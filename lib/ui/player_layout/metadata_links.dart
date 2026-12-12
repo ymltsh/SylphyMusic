@@ -3,10 +3,9 @@ import 'package:flutter/material.dart';
 import '../../core/app_controller.dart';
 import '../../core/models.dart';
 import '../../data/library_catalog.dart';
-import '../library_browser.dart';
+import '../library_group_page.dart';
 import '../track_actions.dart';
 import 'metadata_text.dart';
-import '../design_system/adaptive_collapsing_chrome.dart';
 
 class PlayerMetadataLinks extends StatelessWidget {
   const PlayerMetadataLinks({
@@ -33,17 +32,15 @@ class PlayerMetadataLinks extends StatelessWidget {
     Navigator.push<void>(
       context,
       MaterialPageRoute(
-        builder: (context) => Scaffold(
-          appBar: sylphyGradientAppBar(title: Text(album ? t.album : t.artist)),
-          body: LibraryBrowser(
-            app: app,
-            query: const CatalogQuery().songsIn(
-              album ? 'album' : 'artist',
-              key,
-            ),
-            onAction: (action, track) =>
-                performTrackAction(context, app, action, track),
+        builder: (context) => LibraryGroupPage(
+          app: app,
+          track: t,
+          album: album,
+          query: CatalogQuery(sort: album ? 'track_number' : 'name').songsIn(
+            album ? 'album' : 'artist', key,
           ),
+          onAction: (action, track) =>
+              performTrackAction(context, app, action, track),
         ),
       ),
     );
