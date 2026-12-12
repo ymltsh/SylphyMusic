@@ -12,10 +12,23 @@ class SylphyIconScope extends InheritedWidget {
   const SylphyIconScope({
     super.key,
     required this.family,
+    this.overflowDirection = OverflowIconDirection.horizontal,
     required super.child,
   });
 
   final UiIconFamily family;
+  final OverflowIconDirection overflowDirection;
+
+  static IconData orient(BuildContext context, IconData icon) {
+    if (icon != Icons.more_vert && icon != Icons.more_vert_rounded &&
+        icon != Icons.more_horiz && icon != Icons.more_horiz_rounded &&
+        icon != CupertinoIcons.ellipsis && icon != CupertinoIcons.ellipsis_vertical) {
+      return icon;
+    }
+    final direction = context.dependOnInheritedWidgetOfExactType<SylphyIconScope>()?.overflowDirection;
+    return direction == OverflowIconDirection.vertical
+        ? Icons.more_vert_rounded : Icons.more_horiz_rounded;
+  }
 
   static UiIconFamily of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SylphyIconScope>()?.family ??
@@ -23,12 +36,12 @@ class SylphyIconScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(SylphyIconScope oldWidget) =>
-      family != oldWidget.family;
+      family != oldWidget.family || overflowDirection != oldWidget.overflowDirection;
 }
 
 abstract final class SylphyIconography {
   static IconData resolve(BuildContext context, IconData icon) =>
-      forFamily(SylphyIconScope.of(context), icon);
+      forFamily(SylphyIconScope.of(context), SylphyIconScope.orient(context, icon));
 
   static IconData forFamily(UiIconFamily family, IconData icon) =>
       switch (family) {
@@ -367,10 +380,11 @@ class SylphyIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chosen = family ?? SylphyIconScope.of(context);
-    final glyph = icon;
+    final glyph = icon == null ? null : SylphyIconScope.orient(context, icon!);
     final tintOverride = color ?? (highlighted ? sylphyFeatureIconColor(context) : null);
     if (chosen == UiIconFamily.miui && glyph != null) {
-      final vector = SylphyIconography.miuiVector(glyph);
+      final vector = glyph == Icons.more_vert_rounded
+          ? null : SylphyIconography.miuiVector(glyph);
       if (vector != null) {
         final theme = IconTheme.of(context);
         final tint = tintOverride ?? theme.color ??
@@ -429,7 +443,8 @@ class SylphyIcon extends StatelessWidget {
       }
     }
     return Icon(
-      glyph == null ? null : SylphyIconography.forFamily(chosen, glyph),
+      glyph == null ? null : (chosen == UiIconFamily.miui && glyph == Icons.more_vert_rounded
+          ? Icons.more_vert_rounded : SylphyIconography.forFamily(chosen, glyph)),
       size: size,
       color: tintOverride,
       semanticLabel: semanticLabel,
