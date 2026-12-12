@@ -7,7 +7,6 @@ import 'design_system/iconography.dart';
 import '../core/app_controller.dart';
 import '../core/player_layout.dart';
 import 'player_progress_track.dart';
-import 'song_info_sheet.dart';
 import 'playback_mode_button.dart';
 import 'player_bar.dart';
 import 'player_action_row.dart';
@@ -122,7 +121,6 @@ class PlayerProgress extends StatefulWidget {
     this.preview = false,
     this.color,
     this.style = PlayerProgressStyle.classic,
-    this.showAudioInfo = false,
     this.thickness = 2,
     this.waveAmplitude = 4,
     this.waveLength = 24,
@@ -131,7 +129,6 @@ class PlayerProgress extends StatefulWidget {
   final bool preview;
   final int? color;
   final PlayerProgressStyle style;
-  final bool showAudioInfo;
   final double thickness, waveAmplitude, waveLength;
 
   @override
@@ -203,12 +200,6 @@ class _PlayerProgressState extends State<PlayerProgress> {
         : p.position.inMilliseconds.clamp(0, max).toDouble();
     final value = (_scrubValue ?? playbackValue).clamp(0.0, max.toDouble());
     final canSeek = preview || hasDuration;
-    final sourceQuality = widget.showAudioInfo
-        ? SongInfoSheet.audioQualityLabel(p.current)
-        : '';
-    final quality = widget.showAudioInfo && preview && sourceQuality.isEmpty
-        ? 'FLAC · 44.1 kHz / 24-bit'
-        : sourceQuality;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -270,24 +261,6 @@ class _PlayerProgressState extends State<PlayerProgress> {
                   child: const Text(
                     '缓冲中',
                     style: TextStyle(fontSize: 12, height: 1.2),
-                  ),
-                ),
-              if ((preview || !p.buffering) && quality.isNotEmpty)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Text(
-                      quality,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 11,
-                        height: 1.2,
-                        color: Theme.of(context).colorScheme.onSurface
-                            .withValues(alpha: .72),
-                      ),
-                    ),
                   ),
                 ),
               Text(
