@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'design_system/iconography.dart';
+
 import '../core/models.dart';
 import '../services/playback.dart';
 
@@ -47,7 +49,7 @@ class _PlaybackModeButtonState extends State<PlaybackModeButton> {
             : busy || widget.playback.snapshot.tracks.isEmpty
             ? null
             : _cycle,
-        icon: Icon(switch (mode) {
+        icon: SylphyIcon(switch (mode) {
           PlaybackMode.listLoop => Icons.repeat,
           PlaybackMode.singleLoop => Icons.repeat_one,
           PlaybackMode.shuffle => Icons.shuffle,
