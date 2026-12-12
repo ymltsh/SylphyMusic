@@ -8,6 +8,12 @@ import 'package:flutter/material.dart';
 
 String? puiIconName(IconData icon) => _roles[icon];
 
+/// History has a dedicated clock-and-return-arrow glyph, rather than a watch.
+String? puiHistoryName(IconData icon) =>
+    icon == Icons.history || icon == Icons.history_rounded
+        ? 'Sylphy History'
+        : null;
+
 final _roles = <IconData, String>{
   CupertinoIcons.house: 'Home 2',
   CupertinoIcons.music_albums: 'Music Library 2',
@@ -96,6 +102,7 @@ final _roles = <IconData, String>{
 };
 
 final _builders = <String, List<(double, Path)> Function()>{
+  'Sylphy History': _historyGlyph,
   'Home 2': _glyph0,
   'Music Library 2': _glyph1,
   'Music Playlist': _glyph2,
@@ -309,71 +316,19 @@ List<(double, Path)> _glyph1() => [
     ..close()),
 ];
 
+// Distinguish playlists from the stacked albums used by the library.
 List<(double, Path)> _glyph2() => [
+  (.55, Path()
+    ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(2, 4, 18, 2.8), const Radius.circular(1.4)))
+    ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(2, 10, 12, 2.8), const Radius.circular(1.4)))
+    ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(2, 16, 8, 2.8), const Radius.circular(1.4)))),
   (1, Path()
-    ..moveTo(18, 5.25)
-    ..lineTo(6, 5.25)
-    ..cubicTo(5.59, 5.25, 5.25, 4.91, 5.25, 4.5)
-    ..cubicTo(5.25, 4.09, 5.59, 3.75, 6, 3.75)
-    ..lineTo(18, 3.75)
-    ..cubicTo(18.41, 3.75, 18.75, 4.09, 18.75, 4.5)
-    ..cubicTo(18.75, 4.91, 18.41, 5.25, 18, 5.25)
-    ..close()),
-  (1, Path()
-    ..moveTo(15, 2.75)
-    ..lineTo(9, 2.75)
-    ..cubicTo(8.59, 2.75, 8.25, 2.41, 8.25, 2)
-    ..cubicTo(8.25, 1.59, 8.59, 1.25, 9, 1.25)
-    ..lineTo(15, 1.25)
-    ..cubicTo(15.41, 1.25, 15.75, 1.59, 15.75, 2)
-    ..cubicTo(15.75, 2.41, 15.41, 2.75, 15, 2.75)
-    ..close()),
-  (0.4, Path()
-    ..moveTo(18, 7)
-    ..lineTo(6, 7)
-    ..cubicTo(3.8, 7, 2, 8.8, 2, 11)
-    ..lineTo(2, 18)
-    ..cubicTo(2, 20.2, 3.8, 22, 6, 22)
-    ..lineTo(18, 22)
-    ..cubicTo(20.2, 22, 22, 20.2, 22, 18)
-    ..lineTo(22, 11)
-    ..cubicTo(22, 8.8, 20.2, 7, 18, 7)
-    ..close()),
-  (1, Path()
-    ..moveTo(15.3695, 9.89019)
-    ..cubicTo(15.0695, 9.65019, 14.5195, 9.4202, 13.6395, 9.6502)
-    ..lineTo(10.9095, 10.4002)
-    ..cubicTo(10.0595, 10.6202, 9.50952, 11.3402, 9.50952, 12.2302)
-    ..lineTo(9.50952, 13.8302)
-    ..lineTo(9.50952, 15.7302)
-    ..cubicTo(9.30952, 15.6702, 9.10953, 15.6302, 8.88953, 15.6302)
-    ..cubicTo(7.71953, 15.6302, 6.76953, 16.5802, 6.76953, 17.7502)
-    ..cubicTo(6.76953, 18.9202, 7.71953, 19.8702, 8.88953, 19.8702)
-    ..cubicTo(10.0595, 19.8702, 11.0095, 18.9202, 11.0095, 17.7502)
-    ..lineTo(11.0095, 17.7402)
-    ..lineTo(11.0095, 14.4101)
-    ..lineTo(14.5295, 13.4502)
-    ..lineTo(14.5295, 14.8202)
-    ..cubicTo(14.3295, 14.7602, 14.1295, 14.7201, 13.9095, 14.7201)
-    ..cubicTo(12.7395, 14.7201, 11.7895, 15.6702, 11.7895, 16.8402)
-    ..cubicTo(11.7895, 18.0102, 12.7395, 18.9602, 13.9095, 18.9602)
-    ..cubicTo(15.0595, 18.9602, 15.9995, 18.0402, 16.0195, 16.8902)
-    ..cubicTo(16.0195, 16.8702, 16.0295, 16.8602, 16.0295, 16.8402)
-    ..lineTo(16.0295, 12.4701)
-    ..lineTo(16.0295, 11.4902)
-    ..cubicTo(16.0295, 10.5902, 15.6695, 10.1202, 15.3695, 9.89019)
-    ..close()
-    ..moveTo(8.88953, 18.3602)
-    ..cubicTo(8.54953, 18.3602, 8.26953, 18.0802, 8.26953, 17.7402)
-    ..cubicTo(8.26953, 17.4002, 8.54953, 17.1202, 8.88953, 17.1202)
-    ..cubicTo(9.22953, 17.1202, 9.49952, 17.3902, 9.50952, 17.7302)
-    ..cubicTo(9.50952, 18.0802, 9.22953, 18.3602, 8.88953, 18.3602)
-    ..close()
-    ..moveTo(13.9095, 17.4502)
-    ..cubicTo(13.5695, 17.4502, 13.2895, 17.1702, 13.2895, 16.8302)
-    ..cubicTo(13.2895, 16.4902, 13.5695, 16.2102, 13.9095, 16.2102)
-    ..cubicTo(14.2495, 16.2102, 14.5295, 16.4902, 14.5295, 16.8302)
-    ..cubicTo(14.5295, 17.1702, 14.2495, 17.4502, 13.9095, 17.4502)
+    ..addOval(const Rect.fromLTWH(11, 17, 6.6, 4.8))
+    ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(15.2, 9, 2.4, 10.4), const Radius.circular(1.2)))
+    ..moveTo(17, 8.8)
+    ..lineTo(22, 7.5)
+    ..lineTo(22, 11.1)
+    ..lineTo(17, 12.4)
     ..close()),
 ];
 
@@ -400,23 +355,19 @@ List<(double, Path)> _glyph3() => [
     ..close()),
 ];
 
+// Adapted for a clearly recognizable magnifier at toolbar sizes.
 List<(double, Path)> _glyph4() => [
-  (0.4, Path()
-    ..moveTo(11.01, 20.02)
-    ..cubicTo(15.9861, 20.02, 20.02, 15.9861, 20.02, 11.01)
-    ..cubicTo(20.02, 6.03391, 15.9861, 2, 11.01, 2)
-    ..cubicTo(6.03391, 2, 2, 6.03391, 2, 11.01)
-    ..cubicTo(2, 15.9861, 6.03391, 20.02, 11.01, 20.02)
-    ..close()),
+  (.4, Path()..addOval(Rect.fromCircle(center: const Offset(9.5, 9.5), radius: 6))),
   (1, Path()
-    ..moveTo(21.9901, 18.95)
-    ..cubicTo(21.6601, 18.34, 20.9601, 18, 20.0201, 18)
-    ..cubicTo(19.3101, 18, 18.7001, 18.29, 18.3401, 18.79)
-    ..cubicTo(17.9801, 19.29, 17.9001, 19.96, 18.1201, 20.63)
-    ..cubicTo(18.5501, 21.93, 19.3001, 22.22, 19.7101, 22.27)
-    ..cubicTo(19.7701, 22.28, 19.8301, 22.28, 19.9001, 22.28)
-    ..cubicTo(20.3401, 22.28, 21.0201, 22.09, 21.6801, 21.1)
-    ..cubicTo(22.2101, 20.33, 22.3101, 19.56, 21.9901, 18.95)
+    ..fillType = PathFillType.evenOdd
+    ..addOval(Rect.fromCircle(center: const Offset(9.5, 9.5), radius: 8))
+    ..addOval(Rect.fromCircle(center: const Offset(9.5, 9.5), radius: 5.8))),
+  (1, Path()
+    ..moveTo(14.5, 16.1)
+    ..lineTo(19.5, 21.1)
+    ..quadraticBezierTo(20.6, 22.2, 21.7, 21.1)
+    ..quadraticBezierTo(22.8, 20, 21.7, 18.9)
+    ..lineTo(16.7, 13.9)
     ..close()),
 ];
 
@@ -3365,5 +3316,29 @@ List<(double, Path)> _glyph79() => [
     ..cubicTo(16.4405, 9.35003, 16.4405, 9.83003, 16.1505, 10.12)
     ..lineTo(11.3205, 14.95)
     ..cubicTo(11.1805, 15.09, 10.9905, 15.17, 10.7905, 15.17)
+    ..close()),
+];
+
+
+// Original adaptation: clock face, counter-clockwise history arrow and hands.
+List<(double, Path)> _historyGlyph() => [
+  (.4, Path()..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 7.2))),
+  (1, Path()
+    ..arcTo(const Rect.fromLTWH(2, 2, 20, 20), -2.45, 5.55, true)
+    ..lineTo(4.2, 12.3)
+    ..arcTo(const Rect.fromLTWH(4.2, 4.2, 15.6, 15.6), 3.1, -5.55, false)
+    ..close()
+    ..moveTo(1.8, 3.3)
+    ..lineTo(1.8, 10.1)
+    ..lineTo(8.5, 10.1)
+    ..lineTo(5.4, 7)
+    ..close()),
+  (1, Path()
+    ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(10.9, 6.8, 2.2, 6.5), const Radius.circular(1.1)))
+    ..moveTo(11.3, 12.9)
+    ..lineTo(15.4, 15.6)
+    ..quadraticBezierTo(16.4, 16.3, 17, 15.3)
+    ..quadraticBezierTo(17.6, 14.4, 16.5, 13.7)
+    ..lineTo(12.5, 11)
     ..close()),
 ];
