@@ -57,6 +57,37 @@ extension _ThemeSettings on _SettingsPageState {
           ],
         ),
       SettingsGroup(
+        title: '图标风格',
+        icon: Icons.widgets_outlined,
+        children: [
+          for (final family in UiIconFamily.values)
+            _themeChoice(
+              key: ValueKey('icon-family-${family.name}'),
+              leading: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final glyph in const [
+                    Icons.home_outlined,
+                    Icons.library_music_outlined,
+                    Icons.favorite_outline,
+                  ]) ...[
+                    Icon(SylphyIconography.forFamily(family, glyph), size: 20),
+                    const SizedBox(width: 4),
+                  ],
+                ],
+              ),
+              title: family == UiIconFamily.material
+                  ? 'Material'
+                  : 'Cupertino',
+              subtitle: family == UiIconFamily.material
+                  ? '经典 Material 图标'
+                  : '类苹果风格图标',
+              selected: appearance.iconFamily == family,
+              onTap: () => _act(() => appearance.setIconFamily(family)),
+            ),
+        ],
+      ),
+      SettingsGroup(
         title: '页面背景',
         icon: Icons.wallpaper_outlined,
         children: _backgroundControls(),
