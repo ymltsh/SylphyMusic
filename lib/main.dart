@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import 'ui/design_system/iconography.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'core/app_controller.dart';
@@ -51,9 +53,12 @@ class _BootstrapState extends State<_Bootstrap> {
           builder: (context, child) {
             final route = child ?? const SizedBox.shrink();
             if (app == null) return AppSystemBars(child: route);
-            final content = MiuixThemeScope(
-              appearance: app.appearance,
-              child: AppSystemBars(child: route),
+            final content = SylphyIconScope(
+              family: app.appearance.iconFamily,
+              child: MiuixThemeScope(
+                appearance: app.appearance,
+                child: AppSystemBars(child: route),
+              ),
             );
             return PlaybackShortcuts(
               app: app,
