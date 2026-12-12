@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'design_system/iconography.dart';
+
 import '../core/app_controller.dart';
 import '../core/appearance.dart';
 import '../core/models.dart';
@@ -215,7 +217,7 @@ class _LyricsPageState extends State<LyricsPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.lyrics_outlined, size: 40),
+                      const SylphyIcon(Icons.lyrics_outlined, size: 40),
                       const SizedBox(height: 16),
                       Text(
                         snapshot.hasError
@@ -226,7 +228,7 @@ class _LyricsPageState extends State<LyricsPage> {
                       const SizedBox(height: 8),
                       TextButton.icon(
                         onPressed: _refreshing == null ? _reload : null,
-                        icon: const Icon(Icons.refresh),
+                        icon: const SylphyIcon(Icons.refresh),
                         label: const Text('重试'),
                       ),
                     ],
@@ -282,16 +284,16 @@ class _LyricsPageState extends State<LyricsPage> {
       tooltip: '歌词更多',
       items: [
         MenuItemButton(
-          leadingIcon: const Icon(Icons.auto_awesome_outlined),
+          leadingIcon: const SylphyIcon(Icons.auto_awesome_outlined),
           trailingIcon: appearance.lyricSkylineEnabled
-              ? const Icon(Icons.check_rounded)
+              ? const SylphyIcon(Icons.check_rounded)
               : null,
           onPressed: () =>
               appearance.update(lyricSkyline: !appearance.lyricSkylineEnabled),
           child: const Text('浮光沉际'),
         ),
         MenuItemButton(
-          leadingIcon: Icon(
+          leadingIcon: SylphyIcon(
             _immersive
                 ? Icons.fullscreen_exit_rounded
                 : Icons.fullscreen_rounded,
@@ -311,12 +313,12 @@ class _LyricsPageState extends State<LyricsPage> {
         ),
         SubmenuButton(
           animated: !MediaQuery.disableAnimationsOf(context),
-          leadingIcon: const Icon(Icons.format_bold_rounded),
+          leadingIcon: const SylphyIcon(Icons.format_bold_rounded),
           menuChildren: [
             for (final weight in LyricPageWeight.values)
               MenuItemButton(
                 trailingIcon: appearance.lyricPageWeight == weight
-                    ? const Icon(Icons.check_rounded)
+                    ? const SylphyIcon(Icons.check_rounded)
                     : null,
                 onPressed: () => appearance.update(lyricPageWeight: weight),
                 child: Text(weight.label),
@@ -335,7 +337,7 @@ class _LyricsPageState extends State<LyricsPage> {
         IconButton(
           tooltip: '返回播放页',
           onPressed: () => Navigator.maybePop(context),
-          icon: const Icon(Icons.arrow_back_rounded),
+          icon: const SylphyIcon(Icons.arrow_back_rounded),
         ),
         const SizedBox(width: 4),
         PlayerCover(
