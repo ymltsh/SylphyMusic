@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
 import 'design_system/glass_surface.dart';
 
 import 'design_system/iconography.dart';
@@ -139,7 +140,7 @@ class _PlaylistGridCardState extends State<PlaylistGridCard> {
                           right: 6,
                           child: Material(
                             color: Colors.transparent,
-                            child: PopupMenuButton<String>(
+                            child: SylphyPopupMenuButton<String>(
                               tooltip: '歌单操作',
                               onSelected: widget.onAction,
                               padding: EdgeInsets.zero,
@@ -637,7 +638,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
           title: Text(_selection.active ? '已选 ${_selection.count} 首' : '歌单详情'),
           actions: [
             if (!_selection.active && playlist != null)
-              PopupMenuButton<String>(
+              SylphyPopupMenuButton<String>(
                 tooltip: '歌单操作',
                 icon: const SylphyNavigationGlyph(Icons.more_horiz_rounded),
                 onSelected: (action) {
