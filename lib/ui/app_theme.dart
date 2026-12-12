@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../core/appearance.dart';
 import 'design_system/iconography.dart';
+import 'design_system/glass_surface.dart';
 import 'design_system/ui_style_availability.dart';
 
 ThemeData sylphyTheme(
@@ -97,10 +98,10 @@ ThemeData sylphyTheme(
         ),
       ),
     ),
-    actionIconTheme: appearance != null && appearance.iconFamily != UiIconFamily.material
+    actionIconTheme: !md3 || (appearance != null && appearance.iconFamily != UiIconFamily.material)
         ? ActionIconThemeData(
-            backButtonIconBuilder: (_) => const SylphyIcon(Icons.arrow_back),
-            closeButtonIconBuilder: (_) => const SylphyIcon(Icons.close),
+            backButtonIconBuilder: (_) => const SylphyNavigationGlyph(Icons.arrow_back),
+            closeButtonIconBuilder: (_) => const SylphyNavigationGlyph(Icons.close),
           )
         : null,
     cardTheme: md3
