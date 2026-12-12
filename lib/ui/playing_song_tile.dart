@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import 'design_system/iconography.dart';
 import 'package:flutter_miuix/miuix.dart';
 
 import '../core/app_controller.dart';
@@ -246,10 +248,10 @@ class _PlaybackEqualizerState extends State<PlaybackEqualizer>
   @override
   Widget build(BuildContext context) {
     if (!widget.playing) {
-      return Icon(Icons.pause_rounded, size: 14, color: widget.color);
+      return SylphyIcon(Icons.pause_rounded, size: 14, color: widget.color);
     }
     if (MediaQuery.disableAnimationsOf(context)) {
-      return Icon(Icons.equalizer_rounded, size: 14, color: widget.color);
+      return SylphyIcon(Icons.equalizer_rounded, size: 14, color: widget.color);
     }
     return AnimatedBuilder(
       animation: _controller,
