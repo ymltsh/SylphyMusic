@@ -261,7 +261,7 @@ class MediaProxy {
     SourceProfile profile,
     String? range,
   ) async {
-    final adapter = factory.create(profile);
+    final adapter = factory.createRead(profile);
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 20);
     _clients[client] = profile.id;

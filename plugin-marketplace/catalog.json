@@ -1,0 +1,27 @@
+{
+  "format": "sylphy.catalog.v1",
+  "name": "SylphyMusic 社区插件仓库",
+  "releases": [
+    {
+      "id": "org.sylphy.sourceinfo",
+      "name": "音源信息示例",
+      "version": "0.1.0",
+      "apiVersion": "0.1.0",
+      "description": "查看已添加的音乐源信息。",
+      "author": "SylphyMusic",
+      "category": "工具",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/75220721a2acc3218e3d7ae9b25c33c6beca13ab/examples/plugins/source-info.sylphyplugin",
+      "sha256": "8fee70330ea3d5d5a6574cbaa5570182230cdeea6e4fc04134ba41a97d0bb5a8"
+    },
+    {
+      "id": "org.sylphytest.endpoint_switch",
+      "name": "内外网音源自动切换",
+      "version": "0.4.2",
+      "apiVersion": "0.1.0",
+      "description": "自动检测服务器连接，在内外网地址之间切换，并显示当前连接状态。",
+      "category": "音源增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/e1d86cb40d3d828d55dfc3fa522e9217d94fbcbe/plugin-marketplace/plugins/endpoint-switch-0.4.2.sylphyplugin",
+      "sha256": "ce2e0d730950ba4f1b18d2ce3600316d545bd24927d388e71052bd4d0edd5788"
+    }
+  ]
+}

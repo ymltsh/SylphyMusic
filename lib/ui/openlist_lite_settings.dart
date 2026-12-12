@@ -28,7 +28,25 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
     _refresh();
   }
 
-  Future<void> _refresh() async {
+  String _message(Object error) {
+    if (error is PlatformException) {
+      final message = error.message ?? '';
+      if (message.contains('EADDRINUSE') ||
+          message.contains('Address already in use')) {
+        return 'OpenList 端口被占用，请重试';
+      }
+      if (message.isNotEmpty && !message.contains('Exception')) return message;
+    }
+    return 'OpenList 操作失败，请重试';
+  }
+
+  Future<void> _refresh({bool preserveError = false}) async {
+    if (!preserveError) {
+      setState(() {
+        _busy = true;
+        _error = null;
+      });
+    }
     try {
       final status = await OpenListLite.status();
       if (!mounted) return;
@@ -42,13 +60,14 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = '$e';
+          _error = _message(e);
         });
       }
     }
   }
 
   Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -56,20 +75,17 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
     try {
       await action();
     } catch (e) {
-      _error = '$e';
+      _error = _message(e);
     }
-    await _refresh();
-    if (mounted && _error != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(_error!)));
-    }
+    if (!mounted) return;
+    await _refresh(preserveError: true);
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: sylphyGradientAppBar(
       leading: settingsBackButton(context),
-      title: const Text('OpenList Lite · 网盘管理'),
+      title: const Text('网盘管理'),
     ),
     body: ListView(
       padding: const EdgeInsets.all(16),
@@ -81,17 +97,19 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
                 leading: const SettingsIcon(Icons.hub_outlined),
                 title: const Text('内置 OpenList'),
                 subtitle: Text(
-                  _busy ? '检测中…' : (_running ? '正在运行 · 仅本机访问' : '已停止'),
+                  _busy
+                      ? '处理中…'
+                      : (!_enabled ? '已关闭' : (_running ? '运行中' : '待启动')),
                 ),
                 trailing: IconButton(
-                  onPressed: _busy ? null : _refresh,
+                  onPressed: _busy ? null : () => _refresh(),
                   icon: const SettingsIcon(Icons.refresh),
                   tooltip: '刷新状态',
                 ),
               ),
               SwitchListTile(
-                title: const Text('启用 OpenList 服务'),
-                subtitle: const Text('关闭即停用，扫描、播放和后台任务不再自动启动'),
+                title: const Text('启用服务'),
+                subtitle: const Text('关闭后暂停网盘播放和同步'),
                 value: _enabled,
                 onChanged: _busy
                     ? null
@@ -109,13 +127,13 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
                   children: [
                     RadioListTile<String>(
                       title: const Text('智能运行（推荐）'),
-                      subtitle: const Text('按需启动，空闲约 3 分钟后停止'),
+                      subtitle: const Text('按需启动，空闲 3 分钟后停止'),
                       value: 'smart',
                       enabled: !_busy && _enabled,
                     ),
                     RadioListTile<String>(
                       title: const Text('持续运行'),
-                      subtitle: const Text('保持运行；仍受 Android 后台限制'),
+                      subtitle: const Text('保持运行，受系统后台限制'),
                       value: 'continuous',
                       enabled: !_busy && _enabled,
                     ),
@@ -131,11 +149,11 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
               ? null
               : () => _run(OpenListLite.openUi),
           icon: const SettingsIcon(Icons.open_in_browser),
-          label: const Text('打开 OpenList 原生 Web UI'),
+          label: const Text('管理网盘'),
         ),
         const SizedBox(height: 12),
         ListTile(
-          title: const Text('内置 WebDAV 地址'),
+          title: const Text('WebDAV 地址'),
           subtitle: const Text(OpenListLite.webDavUrl),
           trailing: IconButton(
             icon: const SettingsIcon(Icons.copy),
@@ -147,7 +165,7 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
         ),
         ListTile(
           title: const Text('查看初始管理员密码'),
-          subtitle: const Text('使用 admin 管理网盘；若已修改密码，请使用修改后的密码'),
+          subtitle: const Text('账号：admin'),
           trailing: const SettingsIcon(Icons.lock_outline),
           onTap: _busy
               ? null
@@ -157,8 +175,10 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
                   await showDialog<void>(
                     context: context,
                     builder: (ctx) => AlertDialog(
-                      title: const Text('本地 OpenList 管理员凭据'),
-                      content: SelectableText('用户名：admin\n密码：$password'),
+                      title: const Text('初始管理员密码'),
+                      content: SelectableText(
+                        '账号：admin\n初始密码：$password\n已修改密码时，请使用新密码。',
+                      ),
                       actions: [
                         TextButton(
                           onPressed: () => Clipboard.setData(
@@ -181,9 +201,9 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
                 }),
         ),
         ListTile(
-          title: const Text('预置 WebDAV 账号'),
+          title: const Text('WebDAV 默认账号'),
           subtitle: const SelectableText(
-            '账号：sylphy\n初始密码：sylphy\n权限：WebDAV 读取、管理',
+            '账号：sylphy\n初始密码：sylphy',
           ),
           trailing: Wrap(
             children: [
@@ -207,14 +227,16 @@ class _OpenListLiteSettingsPageState extends State<OpenListLiteSettingsPage> {
         const Padding(
           padding: EdgeInsets.all(12),
           child: Text(
-            '在 Web UI 添加网盘后，到「音乐源管理」选择 OpenList 和音乐目录。'
-            '仅本机访问；已有账号的密码和权限不会重置。',
+            '添加网盘后，在「音乐源管理」选择 OpenList 和音乐目录。',
           ),
         ),
         if (_error != null)
-          Text(
-            _error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
       ],
     ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sylphy_music/ui/lyrics_view.dart';
 
@@ -126,12 +127,12 @@ void main() {
   testWidgets('translation timestamps share a row and tapping seeks', (
     tester,
   ) async {
-    Duration? seek;
+    final seeks = <Duration>[];
     await tester.pumpWidget(
       view(
         '[00:01]Original\n[00:01]译文\n[00:05]\n[00:08]Next',
-        const Duration(seconds: 1),
-        onSeek: (value) => seek = value,
+        const Duration(seconds: 8),
+        onSeek: seeks.add,
       ),
     );
     await tester.pumpAndSettle();
@@ -140,12 +141,45 @@ void main() {
     final spans = (grouped.textSpan! as TextSpan).children!;
     expect(spans.last.style!.fontSize, lessThan(22));
     expect(spans.last.style!.fontWeight, FontWeight.w400);
-    await tester.tap(find.text('Original\n译文'));
-    expect(seek, const Duration(seconds: 1));
-    await tester.pumpWidget(view('没有时间轴的完整文本\n第二段', Duration.zero));
+    await tester.ensureVisible(find.text('Original\n译文'));
     await tester.pumpAndSettle();
-    expect(find.byType(SelectableText), findsOneWidget);
+    await tester.tap(find.text('Original\n译文'));
+    expect(seeks, [const Duration(seconds: 1)]);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('untimed lyrics display each line and allow copying', (
+    tester,
+  ) async {
+    final clipboardWrites = <Object?>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        clipboardWrites.add(call.arguments);
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final seeks = <Duration>[];
+    await tester.pumpWidget(
+      view('没有时间轴的完整文本\n第二段', Duration.zero, onSeek: seeks.add),
+    );
+    expect(find.text('没有时间轴的完整文本'), findsOneWidget);
+    expect(find.text('第二段'), findsOneWidget);
     expect(find.text('文本歌词 · 暂无时间轴'), findsOneWidget);
+    expect(find.byKey(const ValueKey('timed-lyrics')), findsNothing);
+
+    await tester.tap(find.text('第二段'));
+    expect(seeks, isEmpty);
+    await tester.longPress(find.text('第二段'));
+    await tester.pump();
+    expect(clipboardWrites, [
+      <String, String>{'text': '第二段'},
+    ]);
     expect(tester.takeException(), isNull);
   });
 }

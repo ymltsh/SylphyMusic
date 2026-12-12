@@ -48,7 +48,7 @@ class EqSettingsPage extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: ListenableBuilder(
-              listenable: playback,
+              listenable: playback.viewState,
               builder: (context, _) => ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [

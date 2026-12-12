@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
 
+part 'player_layout_properties.dart';
+
 /// A free-form player scene. All frames are normalised to the whole canvas;
 /// there are no cover / lyric / control regions any more.
 enum PlayerPart {
@@ -15,6 +17,7 @@ enum PlayerPart {
   queue,
   favorite,
   decoration,
+  plugin,
 }
 
 enum PlayerProgressStyle { classic, wave, segmented }
@@ -39,6 +42,7 @@ const partLabels = {
   PlayerPart.queue: '播放队列',
   PlayerPart.favorite: '收藏',
   PlayerPart.decoration: '装饰色块',
+  PlayerPart.plugin: '插件组件',
 };
 
 class PlayerElement {
@@ -46,6 +50,8 @@ class PlayerElement {
     required this.id,
     required this.type,
     required this.frame,
+    this.pluginId,
+    this.componentId,
     this.wideFrame,
     this.locked = false,
     this.hidden = false,
@@ -64,7 +70,8 @@ class PlayerElement {
     this.lyricFontWeight,
     this.align = 'center',
     this.color,
-    this.lyricFollowSystemColor = true,
+    this.buttonColor,
+    this.lyricFollowSystemColor = false,
     this.coverStyle = PlayerCoverStyle.vinyl,
     this.coverRotation = true,
     this.coverFadeStart = .5,
@@ -72,6 +79,7 @@ class PlayerElement {
   });
   final String id;
   final PlayerPart type;
+  final String? pluginId, componentId;
 
   /// Normalized free-canvas rectangle. Rounded and vinyl covers are square;
   /// immersive covers use the entire rectangle without aspect-ratio clamping.
@@ -85,10 +93,9 @@ class PlayerElement {
   final double lyricLineHeight;
   final FontWeight? lyricFontWeight;
   final String align;
-  final int? color;
+  final int? color, buttonColor;
 
-  /// Only the lyrics preview uses this flag. It selects system black/white
-  /// instead of the usual theme accent when no explicit color is set.
+  /// Shared system black/white color mode when no explicit color is set.
   final bool lyricFollowSystemColor;
   final PlayerCoverStyle coverStyle;
   final bool coverRotation;
@@ -118,6 +125,8 @@ class PlayerElement {
     String? align,
     int? color,
     bool clearColor = false,
+    int? buttonColor,
+    bool clearButtonColor = false,
     bool? lyricFollowSystemColor,
     PlayerCoverStyle? coverStyle,
     bool? coverRotation,
@@ -126,6 +135,7 @@ class PlayerElement {
   }) => PlayerElement(
     id: id,
     type: type,
+    pluginId: pluginId, componentId: componentId,
     frame: frame ?? this.frame,
     wideFrame: wideFrame ?? this.wideFrame,
     locked: locked ?? this.locked,
@@ -149,6 +159,7 @@ class PlayerElement {
         : lyricFontWeight ?? this.lyricFontWeight,
     align: align ?? this.align,
     color: clearColor ? null : color ?? this.color,
+    buttonColor: clearButtonColor ? null : buttonColor ?? this.buttonColor,
     lyricFollowSystemColor:
         lyricFollowSystemColor ?? this.lyricFollowSystemColor,
     coverStyle: coverStyle ?? this.coverStyle,
@@ -157,112 +168,85 @@ class PlayerElement {
     coverFadeDirection: coverFadeDirection ?? this.coverFadeDirection,
   );
 
+  bool get square => type == PlayerPart.cover && coverStyle != PlayerCoverStyle.immersive;
+
+  /// Minimum geometry is shared by rendering, drag, resize and inspector.
+  Size get minimumSize => switch (type) {
+    PlayerPart.cover when square => const Size(48, 48),
+    PlayerPart.controls => Size(208, math.max(48.0, playHeight)),
+    PlayerPart.progress => const Size(120, 64),
+    PlayerPart.quickActions => const Size(96, 48),
+    PlayerPart.lyrics => const Size(80, 48),
+    PlayerPart.queue || PlayerPart.favorite => const Size(48, 48),
+    _ => const Size(24, 24),
+  };
+
+  static PlayerElement create({
+    required String id, required PlayerPart type, required Rect frame, Rect? wideFrame,
+    String? pluginId, String? componentId,
+  }) => PlayerElement(
+    id: id, type: type, frame: frame, wideFrame: wideFrame,
+    pluginId: pluginId, componentId: componentId,
+    fontSize: switch (type) {
+      PlayerPart.artist => 14,
+      PlayerPart.lyrics => 20,
+      _ => 22,
+    },
+    lyricFollowSystemColor: type == PlayerPart.lyrics,
+    lyricFontWeight: switch (type) {
+      PlayerPart.title => FontWeight.w700,
+      PlayerPart.artist => FontWeight.w400,
+      _ => null,
+    },
+  );
+
   Map<String, Object?> toJson() => {
-    'id': id,
-    'type': type.name,
+    'id': id, 'type': type.name,
+    if (type == PlayerPart.plugin) ...{'pluginId': pluginId, 'componentId': componentId},
     'frame': _frameJson(frame),
     if (wideFrame != null) 'wideFrame': _frameJson(wideFrame!),
-    'props': {
-      'locked': locked,
-      'hidden': hidden,
-      'fontSize': fontSize,
-      'opacity': opacity,
-      'radius': radius,
-      'playWidth': playWidth,
-      'playHeight': playHeight,
-      'controlSpacing': controlSpacing,
-      if (type == PlayerPart.quickActions && quickActionSpacing != null)
-        'quickActionSpacing': quickActionSpacing,
-      if (type == PlayerPart.progress) ...{
-        'progressStyle': progressStyle.name,
-        'progressThickness': progressThickness,
-        'waveAmplitude': waveAmplitude,
-        'waveLength': waveLength,
-      },
-      'lyricLineHeight': lyricLineHeight,
-      if (type == PlayerPart.lyrics && lyricFontWeight != null)
-        'lyricFontWeight': lyricFontWeight!.value,
-      'align': align,
-      if (color != null) 'color': color,
-      if (type == PlayerPart.lyrics)
-        'lyricFollowSystemColor': lyricFollowSystemColor,
-      if (type == PlayerPart.cover) 'coverStyle': coverStyle.name,
-      if (type == PlayerPart.cover) 'coverRotation': coverRotation,
-      if (type == PlayerPart.cover) 'coverFadeStart': coverFadeStart,
-      if (type == PlayerPart.cover)
-        'coverFadeDirection': coverFadeDirection.name,
+    'locked': locked, 'hidden': hidden,
+    'style': {
+      for (final property in playerProperties(type)) property.key: property.read(this),
     },
   };
 
   static PlayerElement fromJson(Object? value) {
     final json = _map(value);
-    final props = _map(json['props'] ?? const <String, dynamic>{});
-    final align = props['align'] ?? 'center';
-    if (!['left', 'center', 'right'].contains(align)) {
-      throw const FormatException('不支持的对齐方式');
+    final type = _enum(PlayerPart.values, json['type']);
+    String? pluginId, componentId;
+    if (type == PlayerPart.plugin) {
+      pluginId = _string(json['pluginId'], 96);
+      componentId = _string(json['componentId'], 64);
+      if (!RegExp(r'^[a-z0-9][a-z0-9_-]*(\.[a-z0-9][a-z0-9_-]*)+$').hasMatch(pluginId) ||
+          !RegExp(r'^[A-Za-z0-9_.-]{1,64}$').hasMatch(componentId)) {
+        throw const FormatException('插件组件标识无效');
+      }
+    } else if (json.containsKey('pluginId') || json.containsKey('componentId')) {
+      throw const FormatException('原生组件不能绑定插件');
     }
-    final color = props['color'];
-    if (color != null && (color is! int || color < 0 || color > 0xffffffff)) {
-      throw const FormatException('无效颜色');
+    final style = _map(json['style']);
+    final properties = playerProperties(type);
+    if (style.keys.any((key) => !properties.any((property) => property.key == key))) {
+      throw const FormatException('不支持的组件属性');
     }
-    final rawLyricWeight = props['lyricFontWeight'];
-    final lyricFontWeight = FontWeight.values
-        .where((weight) => weight.value == rawLyricWeight)
-        .firstOrNull;
-    if (rawLyricWeight != null && lyricFontWeight == null) {
-      throw const FormatException('无效歌词字重');
+    final locked = json['locked'], hidden = json['hidden'];
+    if (locked is! bool || hidden is! bool) {
+      throw const FormatException('无效组件状态');
     }
-    bool flag(String key, {bool defaultValue = false}) {
-      final v = props[key] ?? defaultValue;
-      if (v is! bool) throw const FormatException('无效属性');
-      return v;
-    }
-
-    return PlayerElement(
-      id: _string(json['id'], 80),
-      type: _enum(PlayerPart.values, json['type']),
+    var element = PlayerElement.create(
+      id: _string(json['id'], 80), type: type,
+      pluginId: pluginId, componentId: componentId,
       frame: _readFrame(json['frame']),
-      wideFrame: json['wideFrame'] == null
-          ? null
-          : _readFrame(json['wideFrame']),
-      locked: flag('locked'),
-      hidden: flag('hidden'),
-      playWidth: _number(props['playWidth'] ?? 64, 56, 96),
-      playHeight: _number(props['playHeight'] ?? 64, 48, 96),
-      controlSpacing: _number(props['controlSpacing'] ?? 12, 0, 32),
-      quickActionSpacing: props['quickActionSpacing'] == null
-          ? null
-          : _number(props['quickActionSpacing'], 0, 64),
-      progressStyle: _enum(
-        PlayerProgressStyle.values,
-        props['progressStyle'] ?? 'classic',
-      ),
-      progressThickness: _number(props['progressThickness'] ?? 2, 1, 8),
-      waveAmplitude: _number(props['waveAmplitude'] ?? 4, 0, 8),
-      waveLength: _number(props['waveLength'] ?? 24, 12, 64),
-      lyricLineHeight: _number(props['lyricLineHeight'] ?? 1.5, 1, 2.5),
-      lyricFontWeight: lyricFontWeight,
-      fontSize: _number(props['fontSize'] ?? 22, 12, 40),
-      opacity: _number(props['opacity'] ?? 1, .1, 1),
-      radius: _number(props['radius'] ?? 24, 0, 64),
-      align: align as String,
-      color: color as int?,
-      lyricFollowSystemColor: flag(
-        'lyricFollowSystemColor',
-        defaultValue: true,
-      ),
-      // New v4 layouts do not read legacy circle/rotate switches.
-      coverStyle: _enum(
-        PlayerCoverStyle.values,
-        props['coverStyle'] ?? 'vinyl',
-      ),
-      coverRotation: flag('coverRotation', defaultValue: true),
-      coverFadeStart: _number(props['coverFadeStart'] ?? .5, 0, .95),
-      coverFadeDirection: _enum(
-        CoverFadeDirection.values,
-        props['coverFadeDirection'] ?? 'bottom',
-      ),
-    );
+      wideFrame: json['wideFrame'] == null ? null : _readFrame(json['wideFrame']),
+    ).copyWith(locked: locked, hidden: hidden);
+    for (final property in properties) {
+      if (!style.containsKey(property.key)) {
+        throw const FormatException('缺少组件属性');
+      }
+      element = property.write(element, style[property.key]);
+    }
+    return element;
   }
 }
 
@@ -271,7 +255,7 @@ class PlayerLayout {
     required this.id,
     required this.name,
     required List<PlayerElement> elements,
-    this.background = PlayerBackground.album,
+    this.background = PlayerBackground.solid,
     this.backgroundOpacity = .65,
   }) : elements = List.unmodifiable(elements);
   final String id, name;
@@ -280,8 +264,9 @@ class PlayerLayout {
   final PlayerBackground background;
 
   /// Breaking layout format: former templates must be recreated by the user.
-  static const version = 4;
-  static const maxElements = 33; // Former 32 plus the quick-action row.
+  static const version = 5;
+  static const maxElements = 33;
+  static const wideBreakpoint = 850.0;
 
   PlayerLayout copyWith({
     String? id,
@@ -318,7 +303,7 @@ class PlayerLayout {
   static PlayerLayout fromJson(Object? value) {
     final json = _map(value);
     if (json['version'] != version) {
-      throw const FormatException('只支持新版 v4 播放页布局');
+      throw const FormatException('只支持新版 v5 播放页布局');
     }
     final raw = json['elements'];
     if (raw is! List || raw.length > maxElements) {
@@ -331,16 +316,11 @@ class PlayerLayout {
     if (elements.where((e) => e.type == PlayerPart.quickActions).length > 1) {
       throw const FormatException('快捷操作区只能有一个');
     }
-    if (elements.any((e) => e.type == PlayerPart.controls)) {
-      elements.removeWhere(
-        (e) => e.id == 'queue' && e.type == PlayerPart.queue,
-      );
-    }
     return PlayerLayout(
       id: _string(json['id'], 80),
       name: _string(json['name'], 60),
       elements: elements,
-      background: _enum(PlayerBackground.values, json['background'] ?? 'album'),
+      background: _enum(PlayerBackground.values, json['background'] ?? 'solid'),
       backgroundOpacity: _number(json['backgroundOpacity'] ?? .65, .1, 1),
     );
   }
@@ -348,7 +328,7 @@ class PlayerLayout {
   /// The concrete frame for the current width. Wide screens may use a separate
   /// composition, but both formats are free-form full-canvas rectangles.
   Rect frameFor(PlayerElement e, Size size) =>
-      size.width > 850 ? e.wideFrame ?? e.frame : e.frame;
+      size.width > wideBreakpoint ? e.wideFrame ?? e.frame : e.frame;
 
   Rect rawBounds(PlayerElement e, Size size) {
     final frame = frameFor(e, size);
@@ -360,49 +340,7 @@ class PlayerLayout {
     );
   }
 
-  Rect bounds(PlayerElement e, Size size) {
-    final raw = rawBounds(e, size);
-    if (e.type == PlayerPart.cover &&
-        e.coverStyle != PlayerCoverStyle.immersive) {
-      // Vinyl and rounded covers keep their square selection/resize bounds.
-      var side = math.min(raw.width, raw.height);
-      side = math.max(48.0, side).clamp(0.0, math.min(size.width, size.height));
-      final left = (raw.center.dx - side / 2).clamp(0.0, size.width - side);
-      final top = (raw.center.dy - side / 2).clamp(0.0, size.height - side);
-      return Rect.fromLTWH(left, top, side, side);
-    }
-    final minimum = switch (e.type) {
-      PlayerPart.controls => Size(300, math.max(72, e.playHeight + 8)),
-      PlayerPart.progress => const Size(260, 64),
-      PlayerPart.quickActions => const Size(200, 48),
-      PlayerPart.lyrics => const Size(120, 78),
-      PlayerPart.queue || PlayerPart.favorite => const Size(48, 48),
-      _ => const Size(24, 24),
-    };
-    final width = math.max(minimum.width, raw.width).clamp(0.0, size.width);
-    final height = math.max(minimum.height, raw.height).clamp(0.0, size.height);
-    final minTop = e.type == PlayerPart.progress
-        ? math.min(56.0, math.max(0.0, size.height - height))
-        : 0.0;
-    final rect = Rect.fromLTWH(
-      raw.left.clamp(0.0, math.max(0.0, size.width - width)),
-      raw.top.clamp(minTop, math.max(minTop, size.height - height)),
-      width,
-      height,
-    );
-    if (e.type == PlayerPart.lyrics) {
-      final actions = actionBounds(size);
-      if (rect.overlaps(actions) && rect.top < actions.top) {
-        return Rect.fromLTWH(
-          rect.left,
-          rect.top,
-          rect.width,
-          math.max(0, actions.top - 8 - rect.top),
-        );
-      }
-    }
-    return rect;
-  }
+  Rect bounds(PlayerElement e, Size size) => constrainPlayerBounds(e, rawBounds(e, size), size);
 
   /// No action strip is drawn after the user removes (or hides) it.
   Rect actionBounds(Size size) {
@@ -453,6 +391,8 @@ PlayerLayout playerTemplate({bool lyrics = false}) => PlayerLayout(
     PlayerElement(
       id: 'lyrics',
       type: PlayerPart.lyrics,
+      fontSize: 20,
+      lyricFollowSystemColor: true,
       frame: lyrics
           ? const Rect.fromLTWH(.06, .235, .88, .45)
           : const Rect.fromLTWH(.08, .575, .84, .12),
@@ -534,5 +474,3 @@ Rect _readFrame(Object? value) {
   return Rect.fromLTWH(x, y, w, h);
 }
 
-// ---------------------------------------------------------------------------
-// v1 migration helpers

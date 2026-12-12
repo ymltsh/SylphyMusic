@@ -6,6 +6,30 @@
 
 本次仅整理及推送源码，不在本机重新编译或运行 analyze / 测试。签名私钥、密码、测试凭据、本地构建产物及忽略目录不进入提交。GitHub 的现有 push 工作流按原配置运行，云端编译结果需以 Actions 实际记录为准。
 
+OpenList 分支此前的专属历史记录保留于 [同步前提交](https://github.com/ymltsh/SylphyMusic/blob/772e7e690f232807f7ccca9202b396052a86a82e/docs/PROGRESS.md)。
+
+## 插件仓库分享与投稿
+
+新增原始插件包分享/保存、安装前风险提示和官方群聊投稿入口；修复前一提交的语义版本比较语法错误（上一轮 Build 三端失败）。新提交云编译待确认；未运行实机验收。
+
+## 插件商店 v1
+
+新增 GitHub Raw 商店入口、搜索分类、手动更新、持久仓库订阅与只读缓存；复用安装授权并绑定来源。生产公钥尚未配置，官方索引默认直连；云编译待确认，未运行测试或设备验收。详见 [插件商店](PLUGIN_MARKETPLACE.md)。
+
+## 播放界面常驻资源优化
+
+- 试听时用同一播放队列对比最大化窗口滚动歌词、连续切歌后停留、隐藏窗口继续播放，以及关闭播放页后返回首页。分别查看 Flutter DevTools 的 Dart 堆和外部内存，以及系统工具中的进程常驻内存和 GPU 显存；区分切歌的短时峰值、预热后的缓存平台期、持续不回落的增长。
+- 封面取色和背景预模糊分别串行、同图合并，已过期的排队任务不再启动。读取原图时避免先在 Dart 堆存一份完整编码字节；取色采样后先释放 Flutter 图像和编解码器，再交给工作 isolate。
+- 预模糊缓存按生成的 PNG 字节计量，最多 512 KiB；这不是纹理或 GPU 总内存上限。淡入淡出阶段最多显示当前和上一张背景，取消不再命中播放器背景的 1000px 封面预加载。
+- 缓存任务页面隐藏或被覆盖时停止查库，返回立即刷新；来信等待动画进入后台时停掉界面计时器。真实任务和播放继续运行。本轮不调整全局 ImageCache、MPV 缓冲或播放时钟。
+
+## 曲库同步、歌词编码与查询性能
+
+- Subsonic 专辑按实际返回数量推进偏移，四路获取专辑详情并保序。飞牛曲库保留 200 条分页，只预取下一页。两者仍通过原有暂存表、重复身份约束及原子提交保护原曲库。
+- 音乐源 JSON 严格按 UTF-8 解码；中间同步进度通知合并，开始、提交、完成、失败与取消仍立即通知。
+- 本地、手动导入和 WebDAV 的原始歌词支持严格 UTF-8、带 BOM 的 UTF-16，以及有汉字证据的 GBK/传统 GB18030。映射数据用 CPython 3.12 标准 codec 生成，可用 `tool/generate_gb18030_lyrics.py` 复现；许可证随应用发布。飞牛 API 已经返回 Unicode 时，不猜测或改写其原始字符编码。
+- SQLite v28 仅新增歌曲排序、艺术家和专辑查询索引，不重建已有数据表。保留实时 COUNT，避免总数缓存失效导致的展示错误。
+- 合成曲库验收覆盖 100,000 首暂存、取消、失败、重复身份、旧库保留和 v27 → v28。Linux 测试环境 42 项通过；15 项依赖 libmpv 的旧歌词缓存用例跳过。索引查询性能在合成数据上测量，不代表所有设备。
 
 ## 2026-12-08 听歌报告更新发布
 
@@ -73,41 +97,79 @@ SQLite v25 → v26 新增长期每日每曲、每日各小时汇总及独立会�
 
 ## 2026-12-08 界面辅助文案精简
 
-按用户要求同步普通版的文案精简：20 个共用 UI 文件中删除 17 处重复说明、完成 84 项文本替换（包含按钮及条件分支文案），另精简 5 项 OpenList 专属连接 / 设置文案。应用图标按钮改为「设为桌面图标」，删除底部重复说明及留白，缩短设置、音乐源、角色记忆、引导和迁移排障说明。保留模型数据发送与费用、账号 / 协议限制、数据保留范围、配对与网络权限，以及 OpenList 本机访问和 Android 后台限制。保留既有工作区修改与专属集成，原文件备份 `.private/ui-copy-before-20261208/`。
+按用户要求，结合实际控件精简普通版与 OpenList 版的界面辅助文案。两版共用的 20 个 UI 文件中删除 17 处重复说明、完成 84 项文本替换（包含按钮及条件分支文案）；OpenList 专属连接 / 设置另精简 5 项。应用图标按钮改为「设为桌面图标」，移除底部重复解释及留白；设置页删除重复标题的副标题，缩短音乐源、角色记忆、首次引导及迁移排障说明。保留隐私发送范围、模型费用、协议与账号限制、数据保留范围、配对核对及网络权限等操作所需信息。保留两工作区既有修改与 OpenList 专属集成，原文件备份在各自 `.private/ui-copy-before-20261208/`。
 
-dart format 与 tool/build_review.ps1 完成，Android 三 ABI Release、Windows Release 编译及内部打包成功；本版产物 `build/internal-review/`，普通版产物 `../sylphy_music/build/internal-review/`，两版日志均为各自 `build/test_logs/ui-copy-cleanup-build.log`。未使用测试凭据，未运行 analyze、测试、应用或设备检查；功能和界面由用户验收。未提交、推送或发布。
+两工作区均完成 dart format 与 tool/build_review.ps1：Android 三 ABI Release、Windows Release 编译及内部打包成功，普通版产物 `build/internal-review/`，OpenList 产物 `../sylphy_music_feature/build/internal-review/`，两版日志均为各自 `build/test_logs/ui-copy-cleanup-build.log`。未使用测试凭据，未运行 analyze、测试、应用或设备检查；编译成功不代表界面或设备验收通过。未提交、推送或发布。
 
-## 2026-11-18 日记优先记忆发布 1.0.71-openlist.52+84 核对完成
+## 2026-11-18 日记优先记忆发布 1.0.71+84 核对完成
 
-前轮已发布普通版 1.0.71+84 与 OpenList 1.0.71-openlist.52+84。普通版三 ABI Android / Windows 及特别版 arm64 编译完成，正式签名一致，源码附件包含 v24 实现。两版 7 / 3 个附件大小、摘要、发布状态 / 标题 / 正文、普通版 Latest 及两分支全部原始 / 加速清单核对通过。上轮清单核对中收到新任务，本轮使用原入口 --finish-verification 完成只读远端核对，publish-state 为 complete，未重复发布。产物 build/releases/1.0.71-openlist.52-84/，日志 build/openlist-release84-build.log、openlist-release84-prepare.log、openlist-release84-publish.log、openlist-release84-finish.log；普通版见 ../sylphy_music/build/releases/1.0.71-84/。发布说明明确旧推荐 / 聊天 / 日记等一次性清理；未运行测试、应用或迁移实际用户数据库，仅提交推送清单。
+前轮用户要求应用 v24 并推送更新已完成：普通版 1.0.71+84 和 OpenList 1.0.71-openlist.52+84 均已发布。普通版三 ABI Android / Windows 与特别版 arm64 编译、正式签名和源码附件核对完成，7 / 3 个远端附件的大小 / SHA-256、发布状态 / 标题 / 正文、普通版 Latest 与两分支全部原始 / 加速更新清单核对通过。特别版上轮清单核对中收到新任务，本轮通过原入口 --finish-verification 完成远端读取，publish-state 为 complete，未重复发布。产物 build/releases/1.0.71-84/ 与 OpenList 工作区 build/releases/1.0.71-openlist.52-84/，日志 build/release84-publish.log、OpenList 工作区 build/openlist-release84-build.log、openlist-release84-prepare.log、openlist-release84-publish.log、openlist-release84-finish.log。发布说明已提示一次性历史重置；未启动应用、调用真实模型或迁移用户数据库，仅提交推送版本清单。
 
-## 2026-11-18 日记生命周期发布 1.0.70-openlist.51+83 核对完成
+## 2026-11-18 日记生命周期发布 1.0.70+83 核对完成
 
-前轮已按用户要求同步应用 v23 日记生命周期，普通版 1.0.70+83 与 OpenList 1.0.70-openlist.51+83 均已发布。普通版三 ABI Android / Windows 和特别版 arm64 编译完成，正式签名一致，应用与对应源码附件准备完成。两版 7 / 3 个附件大小、SHA-256、发布状态 / 标题 / 正文以及两分支全部原始 / 加速清单核对通过。上一轮核对中收到新任务，本轮调用原发布脚本 --finish-verification 完成远端读取，publish-state 为 complete，未重复发布。产物 build/releases/1.0.70-openlist.51-83/，日志 build/openlist-release83-build.log、openlist-release83-prepare.log、openlist-release83-publish.log、openlist-release83-finish.log；普通版产物 ../sylphy_music/build/releases/1.0.70-83/。只推送版本清单，未运行测试、应用或实际用户数据库迁移。
+前轮已按用户要求同步应用 v23 日记生命周期并发布普通版 1.0.70+83 与 OpenList 1.0.70-openlist.51+83。普通版 Android 三 ABI / Windows 编译、安装程序 / 便携包 / 源码打包及特别版 arm64 编译和源码打包均完成，正式签名一致；两版 7 / 3 个附件的大小、摘要、发布状态、标题 / 正文及全部原始 / 加速更新清单核对通过。特别版上轮在清单核对中收到新任务，本轮用原发布脚本 --finish-verification 完成读取核对，publish-state 为 complete，未重复发布。产物 build/releases/1.0.70-83/ 和 OpenList 工作区 build/releases/1.0.70-openlist.51-83/；日志 build/release83-publish.log、OpenList 工作区 build/openlist-release83-build.log、openlist-release83-prepare.log、openlist-release83-publish.log、openlist-release83-finish.log。仅提交推送版本清单，未运行测试或应用，未迁移用户数据库。
 
-## 2026-11-18 RP Journal 与统一上下文发布 1.0.69-openlist.50+82
+## 2026-11-18 RP Journal 与统一上下文发布 1.0.69+82
 
-前轮用户“应用，推送更新”已完成：普通版 1.0.69+82 和 OpenList 1.0.69-openlist.50+82 均已发布，包含日记 v22 与统一上下文增量。普通版 7 个、特别版 3 个附件的大小 / SHA-256、发布标题 / 正文 / 状态及两分支原始 / 加速清单核对通过。上轮清单核对期间收到新任务，本轮调用现有发布入口 --finish-verification 完成远端核对，publish-state 为 complete，未重复发布。产物 build/releases/1.0.69-openlist.50-82/，日志 build/openlist-release82-build.log、openlist-release82-prepare.log、openlist-release82-publish.log、openlist-release82-finish.log；普通版见 ../sylphy_music/build/releases/1.0.69-82/ 与 build/release82-publish.log。源码修改保留工作区，只提交推送清单；未运行测试、应用、真实模型或用户数据库迁移。
+前轮用户“应用，推送更新”已完成：普通版 1.0.69+82 和 OpenList 1.0.69-openlist.50+82 均已发布，包含日记 v22 与统一上下文增量。普通版 7 个、特别版 3 个附件的大小 / SHA-256、发布标题 / 正文 / 状态及原始 / 加速清单均核对通过。特别版上一轮在清单传播核对时收到新任务，已通过现有发布入口的 --finish-verification 完成只读远端核对，publish-state 更新为 complete，未重复发布。构建产物与日志分别位于 build/releases/1.0.69-82/、build/release82-publish.log 和 OpenList 工作区 build/releases/1.0.69-openlist.50-82/、build/openlist-release82-build.log、openlist-release82-prepare.log、openlist-release82-publish.log、openlist-release82-finish.log。未运行测试或实际应用，未迁移用户数据库。
 
-## 2026-11-18 同步 RP Journal v22 并约定两版通用改动同步
+## 2026-11-18 RP Journal v22 同步到 OpenList
 
-按用户“open list 和 main 保持同步”要求，合入普通版 RP Journal v22 的 10 个既有源码文件差异、4 个新源码文件和配套文档，包含 main 已修正的清理锚点适配与 rows 变量重名编译错误。应用前检查补丁可干净合入，已有工作区差异备份 .private/rp-journal-v22-sync-before/worktree.patch。相关 14 个源码文件与 main 比较，13 个完全一致，app_controller.dart 仅保留 OpenList 专属导入、旧本机端口迁移、开关与退出清理。同步架构、索引与 README，根目录 AGENTS.md 记录两工作区通用功能和修正默认同步、保留专属集成 / 版本 / 清单的约定；未授权发布时不自动发布。
+按用户“open list 和 main 保持同步”要求，将本轮 RP Journal v22 与编译修正同步到 OpenList，保留特别版专属服务与已有工作区改动。相关 14 个源码文件中 13 个与 main 完全一致，应用控制器差异仅为 OpenList 专属集成。OpenList arm64 Android Release 编译成功，产物位于 ../sylphy_music_feature/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk，日志 build/test_logs/rp-journal-v22-sync-build.log（位于 OpenList 工作区）。根目录 AGENTS.md 记录今后通用功能与修正默认同步两工作区的用户约定，保留各自版本 / 清单，发布仍按用户授权。本轮未运行 analyze、测试或应用，未迁移实际数据库，未提交、推送或发布。
 
-dart format 已执行，Android arm64 Release 编译成功，产物 build/app/outputs/flutter-apk/app-arm64-v8a-release.apk，日志 build/test_logs/rp-journal-v22-sync-build.log。main 本轮源码未改动，其 v22 Android / Windows 已于前轮编译成功。v21→v22 增量迁移保留已有数据；未运行 analyze、测试、应用启动或设备检查，未迁移实际用户数据库，未调用 LLM，未使用测试凭据，未提交、推送或发布。实际功能由用户验收。
+## 2026-11-18 应用 RP Journal v22 补丁
 
-## 2026-11-18 同步 RP Core v21 并发布 1.0.68-openlist.49+81
+按用户“应用”要求，将 SylphyMusic-RP-Journal-v22-patch.zip 应用于普通版 main 工作区。补丁原清理锚点未包含已应用的 v21 独立 RP 聊天保护，适配安装器后全部 10 个既有文件及 5 个新文件校验通过；原文件备份 .private/rp-journal-v22-before-20261118-024422/。新增原始对话证据队列、角色日记与五项连续记忆、按批量 / 跨会话 / 跨日 / 手动触发的 LLM 整理及管理页；聊天与来信接入日记上下文，清理来源撤回派生记忆，清理音乐来信继续保留独立 RP 聊天。修正补丁新增清理代码的同作用域 rows 重名编译错误，同步 README、架构和文档索引。
 
-按用户“同步到 openlist，推送更新”要求，已在 OpenList 工作区应用 RP Core v21，保留专属服务和已有封面 / 播放器修改。源码锚点校验通过，原文件备份于 .private/rp-v21-before-20261118-015803/，同步架构与升级说明。普通版 1.0.68+81 和特别版 1.0.68-openlist.49+81 均已发布；说明已提示旧推荐、来信、聊天、记忆、留言及推荐统计将清空，旧版播放布局需重新布置，音乐库、歌单、收藏、缓存和角色卡等保留。
+SQLite v21→v22 为增量建表，不清空已有 v21 聊天、记忆、角色卡、推荐或音乐数据；更早数据库仍会经过已有 v21 清理迁移。本次未启动应用、打开或迁移实际用户数据库，也未调用 LLM；使用日记整理时会将部分保存对话发送到用户配置的模型服务，可能产生额外费用。
 
-普通版三 ABI Android / Windows 编译及 EXE / ZIP / 源码打包完成；特别版 arm64 Android Release 编译与 APK / 应用及后端前端源码打包完成。两版正式签名核对通过。普通版 7 个、特别版 3 个远端附件大小 / SHA-256、发布状态 / 标题 / 正文、普通版 Latest 和两分支全部原始 / 加速清单核对通过，特别版 publish-state 为 complete。
+dart format 已执行，修正后 tool/build_review.ps1 完成三 ABI Android Release、Windows Release 与内部打包，产物 build/internal-review/，成功日志 build/test_logs/rp-journal-v22-build-fixed.log，首次编译失败日志 build/test_logs/rp-journal-v22-build.log。未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；OpenList 本轮未修改。编译成功不代表迁移、日记整理或功能验收通过，实际功能由用户验证。
 
-仅提交推送清单：main/version.json 为 194da1a，feature/version.json 与 version-openlist.json 为 980bade，main/version-openlist.json 为 d1b125c；源码修改仍保留于工作区，当前源码随附件提供。普通版产物 ../sylphy_music/build/releases/1.0.68-81/；特别版产物 build/releases/1.0.68-openlist.49-81/，日志 build/openlist-release81-build.log、openlist-release81-prepare.log、openlist-release81-publish.log。未使用测试凭据，未运行 analyze、测试、应用启动或设备检查，未迁移实际用户数据库，实际功能由用户验收。
+## 2026-11-18 RP Core v21 与封面布局更新发布 1.0.68+81
 
-## 2026-11-18 同步封面 v4 与后续播放界面修正
+按用户“同步到 openlist，推送更新”要求，RP Core v21 已同步到 OpenList 工作区并保留专属服务与已有修改。普通版 1.0.68+81（三 ABI Android、Windows 安装程序 / 便携包与对应源码）和 OpenList 1.0.68-openlist.49+81（arm64 APK 与对应应用 / 后端 / 前端源码）均已发布。包括角色独立聊天、状态 / 世界书 / 结构化记忆 / 话题冷却，封面 v4 三样式、半屏向下渐隐默认值、顶部状态栏沉浸、透明播放键与歌词页颜色跟随、圆形唱片悬浮按钮。发布说明已明确提示旧推荐 / 来信 / 聊天 / 记忆 / 留言 / 推荐统计清空，以及旧播放布局需重新布置。
 
-按用户“同步更改到 openlist 分支”要求，从 main 工作区合入本轮封面 v4 升级与后续修正：逐组件圆角 / 黑胶 / 沉浸样式，沉浸默认顶部半屏并向下渐隐，播放画布延伸至透明状态栏，播放键透明选项，歌词页播放键跟随布局颜色，以及主界面 / 子页面悬浮按钮固定圆形旋转唱片。同步新版布局迁移白名单、随补丁提供的测试源码适配及相关说明，保留 OpenList 专属入口与已有工作区改动。旧布局数据保留但不读取，需重新布置。
+普通版 7 个、特别版 3 个远端附件大小 / SHA-256、Release 标题 / 正文 / 状态、普通版 Latest 和两分支全部原始 / 加速清单核对通过。正式 APK 签名与既有证书一致，源码附件包含 RP 新文件；OpenList 源码保留后端与前端来源。仅提交推送版本清单：main/version.json 为 194da1a，feature 两清单为 980bade，main/version-openlist.json 为 d1b125c，源码修改继续保留在工作区。
 
-dart format 已执行，flutter build apk --release --split-per-abi 编译成功，产物位于 build/app/outputs/flutter-apk/，日志 build/test_logs/cover-style-v4-sync-build.log。OpenList 原生服务交付仍以 arm64-v8a APK 为准，其他 ABI 的 Flutter 编译成功不代表 OpenList 服务可用。未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；实际界面与服务由用户验收。
+普通版产物 build/releases/1.0.68-81/，日志 build/release81-publish.log；特别版产物 build/releases/1.0.68-openlist.49-81/，日志 build/openlist-release81-build.log、openlist-release81-prepare.log、openlist-release81-publish.log。未使用测试凭据，未运行 analyze、测试、应用启动或设备检查，未打开或迁移实际用户数据库，功能与迁移由用户验收。
+
+## 2026-11-18 应用 RP Core v21 补丁
+
+按用户“应用”要求，将 SylphyMusic-RP-Core-v21-patch.zip 应用于普通版 main 工作区，保留已有封面与播放器修改。安装器全部源码锚点检查通过，15 个源码 / 文档路径已应用；原文件备份位于 .private/rp-v21-before-20261118-015454/。新增按角色隔离的 RP 状态、结构化记忆、世界书、前台轻量事件和话题生命周期；聊天 / 来信接入统一上下文，原记忆管理入口改为 RP 管理页并提供独立聊天。同步架构、文档索引和 README。OpenList 工作区本轮未修改。
+
+数据库升至 v21：首次成功升级时清空旧推荐快照、来信、反馈、聊天、记忆、留言与推荐统计，并创建 RP 表；音乐源、曲库、歌单、收藏、缓存、角色卡、配置及最近播放身份保留。此次未启动应用、未打开或迁移实际用户数据库；代码备份不能恢复数据库，安装后首次启动前需另备份实际 SQLite 及 WAL / SHM 文件。
+
+dart format 已执行，tool/build_review.ps1 完成三 ABI Android Release、Windows Release 与内部打包，产物 build/internal-review/，日志 build/test_logs/rp-core-v21-build.log。未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；编译成功不代表迁移或功能验证通过，实际功能由用户验收。
+
+## 2026-11-18 歌词页播放键跟随播放布局颜色
+
+按用户要求，完整歌词页读取当前播放布局中第一个可见播放控制组件的颜色并传入共用 PlayerControls，支持主题、预设色及透明，与已有圆角继承共用同一组件选择逻辑。布局保存或切换时沿用已有 playerLayouts 监听刷新；没有可见播放控制组件时使用主题默认颜色。同步布局说明。
+
+dart format 已执行，tool/build_review.ps1 完成三 ABI Android Release、Windows Release 与内部打包，产物更新至 build/internal-review/，日志 build/test_logs/lyrics-play-button-color-build.log。未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；实际显示由用户验收。
+
+## 2026-11-18 迷你播放器悬浮按钮固定圆形唱片
+
+根据用户反馈，主界面折叠播放器与子页面 RoutePlayerFab 均显式使用 PlayerCoverStyle.vinyl 并启用旋转，不再落入圆角封面的默认值，也不依赖播放页布局样式或旋转设置。播放时旋转、暂停时保持角度；横条和歌词页缩略图保持原有圆角显示。同步外观与布局说明。
+
+dart format 已执行，tool/build_review.ps1 完成三 ABI Android Release、Windows Release 与内部打包，产物更新至 build/internal-review/，日志 build/test_logs/mini-player-fab-vinyl-build.log。未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；实际显示由用户验收。
+
+## 2026-11-18 播放键增加透明颜色
+
+根据用户编辑器截图标注，在「播放控制」颜色列表增加「透明」选项，以现有 color 属性保存透明色，无需更改布局版本。播放 / 暂停键移除填充背景，图标使用主题 onSurface 前景色，保留按钮大小、点击区域和交互反馈；编辑预览与实际播放共用实现，其他组件颜色选项保持原样。
+
+dart format 已执行，tool/build_review.ps1 完成三 ABI Android Release、Windows Release 及内部打包，产物更新至 build/internal-review/，日志 build/test_logs/transparent-play-button-build.log。未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；实际显示由用户验收。
+
+## 2026-11-18 修正状态栏沉浸与封面默认尺寸
+
+根据用户截图反馈，播放画布取消顶部 SafeArea 避让，使封面可绘制到透明状态栏下；关闭状态栏系统对比度遮罩，保留侧边和底部安全区，编辑器同步实际画布尺寸。切换沉浸封面样式时，横竖画布均默认顶部对齐、宽度 100%、高度 50%、向下渐隐；组件构造与缺省 JSON 渐隐方向也统一为向下。已有保存布局不覆盖，可在编辑器调整或切换样式后使用新默认值。
+
+dart format 已执行，tool/build_review.ps1 完成三 ABI Android Release、Windows Release 和内部打包，产物更新至 build/internal-review/，日志 build/test_logs/cover-style-v4-status-bar-build.log。未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；实际状态栏和封面显示由用户验收。
+
+## 2026-11-18 应用封面组件 v4 升级补丁
+
+按用户“应用”要求，将 SylphyMusic_Cover_Styles_v4_Upgrade.zip 应用于基线匹配的 main 工作区。封面元素独立保存圆角 / 黑胶 / 沉浸样式、黑胶旋转及渐隐参数；沉浸样式首次切换铺满横竖画布，之后可自由移动和缩放。迷你播放器与歌词页使用圆角缩略图，移除全局唱片开关。布局 JSON 升至 v4，设置改用 player_layouts_v2 / 容器版本 3，旧布局保留但不读取，用户需重新布置。补齐补丁遗漏的设备迁移白名单和容器版本校验，并同步使用说明。OpenList 特性工作区未修改。
+
+dart format 已执行，tool/build_review.ps1 完成三 ABI Android Release、Windows Release 与内部打包，产物位于 build/internal-review/，日志为 build/test_logs/cover-style-v4-build.log。沿用补丁附带的测试源码调整，未运行 analyze、测试、应用启动或设备检查；未使用测试凭据，未提交、推送或发布。编译成功不代表功能或设备验收通过，封面视觉与布局交互由用户验证。
 
 ## 2026-11-16 普通悬浮横条修正发布 1.0.67+80
 
@@ -165,11 +227,15 @@ dart format 已执行。普通版 tool/build_review.ps1 完成三 ABI Android Re
 
 dart format 已执行。普通版 tool/build_review.ps1 完成三 ABI Android Release、Windows Release 和内部打包（build/internal-review/）；OpenList 三 ABI Android Release 编译成功（build/app/outputs/flutter-apk/）。两工作区日志均为 build/test_logs/diagnostics-fix-build.log。未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；实际诊断导出与文件夹扫描交互由用户验收。
 
-## 2026-11-16 同步唱片旋转与默认开启设置
+## 2026-11-16 黑胶唱片与旋转默认开启
 
-从 main 按文件差异同步到 feature/android-openlist-lite：旋转不再受系统 disableAnimations 限制，AnimationBehavior.preserve 保持 20 秒周期；底盘、纹路、封面及装饰标记共用整个唱片 Stack 的旋转，保留暂停续转、TickerMode、歌曲身份重置和编辑预览静止行为。黑胶样式与旋转默认开启，保留用户已保存的关闭设置。同步相关测试与播放页布局文档，保留 OpenList 分支其他内容。
+按用户后续要求，Appearance 的黑胶唱片样式与旋转初始值、无持久化设置时的默认值均改为开启；保留用户已保存的 false 设置。同步调整现有外观默认值测试和播放页布局文档。dart format 已执行，tool/build_review.ps1 成功完成三 ABI Android Release、Windows Release 和内部打包，产物位于 build/internal-review/，日志为 build/test_logs/disc-defaults-build.log。未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布。
 
-dart format 已执行，flutter build apk --release --split-per-abi 成功完成三 ABI Android Release，产物位于 build/app/outputs/flutter-apk/，日志为 build/test_logs/disc-rotation-openlist-build.log。未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；实际车机与播放交互由用户验收。
+## 2026-11-16 唱片旋转遵循应用内设置
+
+主分支移除 RotatingCover 对系统 disableAnimations 的限制，AnimationController 使用 AnimationBehavior.preserve，保持 20 秒旋转周期。唱片旋转默认关闭不变；用户开启后由应用内设置控制。PlayerCover 将同一个旋转组件移到整个唱片 Stack 外层，底盘、两层纹路、封面和装饰标记同步旋转，保留歌曲身份 Key、暂停 / 继续、TickerMode 和编辑预览静止行为，无歌曲时不旋转。
+
+按本轮要求调整旋转测试，覆盖系统禁用动画时的周期、用户关闭、暂停续转与页面隐藏续转；媒体组件测试补充整个唱片共享变换及切歌重置。同步更新播放页布局文档，dart format 已执行。tool/build_review.ps1 成功完成三 ABI Android Release、Windows Release 和内部打包，产物位于 build/internal-review/，日志为 build/test_logs/disc-rotation-build.log。本轮未运行 analyze、测试、应用启动或设备检查，未使用测试凭据，未提交、推送或发布；车机动画设置与实际旋转效果由用户验收。
 
 ## 2026-11-15 音乐笔友首次引导发布 1.0.63+76
 
@@ -349,9 +415,9 @@ LLM 开关、推荐参与方式、等待预算和 System / User 提示词迁入�
 
 ## 2026-11-12 应用音乐笔友记忆 V15 补丁
 
-按用户要求同步 `SylphyMusic-penpal-memory-v15-patch.zip`，14 个文件的补丁预检通过，保留已有改动，原文件备份 `.private/penpal-memory-v15-before-20261112-180904/`。新增笔友人格、轻量记忆、回信与管理入口，SQLite v14→v15 增量迁移；12 个 Dart 文件已格式化，架构与索引同步更新。
+按用户“应用”要求，将 `SylphyMusic-penpal-memory-v15-patch.zip` 应用到目标 main 工作区。14 个文件的补丁锚点与新增文件冲突预检通过；原文件备份在 `.private/penpal-memory-v15-before-20261112-180711/`。新增笔友人格、反思、来信及主动回复记忆和管理页面；写信阶段使用有界记忆上下文，每日首信与后续短笺区分，SQLite v14→v15 增量建表；清理来信同步清理关联记忆及回复。补充架构与文档索引，12 个 Dart 文件已格式化。
 
-OpenList Android arm64 Release 编译成功，独立命名内部包位于 `build/internal-review/SylphyMusic-openlist-android-release-internal-arm64-v8a.apk`。该包与普通版内部包等七个文件已复制到 `\\GENAS\share\sylphy_music_release`，长度与 SHA-256 逐文件一致，联合摘要 `SHA256SUMS-penpal-v15.txt`；复制记录见普通版 `build/test_logs/penpal-v15-share-copy.json`。本轮未使用测试凭据，未运行 analyze、测试、应用启动、真实 LLM 或设备迁移验证；功能由用户验收。未提交、推送或发布。
+`tool/build_review.ps1` 成功：Android 三 ABI Release、Windows Release 编译完成，内部 APK / Windows ZIP 位于 `build/internal-review/`，打包脚本完成已跟踪文件及应用内容扫描。本轮未使用测试凭据，未运行 analyze、测试、应用启动、真实 LLM 或设备迁移验证；功能由用户验收。随后按用户追加要求同步到 OpenList 分支，保留其原有改动，OpenList Android arm64 Release 编译成功并独立命名打包。普通版三个 APK、Windows ZIP、说明 / 原摘要及 OpenList APK 共七个文件复制到 `\\GENAS\share\sylphy_music_release`，逐文件长度与 SHA-256 一致，并生成、复制 `SHA256SUMS-penpal-v15.txt`；复制记录为 `build/test_logs/penpal-v15-share-copy.json`。未提交、推送或发布。
 
 ## 2026-11-12 每日精选播放按钮尺寸与对齐
 
@@ -801,25 +867,19 @@ OpenList 最初两次创建请求连接中断，每次均读取远端确认没�
 
 按用户要求，两分支 release.py 集成附件大小 / SHA-256、已发布 Release 状态 / 标题 / 正文及清单原始 / 加速入口核对，完成后直接输出 Release succeeded，失败沿用 Release failed 与非零退出码。只对清单读取有限重试；上传摘要不匹配时保留草稿，不自动重放远程写操作。--no-push 明确报告清单未推送。更新两分支 update.md，删除本轮单独的 .private/verify-release-43.py，已有历史核对日志保留。仅做 Python 语法与差异检查，未运行测试、重新构建应用或执行远程发布；改动保留本地。
 
-## 2026-11-04 发布后台播放恢复更新：1.0.30-openlist.13+43
+## 2026-11-04 发布后台播放恢复更新：1.0.30+43 / 1.0.30-openlist.13+43
 
-按用户“推送版本更新”的要求，发布 OpenList `1.0.30-openlist.13+43`，与普通版 `1.0.30+43` 对齐。包含后台播放恢复及此前工作区的多选、宽屏界面、封面背景与标签刷新改进。Release 和 latest 更新说明使用面向用户的文案，不含开发流程描述。
+按用户“推送版本更新”的要求发布两通道，普通版为 `1.0.30+43`，OpenList 为 `1.0.30-openlist.13+43`。两版包含后台播放恢复补丁；特别版同时交付此前已在工作区的多选与桌面界面等改动。Release 标题、正文和 latest 更新说明面向用户，不含签名、编译、测试验收或合入过程描述。
 
-Android arm64 Release 编译、正式签名校验及发布成功，保持独立预发布；APK 和对应应用 / OpenList 后端 / 前端源码及许可证已上传，JNI 与上一版一致。三个附件大小与 GitHub SHA-256 均匹配本地，Release 正文与本地说明一致。仅提交推送 `version.json` 与 `version-openlist.json`：d9fb0ab；主分支 OpenList 清单同步提交为 5cb3e11，普通版清单为 77d6416。源码及流程文档保留本地。
+普通版 Android 三 ABI / Windows Release、安装 EXE 和便携 ZIP 构建发布成功，保持 Latest；OpenList Android arm64 独立预发布，附对应应用 / OpenList 后端 / 前端源码及许可证。四份 APK 正式签名一致，OpenList JNI 与上一版一致。普通版六个附件、特别版三个附件大小与 GitHub SHA-256 均匹配本地，Release 正文与本地说明一致。
 
-产物 `build/releases/1.0.30-openlist.13-43/`，日志 `build/test_logs/openlist-release-43-build.log`、`openlist-release-43-package.log`、`openlist-release-43-publish.log`；发布状态在产物目录 `publish-state.json`，统一核对记录在普通版工作区 `build/test_logs/release-43-verification.json`。未运行 analyze / 测试或设备验收。
+仅提交推送清单：main `version.json` 为 77d6416、`version-openlist.json` 为 5cb3e11；feature/android-openlist-lite 两份清单为 d9fb0ab。源码、版本配置和流程文档保留本地。普通版产物 `build/releases/1.0.30-43/`、日志 `build/test_logs/release-1.0.30.log`；特别版产物在其 `build/releases/1.0.30-openlist.13-43/`，日志 `build/test_logs/openlist-release-43-*.log`。统一发布 / 清单核对记录 `build/test_logs/release-43-verification.json`。未运行 analyze / 测试或设备验收。
 
-## 2026-11-04 应用后台播放恢复补丁
+## 2026-11-04 两分支应用后台播放恢复补丁
 
-按用户要求，在 OpenList 工作区合入 `SylphyMusic-background-playback-recovery.patch` 全部 22 个改动块。适配加载来源处的 OpenList 专用播放租约上下文，保留 acquirePlayback / releasePlayback，并在异步租约操作后增加加载代次检查；其余保持补丁行为。新增原生打开与引擎重建互斥、25 秒 open 超时重建、50 秒加载 / 切歌卡住恢复、异步结果代次保护，以及零进度远程歌曲重连；安全恢复失败时停止自动重试并提示重启。同步架构说明，修改前源码备份在 `.private/background-playback-recovery-before/`。
+按用户要求，将 `SylphyMusic-background-playback-recovery.patch` 应用于 main，补齐两个分支：OpenList 工作区已含该补丁，核对两分支全部 28 个新增代码块均匹配（忽略格式化差异）。保留 OpenList 播放租约与租约操作后的加载代次检查。新增原生打开 / 引擎替换互斥、25 秒打开超时重建、50 秒加载 / 切歌卡住恢复，以及过期加载 / 导航 / 切换结果保护；零进度远程歌曲也可按原上限重连，不能安全恢复时停止重试并提示重启。同步架构说明，main 修改前源码位于 `.private/background-playback-recovery-before/playback.dart`。
 
-已执行 Dart 格式化与改动文件空白检查。Android arm64 Release 编译成功，产物 `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`，日志 `build/test_logs/background-playback-recovery-build.log`。保留已有工作区改动，未修改版本或发布清单，未运行 analyze / 测试、设备验证、提交、推送或发布。后台恢复效果交由用户在设备验收。
-
-## 2026-11-04 核对多选与桌面 UI 两份补丁
-
-按用户反馈核对 `sylphymusic-library-playlist-multiselect.patch` 与 `sylphymusic-desktop-ui-after-webdav.patch`。两份补丁的 92 个新增代码块在当前 OpenList 工作区均已存在（忽略 Dart 格式化造成的空白和逗号差异），包含批量下一首播放、音乐库 / 歌单多选、桌面底部播放器、首页专辑展示和列表密度调整；无需重复应用或覆盖既有代码。这些源码仍为本地未提交改动，不代表已同步到远端分支或已发布安装包。
-
-基于当前工作区重新执行 `flutter build apk --release --split-per-abi --target-platform android-arm64`，Release 编译成功，产物为 `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`。源码核对记录 `build/test_logs/openlist-two-patches-source-audit.json`，编译日志 `build/test_logs/openlist-two-patches-build.log`。本轮未修改功能源码、版本或发布清单，未运行 analyze / 测试、设备验证、提交、推送或发布；功能由用户验收。
+main 执行 `tool/build_review.ps1` 成功，Android 三 ABI 与 Windows Release 编译及内部打包完成，产物 `build/internal-review/`，日志 `build/test_logs/background-playback-recovery-build.log`。OpenList Android arm64 Release 再次编译成功，产物在其 `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`，日志 `build/test_logs/background-playback-recovery-rebuild.log`。保留已有改动，未修改版本与清单，未运行 analyze / 测试、设备验证、提交、推送或发布；实际后台恢复效果交由用户验收。
 
 ## 2026-11-01 应用通知进度计时补丁并发布：1.0.28+41 / 1.0.28-openlist.12+41
 
@@ -865,11 +925,20 @@ OpenList 客户端正式更新改读 main/version-openlist.json，测试入口�
 普通版产物 build/releases/1.0.27-40/，日志 build/test_logs/release-1.0.27.log，核对 build/test_logs/aligned-main-release-verification.json。特别版产物 build/releases/1.0.27-openlist.11-40/，构建 / 打包 / 发布日志 build/test_logs/openlist-release-40-*.log，发布状态在产物目录 publish-state.json，核对 build/test_logs/aligned-openlist-release-verification.json。
 
 
-## 2026-11-01 仅同步主分支封面取色后台化优化
+## 2026-11-01 发布普通版封面取色性能优化：1.0.26+39
 
-按用户“OpenList 分支也顺带同步一下，仅同步”的要求，将 main 的封面取色后台计算、迷你播放器提前预热与切歌旧配色清理同步到 feature/android-openlist-lite。material_color_utilities 0.13.0 改为直接依赖，保持 OpenList 版本 1.0.14-openlist.10+36 和发布清单不变。补丁检查通过后按改动块合入，保留工作区已有源码、资源、文档和测试文件改动，并同步架构说明。
+按用户授权发布刚合入主分支的封面取色后台化、迷你播放器预热与切歌旧配色清理。通过 release.py 重新构建普通 lib/main.dart 入口 Android Release 三 ABI、Windows Release、Inno 安装 EXE 与便携 ZIP；三份 APK 的正式签名匹配既有证书。发布页 https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.26%2B39 ，保持普通版 Latest。
 
-仅执行 Dart 格式化和差异核对；本轮未构建、测试、安装、提交、推送或发布。
+GitHub 六份附件（含摘要清单）的大小及 SHA-256 均与本地一致；原始 / 加速 version.json 均返回 1.0.26+39、日期 2026-11-01，下载链接匹配。仅提交并推送 version.json：f4cef1d；源码、依赖与文档修改继续保留本地。OpenList 本轮未更新。未运行 analyze / 测试、设备安装或补丁后性能复测。
+
+产物 build/releases/1.0.26-39/；构建发布日志 build/test_logs/release-1.0.26.log；远端核对 build/test_logs/cover-palette-release-verification.json。
+
+
+## 2026-11-01 应用主分支封面取色后台化补丁
+
+按用户提供的补丁.zip，将其中封面取色性能优化补丁应用于 main，补丁检查通过后直接合入，保留已有进度记录。cover_palette 改为 UI isolate 小图解码 / 像素读取，通过 TransferableTypedData 交给后台 isolate 执行 Celebi 量化、Fidelity 方案与 11 个颜色角色计算；保留按文件版本与亮度区分的 12 项 Future 缓存及失败回退。迷你播放器首帧后预热封面和调色板，补齐窄屏预热；全屏页路由动画结束后应用配色，切歌 / 亮度变化时清除旧 FutureBuilder 结果。material_color_utilities 0.13.0 从间接依赖改为直接依赖，未升级其他依赖。同步架构说明。
+
+已执行 dart format、锁文件约束的 pub get 与 git diff --check。通过 tool/build_review.ps1 完成普通 lib/main.dart 入口 Android Release 三 ABI、Windows Release 编译及本地验收打包，日志 build/test_logs/cover-palette-worker-build.log。产物目录 build/internal-review/：三 ABI APK 和保留运行依赖的 Windows ZIP。版本保持 1.0.25+38；未安装、未运行 analyze / 测试或性能复测，性能改善尚待设备验证。本轮仅修改主分支，OpenList 工作区保持原样；未提交、推送或发布。
 
 
 ## 2026-11-01 发布歌单整单入队、底栏阴影及音乐库对齐：普通版 1.0.25+38 / OpenList 1.0.14-openlist.10+36
@@ -951,46 +1020,21 @@ OpenList 客户端正式更新改读 main/version-openlist.json，测试入口�
 产物分别位于普通版工作区 `build/releases/1.0.19-32/` 和 OpenList 工作区 `build/releases/1.0.14-openlist.4-30/`。日志：普通版 `build/test_logs/release-1.0.19.log`、`build/test_logs/dual-cache-release-verification.log`；OpenList `build/test_logs/openlist-release-30-build.log`、`build/test_logs/openlist-release-30-publish.log`。发布时重建新版本，沿用本轮已完成的全量与原生离线验证，未重复运行测试或实机验收。Windows 未代码签名。
 
 
-## 2026-10-31 通用统一缓存改动同步 main
+## 2026-10-31 main 同步统一缓存补丁与可靠性修复
 
-后续按用户要求将本轮补丁、可靠性修复及通用测试进程隔离同步到 main 的现有工作区，保留两分支的版本、发布入口和 OpenList 专有服务差异。main 独立静态分析无问题，构建 Debug 原生库后连续两次全量测试均为 258 项通过、5 项真实服务器条件跳过；Windows 原生离线资源集成测试 1 项通过。此计数比本分支少两项 OpenList 设置专属测试。具体普通版构建与验证证据维护在 main 工作区 docs/PROGRESS.md。本分支此前“未同步其他分支”的描述为历史执行范围，不再代表当前 main 状态；未提交、推送或发布。
+按用户追问，将 OpenList 工作区本轮统一音频 / 封面 / 歌词缓存改动及通用验证修复同步到现有 main 工作区。按改动块合入，保留 main 先前未提交的图标、来源、WebDAV、界面、版本与平台修改。main 保持普通版 `1.0.18+31` 和普通下载入口；未引入 OpenList 服务、租约、设置或专版下载链接。同步数据库 v9 前向迁移、共用配额 / LRU、资源关联与缓存空间页、任务可选资源读取及取消保护，以及共享文件、租约延迟删除和迟到写入边界。
 
+同步旧测试约定修复、Windows 原生测试 PID 指针文件隔离与回归测试，并收敛通用静态分析提示。CacheJobs、MediaAssetStore、UnifiedCacheQuota、AppDb 及核心缓存回归文件与已验证的 OpenList 版本内容一致；播放 / 应用装配 / 下载仍保留普通版和 OpenList 的来源协议差异。
 
-## 2026-10-31 收敛全量验证失败与 Windows 测试进程异常
+main 独立验证：
 
-承接用户要求妥善处理上一轮未通过项。在当前 OpenList 分支保留此前工作，修正 6 项旧测试断言 / 定位方式：关于页下载链接使用本分支发布入口；外观断言遵守已文档化的浅色纯白 / 深色炭灰主题；歌词预览等待 AnimatedSwitcher 稳定并检查真实继承样式；连接表单明确定位主 ListView，避免误把输入框横向 Scrollable 当成页面滚动容器。未删除失败用例或关闭检查，也未为迁就旧测试改变既有下载、主题和歌词动画行为。
+- `flutter analyze --no-pub`：**No issues found**，退出码 0；`build/test_logs/unified-main-analyze.log`。
+- 首轮发现本工作区缺少 Windows Debug libmpv，原生用例按既有规则跳过；随后实际构建 Debug 原生应用，再完整重跑两次。最终每次 **258 项通过、5 项真实服务器条件跳过、0 失败、0 未完成**，退出码均 0；`build/test_logs/unified-main-full.log`、`build/test_logs/unified-main-full-repeat.log`。相对 OpenList 的 260 项少两项专版设置测试，通用原生播放、歌词和缓存 UI 用例均实际执行。
+- Windows 原生 `integration_test/media_assets_test.dart` **1 项通过**：模拟服务关闭后重建应用与 SQLite，离线封面读取 / 解码 / 显示和歌词保持有效。TEMP / TMP 与数据根目录使用本轮项目内独立目录；`build/test_logs/unified-main-native.log`。
+- 最终普通 `lib/main.dart` 入口 Android Release 三 ABI（arm64-v8a / armeabi-v7a / x86_64）与 Windows Release 均编译成功，保持 `1.0.18+31`；日志 `build/test_logs/unified-main-android-build.log`、`build/test_logs/unified-main-windows-build.log`。APK 位于 `build/app/outputs/flutter-apk/`，Windows 完整运行目录为 `build/windows/x64/runner/Release/`。
+- `git diff --check` 无空白错误。
 
-旧歌词套件异常结束的日志中出现 NativeReferenceHolder 的 Located（恢复已有地址），Windows 应用事件同时记录 flutter_tester 原生访问违规 0xc0000005。检查固定依赖 media_kit 1.2.6 源码发现，其调试指针文件仅按 PID 命名，Windows 复用 PID 时可读入已退出进程的地址。新增根目录 flutter_test_config.dart，在 MediaKit 初始化前及测试结束后只清理当前工作进程的指针文件，避免跨进程复用地址；新增陈旧指针和异常路径清理测试，不影响正式版或其他进程。
-
-同时清理此前静态分析的 2 条 warning 与 24 条 info：补齐控制流括号、简化集合 / 已知非空判断、OpenList 模式选择迁至 RadioGroup，并使用与传入 BuildContext 匹配的 mounted 检查。新增模式写入期间禁用交互及页面离开后迟到凭据回调测试。
-
-最终证据：
-
-- `flutter analyze --no-pub`：**No issues found**，退出码 0；`build/test_logs/validation-repair-analyze.log`。
-- `flutter test --no-pub` 连续执行两次：每次 **260 项通过、5 项条件跳过、0 失败、0 未完成**，退出码均 0；`build/test_logs/validation-repair-full.log`、`build/test_logs/validation-repair-full-repeat.log`。15 项歌词缓存用例均在同次全量运行完成；新增 4 项回归。跳过项为未提供凭据 / 写入授权的真实服务器测试，未连接私人服务器。
-- Windows 原生 `integration_test/media_assets_test.dart` 复测 **1 项通过**，覆盖关闭本地模拟服务器后重建服务 / 数据库的离线封面解码、显示和歌词读取；日志 `build/test_logs/validation-repair-native.log`。
-- 最终普通 `lib/main.dart` 入口 Android arm64 Release 和 Windows Release 均编译成功，版本保持 `1.0.14-openlist.3+29`；日志 `build/test_logs/validation-repair-android-build.log`、`build/test_logs/validation-repair-windows-build.log`。最新 APK 为 `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`，Windows 完整运行目录为 `build/windows/x64/runner/Release/`。
-- 保留原有完整性、迁移、并发、取消、离线与 UI 用例；`git diff --check` 无空白错误。
-
-本条记录更新上一条的未解决结论；上一条保留为真实历史执行记录。本轮未提交、推送或发布。
-
-
-## 2026-10-31 统一音频 / 封面 / 歌词缓存补丁与可靠性验证
-
-在当前 `feature/android-openlist-lite` 工作区应用 `SylphyMusic-unified-audio-cover-lyrics-cache.patch`，保留此前未提交改动。补丁基线落后：数据库 v8 已用于 WebDAV 范围，因此歌曲资源关联表以前向迁移加入 v9，不覆盖 v8 迁移；兼容当前设置页并补齐缓存服务导入。
-
-音频、封面、歌词共用额度和跨类型 LRU，缓存页展示歌曲资源引用及去重后的总占用；任务完成音频后尝试可选封面 / 歌词。可靠性修复包括：资源读写 / 清理与配额淘汰共享互斥锁，保护准入时复用的共享文件，唯一文件覆盖写入抵扣旧版本，选择性清理阻止尚未落盘的迟到结果，读取中的文件在租约释放后删除；任务请求可选资源时保护刚完成的音频，并在封面 / 歌词步骤前复查取消状态。手动歌词保持 pinned，不参加普通清理或自动淘汰。
-
-验证结果：
-
-- 新增 12 项回归；8 个相关测试文件合计 **88 项全部通过**，包含数据库 v1 / v5 / v6 / v8 升级、并发音频 / 歌词准入、共享封面、完整校验、200 首缓存任务、取消与离线资源展示。日志：`build/test_logs/unified-cache-focused.log`。
-- Windows 原生 `integration_test/media_assets_test.dart` **1 项通过**：模拟服务器关闭后重建应用服务与真实 SQLite，离线封面解码 / 显示及歌词读取保持有效。首次默认目录遭遇 Windows ACL 拒绝访问，按既有文档改用项目内 TEMP / TMP 和 `SYLPHY_ASSET_TEST_ROOT` 后通过，未修改系统权限。日志：`build/test_logs/unified-cache-native.log`。
-- 全量测试最后一次为 **235 项通过、5 项跳过、6 项断言失败，另 15 项歌词缓存用例由运行器报告 did not complete**。这 15 项单独执行全部通过，且已包含在上述 88 项中；未将单次全量执行描述为通过。日志：`build/test_logs/unified-cache-all-tests.log`、`build/test_logs/unified-cache-lyrics-isolated.log`。
-- 6 项断言失败均在以 HEAD 加补丁前工作区 diff 重建的隔离副本复现：关于页下载链接、深色纯色背景、歌词预览行距 / 三行高亮 / 长句高亮、连接表单空端口。副本保存在 `.private/unified-cache-baseline/`；日志：`build/test_logs/unified-cache-baseline-tests.log`。未扩大范围修复这些既有行为。全量运行器未完成歌词套件的原因尚未定位。
-- `flutter analyze --no-pub` 无 error，仍有 2 条既有 playlist_page 空值检查 warning 和 24 条 info，命令返回非零；未称静态分析完全通过。日志：`build/test_logs/unified-cache-analyze.log`。`git diff --check` 无空白错误。
-- 最终普通 `lib/main.dart` 入口 Android arm64 Release 与 Windows Release 均编译成功，版本保持 `1.0.14-openlist.3+29`。产物：`build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（50,836,111 字节）、`build/windows/x64/runner/Release/`（运行时须保留整个目录）。日志：`build/test_logs/unified-cache-android-build.log`、`build/test_logs/unified-cache-windows-build.log`。
-
-本轮未使用真实服务器凭据、未执行远程写入、未提交 / 推送 / 发布。Android 物理设备后台、强杀和存储硬件故障仍未验收。此次仅修改当前工作区，未同步其他分支。
+未使用真实服务器凭据，未执行远程写入、提交、推送或发布。OpenList 工作区及其已验证改动保留。
 
 
 ## 2026-10-30 缓存任务取消 / 移除补丁与双通道更新
@@ -1001,57 +1045,29 @@ OpenList 客户端正式更新改读 main/version-openlist.json，测试入口�
 
 普通版六个、OpenList 三个远端附件大小与 SHA-256 均匹配本地产物，两个分支原始 / 加速清单均返回各自新版本。仅版本清单提交并推送：main `ae85484`，OpenList `0637f35`，源码改动保留本地。产物分别位于主工作区 `build/releases/1.0.18-31/` 与 OpenList 工作区 `build/releases/1.0.14-openlist.3-29/`。日志为各自 `build/test_logs/release-1.0.18.log`、`build/test_logs/openlist-release-29-build.log`、`build/test_logs/openlist-release-29-publish.log`。未运行静态分析、测试或设备验收，取消与移除交互由用户验证；Windows 未代码签名。
 
-## 2026-10-30 应用启动就绪媒体通知补丁
+## 2026-10-30 启动就绪媒体通知补丁与普通版 1.0.17+30
 
-按用户要求将 `SylphyMusic-startup-ready-media-notification.patch` 同时应用到 main 和 `feature/android-openlist-lite`。启动装配媒体控制前，以暂停状态预备恢复队列中的当前曲目并复用后两首预取；发布状态区分无曲目的 idle、打开 / 切曲 / 播放中缓冲的 buffering 与 ready。本地 audio_service 为带元数据的暂停 ready 会话发布初始 Android 媒体通知，取消通知后重置创建状态，元数据更新复用同一路径。
+将 `SylphyMusic-startup-ready-media-notification.patch` 同时应用到 main 和 `feature/android-openlist-lite`。启动装配媒体控制前，以暂停状态预备恢复队列中的当前曲目，并复用后两首预取，不自动播放。媒体发布状态区分无曲目的 idle、打开 / 切曲 / 播放意图下缓冲的 buffering 和 ready；Android 本地 audio_service 为有元数据的暂停 ready 会话发布初始媒体通知，取消后重置创建状态，元数据更新复用该路径。同步维护架构与第三方补丁记录。
 
-OpenList 分支 Android arm64 Release 编译成功，版本保持 `1.0.14-openlist.2+28`；APK 为 `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`，日志为 `build/test_logs/startup-ready-android-build.log`。保留已有关于页改动，更新第三方补丁说明与架构文档。本分支未提交、推送或发布，未运行静态分析、测试或设备验收。主分支另按本轮授权发布更新。
+普通版 [1.0.17+30](https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.17%2B30) 已发布：Android 三 ABI、Windows Release、安装程序和便携包编译成功，三份 APK 正式签名匹配。六个远端附件大小及 SHA-256 与本地一致；GitHub Latest、原始和加速 main 正式清单均返回本版。仅清单提交 `e85121b` 已推送 main，源码修改保留本地。产物为 `build/releases/1.0.17-30/`，日志为 `build/test_logs/release-1.0.17.log`。
 
-## 2026-10-30 发布 OpenList-Lite 特别版 1.0.14-openlist.2+28
+OpenList 分支 Android arm64 Release 编译成功，APK 为其工作区 `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`，日志为 `build/test_logs/startup-ready-android-build.log`；本轮未提交、推送或发布该分支，线上版本仍为 `1.0.14-openlist.2+28`。两个分支均未运行静态分析、测试或设备验收，启动恢复与通知表现由用户验证；Windows 未代码签名。
 
-按用户授权发布独立 OpenList 特别版，仅提供 Android arm64-v8a 安装包；GitHub 采用预发布并显式不设为 Latest，普通版 Latest 保持 `v1.0.15+28`。Android arm64 Release 编译成功、正式签名校验通过，APK 原生库仅含 arm64-v8a。发布页：https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.14-openlist.2%2B28 。
+## 2026-10-30 修复来源曲库跳转并发布普通版 1.0.16+29
 
-发布附件为 `sylphy-music-arm64-v8a.apk`、`sylphy-music-openlist-source.zip`、`SHA256SUMS.txt`，三个远端附件大小及 SHA-256 均与本地一致。源码快照包含本次实际应用源码、固定 OpenList 后端及桥接修改、嵌入的 Lite 前端产物、前端 v4.2.9 源码与许可证；GitHub 自动源码归档仅表示标签基线。私密目录、签名配置和构建产物未纳入源码快照。
+用户反馈点击来源卡片 /「查看曲库」会意外返回上一级。定位到来源页可从设置二级路由进入，旧逻辑设置主界面的来源筛选后只 pop 一层，仍露出设置页。现先设置所选来源、歌曲视图及音乐库导航，再 popUntil 根路由，直接展示主界面的所选来源曲库。
 
-已创建远端 `feature/android-openlist-lite`，仅提交本轮 `version.json` 清单（`2c6f46e`）并推送该分支；源码修改保留本地。原始和加速 OpenList 清单均返回本版，下载字段仅 `android_arm64`。本地产物为 `build/releases/1.0.14-openlist.2-28/`，日志为 `build/test_logs/openlist-release-28-build.log`、`build/test_logs/openlist-release-28-publish.log`。未运行测试、静态分析或设备验收。
+本轮普通版同时交付 WebDAV 基础目录与扫描层级、图标选择页与素材、音乐空间音源叠卡、播放页打开路径与设置 / 编辑器布局优化，以及按来源独立的同步和启停管理。原 `v1.0.16+29` 草稿在发布前被暂停，修复后重新编译并替换全部草稿附件，未向用户发布中间构建。
 
-## 2026-10-30 OpenList 端口改为 10486
+正式版：https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.16%2B29 。Android 三 ABI、Windows Release、安装程序与便携 ZIP 构建成功，三份 APK 正式签名匹配，六个远端附件大小及 SHA-256 与本地一致。GitHub Latest、原始与加速 main 正式清单均为 `1.0.16+29`；OpenList 分支清单仍为 `1.0.14-openlist.2+28`。仅清单提交 `9a20c75` 已推送 main，源码修改保留本地。
 
-仅在 `feature/android-openlist-lite` 将内置服务监听、启动端口检查、Web UI 导航白名单、CORS、WebDAV 默认地址和来源识别统一改为 `10486`。Android 启动时在后台任务开始前，将旧版 `127.0.0.1:5244/dav` 及其子目录的 WebDAV 来源迁移到新端口，仅更新地址，保留来源 ID、凭据、扫描范围、索引、歌单和缓存。通知 ID 仍沿用原值，它不是监听端口。
-
-Go AAR 与 Android arm64 Release APK 重新编译成功，版本保持 `1.0.14-openlist.1+27`，APK 为 `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（约 48.5 MB）。日志为 `build/test_logs/openlist-port-gomobile-build.log`、`build/test_logs/openlist-port-android-build.log`。未运行测试、静态分析或设备验证，未提交、推送或发布。
-
-## 2026-10-30 OpenList 总开关、预置 WebDAV 账号与音源入口
-
-仅修改 `feature/android-openlist-lite`，保留此前 WebDAV 扫描范围补丁。设置新增持久化服务总开关，关闭时封锁自动启动入口、停止常驻通知并清除租约；Go 服务迁至非导出服务所在的 `:openlist` 专用进程，关闭后退出该进程释放 Go 线程、驱动和计时任务。播放器主进程保持运行，匹配本机 OpenList 的播放暂停、在线任务取消，索引、完整缓存、挂载与账户数据保留。重新启用恢复已选智能 / 持续模式，不自动恢复播放。
-
-初始化补充缺失的 sylphy/sylphy 普通账号，仅授予 WebDAV 读取和管理位；已有账号及其密码、权限和停用状态不重置。admin 继续用于管理网盘，设置提供管理员账号与初始密码复制，以及预置 WebDAV 账号密码复制。添加音乐源新增 Android OpenList 选项，预填本机 WebDAV 地址和预置账号，支持目录选择与扫描深度，持久化仍使用 WebDAV 来源身份。
-
-已重新编译 Go AAR 和 Android arm64 Release APK（约 48.5 MB）；APK 为 `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`。日志为 `build/test_logs/openlist-switch-gomobile-build.log`、`build/test_logs/openlist-switch-android-build.log`。版本保持 `1.0.14-openlist.1+27`。未运行测试、静态分析或设备验证，未提交、推送或发布；完整关闭、重新启用、账号登录与目录浏览需由用户在设备上验证。
+产物：`build/releases/1.0.16-29/`。日志：`build/test_logs/release-1.0.16-fixed-build.log`、`build/test_logs/release-1.0.16-fixed-publish.log`。未运行静态分析、测试或设备验收，导航交互由用户确认；Windows 未代码签名。
 
 ## 2026-10-30 应用 WebDAV 扫描范围补丁
 
-在 `feature/android-openlist-lite` 应用 `sylphymusic-webdav-scan.patch`，新增 WebDAV 基础目录浏览选择、扫描子目录层级与来源范围展示；SQLite 升至 v8，以前向迁移保存范围，旧来源默认保持根目录与不限层级。修改范围取消旧索引及标签补全并重新同步，索引提交检查范围防止过期结果覆盖。适配已有 OpenList 扫描租约，保留 acquireScan / releaseScan。
+在 main 的现有工作区应用 `sylphymusic-webdav-scan.patch`，保留已有未提交改动。新增 WebDAV 基础目录浏览选择、扫描子目录层级与来源范围展示；SQLite 升至 v8，以前向迁移保存范围，旧来源默认保持根目录与不限层级。修改范围取消旧索引及标签补全并重新同步，索引提交检查范围防止过期结果覆盖。补丁同时应用于 `feature/android-openlist-lite`，适配其扫描租约。
 
-Android arm64 Release 编译成功（约 48.5 MB），产物 `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`，日志 `build/test_logs/webdav-scan-android-build.log`。未运行静态分析、测试或设备验证，未提交、推送或发布；功能由用户验证。补丁同时应用于 main 的现有工作区，保留其已有改动。
-
-## 2026-10-30 修复 OpenList 初始化 record not found 并同步 v0.3 体积优化
-
-定位到固定上游 v4.2.9 默认等待 Web 安装向导创建管理员，而桥接层在首次初始化后直接读取管理员，空数据库触发 `PlatformException(openlist_error, record not found, null, null)`。桥接层现仅在 `gorm.ErrRecordNotFound` 时按上游安装向导字段创建管理员，使用安装级随机密码与上游加盐哈希；已有管理员及密码保留，不依赖旧 marker 决定重置。移除启动前无效的在线清缓存调用，并区分数据库已装配与账号已配置状态，避免账号配置重试重复装配数据库。不删除用户数据库。
-
-同步 v0.3 的 Lite / full 前端选择、体积报告脚本和 JNI 压缩，保留此前 `.private/` 构建目录及固定 gomobile 工具版本。重新编译 AAR 与 Android arm64 Release 成功，正式签名校验通过，APK 仅含 arm64-v8a 原生库，体积由约 180.8 MB 降至 48.6 MB；压缩不等于减少安装后原生库大小或运行内存。
-
-安装包：`build/internal-review/openlist-lite-v3/sylphy-music-openlist-1.0.14-openlist.1-27-arm64-v8a-init-fix.apk`，同目录提供 SHA256SUMS.txt。日志：`build/test_logs/openlist-v3-gomobile-bind.log`、`build/test_logs/openlist-v3-android-build.log`、`build/test_logs/openlist-v3-size-report.log`。版本保持 `1.0.14-openlist.1+27`。未运行测试、静态分析或设备验证，未提交、推送或发布；安装后的初始化及原有账号登录由用户验证。
-
-## 2026-10-30 应用 OpenList Lite Android v0.2 补丁分支
-
-从 main `1f5427b` 创建本地 `feature/android-openlist-lite`，应用 `sylphy_openlist_lite_android_patch_v0.2.zip`。新增 Android 进程内 OpenList v4.2.9 与配套 Web UI、智能 / 持续运行模式、设置入口、WebView，以及扫描、播放、代理、缓存租约。版本为 `1.0.14-openlist.1+27`，独立包名 `com.ymltsh.sylphymusic.openlist`，使用分支更新地址和空清单；main 与远端发布未修改。
-
-适配新版 gomobile 工具依赖并固定工具版本，构建临时目录使用 `.private/`；增加应用退出时的 OpenList 服务清理，修正 arm64 分包与补丁自带 ABI 过滤冲突，并修正预览工作流附件路径、移除默认测试步骤。新增架构和文档入口说明。
-
-本机 Windows 环境已从固定上游提交 `0497ee853853eff5fc0ada9f21684a990887de83` 编译 AAR，Android arm64 Release APK 编译成功且正式签名校验通过，包内仅有 arm64-v8a 原生库。安装包位于 `build/internal-review/openlist-lite/sylphy-music-openlist-1.0.14-openlist.1-27-arm64-v8a.apk`，约 180.8 MB；同目录 `SHA256SUMS.txt` 记录 APK、AAR 与前端压缩包摘要。编译日志为 `build/test_logs/openlist-android-build.log` 和 `build/test_logs/openlist-gomobile-bind.log`。
-
-未运行静态分析、测试或设备验证，未提交、推送或发布；网盘登录、挂载、扫描播放、反复启停及后台运行由用户验证。
+Android 三 ABI Release 与 Windows Release 编译成功。APK 位于 `build/app/outputs/flutter-apk/`，Windows 位于 `build/windows/x64/runner/Release/`；日志为 `build/test_logs/webdav-scan-android-build.log`、`build/test_logs/webdav-scan-windows-build.log`。未运行静态分析、测试或设备验证，未提交、推送或发布；功能由用户验证。
 
 ## 2026-10-30 合并 AudioTrack 验证分支并发布 1.0.13+26
 
@@ -2035,6 +2051,24 @@ Android API35 专用 AVD 两组原生集成通过：系统短时限回调及时�
 
 按用户要求，将 `sylphymusic-sync-stars-player.patch` 同时应用到 main 与 feature/android-openlist-lite。适配两处界面上下文，歌单详情保留既有播放栏，避免重复参数；退出时等待自动同步任务结束再关闭数据库。OpenList 分支三个 ABI Android Release 编译成功，本轮不运行 analyze、测试或设备验证；既有 OpenList 未提交工作保留，不推送或发布该分支。主分支准备 1.0.14+27 Android / Windows 正式更新，发布结果另记。
 
+主分支 Android 三个 ABI 与 Windows Release 均编译成功；Android 三份包正式签名校验通过且证书一致。功能与设备验证由用户执行，本轮未运行 analyze 或测试。
+
+## 2026-10-30 发布 1.0.14 正式更新
+
+源码提交 `746576c`，清单提交 `05761c4`，正式标签 `v1.0.14+27`。Android 三个 ABI、Windows 安装 EXE / 便携 ZIP 与 SHA256SUMS.txt 六个附件已发布，远端大小和 SHA-256 均与本地一致。原始及加速正式清单均返回 1.0.14+27；历史版本保留。Android 正式签名校验通过。主分支 Android / Windows Release 编译成功；本轮未运行 analyze、测试、应用启动或设备验收。OpenList 补丁提交 `6f01846`，文档提交 `ebb8afb`，该分支只更新本地，原有未提交开发内容保留。
+
+发布页：https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.14%2B27
+
+## 2026-10-30 系统同步通知与 Emby 云端收藏
+
+按用户追加要求，自动同步完成提示改为 Android 通知栏 / Windows 系统通知，删除应用内 SnackBar 通知与相关控制器状态。沿用自动同步通知开关，启用时请求 Android 通知权限，拒绝或禁用通知不影响同步；Android 完成通知使用独立频道与通知 ID，避免覆盖前台同步进度。Windows 通过已有托盘发送系统通知并支持点击恢复窗口。
+
+Emby 收藏分页读取当前用户的 Audio 收藏，通过 FavoriteItems POST / DELETE 添加或取消，写操作不自动重试；与 Navidrome / OpenSubsonic 共用按来源隔离的云端收藏镜像和默认收藏选项。本轮仅编译，不运行 analyze、测试或设备验证；未连接私人 Emby 服务器。两个分支均同步修改，主分支准备 1.0.15+28 正式更新，OpenList 保留本地。
+
+编译结果：主分支 Android 三个 ABI 与 Windows Release、Windows 安装程序和便携包均成功；OpenList 分支三个 ABI Android Release 成功。功能和通知显示、Emby 服务端联动由用户验收。
+
+发布完成：源码 `2ef6f92`，清单 `0b73b44`，正式标签 `v1.0.15+28`。六个附件远端大小和 SHA-256 均与本地一致，Android 三份正式签名校验通过；原始 / 加速正式清单均返回 1.0.15+28。OpenList 修正提交 `499c417`，仅本地，保留原有未提交开发内容。发布页：https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.15%2B28
+
 ## 2026-10-30 播放页打开开销与设置界面优化
 
 按用户要求定位迷你播放器打开播放页的卡顿路径：原播放页在播放进度刷新时重复调用 sylphyTheme 生成整套主题；LyricsPreview 每次构建重新解析歌词并测量窗口；封面取色与歌词读取在路由入场时启动。现复用应用主题与内置布局，延后取色 / 歌词到入场动画结束后；增加有界配色请求缓存，迷你歌词只在文本变化时解析，窗口按当前句和展示参数复用。未做运行时性能采样，不将代码路径优化表述为设备流畅度验收通过。
@@ -2109,13 +2143,6 @@ LLM 增强集中开关、专用模型连接入口、辅助／主导选曲、等�
 音乐源管理各入口统一经 _openSources 打开，取消路由迷你播放器及底部占位；最近播放等其他路由保持原播放器行为。
 
 最终 tool/build_review.ps1 成功，Android 三个 ABI 与 Windows Release 均编译并完成内部打包检查，产物位于 build/internal-review/，日志 build/avatar-appearance-sources-build.log。未使用私密联调凭据；未运行 analyze、测试、启动或设备检查，功能和视觉验收交由用户；未提交、推送或发布。
-
-
-## 2026-11-13 同步主分支角色卡与设置调整
-
-按用户要求将主分支提交 f86aeb7 中本轮 32 个文件的改动同步到 OpenList 特性工作区，包括角色卡与 v19 数据库迁移、删除未归属旧记忆、角色编辑与删除、自定义头像、推荐设置分区、主题与背景入口合并，以及音乐源管理取消迷你播放器。采用主分支父版本为基线的三方内容合并，无冲突；保留 OpenList 内嵌服务、端口迁移、连接管理、关闭生命周期、专属设置入口及其他既有未提交工作。同步前备份和文件清单位于 .private/sync-character-ui-20261113-134736/。
-
-flutter build apk --release --split-per-abi 成功，Android armeabi-v7a、arm64-v8a、x86_64 Release APK 更新于 build/app/outputs/flutter-apk/；日志 build/openlist-character-ui-sync-build.log。核对同步范围外文件的 SHA-256，无变化。未使用私密联调凭据，未运行 analyze、测试、启动或设备检查，未构建 Windows；未提交、推送或发布。
 
 
 ## 2026-11-13 每日精选卡片刷新稳定性优化
@@ -2196,6 +2223,24 @@ flutter build apk --release --split-per-abi 成功，Android armeabi-v7a、arm64
 普通版 Android 三 ABI、Windows Release、安装程序/便携包与源码编译打包发布成功：https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.55%2B68 。OpenList 三 ABI Android 编译完成，按现有特别版渠道发布 arm64 安装包及对应源码：https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.55-openlist.38%2B68 。普通版 7 个、特别版 3 个附件的远端大小与 SHA-256 核对通过，正式 Android 签名通过；普通版维持 Latest，特别版维持预发布。原始/加速入口的普通和特别版清单以及 feature 两个兼容清单均核对通过。
 
 仅提交推送版本清单：main/version.json 为 d49f621，feature/version.json 与 version-openlist.json 为 1adec94，main/version-openlist.json 为 76f1a5a；源码随 Release 附件提供，本地修改保留。资产位于普通版 build/releases/1.0.55-68/ 及特别版工作区 build/releases/1.0.55-openlist.38-68/，日志 build/release68-publish.log、build/openlist-release68-build.log、build/openlist-release68-publish.log。本轮未使用私密联调凭据，未运行 analyze、测试、启动或设备验收；实际缩放效果由用户确认。
+
+## 2026-11-13 设备间快速迁移补丁应用
+
+按用户当前要求，将 SylphyMusic-quick-transfer-package.zip 应用到 main 工作区，保留原有未提交修改。新增局域网发送 / 接收页面、首次引导导入入口、配置白名单与加密传输服务、Android 本地网络权限通道，以及补丁自带的用户可选测试文件和迁移说明。手动合并依赖及设置页上下文；移除未被代码使用且与 AGP 9 内建 Kotlin 冲突的 cryptography_flutter，保留 cryptography 2.9.0；修正四处非 const StateError 构造错误，补齐权限 / 连接异步完成后页面已退出的资源清理，更新依赖锁文件和许可证清单。
+
+tool/build_review.ps1 成功完成 Android 三 ABI Release、Windows Release 和本地打包，产物位于 build/internal-review/，日志 build/test_logs/quick-transfer-build.log。本轮未使用测试凭据，未运行 analyze、测试、应用启动或设备检查。编译成功不代表局域网发现、配对及配置导入已经实机验证。本轮仅修改 main 工作区，未同步 OpenList、提交、推送或发布。
+
+## 2026-11-13 首次启动第二页迁移欢迎引导
+
+按用户要求，将设备间快速迁移从音乐源列表内的入口提升为首次引导独立第二页。流程为欢迎 → 设备迁移 → 音乐源 → API；迁移页采用双设备插画、同心圆、欢迎标语、局域网 / 配对加密 / 配置范围提示及主次按钮，提供深浅主题与小屏 / 大字号滚动布局。全部配置迁移完成后结束引导，仅音乐源迁移后继续 API，取消返回迁移页；迁移过程沿用来源操作互斥与错误提示，手动设置继续原来源连接流程。
+
+dart format 已执行；tool/build_review.ps1 完成 Android 三 ABI Release、Windows Release 与本地打包，产物 build/internal-review/，日志 build/test_logs/transfer-welcome-build.log。按约定未运行 analyze、测试、启动或设备检查，实际布局与迁移交互由用户验收。本轮只修改 main 工作区，未提交、推送或发布。
+
+## 2026-11-13 迁移设备随机音符名称
+
+按用户要求，局域网迁移设备名改为常用音符（♩ / ♪ / ♫ / ♬）加六位随机设备编号，不读取系统主机名。接收器创建时生成名称，同次接收期间广播与接收页面共用同一名称，重新进入接收页生成新名称；发现 ID 与会话配对码保持独立。
+
+dart format 已执行；tool/build_review.ps1 成功完成 Android 三 ABI Release、Windows Release 和本地打包，产物 build/internal-review/，日志 build/test_logs/transfer-device-name-build.log。未使用测试凭据，未运行 analyze、测试、启动或设备检查；实际显示及发现由用户验收。仅修改 main 工作区，未提交、推送或发布。
 
 
 ## 2026-11-13 接收页故障排除与双版本更新准备
@@ -2349,3 +2394,73 @@ flutter build apk --release --split-per-abi 成功，Android armeabi-v7a、arm64
 按用户要求，将 SylphyMusic_Immersive_Four_Edge_Feather.zip 同步应用到 main 与 feature/android-openlist-lite。两工作区 git apply --check 与应用成功，保留原有改动。CoverFadeDirection 新增 all，沉浸封面通过水平与垂直两轴 dstIn 蒙版使四边及四角透明；编辑器新增“四周羽化”，复用 coverFadeStart 并显示“中心清晰范围”。单向渐隐继续原行为，布局保持 v4，保存 / 导入导出使用现有字段，无迁移或数据清理。
 
 补丁附带模型及 widget 测试文件已保留但未运行，相关 Dart 文件已格式化。普通版 tool/build_review.ps1 完成三 ABI Android、Windows Release 与内部打包（build/internal-review/）；OpenList 三 ABI Android Release 编译成功（build/app/outputs/flutter-apk/）。两工作区日志 build/test_logs/immersive-four-edge-build.log。本轮未使用测试凭据，未运行 analyze、测试、启动或设备检查，实际羽化效果及性能由用户验收。未提交、推送或发布。
+
+
+## 2026-12-11 插件平台：配置与版本
+
+开发分支新增声明式配置表单、config.get / config.changed、显式本地版本替换与单版本回滚。保留默认关闭，不更改音乐源路由、原生播放、缓存和数据库表。配置随注册表持久化；升级保留兼容字段与私有数据，回滚恢复脚本和声明配置快照，不回滚私有存储或外部操作。#424 Linux 编译成功、Android Maven 429，Windows 状态需以 Actions 为准。新提交待云编译；无 analyze/test 或设备验收，不发布。
+
+
+## 2026-12-11 插件平台：界面贡献
+
+新增 manifest.ui.pages / shortcuts、独立插件工具入口、基于 Provider 的动态文本/表单/操作页面。宿主校验页面模型和输入，打开页面绑定独立运行会话，停止或替换后旧页面不再调用插件。默认关闭时不显示插件贡献。不改变音乐业务、源路由、播放器、缓存或数据库结构。#426 三平台均因 plugin_configuration.dart 命名参数后多余逗号导致 Dart 编译失败；Android 此次已进入 Flutter 编译。已修复，待新提交云编译确认。不额外运行 analyze/test，不发布。
+
+
+## 2026-12-11 插件平台：开放分发
+
+新增用户主动 HTTPS 链接安装、第三方静态仓库索引、完整包 SHA-256 和清单一致性检查、取消下载与统一权限确认，沿用本地版本替换和回滚。新增 Node.js 无依赖打包/索引工具及项目模板。仓库不自动查询、不持久订阅，默认关闭时不联网；不涉及具体网络插件或音源路由。#428 Android Maven 429，桌面以 Actions 结果为准。本轮待云编译，不额外运行 analyze/test，不发布。
+
+
+## 2026-12-11 插件平台：通用音乐业务 API
+
+新增独立授权的曲库分页搜索与单曲查询、播放状态/队列读取、播放控制/队列管理、歌单及收藏读取、本地歌单创建。复用现有 LibraryCatalog、PlaybackCoordinator、PlaylistSyncService；歌单条目查询可选 SQL limit/offset，原调用保持不变。不返回凭据、原始 remote 元数据或原生对象；不修改音源路由、媒体代理、音频引擎或数据库表结构。默认关闭时仅注册宿主方法，无额外音乐查询或任务。#430 Windows/Linux 编译通过，Android 以 Actions 最终结果为准。本轮待云编译，不额外运行 analyze/test，不发布。
+
+
+## 2026-12-11 插件平台：权限事件与进程内任务
+
+新增 tasks.schedule/cancel/list、task.fired 会话内调度、固定延迟周期任务、停止清理、排队任务撤销检查。新增权限感知 player.trackChanged/player.stateChanged/library.changed/playlists.invalidated；只在有授权订阅时挂接播放器 viewState 和曲库 revision 监听，原生 reload 提供歌单失效通知。api.describe 增加事件发现；全局默认关闭，无任务和业务监听，不实现 OS 唤醒或跨进程任务持久化，不改音源路由/播放引擎/数据库表。#432 Windows/Linux 编译通过，Android 以最终 Actions 为准。本轮待云编译，不额外运行 analyze/test，不发布。
+
+
+## 2026-12-11 插件平台：生命周期可靠性
+
+新增运行时主动致命退出通知、会话撤销及故障停用持久化、故障隔离状态、宿主调用取消回执与实际工作排空分离、关闭开关持久化和重复 shutdown 同一 Future、代次阻止过期启动批次。若关闭失败则隔离旧会话，拒绝新插件启动直到进程重启。保持默认关闭，不改音乐业务、源路由、原生引擎或数据库表。#434 Linux 已通过，其他平台以 Actions 为准；本轮待云编译，未运行 analyze/test 或设备验收。
+
+
+## 2026-12-11 播放页编辑器 v5 破坏性重构
+
+统一组件属性定义、校验、序列化和编辑面板；位置、尺寸、图层、透明度、颜色、文字、组件样式分组。标题/歌手/歌词共享文字属性，歌词字号及页面背景不再直接写 Appearance。播放控制和快捷操作共享按钮组布局；移除歌词随快捷区裁切、导入时自动删除队列等隐式约束。新增竖屏/宽屏画布切换；新存储 key player_layouts_v3、容器 v4、布局 v5，不读取旧配置。用户需重新布置播放页，旧记录留存但不加载。插件系统维持默认关闭；不修改音频引擎/数据表。#436 三平台编译成功；本轮待云编译，不额外运行 analyze/test，旧 v4 测试断言需后续重写，功能由用户验收。
+
+
+## 2026-12-11 插件平台：歌单、收藏与媒体资源能力
+
+恢复通用插件平台开发，新增 playlists.edit、favorites.read/write、lyrics.read、artwork.read 独立权限及 7 个接口。歌单追加保留条目 ID 和重复歌曲，收藏使用本地显式目标状态，歌词复用既有服务，封面仅在缓存中有界读取并持有租约；不提供云写、凭据或文件路径。修复 #438 三平台 Flutter 编译共同失败（player_action_row.dart 间距 num/double）；本轮待云编译。默认关闭，无新增启动查询、具体网络插件或数据库 schema 迁移。未额外运行 analyze/test、设备验收或发布。
+
+
+## 2026-12-11 插件平台：业务扩展点选择与歌词接入
+
+#440 Android/Windows/Linux Debug 均编译成功（包含播放页 v5 重构修复）。新增受权限保护的公开扩展点注册表、api.describe.extensions、用户在插件管理中选择单个缺失歌词 Provider 和单个展示 Hook，选择存入安装记录，更新/回滚清空选择；启停/选择/配置变化使展示结果失效。仅播放页和完整歌词页使用 loadDisplayLyrics；原始 loadLyrics、手动歌词、缓存、歌曲引用和插件 lyrics.get 不受影响。新增扩展点时不隐式扩张旧权限。忙碌/异常/无效返回降级，不开发具体网络插件，不更改音源路由或数据库表。本轮待云编译；未执行额外测试或设备验收。
+
+
+## 2026-12-11 插件平台：播放页组件贡献
+
+#442 Android/Windows/Linux Debug 全部成功。新增 player.components 权限、manifest.playerComponents、player.component.<id> Provider、v5 布局 plugin 类型及稳定双 ID 引用。已有 v5 原生布局不迁移；编辑器统一属性与静态预览，实际播放页打开/手动刷新、可选授权切歌刷新；结果仅文本，有界队列、执行及等待预算，失效会话/路由/实例丢弃结果。全局关闭、插件停用或卸载保留占位，不启动脚本；布局导入不安装或启用插件。启用同 ID 的新版本可恢复已有引用。未开发具体网络插件，不改原生引擎、源路由、数据库表。本轮待云编译，不额外运行 analyze/test 或设备验收。
+
+
+## 2026-12-11 普通版 1.0.95+108 发布准备
+
+按用户推送更新要求，基于插件开发分支 a80e004（Build #444 Android/Windows/Linux Debug 全部通过）准备普通版 1.0.95+108。新增面向用户的发布说明并更新 README。插件默认关闭，播放页旧布局不迁移。通过 main 的既有 Publish standard release 手动工作流发布；本次准备提交不更新 version.json，必须在正式签名附件成功发布并核对后由既有发布流程推送清单。未进行额外测试或设备验收。
+
+
+## 2026-12-11 插件平台：通用音源与真实读取路由
+
+基于 main 8eb19a5（#446 三平台 Debug 成功），新增独立 sources.provide 权限、manifest.sourceProviders、source.provider.<id> 和 SourceKind.plugin；在插件管理手动添加、验证身份、同步分页索引，复用原生媒体解析、缓存、封面、歌词与本地歌单。新增 sources.endpoint.route、逐地址重新授权、验证后会话 TTL 租约、所有权/CAS/取消与实际 AdapterFactory.createRead 接入。原生源地址、曲目身份、数据库 schema、云歌单及收藏读写不变；不内置路由策略或具体音源插件。已发出的原生媒体地址/HTTP 流不保证立即撤销；用户可停用来源。插件源停用或失效保留已索引数据/缓存，自动同步跳过不可用提供者。源码待本轮云编译，不额外运行 analyze/test 或设备验收，不发布。
+
+
+## 2026-12-11 音源扩展编译修复
+
+Build #447 三平台编译失败；已确认 plugin_service.dart 与 plugin_endpoints.dart 两处命名参数组后的多余逗号，移除该语法错误。重新云编译，结果以 Actions 为准。按用户要求合入 main，不修改版本清单、不发布，不运行额外测试或设备验收。
+
+
+## 2026-12-11 音源插件原生页面融合 / 1.0.97+110
+
+#449 Android/Windows/Linux Debug 全部通过；v1.0.96 已正式发布。基于 main 664d457 新增 sources.configure、manifest.sourceEditor（类型/非秘密字段/操作）、sources.config.get 与定向 sources.config.changed、ui.source.action；已有原生音源编辑页按实例独立保存插件配置，用户单独授权/撤销端点并刷新本插件路由状态。新增 manifest.sourceConfiguration，第三方音源进入普通添加入口，验证候选配置后原子提交来源与实例字段，停用后编辑并核对原身份；不改原生账号或 TrackRef。删除来源/卸载清理对应配置；不提供插件密钥安全存储，不把秘密放进普通字段。旧包保留原声明。发布说明合并 1.0.94–1.0.96 的用户可感知变化及本轮新能力；1.0.97+110 已准备，最新云编译待确认，正式发布需 Publish standard release 的 publish 模式，不提前修改 version.json。未额外运行 analyze/test 或设备验收、未运行 dart format。

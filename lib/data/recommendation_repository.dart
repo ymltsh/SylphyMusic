@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:sqflite/sqflite.dart';
 
 import '../core/models.dart';
+import '../core/daily_model_record.dart';
 import '../core/recommendation_models.dart';
 import '../core/penpal_mailbox_models.dart';
 import 'app_db.dart';
@@ -326,6 +327,7 @@ class RecommendationRepository {
       String llmTag,
       String refreshPeriod,
       bool llmSucceeded,
+      List<DailyModelStage>? modelStages,
     })?
   >
   latestSnapshot(String kind, String day) async {
@@ -340,6 +342,7 @@ class RecommendationRepository {
         'llm_tag',
         'refresh_period',
         'llm_succeeded',
+        'daily_model_record',
       ],
       where: 'kind=? AND local_day=?',
       whereArgs: [kind, day],
@@ -356,6 +359,7 @@ class RecommendationRepository {
       llmTag: rows.first['llm_tag'] as String? ?? 'local',
       refreshPeriod: rows.first['refresh_period'] as String? ?? '',
       llmSucceeded: (rows.first['llm_succeeded'] as int? ?? 0) == 1,
+      modelStages: DailyModelStage.decode(rows.first['daily_model_record']),
     );
   }
 
@@ -428,6 +432,7 @@ class RecommendationRepository {
     String llmTag = 'local',
     String refreshPeriod = '',
     bool llmSucceeded = false,
+    List<DailyModelStage>? modelStages,
     PenpalMailboxNote? answeredNote,
   }) => _saveSnapshot(
     letterDetailsText: items
@@ -442,6 +447,7 @@ class RecommendationRepository {
     llmTag: llmTag,
     refreshPeriod: refreshPeriod,
     llmSucceeded: llmSucceeded,
+    modelStages: modelStages,
     answeredNote: answeredNote,
     kind: 'daily',
     day: day,
@@ -514,6 +520,7 @@ class RecommendationRepository {
     String llmTag = 'local',
     String refreshPeriod = '',
     bool llmSucceeded = false,
+    List<DailyModelStage>? modelStages,
     PenpalMailboxNote? answeredNote,
     required String kind,
     required String day,
@@ -528,6 +535,10 @@ class RecommendationRepository {
       'llm_tag': llmTag,
       'refresh_period': refreshPeriod,
       'llm_succeeded': llmSucceeded ? 1 : 0,
+      if (modelStages != null)
+        'daily_model_record': jsonEncode(
+          modelStages.map((stage) => stage.toJson()).toList(),
+        ),
       'local_day': day,
       'generation': generation,
       'algorithm_version': 1,

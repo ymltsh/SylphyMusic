@@ -1,0 +1,44 @@
+{
+  "format": "sylphy.plugin.v1",
+  "manifest": {
+    "id": "org.sylphy.configdemo",
+    "name": "配置示例",
+    "version": "0.1.0",
+    "apiVersion": "0.1.0",
+    "permissions": [],
+    "commands": {
+      "config.inspect": "查看配置"
+    },
+    "configuration": [
+      {
+        "key": "title",
+        "label": "名称",
+        "type": "text",
+        "default": "Sylphy"
+      },
+      {
+        "key": "enabled",
+        "label": "示例选项",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "count",
+        "label": "次数",
+        "type": "integer",
+        "default": 3
+      },
+      {
+        "key": "mode",
+        "label": "模式",
+        "type": "select",
+        "default": "normal",
+        "options": {
+          "normal": "普通",
+          "compact": "紧凑"
+        }
+      }
+    ]
+  },
+  "script": "sylphy.command('config.inspect', async () => await sylphy.call('config.get', {}));\nsylphy.on('config.changed', async () => await sylphy.call('log.write', {level:'info',message:'Configuration changed'}));\n"
+}

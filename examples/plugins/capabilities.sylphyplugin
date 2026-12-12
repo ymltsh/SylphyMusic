@@ -1,0 +1,18 @@
+{
+  "format": "sylphy.plugin.v1",
+  "manifest": {
+    "id": "org.sylphy.capabilities",
+    "name": "存储与网络示例",
+    "version": "0.1.0",
+    "apiVersion": "0.1.0",
+    "permissions": [
+      "storage.readwrite",
+      "network.access"
+    ],
+    "commands": {
+      "demo.counter": "增加本地计数",
+      "demo.http": "HTTP 请求示例"
+    }
+  },
+  "script": "sylphy.command('demo.counter', async () => {\n  const count = (await sylphy.call('storage.get', {key: 'count'})) ?? 0;\n  await sylphy.call('storage.set', {key: 'count', value: count + 1});\n  return count + 1;\n});\nsylphy.command('demo.http', async () => {\n  const result = await sylphy.call('network.request', {url: 'https://example.com/', method: 'GET'});\n  return {status: result.status, headers: result.headers};\n});\n"
+}

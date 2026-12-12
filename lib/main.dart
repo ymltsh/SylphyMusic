@@ -23,6 +23,7 @@ Future<void> main() async {
   } else {
     MediaKit.ensureInitialized();
   }
+  registerLyricEncodingLicense();
   runApp(const _Bootstrap());
 }
 
@@ -56,7 +57,7 @@ class _BootstrapState extends State<_Bootstrap> {
             );
             return PlaybackShortcuts(
               app: app,
-              child: content,
+              child: _DesktopAnimationVisibility(child: content),
               onQueue: () {
                 final target = _navigator.currentState?.overlay?.context;
                 if (target != null) PlayerBar(app: app).showQueue(target);
@@ -88,4 +89,58 @@ class _BootstrapState extends State<_Bootstrap> {
       );
     },
   );
+}
+
+/// A visible but unfocused window is still rendering. Only suspend tickers
+/// when Flutter reports that the desktop window is hidden or not attached.
+class _DesktopAnimationVisibility extends StatefulWidget {
+  const _DesktopAnimationVisibility({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_DesktopAnimationVisibility> createState() =>
+      _DesktopAnimationVisibilityState();
+}
+
+class _DesktopAnimationVisibilityState
+    extends State<_DesktopAnimationVisibility>
+    with WidgetsBindingObserver {
+  final _desktop = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
+  static bool _visible(AppLifecycleState? state) => switch (state) {
+    AppLifecycleState.hidden ||
+    AppLifecycleState.paused ||
+    AppLifecycleState.detached => false,
+    _ => true,
+  };
+
+  bool _enabled = true;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_desktop) {
+      final binding = WidgetsBinding.instance;
+      _enabled = _visible(binding.lifecycleState);
+      binding.addObserver(this);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final enabled = _visible(state);
+    if (enabled != _enabled) setState(() => _enabled = enabled);
+  }
+
+  @override
+  void dispose() {
+    if (_desktop) WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _desktop
+      ? TickerMode(enabled: _enabled, child: widget.child)
+      : widget.child;
 }

@@ -53,8 +53,9 @@ class JellyfinAdapter extends MusicAdapter {
       body: body,
       retrySafe: method == 'GET',
     );
-    if (response.body.trim().isEmpty) return <String, dynamic>{};
-    return Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+    final jsonBody = utf8.decode(response.bodyBytes);
+    if (jsonBody.trim().isEmpty) return <String, dynamic>{};
+    return Map<String, dynamic>.from(jsonDecode(jsonBody) as Map);
   }
 
   Future<String> get _userId async {
@@ -169,6 +170,7 @@ class JellyfinAdapter extends MusicAdapter {
       year: (item['ProductionYear'] as num?)?.toInt() ?? 0,
       disc: (item['ParentIndexNumber'] as num?)?.toInt() ?? 0,
       number: (item['IndexNumber'] as num?)?.toInt() ?? 0,
+      addedAtMs: libraryAddedIsoMillis(item['DateCreated']),
       coverId: albumId.isNotEmpty ? albumId : id,
       remote: {
         ...item,
@@ -184,7 +186,7 @@ class JellyfinAdapter extends MusicAdapter {
       'UserId': await _userId,
       'Recursive': 'true',
       'IncludeItemTypes': 'Audio',
-      'Fields': 'MediaSources,MediaStreams,Genres,DateModified,Album,AlbumArtist,Artists',
+      'Fields': 'MediaSources,MediaStreams,Genres,DateCreated,DateModified,Album,AlbumArtist,Artists',
     })) {
       yield page.map(_toTrack).toList();
     }

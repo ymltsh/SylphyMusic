@@ -6,6 +6,8 @@ import '../core/models.dart';
 import '../services/openlist_lite.dart';
 import '../services/sources.dart' show WebDavDirectory;
 import 'music_source_ui.dart';
+import '../plugins/plugin_service.dart';
+import 'plugin_source_forms.dart';
 import 'webdav_folder_picker.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 
@@ -37,9 +39,11 @@ class MusicSourceConnectionPage extends StatefulWidget {
     this.source,
     this.browseWebDavDirectories,
     this.onSave,
+    this.plugins,
   });
 
   final SourceKind initialKind;
+  final PluginService? plugins;
   final SourceProfile? source;
   final Future<void> Function(MusicSourceConnectionDraft draft)? onSave;
   final Future<List<WebDavDirectory>> Function(
@@ -284,6 +288,10 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                             ),
                       ],
                     ),
+                  if (!_editing && widget.plugins != null)
+                    PluginSourceOptions(service: widget.plugins!, onAdded: () {
+                      if (mounted) Navigator.of(context).pop();
+                    }),
                   const SizedBox(height: 22),
                   Text('服务器信息', style: theme.textTheme.titleMedium),
                   const SizedBox(height: 12),
@@ -460,6 +468,8 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                       leading: Icon(Icons.shield_outlined),
                       subtitle: Text('此来源不支持更换服务器地址，请新增来源。'),
                     ),
+                  if (_editing && widget.plugins != null && widget.source != null)
+                    PluginSourceEditors(service: widget.plugins!, source: widget.source!, disabled: _saving),
                 ],
               ),
             ),

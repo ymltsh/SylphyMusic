@@ -233,7 +233,7 @@ class ArtworkStore {
     MusicAdapter? adapter;
     try {
       if (_stopped || epoch != (_epochs[source.id] ?? 0)) return null;
-      adapter = factory.create(source);
+      adapter = factory.createRead(source);
       _adapters[adapter] = source.id;
       final urls = artist
           ? await adapter.artistCoverUrls(track)

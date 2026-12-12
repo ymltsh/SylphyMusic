@@ -1,0 +1,20 @@
+{
+  "id": "org.sylphy.example.smart-endpoint",
+  "name": "Smart Endpoint (reference)",
+  "version": "0.1.0",
+  "apiVersion": "0.1.0",
+  "entry": "main.mjs",
+  "platforms": [
+    "android",
+    "windows"
+  ],
+  "permissions": [
+    "sources.read",
+    "sources.endpoint.probe",
+    "sources.endpoint.write"
+  ],
+  "activationEvents": [
+    "app.started",
+    "ui.command"
+  ]
+}

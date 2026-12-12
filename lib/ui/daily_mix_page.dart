@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/app_controller.dart';
 import '../core/recommendation_models.dart';
+import 'daily_model_details.dart';
 import 'recommendation_letters_page.dart';
 import 'playing_song_tile.dart';
 import 'recommendation_showcase.dart';
@@ -120,6 +121,10 @@ class _DailyMixPageState extends State<DailyMixPage>
 
   Future<void> _action(String action, DailyMix mix) async {
     if (_working) return;
+    if (action == 'model_record') {
+      await showDailyModelDetails(context, mix);
+      return;
+    }
     setState(() => _working = true);
     try {
       if (action == 'chat') {
@@ -244,6 +249,10 @@ class _DailyMixPageState extends State<DailyMixPage>
                       PopupMenuItem(value: 'mailbox', child: Text('给笔友留言')),
                       PopupMenuItem(value: 'refresh', child: Text('换一批')),
                       PopupMenuItem(value: 'save', child: Text('保存为本地歌单')),
+                      PopupMenuItem(
+                        value: 'model_record',
+                        child: Text('本次模型记录'),
+                      ),
                     ],
                   ),
                 ),

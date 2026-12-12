@@ -58,7 +58,9 @@ const musicSourceOptions = <MusicSourceOption>[
 ];
 
 MusicSourceOption sourceOptionFor(SourceKind kind) =>
-    musicSourceOptions.firstWhere((option) => option.kind == kind);
+    kind == SourceKind.plugin
+      ? const MusicSourceOption(SourceKind.plugin, '插件音源', '第三方插件提供的音乐库', Icons.extension_outlined)
+      : musicSourceOptions.firstWhere((option) => option.kind == kind);
 
 /// Compact rounded icon container, styled by the active Sylphy theme.
 class MusicSourceIcon extends StatelessWidget {
@@ -163,7 +165,7 @@ MusicSourceBrand sourceBrandFor(SourceKind kind, {SourceProfile? source}) {
       Color(0xff377ef6),
       Color(0xff75b8fa),
     ),
-    SourceKind.local => const MusicSourceBrand(
+    SourceKind.plugin || SourceKind.local => const MusicSourceBrand(
       null,
       Color(0xff9275c5),
       Color(0xffc09edb),

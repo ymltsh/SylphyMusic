@@ -45,6 +45,26 @@ class PlaybackCoordinator extends ChangeNotifier {
   PlaybackCoordinator(this.db, this.proxy, this.cache, {this.diagnostics});
   final StreamController<ListeningBoundary> _listeningEvents =
       StreamController<ListeningBoundary>.broadcast(sync: true);
+  final _viewState = ValueNotifier<int>(0);
+
+  /// UI state excluding normal position samples. Progress and lyrics can
+  /// continue listening to this coordinator for the full event stream.
+  Listenable get viewState => _viewState;
+
+  @override
+  void notifyListeners() {
+    _viewState.value++;
+    super.notifyListeners();
+  }
+
+  @protected
+  void notifyPositionChanged() => super.notifyListeners();
+
+  void _disposeNotifiers() {
+    _viewState.dispose();
+    super.dispose();
+  }
+
   Stream<ListeningBoundary> get listeningBoundaries => _listeningEvents.stream;
   @protected
   void emitListeningBoundary(TrackRef? ref, ListeningBoundaryKind kind) {
@@ -1142,12 +1162,16 @@ class PlaybackCoordinator extends ChangeNotifier {
             }
           }
         }
-        if (error != null && playing && !buffering && v > position) {
-          error = null;
-        }
+        final recovered =
+            error != null && playing && !buffering && v > position;
+        if (recovered) error = null;
         position = v;
         if (v >= const Duration(seconds: 5)) failures = 0;
-        notifyListeners();
+        if (recovered) {
+          notifyListeners();
+        } else {
+          notifyPositionChanged();
+        }
         _publish();
         final now = DateTime.now().millisecondsSinceEpoch;
         if (!_opening && now - _lastSaved > 5000) {
@@ -3210,7 +3234,7 @@ class PlaybackCoordinator extends ChangeNotifier {
   @protected
   void disposeNativeGateway() {
     unawaited(_listeningEvents.close());
-    super.dispose();
+    _disposeNotifiers();
   }
 
   @override
@@ -3231,7 +3255,7 @@ class PlaybackCoordinator extends ChangeNotifier {
       unawaited(s.cancel());
     }
     unawaited(player.dispose());
-    super.dispose();
+    _disposeNotifiers();
   }
 
   Future<void> shutdown() async {
@@ -3264,7 +3288,7 @@ class PlaybackCoordinator extends ChangeNotifier {
     }
     await _nativeCommands.run(() => player.dispose(), isCurrent: () => true);
     await _listeningEvents.close();
-    super.dispose();
+    _disposeNotifiers();
   }
 }
 

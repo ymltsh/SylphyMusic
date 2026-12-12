@@ -1,0 +1,22 @@
+{
+  "format": "sylphy.plugin.v1",
+  "manifest": {
+    "id": "org.sylphy.uidemo",
+    "name": "界面扩展示例",
+    "version": "0.2.0",
+    "apiVersion": "0.1.0",
+    "permissions": [],
+    "commands": {
+      "demo.about": "关于示例"
+    },
+    "ui": {
+      "pages": {
+        "greeting": "问候工具"
+      },
+      "shortcuts": [
+        "demo.about"
+      ]
+    }
+  },
+  "script": "sylphy.command('demo.about', () => ({message:'Native reusable component demo'}));\nsylphy.provider('ui.page.greeting', ({event, action, values}) => {\n  const name = event === 'action' ? values.name : 'Sylphy';\n  const greeted = event === 'action' && action === 'greet';\n  return {\n    blocks: [\n      {type:'section',label:'问候示例'},\n      {type:'status',label:'状态',value:greeted?'已问候':'待操作',tone:greeted?'success':'neutral'},\n      {type:'keyValue',label:'名称',value:name || '未填写'},\n      {type:'notice',value:greeted?'你好，'+name:'填写名称并点击问候。',tone:greeted?'success':'neutral'},\n      {type:'progress',label:'完成进度',progress:greeted?1:0},\n      {type:'divider'}\n    ],\n    fields:[{key:'name',label:'名称',type:'text',default:name}],\n    actions:{greet:'问候'}\n  };\n});\n"
+}

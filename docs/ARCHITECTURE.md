@@ -36,7 +36,7 @@ flowchart TD
 
 图中展示主要调用和数据流；服务按需共享 `AppDb`。`SylphyApp.bootstrap()` 装配依赖，`disposeAsync()` 关闭资源，无额外依赖注入框架。封面和歌词通过控制器 / `ArtworkStore` 调用适配器，本地来源直接读取文件。
 
-播放页另有展示层配置：`PlayerLayoutStore` 在现有 settings 中保存带版本的模板和当前选择，在数据库关闭前排空写入；`PlayerWidgetRegistry` 为编辑器与 `PlayerLayoutRenderer` 统一创建组件。编辑草稿与实际应用的布局隔离，预览控件不接收指针操作，正常渲染才向同一个 `PlaybackCoordinator` 发命令。播放页无顶栏；`PlayerQuickActions` 是支持移动、缩放、隐藏、删除和重新添加的独立快捷操作组件，保存手机 / 宽屏坐标且不跟随进度条。布局 v3 保留用户主动移除的状态，不再绘制回退操作行；旧 v1/v2 布局读取时迁移补齐快捷区。即使删除快捷区，也可从「设置 → 播放器外观 → 编辑播放页面」重新进入编辑器，无当前歌曲时同样可编辑。实现、配置边界及验证入口见 [播放页布局编辑器](PLAYER_LAYOUT_EDITOR.md)。 默认与自定义播放页共用 `PlayerBackdrop`、`PlayerProgress` 和 `PlayerControls`；宽屏几何可独立保存为可选展示属性，竖屏坐标保留。主播放按钮宽高和按钮间距只影响展示，不创建新的播放实例或更改队列状态。
+播放页另有展示层配置：`PlayerLayoutStore` 在现有 settings 中保存带版本的模板和当前选择，在数据库关闭前排空写入；`PlayerWidgetRegistry` 为编辑器与 `PlayerLayoutRenderer` 统一创建组件。编辑草稿与实际应用的布局隔离，预览控件不接收指针操作，正常渲染才向同一个 `PlaybackCoordinator` 发命令。播放页无顶栏；`PlayerQuickActions` 是支持移动、缩放、隐藏、删除和重新添加的独立快捷操作组件，保存手机 / 宽屏坐标且不跟随进度条。布局 v5 使用统一属性表和几何约束，旧 v1–v4 不再读入或迁移；保留用户主动移除的状态，不绘制回退操作行。即使删除快捷区，也可从「设置 → 播放器外观 → 编辑播放页面」重新进入编辑器，无当前歌曲时同样可编辑。实现、配置边界及验证入口见 [播放页布局编辑器](PLAYER_LAYOUT_EDITOR.md)。 默认与自定义播放页共用 `PlayerBackdrop`、`PlayerProgress` 和 `PlayerControls`；宽屏几何可独立保存为可选展示属性，竖屏坐标保留。主播放按钮宽高和按钮间距只影响展示，不创建新的播放实例或更改队列状态。
 
 | 代码位置 | 职责 |
 |---|---|
@@ -83,6 +83,8 @@ UI 和服务通过 `SourceKind.cloudPlaylists` 判断云歌单读取能力，新
 
 文件夹浏览按来源和完整路径保持身份，在 SQLite 中将每条已索引歌曲的目录投影为当前层直属子目录，同层直属歌曲与目录分开分组；查询与分页不加载全库 Track 元数据。初始节点是各来源内没有其他存歌祖先的实际存歌目录，跳过系统根目录与空的中间父目录；入口基于有效索引确定，不随搜索关键词改变。相对路径统一以 ./ 作为边界，直属源根目录的歌曲与相对路径子目录可在同一树中浏览。进入目录后继续逐层浏览，目录播放及批量操作按路径分隔边界包含子树，不使用可能误匹配通配符的 LIKE。无可用目录的曲目保留「未提供目录」分组，不虚构服务器目录。
 
+歌曲视图的「添加时间」使用来源报告的曲库时间：Emby / Jellyfin 的 DateCreated、Plex 的 addedAt、Subsonic 兼容服务提供的 created，以及飞牛音乐返回的 createdAt（秒级 Unix 时间，可缺省）。SQLite v29 在曲目和同步暂存表新增可空时间列与排序索引；旧索引由下次正常同步补齐，不重写用户资料。WebDAV、本地和没有返回可用时间的来源不把文件修改时间或本地同步时间当成添加时间。无时间的曲目在两个方向都排在有时间的曲目之后，排序继续受来源、搜索及可见性条件约束。
+
 艺术家行使用独立圆形头像。Emby / Jellyfin 按艺术家身份（旧索引可在同一来源内精确匹配艺术家名称）读取 Primary 图片；Plex 使用艺术家的 grandparentThumb，OpenSubsonic 使用艺术家 coverArt。艺术家分页在当前筛选范围内选择支持头像的来源作为图片代表，额外读取限于当前分页。头像沿用 ArtworkStore 的并发、来源取消和退出链路及 MediaAssetStore 的完整校验、配额和租约，缓存身份包含来源与艺术家，不覆盖歌曲 / 专辑封面关联；图片缺失时由在线兜底查询 TheAudioDB，仍无结果则显示默认头像。
 
 Jellyfin / Plex 通过独立适配器接入既有索引、代理、缓存和媒体资源生命周期。Jellyfin 使用账号密码换取令牌并核对服务器 / 用户身份；Plex 使用已有访问令牌，绑定服务器 machineIdentifier，更换令牌须添加独立来源。Plex 媒体和封面仅接受同服务器相对路径，凭据只通过请求头传递；不支持账户 PIN 授权或转码。两者云歌单仅可读取，收藏使用本地能力。来源枚举追加成员，沿用数据库 v9，不迁移现有数据。来源 Logo 使用 assets/source/jellyfin.png 和 plex.png。
@@ -101,7 +103,7 @@ Jellyfin / Plex 通过独立适配器接入既有索引、代理、缓存和媒�
 
 Android 由 `SylphyMediaLibraryService` 持有唯一的 `MpvMedia3Player` / libmpv context。通知、锁屏、耳机 / 蓝牙和 Flutter 界面都经同一 Media3 会话操作。`AndroidMedia3Playback` 实现公共 `PlaybackCoordinator` 接口，但不实例化父类的惰性 media_kit Player、不初始化 AudioHandler / Dart AudioSession，也不运行旧的通知时钟、EOF 推进或 AO 恢复定时器。非 Android 沿用原有 media_kit / 代理路径。
 
-原生队列为每个条目保存独立 entryId，保留重复歌曲；精确资源身份仍是 TrackRef(sourceId, id)。播放意图、临时失焦、实际时间推进与缓冲分开建模，使用附件基础包的 Kotlin reducer。所有 JNI 访问在进程内同一工作线程串行执行，样本与命令带观察代次；新服务等待旧 context 销毁后才能创建。Media3 自己管理默认通知与前台服务，等待通知进入前台的完成回调后才申请焦点。用户 Pause、永久失焦、noisy 和过期来源解析不能被旧回调撤销。临时失焦最多保留五分钟；实际播放使用有时限并按状态续期的 partial WakeLock，暂停 / 失败 / 销毁释放。
+原生队列为每个条目保存独立 entryId，保留重复歌曲；精确资源身份仍是 TrackRef(sourceId, id)。Flutter 仅在明确替换队列时提交完整列表；追加、下一首播放、删除与清空使用原生会话线程上的独立命令，不回写采样的播放位置或播放意图。非当前条目编辑保留当前输出、随机顺序及历史；普通模式插播到当前物理条目之后，随机模式将新条目按输入顺序插入当前实际播放顺序之后，追加进入顺序尾部。删除按 entryId 定位并重映射顺序与历史，仅删除当前条目时按原有物理位置选择后继，清空则停止输出。播放意图、临时失焦、实际时间推进与缓冲分开建模，使用附件基础包的 Kotlin reducer。所有 JNI 访问在进程内同一工作线程串行执行，样本与命令带观察代次；新服务等待旧 context 销毁后才能创建。Media3 自己管理默认通知与前台服务，等待通知进入前台的完成回调后才申请焦点。用户 Pause、永久失焦、noisy 和过期来源解析不能被旧回调撤销。临时失焦最多保留五分钟；实际播放使用有时限并按状态续期的 partial WakeLock，暂停 / 失败 / 销毁释放。
 
 原生每 200ms 观察 mpv 状态；准备、Seek 或停滞期间冻结系统时间线，实际推进后报告 READY，三秒无推进转缓冲，三十秒无推进转可重试错误，不自动跳过曲目。完整缓存与本地路径优先；原生 Range 转发由 NativeStreamAdapter 负责，来源 URL / headers 仅保存在其内存，TLS 使用平台默认校验，跳转限定同 scheme / host / port。在线地址与刷新仍由应用级 Flutter 业务引擎中的 MusicAdapter / AuthVault 解析，播放字节不经过 Dart MediaProxy。远程暂停后显式恢复会重新解析授权地址；完整缓存 / 本地输出长暂停后重开同曲并保留位置。
 
@@ -123,11 +125,15 @@ SQLite v26 新增每日每曲、每日每小时报告汇总与独立的会话差
 
 Navidrome / OpenSubsonic 红心通过 `getStarred2`、`star` / `unstar` 维护，按来源镜像到 `cloud-favorites:<sourceId>`，与跨来源本地收藏隔离。Emby 通过用户收藏列表及 `FavoriteItems` 接口分页读取、添加或取消收藏。默认收藏位置可选云端，其余来源仍用本地收藏。搜索、分组及推入的详情页面复用当前播放器的迷你播放栏。
 
+## 应用状态刷新
+
+`SylphyApp.reload()` 保留全量兼容入口，已知业务操作按 sources / catalog / playlists / blacklist / recommendations 域合并刷新。数据库快照在同一事务内读取，完成后统一发布；在途读取期间的新请求进入下一轮。进度通知不触发歌单数据读取。歌单详情按有序 entry ID 读取，在同一事务内按最多 400 个不同 TrackRef 批量查元数据，保留重复项与缺失占位。曲库标签补全仍合并刷新；首页推荐、曲库、歌单数据分别监听。
+
 ## 歌单一致性
 
 本地歌单可混合来源，云歌单绑定单一来源。同步保存已同步基线、本地草稿和最新远程状态，仅能证明安全的追加自动合并；删除、重排等冲突保留备份等待决定。
 
-`sync_intents` 记录未决写入，避免服务器成功而响应丢失后重复追加。权限变化保留本地操作，写请求不按网络失败盲目重放。WebDAV 不参加云歌单同步，不执行远程文件写操作。
+`sync_intents` 记录未决写入，避免服务器成功而响应丢失后重复追加。开始状态与 intent、完成内容与基线及 intent 删除分别使用本地事务；启动恢复包含残留 syncing 与未决 intent，不能证明远端状态时保留冲突草稿。按来源串行化歌单写入、单张歌单刷新和云收藏操作，停用后阻止新的远端写入并等待在途操作。权限变化保留本地操作，写请求不按网络失败盲目重放。远端一致性仅尽力保证，不替代第三方服务器及管理者的数据治理、备份和并发控制。WebDAV 不参加云歌单同步，不执行远程文件写操作。
 
 ## 生命周期
 
@@ -137,7 +143,8 @@ Navidrome / OpenSubsonic 红心通过 `getStarred2`、`star` / `unstar` 维护�
 - 重新启用：先验证身份 / 认证，再持久化启用并索引；保持暂停，用户继续时重新打开媒体连接。
 - 编辑连接：候选连接使用临时凭据命名空间。Emby 核对服务器和账号；Subsonic / WebDAV 无等价稳定身份，改变 URL 要添加独立来源。
 - 删除来源：停止匹配工作，清除本机管理数据与凭据，不删除服务器音乐；与云歌单远程删除操作区分。
-- 退出：依次关闭索引、来源验证、缓存任务、播放、代理、音频缓存、封面、歌词与媒体资源存储，最后关闭 SQLite。新增后台资源加入同一关闭链路。
+- 前台同步：清理取消任务、刷新状态、停止前台服务后才释放控制器运行标志；批量云歌单同步在当前操作安全结束后停止后续操作。Android 普通暂停仍等待 Dart 清理确认再释放 lease，不在暂停回调内等待自身原生销毁。
+- 退出：停止刷新定时器并拒绝新同步，等待启动恢复、曲库、云歌单、前台及自动同步和状态刷新任务，再完成依赖服务关闭；最后关闭 SQLite。重复退出请求共享同一个 Future。新增后台资源加入同一关闭链路。
 
 ## RP Core V21
 
@@ -209,7 +216,7 @@ Android 使用标准 FlutterActivity、应用级业务引擎与独立 MediaLibra
 
 `Appearance` 在既有 settings 表存储主题模式、全局封面 / 唱片形状与旋转、完整歌词字号、迷你歌词字号、纯色背景、播放页封面模糊开关和实验性磨砂选项。`ListeningHistory` 监听播放器已经开始的播放，按 TrackRef 保存最近 1000 首去重身份，串行写入 settings；恢复暂停队列不生成历史。读取历史时忽略已删除或停用来源，移除监听并等待待写任务后再关闭数据库。两者由 SylphyApp 装配和释放，不改变数据库版本或来源协议。
 
-`HomePage` 展示按日缓存的单曲精选和独立专辑精选，SQL 有界候选检索后仅解析最终条目；历史页面最多解析 1000 个身份；不为首页加载完整曲库。迷你播放器与全屏播放页复用同一 PlaybackCoordinator。默认播放页与自定义模板统一为一份全画布 `PlayerLayout`：绝对坐标、可选独立宽屏坐标，没有封面 / 歌词 / 控制区域；`PlayerLayoutRenderer` 与编辑器共用同一组件注册表和实际窗口比例。`PlayerCover` 支持逐组件圆角、黑胶、沉浸三样式；位置与渲染顺序仍由 `PlayerLayout` 自由画布控制，沉浸样式采用组件内部 ShaderMask 渐隐与矩形边界，不接管背景或歌词。黑胶旋转由组件配置决定，RotatingCover 不改变播放内核。完整歌词只有一个 `LyricsPage`，由播放页右向左滑动、歌词预览或菜单打开；`PlayerScene` 同时提供播放页内迷你歌词区的直接缩放手柄。布局 v1 的 JSON 在读取时迁移到 v2，settings key 不变；按钮圆角 / 宽度等仍作为布局属性保存。具体界面范围与保留项见 [UI_REFRESH](UI_REFRESH.md)、[播放页布局编辑器](PLAYER_LAYOUT_EDITOR.md)。
+`HomePage` 展示按日缓存的单曲精选和独立专辑精选，SQL 有界候选检索后仅解析最终条目；历史页面最多解析 1000 个身份；不为首页加载完整曲库。迷你播放器与全屏播放页复用同一 PlaybackCoordinator。默认播放页与自定义模板统一为一份全画布 `PlayerLayout`：绝对坐标、可选独立宽屏坐标，没有封面 / 歌词 / 控制区域；`PlayerLayoutRenderer` 与编辑器共用同一组件注册表和实际窗口比例。`PlayerCover` 支持逐组件圆角、黑胶、沉浸三样式；位置与渲染顺序仍由 `PlayerLayout` 自由画布控制，沉浸样式采用组件内部 ShaderMask 渐隐与矩形边界，不接管背景或歌词。黑胶旋转由组件配置决定，RotatingCover 不改变播放内核。完整歌词只有一个 `LyricsPage`，由播放页右向左滑动、歌词预览或菜单打开；`PlayerScene` 同时提供播放页内迷你歌词区的直接缩放手柄。布局 v5 使用新 settings key player_layouts_v3；组件属性、背景和歌词预览字号均随草稿保存或撤销，按钮组共享间距及颜色规则。具体界面范围与保留项见 [UI_REFRESH](UI_REFRESH.md)、[播放页布局编辑器](PLAYER_LAYOUT_EDITOR.md)。
 
 
 搜索使用独立 `SearchPage`，通过 CatalogQuery 复用 SQL 查询和曲目操作。主界面右上角进入搜索，原同步全部来源入口迁至音乐源管理。`LibraryBrowser` 的歌曲视图使用固定行高的虚拟列表，按可见位置加载每批 100 行，缓存最多六批并淘汰最久未用批次；查询或 catalogRevision 变化后递增请求代次，丢弃旧代次异步结果。歌曲、聚合专辑和艺术家均使用虚拟连续列表，不显示分页栏；播放全部和点播继续按完整查询获取身份队列，不限于已加载的元数据批次。
@@ -285,3 +292,13 @@ Windows 官方字体目录仅内置元数据；DesktopFontDownload 在用户选�
 ### Android 13 SQLite 目录与艺术家兼容
 
 音乐库 SQL 不依赖 JSON1：艺术家代表曲目以 hex 编码传递身份，文件夹键在 Dart 编码。打开数据库时幂等创建 track_folder_paths 和 index_folder_paths 附属表，保持 user_version；不回填旧 remote_json。已有来源需重新同步后恢复目录，未同步时显示“未提供目录”。全量替换及远程渐进扫描在歌曲快照同一事务中切换目录索引，失败 / 取消不替换现有目录。
+
+
+## 可选插件平台（开发分支实验实现）
+
+插件全局默认关闭；原生音乐业务不依赖插件。PluginService 管理安装、权限确认、声明式用户配置、版本替换与回滚；PluginManager 调度独立 QuickJS worker，PluginHost 验证会话及 API 权限。通过 JSON 契约而非内部 Dart 类型向插件开放能力。禁用时不读取插件清单、不加载脚本动态库、不执行插件任务。现有通用 Hook/Provider 尚无业务接入，本阶段不开发网络切换策略。参见 [插件基础设施](PLUGIN_FOUNDATION.md)、[扩展平台](PLUGIN_EXTENSIONS.md)、[配置与版本](PLUGIN_CONFIGURATION.md)。
+
+
+## 插件音源与原生读取路由
+
+新增 SourceKind.plugin，源 UUID 由宿主生成，url 字段保存非网络的 sylphy-plugin:插件ID/ProviderID 绑定，remote_user_id 保存 Provider 返回的非秘密稳定库/账号身份。原有 SQLite 表结构不变。插件适配器调用经授权的会话 Provider，分页索引沿用原子暂存，媒体 URL/headers 不落入曲目元数据。原生音源的可撤销路由仅在 createRead 使用授权并验证的只读凭据快照，保持原始 SourceProfile、写入与云歌单/收藏操作不变。详见 [Provider](PLUGIN_SOURCE_PROVIDER.md) 与 [路由](PLUGIN_ENDPOINTS.md)。

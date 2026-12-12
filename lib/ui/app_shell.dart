@@ -33,6 +33,7 @@ import 'listening_report_page.dart';
 import 'wide_card_ratio.dart';
 import 'landscape_navigation_rail.dart';
 import 'music_source_connection_page.dart';
+import 'plugin_source_forms.dart';
 import 'quick_start_wizard.dart';
 import '../data/library_catalog.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
@@ -63,6 +64,53 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   bool? onboarding;
   bool descending = false;
   String sort = 'name';
+  bool _songsByAdded = false;
+  bool _addedDescending = true;
+  bool get _usingAddedSort => libraryView == 0 && _songsByAdded;
+  String get _librarySort => _usingAddedSort ? 'added' : sort;
+  bool get _libraryDescending =>
+      _usingAddedSort ? _addedDescending : descending;
+
+  List<(String, String)> get _librarySortOptions => [
+    ('name', '名称'),
+    ('artist', '艺术家'),
+    ('album', '专辑'),
+    ('duration', '时长'),
+    ('year', '年份'),
+    if (libraryView == 0) ('added', '添加时间'),
+  ];
+
+  static const _artistLayoutOptions = [
+    (ArtistLibraryLayout.list, '列表', Icons.view_list_rounded),
+    (ArtistLibraryLayout.grid, '网格', Icons.grid_view_rounded),
+    (ArtistLibraryLayout.compact, '紧凑网格', Icons.apps_rounded),
+  ];
+
+  void _setLibrarySort(String value, {bool resetToolbar = false}) {
+    _librarySelection.clear();
+    setState(() {
+      if (libraryView == 0) _songsByAdded = value == 'added';
+      if (value != 'added') sort = value;
+      if (resetToolbar) _resetToolbar();
+    });
+  }
+
+  void _reverseLibrarySort({bool resetToolbar = false}) {
+    _librarySelection.clear();
+    setState(() {
+      if (_usingAddedSort) {
+        _addedDescending = !_addedDescending;
+      } else {
+        descending = !descending;
+      }
+      if (resetToolbar) _resetToolbar();
+    });
+  }
+
+  void _setArtistLayout(ArtistLibraryLayout layout) {
+    unawaited(_act(() => app.appearance.setArtistLibraryLayout(layout)));
+  }
+
   final SylphyToolbarScrollTracker _toolbarScroll =
       SylphyToolbarScrollTracker();
   final ValueNotifier<LibraryCollapsedActions?> _libraryToolbarActions =
@@ -99,7 +147,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     app.addListener(_update);
-    app.playback.addListener(_update);
+    app.playback.viewState.addListener(_update);
     libraryView = app.appearance.libraryCategories.first;
     playerCollapsed = _defaultPlayerFab = app.appearance.playerFab;
     _toolbarFoldMode = app.appearance.toolbarFoldMode;
@@ -124,7 +172,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     app.removeListener(_update);
-    app.playback.removeListener(_update);
+    app.playback.viewState.removeListener(_update);
     app.appearance.removeListener(_appearanceChanged);
     _libraryToolbarActions.dispose();
     _librarySelection.dispose();
@@ -184,7 +232,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           animation: Listenable.merge([
             app,
             app.appearance,
-            if (showPlayer) app.playback,
+            if (showPlayer) app.playback.viewState,
           ]),
           builder: (context, _) => Scaffold(
             appBar: sylphyGradientAppBar(title: Text(title)),
@@ -243,7 +291,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: app.desktopPreferences,
       builder: (context, _) => PlaybackNotice(
-        playback: app.playback,
+        playback: app.playback.viewState,
         readError: () => app.playback.error,
         child: _buildContent(context),
       ),
@@ -660,21 +708,43 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
             selectedIcon: const Icon(Icons.view_list_rounded),
           ),
         ),
+      if (libraryView == 2 && !_librarySelection.active)
+        SizedBox.square(
+          dimension: 48,
+          child: PopupMenuButton<ArtistLibraryLayout>(
+            key: const ValueKey('library-artist-layout'),
+            tooltip: '艺术家布局',
+            icon: Icon(
+              _artistLayoutOptions
+                  .firstWhere(
+                    (entry) => entry.$1 == app.appearance.artistLibraryLayout,
+                  )
+                  .$3,
+            ),
+            onSelected: _setArtistLayout,
+            itemBuilder: (_) => [
+              for (final (layout, label, _) in _artistLayoutOptions)
+                CheckedPopupMenuItem(
+                  value: layout,
+                  checked: app.appearance.artistLibraryLayout == layout,
+                  child: Text(label),
+                ),
+            ],
+          ),
+        ),
       SizedBox.square(
         dimension: 48,
         child: PopupMenuButton<String>(
           tooltip: '排序',
           icon: const Icon(Icons.sort),
-          onSelected: (v) {
-            _librarySelection.clear();
-            setState(() => sort = v);
-          },
-          itemBuilder: (ctx) => const [
-            PopupMenuItem(value: 'name', child: Text('名称')),
-            PopupMenuItem(value: 'artist', child: Text('艺术家')),
-            PopupMenuItem(value: 'album', child: Text('专辑')),
-            PopupMenuItem(value: 'duration', child: Text('时长')),
-            PopupMenuItem(value: 'year', child: Text('年份')),
+          onSelected: (v) => _setLibrarySort(v),
+          itemBuilder: (_) => [
+            for (final (value, label) in _librarySortOptions)
+              CheckedPopupMenuItem(
+                value: value,
+                checked: _librarySort == value,
+                child: Text(label),
+              ),
           ],
         ),
       ),
@@ -682,11 +752,10 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         dimension: 48,
         child: IconButton(
           tooltip: '升序 / 降序',
-          onPressed: () {
-            _librarySelection.clear();
-            setState(() => descending = !descending);
-          },
-          icon: Icon(descending ? Icons.arrow_downward : Icons.arrow_upward),
+          onPressed: _reverseLibrarySort,
+          icon: Icon(
+            _libraryDescending ? Icons.arrow_downward : Icons.arrow_upward,
+          ),
         ),
       ),
     ],
@@ -797,24 +866,12 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         animated: !MediaQuery.disableAnimationsOf(context),
         leadingIcon: const Icon(Icons.sort_rounded),
         menuChildren: [
-          for (final (value, label) in const [
-            ('name', '名称'),
-            ('artist', '艺术家'),
-            ('album', '专辑'),
-            ('duration', '时长'),
-            ('year', '年份'),
-          ])
+          for (final (value, label) in _librarySortOptions)
             MenuItemButton(
-              trailingIcon: sort == value
+              trailingIcon: _librarySort == value
                   ? const Icon(Icons.check_rounded)
                   : null,
-              onPressed: () {
-                _librarySelection.clear();
-                setState(() {
-                  sort = value;
-                  _resetToolbar();
-                });
-              },
+              onPressed: () => _setLibrarySort(value, resetToolbar: true),
               child: Text(label),
             ),
         ],
@@ -822,19 +879,30 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       ),
       MenuItemButton(
         leadingIcon: Icon(
-          descending
+          _libraryDescending
               ? Icons.arrow_downward_rounded
               : Icons.arrow_upward_rounded,
         ),
-        onPressed: () {
-          _librarySelection.clear();
-          setState(() {
-            descending = !descending;
-            _resetToolbar();
-          });
-        },
-        child: Text(descending ? '改为升序' : '改为降序'),
+        onPressed: () => _reverseLibrarySort(resetToolbar: true),
+        child: Text(_libraryDescending ? '改为升序' : '改为降序'),
       ),
+      if (libraryView == 2 && !batchActive)
+        SubmenuButton(
+          animated: !MediaQuery.disableAnimationsOf(context),
+          leadingIcon: const Icon(Icons.grid_view_rounded),
+          menuChildren: [
+            for (final (layout, label, icon) in _artistLayoutOptions)
+              MenuItemButton(
+                leadingIcon: Icon(icon),
+                trailingIcon: app.appearance.artistLibraryLayout == layout
+                    ? const Icon(Icons.check_rounded)
+                    : null,
+                onPressed: () => _setArtistLayout(layout),
+                child: Text(label),
+              ),
+          ],
+          child: const Text('艺术家布局'),
+        ),
       if (libraryView == 1 && !batchActive)
         MenuItemButton(
           leadingIcon: const Icon(Icons.view_carousel_rounded),
@@ -875,8 +943,8 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
             app: app,
             query: CatalogQuery(
               view: libraryView,
-              sort: sort,
-              descending: descending,
+              sort: _librarySort,
+              descending: _libraryDescending,
             ),
             onAction: _trackAction,
             batchSelection: _librarySelection,
@@ -891,6 +959,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                 : null,
             coverFlow:
                 libraryView == 1 && albumCoverFlow && !_librarySelection.active,
+            artistLayout: app.appearance.artistLibraryLayout,
             viewControls: _libraryFilterBar(),
             songActions: _sortControls(),
             compactToolbar: toolbarFolded,
@@ -1145,6 +1214,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     bool favorites = false,
     List<String>? entryIds,
     BatchSelection? batchSelection,
+    double? itemExtent,
   }) {
     if (tracks.isEmpty) {
       return const Center(
@@ -1152,6 +1222,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       );
     }
     return ListView.builder(
+      itemExtent: itemExtent,
       itemCount: tracks.length + (showPlayAll ? 1 : 0),
       itemBuilder: (ctx, i) {
         if (showPlayAll && i == 0) {
@@ -1260,8 +1331,8 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     final selection = _librarySelection;
     final query = CatalogQuery(
       view: libraryView,
-      sort: sort,
-      descending: descending,
+      sort: _librarySort,
+      descending: _libraryDescending,
     );
     final all = selection.all;
     final chosen = selection.selectedKeys;
@@ -1347,7 +1418,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           : () => unawaited(
               _act(() async {
                 await app.cloud.syncAll();
-                await app.reload();
+                await app.reload(domains: {RefreshDomain.playlists});
               }),
             ),
       child: const Text('同步云歌单'),
@@ -1406,7 +1477,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     ? null
                     : () => _act(() async {
                         await app.cloud.syncAll();
-                        await app.reload();
+                        await app.reload(domains: {RefreshDomain.playlists});
                       }),
                 icon: const Icon(Icons.cloud_sync_outlined),
               ),
@@ -1553,9 +1624,10 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           app: app,
           id: playlist.id,
           buildTracks: (tracks) => _tracks(tracks, showPlayAll: false),
-          buildEntryTracks: (tracks, entryIds, selection) => _tracks(
+          buildEntryTracks: (tracks, entryIds, selection, extent) => _tracks(
             tracks,
             showPlayAll: false,
+            itemExtent: extent,
             entryIds: entryIds,
             batchSelection: selection,
             favorites: latest().kind == PlaylistKind.favorites,
@@ -1624,7 +1696,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       if (accepted == true) {
         await _act(() async {
           await app.cloud.renameLocal(p.id, name.text);
-          await app.reload();
+          await app.reload(domains: {RefreshDomain.playlists});
         });
       }
       name.dispose();
@@ -1704,7 +1776,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     if (choice != null) {
       await _act(() async {
         await app.cloud.resolveConflict(p.id, useLocal: choice == 'local');
-        await app.reload();
+        await app.reload(domains: {RefreshDomain.playlists});
       });
     }
   }
@@ -1756,6 +1828,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       MaterialPageRoute(
         builder: (_) => MusicSourceConnectionPage(
           initialKind: initialKind,
+          plugins: app.plugins,
           browseWebDavDirectories: app.browseWebDavDirectories,
         ),
       ),
@@ -1775,6 +1848,22 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   }
 
   Future<void> _editSource(SourceProfile source) async {
+    if (source.kind == SourceKind.plugin) {
+      if (source.enabled) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('请先停用插件音源，再编辑连接')));
+        return;
+      }
+      final option = app.plugins.sourceProviderOptions.where((item) =>
+          app.plugins.matchesProviderSource(item.plugin,item.id,source)).firstOrNull;
+      if (option == null) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('请先启用对应的音源插件')));
+        return;
+      }
+      await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => PluginProviderConnectionPage(
+        service: app.plugins, plugin: option.plugin, providerId: option.id, label: option.label, source: source,
+      )));
+      return;
+    }
     Future<void> save(MusicSourceConnectionDraft draft) => app.updateConnection(
       source,
       name: draft.name,
@@ -1788,6 +1877,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       MaterialPageRoute(
         builder: (_) => MusicSourceConnectionPage(
           source: source,
+          plugins: app.plugins,
           browseWebDavDirectories: app.browseWebDavDirectories,
           onSave: source.kind == SourceKind.emby ? save : null,
         ),

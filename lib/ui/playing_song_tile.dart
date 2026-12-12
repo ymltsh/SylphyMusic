@@ -47,15 +47,15 @@ class _PlayingSongTileState extends State<PlayingSongTile> {
   void initState() {
     super.initState();
     _sync(notify: false);
-    widget.app.playback.addListener(_onPlaybackChanged);
+    widget.app.playback.viewState.addListener(_onPlaybackChanged);
   }
 
   @override
   void didUpdateWidget(covariant PlayingSongTile oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.app.playback, widget.app.playback)) {
-      oldWidget.app.playback.removeListener(_onPlaybackChanged);
-      widget.app.playback.addListener(_onPlaybackChanged);
+      oldWidget.app.playback.viewState.removeListener(_onPlaybackChanged);
+      widget.app.playback.viewState.addListener(_onPlaybackChanged);
     }
     _sync(notify: false);
   }
@@ -73,7 +73,7 @@ class _PlayingSongTileState extends State<PlayingSongTile> {
 
   @override
   void dispose() {
-    widget.app.playback.removeListener(_onPlaybackChanged);
+    widget.app.playback.viewState.removeListener(_onPlaybackChanged);
     super.dispose();
   }
 

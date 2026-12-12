@@ -30,10 +30,11 @@ class SylphyGradientHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final surface = solidBackground && !dark ? Colors.white : scheme.surface;
+    final surface = solidBackground ? Colors.white : scheme.surface;
+    // Keep the selected hue, but use a darker base for the header in dark mode.
     final tint = Color.alphaBlend(
-      scheme.primary.withValues(alpha: dark ? .10 : .075),
-      surface,
+      scheme.primary.withValues(alpha: dark ? .14 : .075),
+      dark ? Colors.black : surface,
     );
     return IgnorePointer(
       child: DecoratedBox(

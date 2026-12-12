@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../core/models.dart';
 import '../services/embedded_tags.dart';
+import 'catalog_sql.dart';
 import 'listening_report_repository.dart';
 
 typedef PlaybackTrackMetadata = ({
@@ -184,6 +185,8 @@ class AppDb {
     "ALTER TABLE recommendation_letters ADD COLUMN cover_refs_json TEXT NOT NULL DEFAULT '[]'",
     "ALTER TABLE recommendation_letters ADD COLUMN song_count INTEGER NOT NULL DEFAULT 0",
   ];
+  static const _dailyModelRecordColumn =
+      'ALTER TABLE recommendation_snapshots ADD COLUMN daily_model_record TEXT';
   static const _recommendationV14Alter = <String>[
     "ALTER TABLE recommendation_snapshots ADD COLUMN refresh_period TEXT NOT NULL DEFAULT ''",
     'ALTER TABLE recommendation_snapshots ADD COLUMN llm_succeeded INTEGER NOT NULL DEFAULT 0',
@@ -272,8 +275,32 @@ class AppDb {
     await d.execute('CREATE INDEX idx_tracks_visible ON tracks(missing,title)');
   }
 
+  static Future<void> _catalogPerformanceIndexes(DatabaseExecutor d) async {
+    // Match the visible-row filter and the stable case-insensitive title order.
+    // Putting missing first also lets SQLite select these over the older
+    // (missing, title) index without requiring ANALYZE on existing libraries.
+    await d.execute(
+      'CREATE INDEX IF NOT EXISTS idx_catalog_visible_title '
+      'ON tracks(missing,title COLLATE NOCASE,source_id,id)',
+    );
+    for (final (name, expression) in [
+      ('idx_catalog_visible_artist', catalogArtistKey()),
+      ('idx_catalog_visible_album', catalogAlbumKey()),
+    ]) {
+      // The grouping key can also be constrained when opening a group.
+      await d.execute(
+        'CREATE INDEX IF NOT EXISTS $name '
+        'ON tracks(missing,($expression),title COLLATE NOCASE,source_id,id)',
+      );
+    }
+  }
+
+  static const _catalogAddedIndex =
+      'CREATE INDEX idx_catalog_visible_added ON '
+      'tracks(missing,(added_at_ms IS NULL),added_at_ms DESC,source_id,id)';
+
   static const _trackColumns =
-      'source_id,id,title,artist,album,album_artist,duration_ms,cover_id,year,disc,number,remote_json,missing';
+      'source_id,id,title,artist,album,album_artist,duration_ms,cover_id,year,disc,number,remote_json,missing,added_at_ms';
   static const _stageTable = '''CREATE TABLE index_tracks AS
     SELECT CAST('' AS TEXT) AS run_id, tracks.*,
       CAST('' AS TEXT) AS resource_version FROM tracks WHERE 0''';
@@ -326,7 +353,7 @@ class AppDb {
     await root.create(recursive: true);
     db = await openDatabase(
       p.join(root.path, 'sylphy.sqlite'),
-      version: 26,
+      version: 29,
       onUpgrade: (database, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await database.execute(
@@ -601,11 +628,28 @@ class AppDb {
             importSessions: true,
           );
         }
+        if (oldVersion < 27) {
+          await database.execute(_dailyModelRecordColumn);
+        }
+        if (oldVersion < 28) {
+          await _catalogPerformanceIndexes(database);
+        }
+        if (oldVersion < 29) {
+          // A normal source sync fills these dates; don't substitute file or
+          // scan times for missing source-reported addition dates.
+          await database.execute(
+            'ALTER TABLE tracks ADD COLUMN added_at_ms INTEGER',
+          );
+          await database.execute(
+            'ALTER TABLE index_tracks ADD COLUMN added_at_ms INTEGER',
+          );
+          await database.execute(_catalogAddedIndex);
+        }
       },
       onCreate: (d, v) async {
         for (final sql in <String>[
           '''CREATE TABLE sources(id TEXT PRIMARY KEY, name TEXT NOT NULL,kind TEXT NOT NULL,url TEXT NOT NULL,username TEXT NOT NULL,remote_user_id TEXT NOT NULL DEFAULT '',enabled INTEGER NOT NULL DEFAULT 1,last_sync INTEGER NOT NULL DEFAULT 0,webdav_base_path TEXT NOT NULL DEFAULT '',webdav_max_depth INTEGER NOT NULL DEFAULT -1)''',
-          '''CREATE TABLE tracks(source_id TEXT NOT NULL,id TEXT NOT NULL,title TEXT,artist TEXT,album TEXT,album_artist TEXT,duration_ms INTEGER,cover_id TEXT,year INTEGER,disc INTEGER,number INTEGER,remote_json TEXT,missing INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(source_id,id))''',
+          '''CREATE TABLE tracks(source_id TEXT NOT NULL,id TEXT NOT NULL,title TEXT,artist TEXT,album TEXT,album_artist TEXT,duration_ms INTEGER,cover_id TEXT,year INTEGER,disc INTEGER,number INTEGER,remote_json TEXT,missing INTEGER NOT NULL DEFAULT 0,added_at_ms INTEGER,PRIMARY KEY(source_id,id))''',
           '''CREATE TABLE playlists(id TEXT PRIMARY KEY,name TEXT NOT NULL,kind TEXT NOT NULL,source_id TEXT,remote_id TEXT,status TEXT NOT NULL DEFAULT 'synced',base_json TEXT NOT NULL DEFAULT '[]',message TEXT NOT NULL DEFAULT '')''',
           '''CREATE TABLE playlist_items(playlist_id TEXT NOT NULL,entry_id TEXT NOT NULL,position INTEGER NOT NULL,track_key TEXT NOT NULL,PRIMARY KEY(playlist_id,entry_id))''',
           '''CREATE INDEX idx_playlist_pos ON playlist_items(playlist_id,position)''',
@@ -631,9 +675,12 @@ class AppDb {
           await d.execute(sql);
         }
         await _catalogSchema(d);
+        await _catalogPerformanceIndexes(d);
+        await d.execute(_catalogAddedIndex);
         for (final sql in _recommendationSchema) {
           await d.execute(sql);
         }
+        await d.execute(_dailyModelRecordColumn);
         await d.execute(_recommendationLettersTable);
         await d.execute(_recommendationLettersIndex);
         for (final sql in _letterV13Alter) {
@@ -683,6 +730,29 @@ class AppDb {
   }
 
   Future<void> close() => db.close();
+  Future<({
+    List<SourceProfile>? sources,
+    List<PlaylistModel>? playlists,
+    Set<String>? blacklist,
+  })> readAppSnapshot({
+    bool includeSources = true,
+    bool includePlaylists = true,
+    bool includeBlacklist = true,
+  }) => db.transaction((tx) async {
+    final sources = includeSources
+        ? (await tx.query('sources', orderBy: 'name'))
+            .map(SourceProfile.fromRow)
+            .toList()
+        : null;
+    final playlists = includePlaylists ? await _orderedPlaylists(tx) : null;
+    final blacklist = includeBlacklist
+        ? (await tx.query('blacklist'))
+            .map((row) => row['track_key'] as String)
+            .toSet()
+        : null;
+    return (sources: sources, playlists: playlists, blacklist: blacklist);
+  });
+
   Future<List<SourceProfile>> sources() async => (await db.query(
     'sources',
     orderBy: 'name',
@@ -817,6 +887,7 @@ class AppDb {
           current.url != original.url ||
           current.username != original.username ||
           current.kind != original.kind ||
+          current.remoteUserId != original.remoteUserId ||
           current.webdavBasePath != original.webdavBasePath ||
           current.webdavMaxDepth != original.webdavMaxDepth) {
         throw StateError('来源连接已变更或停用，已丢弃过期索引结果');
@@ -841,7 +912,7 @@ class AppDb {
           COALESCE(m.year,i.year),
           COALESCE(m.disc,i.disc),
           COALESCE(m.number,i.number),
-          i.remote_json,i.missing
+          i.remote_json,i.missing,i.added_at_ms
         FROM index_tracks i
         LEFT JOIN webdav_track_tags m
           ON m.source_id=i.source_id AND m.track_id=i.id
@@ -994,6 +1065,30 @@ class AppDb {
     return a.isEmpty ? null : Track.fromRow(a.first);
   }
 
+  /// Read full track rows in bounded batches, without collapsing playlist entries.
+  Future<Map<TrackRef, Track>> _tracksByRefs(
+    DatabaseExecutor executor,
+    Iterable<TrackRef> refs,
+  ) async {
+    final unique = refs.toSet().toList();
+    final result = <TrackRef, Track>{};
+    for (var offset = 0; offset < unique.length; offset += 400) {
+      final batch = unique.skip(offset).take(400).toList();
+      final pairs = List.filled(batch.length, '(?, ?)').join(', ');
+      final rows = await executor.rawQuery(
+        'WITH requested(source_id, id) AS (VALUES $pairs) '
+        'SELECT t.* FROM requested r JOIN tracks t '
+        'ON t.source_id = r.source_id AND t.id = r.id',
+        [for (final ref in batch) ...[ref.sourceId, ref.id]],
+      );
+      for (final row in rows) {
+        final track = Track.fromRow(row);
+        result[track.ref] = track;
+      }
+    }
+    return result;
+  }
+
   /// Fetches the metadata needed to publish a batch of queue entries.
   Future<Map<TrackRef, PlaybackTrackMetadata>> playbackQueueMetadata(
     List<TrackRef> refs,
@@ -1079,6 +1174,28 @@ class AppDb {
     return r.isEmpty ? null : PlaylistModel.fromRow(r.first);
   }
 
+  Future<PlaylistModel?> cloudPlaylistByRemote(
+    String sourceId,
+    String remoteId,
+  ) async {
+    final rows = await db.query(
+      'playlists',
+      where: 'kind=? AND source_id=? AND remote_id=?',
+      whereArgs: [PlaylistKind.cloud.name, sourceId, remoteId],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : PlaylistModel.fromRow(rows.single);
+  }
+
+  Future<bool> hasPlaylistSyncIntent(String id) async =>
+      (await db.query(
+        'sync_intents',
+        columns: ['playlist_id'],
+        where: 'playlist_id=?',
+        whereArgs: [id],
+        limit: 1,
+      )).isNotEmpty;
+
   Future<void> putPlaylist(PlaylistModel p) async => db.insert(
     'playlists',
     p.toRow(),
@@ -1119,9 +1236,117 @@ class AppDb {
     );
   }
 
+  /// Append atomically without rewriting or regenerating existing entry IDs.
+  Future<List<String>> appendLocalPlaylistEntries(String id, List<TrackRef> refs) =>
+      db.transaction((tx) async {
+        final rows = await tx.query('playlists', columns: ['kind'],
+            where: 'id=?', whereArgs: [id], limit: 1);
+        if (rows.isEmpty || rows.single['kind'] != PlaylistKind.local.name) {
+          throw StateError('本地歌单不存在');
+        }
+        final last = (await tx.rawQuery(
+          'SELECT MAX(position) AS last_position FROM playlist_items WHERE playlist_id=?',
+          [id],
+        )).single['last_position'] as int?;
+        var position = (last ?? -1) + 1;
+        final ids = <String>[];
+        final batch = tx.batch();
+        for (final ref in refs) {
+          final entry = const Uuid().v4();
+          ids.add(entry);
+          batch.insert('playlist_items', {
+            'playlist_id': id, 'entry_id': entry,
+            'position': position++, 'track_key': ref.key,
+          });
+        }
+        await batch.commit(noResult: true);
+        return ids;
+      });
+
+  /// Set membership of the device-local favorites list, not cloud favorites.
+  /// Preserve unrelated entries and do not implement a read-then-toggle.
+  Future<void> toggleLocalFavorite(TrackRef ref) async {
+    await _updateLocalFavorite(ref, null);
+  }
+
+  Future<bool> setLocalFavorite(TrackRef ref, bool selected) =>
+      _updateLocalFavorite(ref, selected);
+
+  Future<bool> _updateLocalFavorite(TrackRef ref, bool? selection) =>
+      db.transaction((tx) async {
+        const id = 'favorites';
+        final rows = await tx.query('playlists', columns: ['kind', 'source_id'],
+            where: 'id=?', whereArgs: [id], limit: 1);
+        if (rows.isEmpty || rows.single['kind'] != PlaylistKind.favorites.name ||
+            rows.single['source_id'] != null) {
+          throw StateError('本地收藏不存在');
+        }
+        final existing = await tx.query('playlist_items', columns: ['entry_id'],
+            where: 'playlist_id=? AND track_key=?', whereArgs: [id, ref.key], limit: 1);
+        final selected = selection ?? existing.isEmpty;
+        if (selected == existing.isNotEmpty) return false;
+        if (!selected) {
+          await tx.delete('playlist_items', where: 'playlist_id=? AND track_key=?',
+              whereArgs: [id, ref.key]);
+        } else {
+          final last = (await tx.rawQuery(
+            'SELECT MAX(position) AS last_position FROM playlist_items WHERE playlist_id=?',
+            [id],
+          )).single['last_position'] as int?;
+          await tx.insert('playlist_items', {
+            'playlist_id': id, 'entry_id': const Uuid().v4(),
+            'position': (last ?? -1) + 1, 'track_key': ref.key,
+          });
+        }
+        return true;
+      });
+
+  Future<bool> isLocalFavorite(TrackRef ref) async =>
+      (await db.query('playlist_items', columns: ['entry_id'],
+          where: 'playlist_id=? AND track_key=?',
+          whereArgs: ['favorites', ref.key], limit: 1)).isNotEmpty;
+
   Future<void> replacePlaylistKeys(String id, List<String> keys) async {
     await db.transaction((tx) => _replacePlaylistKeys(tx, id, keys));
   }
+
+  Future<Set<String>> playlistSyncIntentIds() async =>
+      (await db.query('sync_intents', columns: ['playlist_id']))
+          .map((row) => row['playlist_id'] as String)
+          .toSet();
+
+  Future<void> beginPlaylistSync(
+    PlaylistModel playlist,
+    Map<String, Object?> intent,
+  ) => db.transaction((tx) async {
+    await tx.insert(
+      'playlists',
+      playlist.copyWith(status: SyncStatus.syncing).toRow(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    await tx.insert(
+      'sync_intents',
+      intent,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  });
+
+  Future<void> commitPlaylistSync(
+    PlaylistModel playlist,
+    List<String> keys,
+  ) => db.transaction((tx) async {
+    await tx.insert(
+      'playlists',
+      playlist.toRow(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    await _replacePlaylistKeys(tx, playlist.id, keys);
+    await tx.delete(
+      'sync_intents',
+      where: 'playlist_id=?',
+      whereArgs: [playlist.id],
+    );
+  });
 
   Future<void> savePlaylistSnapshot(
     PlaylistModel playlist,
@@ -1170,13 +1395,19 @@ class AppDb {
     await batch.commit(noResult: true);
   }
 
-  Future<List<({String id, String key})>> playlistEntries(String id) async =>
+  Future<List<({String id, String key})>> playlistEntries(
+    String id, {
+    int? limit,
+    int? offset,
+  }) async =>
       (await db.query(
             'playlist_items',
             columns: ['entry_id', 'track_key'],
             where: 'playlist_id=?',
             whereArgs: [id],
             orderBy: 'position',
+            limit: limit,
+            offset: offset,
           ))
           .map(
             (row) => (
@@ -1185,6 +1416,31 @@ class AppDb {
             ),
           )
           .toList();
+
+  /// One consistent read of ordered entry identities and their track metadata.
+  Future<List<({String id, TrackRef ref, Track? track})>> playlistTrackSnapshot(
+    String id,
+  ) => db.transaction((tx) async {
+    final entries = await tx.query(
+      'playlist_items',
+      columns: ['entry_id', 'track_key'],
+      where: 'playlist_id=?',
+      whereArgs: [id],
+      orderBy: 'position',
+    );
+    final refs = entries
+        .map((entry) => TrackRef.parse(entry['track_key'] as String))
+        .toList();
+    final metadata = await _tracksByRefs(tx, refs);
+    return [
+      for (var i = 0; i < entries.length; i++)
+        (
+          id: entries[i]['entry_id'] as String,
+          ref: refs[i],
+          track: metadata[refs[i]],
+        ),
+    ];
+  });
 
   Future<void> removePlaylistEntry(
     PlaylistModel playlist,
@@ -1290,6 +1546,9 @@ class AppDb {
       ]) {
         await tx.delete(table, where: 'source_id=?', whereArgs: [id]);
       }
+      final pluginPrefix = 'plugins.source.v1.' + Uri.encodeComponent(id) + '/';
+      await tx.delete('settings', where: 'substr(key,1,?)=?',
+        whereArgs: [pluginPrefix.length, pluginPrefix]);
       await tx.delete('sources', where: 'id=?', whereArgs: [id]);
       await tx.delete('tracks', where: 'source_id=?', whereArgs: [id]);
       await tx.delete(

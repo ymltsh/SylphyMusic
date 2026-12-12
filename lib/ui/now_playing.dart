@@ -36,6 +36,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   void initState() {
     super.initState();
     widget.app.assets.addListener(_assetChanged);
+    widget.app.plugins.extensionRevision.addListener(_extensionChanged);
   }
 
   @override
@@ -73,6 +74,10 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     return _playerTheme!;
   }
 
+  void _extensionChanged() {
+    if (mounted) setState(() { lyricsKey = null; lyrics = null; });
+  }
+
   void _assetChanged() {
     final track = widget.app.playback.current,
         change = widget.app.assets.lastChange;
@@ -91,6 +96,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   void dispose() {
     _entryAnimation?.removeStatusListener(_entryStatusChanged);
     widget.app.assets.removeListener(_assetChanged);
+    widget.app.plugins.extensionRevision.removeListener(_extensionChanged);
     super.dispose();
   }
 
@@ -98,19 +104,35 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       widget.app.playerLayouts.active ?? _fallbackLayout;
 
   Future<CoverPalette?> _paletteFor(Track track, Brightness brightness) {
+    final revision = widget.app.artwork.revision(track);
     final key =
-        '${track.ref.key}/${track.artworkVersion}/${widget.app.artwork.revision(track)}/${brightness.name}';
+        '${track.ref.key}/${track.artworkVersion}/$revision/${brightness.name}';
     if (_paletteKey != key) {
       _paletteKey = key;
-      _paletteFuture = _loadPalette(track, brightness);
+      _paletteFuture = _loadPalette(
+        track,
+        brightness,
+        () =>
+            mounted &&
+            _paletteKey == key &&
+            widget.app.playback.currentRef == track.ref &&
+            widget.app.playback.current?.artworkVersion ==
+                track.artworkVersion &&
+            widget.app.artwork.revision(track) == revision,
+      );
     }
     return _paletteFuture!;
   }
 
-  Future<CoverPalette?> _loadPalette(Track track, Brightness brightness) async {
+  Future<CoverPalette?> _loadPalette(
+    Track track,
+    Brightness brightness,
+    bool Function() isCurrent,
+  ) async {
     final file = await widget.app.artwork.load(track);
-    if (file == null) return null;
-    return coverColorScheme(file, brightness: brightness);
+    return file == null || !isCurrent()
+        ? null
+        : coverColorScheme(file, brightness: brightness, isCurrent: isCurrent);
   }
 
   Future<void> _openLyrics(
@@ -139,7 +161,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     }
     if (mounted && widget.app.playback.currentRef == track.ref) {
       setState(() {
-        lyrics = widget.app.loadLyrics(track);
+        lyrics = widget.app.loadDisplayLyrics(track);
       });
     }
   }
@@ -231,7 +253,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: Listenable.merge([
-      widget.app.playback,
+      widget.app.playback.viewState,
       widget.app.appearance,
       widget.app.playerLayouts,
     ]),
@@ -243,10 +265,10 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         );
       }
       final nextLyricsKey =
-          '${track.ref.key}/${track.resourceVersion}/${widget.app.lyrics.revision(track)}';
+          '${track.ref.key}/${track.resourceVersion}/${widget.app.lyrics.revision(track)}/${widget.app.plugins.extensionRevision.value}';
       if (_entryReady && lyricsKey != nextLyricsKey) {
         lyricsKey = nextLyricsKey;
-        lyrics = widget.app.loadLyrics(track);
+        lyrics = widget.app.loadDisplayLyrics(track);
       }
       final layout = _layout;
       // The app already generated this theme; playback ticks only reuse it.
@@ -276,8 +298,9 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                           track: track,
                           background: layout.background,
                           opacity: layout.backgroundOpacity,
-                          // Avoid the expensive large-image blur while the
-                          // first slide-in transition is being rasterized.
+                          layoutOwnsBlur: true,
+                          // Defer loading the cover backdrop until the
+                          // entry transition finishes.
                           showAmbientBlur: _entryReady,
                         ),
                       ),

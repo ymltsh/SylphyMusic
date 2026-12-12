@@ -1,0 +1,145 @@
+// Experimental SylphyMusic API 0.1.0. Bundled classic JS script; no Node globals.
+type SylphyJson = null | boolean | number | string | SylphyJson[] | {[key: string]: SylphyJson};
+type SylphyHandler = (payload: SylphyJson) => SylphyJson | void | Promise<SylphyJson | void>;
+interface SylphyHttpRequest {
+  url: string;
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+  bodyBase64?: string;
+  responseType?: "text" | "base64";
+}
+interface SylphyHttpResponse {
+  status: number;
+  headers: Record<string, string[]>;
+  body?: string;
+  bodyBase64?: string;
+}
+interface SylphySource {
+  id: string;
+  name: string;
+  kind: string;
+  enabled: boolean;
+  url?: string;
+}
+interface SylphyEndpointGrant {
+  sourceId: string;
+  url: string;
+  identity: "user_trusted" | "server_verified_required";
+  allowRouting: boolean;
+}
+type SylphyProbeResult =
+  | {ok: true; identity: "user_trusted" | "server_and_token_validated" | "server_and_account_validated"}
+  | {ok: false; reason: string};
+type SylphyConfigField =
+  | {key: string; label: string; type: "text"; default: string}
+  | {key: string; label: string; type: "boolean"; default: boolean}
+  | {key: string; label: string; type: "integer"; default: number}
+  | {key: string; label: string; type: "select"; default: string; options: Record<string,string>};
+type SylphyPageEvent =
+  | {event: "open"; values: Record<string, never>}
+  | {event: "action"; action: string; values: Record<string, string | number | boolean>};
+type SylphyUiTone = "neutral" | "success" | "warning" | "error";
+type SylphyUiBlock =
+  | {type: "section"; label: string}
+  | {type: "status"; label: string; value: string; tone?: SylphyUiTone}
+  | {type: "notice"; value: string; tone?: SylphyUiTone}
+  | {type: "keyValue"; label: string; value: string}
+  | {type: "progress"; label: string; progress: number}
+  | {type: "divider"};
+type SylphyPageModel = {
+  text?: string[];
+  blocks?: SylphyUiBlock[];
+  fields?: SylphyConfigField[];
+  actions?: Record<string, string>;
+};
+interface SylphyTrackRef { sourceId: string; id: string }
+interface SylphyTrack {
+  ref: SylphyTrackRef; title: string; artist: string; album: string;
+  albumArtist: string; durationMs: number; year: number;
+  disc: number; number: number; missing: boolean;
+}
+interface SylphyPage<T> { items: T[]; offset: number; nextOffset: number | null }
+interface SylphyPlayerState {
+  current: SylphyTrack | null; playing: boolean; buffering: boolean;
+  positionMs: number; durationMs: number; volume: number; speed: number;
+  index: number; queueLength: number; shuffle: boolean; repeat: string;
+  hasError: boolean;
+}
+interface SylphyPlaylist {
+  id: string; name: string; kind: "local" | "favorites" | "cloud";
+  sourceId: string | null; status: string;
+}
+interface SylphyLyricsContext { ref: SylphyTrackRef; title: string; artist: string; album: string; durationMs: number }
+type SylphySourceConfig = Record<string, string | number | boolean>;
+type SylphySourceRequest = {sourceId: string; configuration: SylphySourceConfig} & (
+  {operation: "validate"} |
+  {operation: "library"; cursor: string | null; limit: number} |
+  {operation: "media" | "lyrics" | "cover"; id: string}
+);
+interface SylphySourceTrack {
+  id: string; title: string; artist?: string; album?: string; albumArtist?: string;
+  durationMs?: number; year?: number; disc?: number; number?: number;
+  size?: number; revision?: string; contentType?: string; coverId?: string;
+}
+type SylphySourceResponse = {identity: string} & (
+  {items: SylphySourceTrack[]; nextCursor: string | null} |
+  {url: string | null; headers?: Record<string, string>} |
+  {text: string | null} | {items?: never; url?: never; text?: never}
+);
+interface SylphyApi {
+  call(method: "sources.config.get", args: {sourceId: string}): Promise<SylphySourceConfig | null>;
+  on(name: "sources.config.changed", handler: (payload: {sourceId: string}) => SylphyJson | void | Promise<SylphyJson | void>): void;
+  provider(name: "ui.source.action", handler: (input: {sourceId: string; action: string; values: SylphySourceConfig}) => string | null | Promise<string | null>): void;
+  call(method: "sources.endpoint.activate", args: {sourceId: string; url: string; ttlMs: number}): Promise<SylphyProbeResult>;
+  call(method: "sources.endpoint.deactivate", args: {sourceId: string}): Promise<boolean>;
+  call(method: "sources.endpoint.active", args?: Record<string, never>): Promise<{sourceId: string; url: string; remainingMs: number}[]>;
+  call(method: "library.search", args?: {query?: string; sourceId?: string; offset?: number; limit?: number; sort?: "name" | "artist" | "album" | "year" | "duration"; descending?: boolean}): Promise<SylphyPage<SylphyTrack> & {total: number}>;
+  call(method: "library.get", args: {ref: SylphyTrackRef}): Promise<SylphyTrack | null>;
+  call(method: "player.state", args?: Record<string, never>): Promise<SylphyPlayerState>;
+  call(method: "player.queue", args?: {offset?: number; limit?: number}): Promise<SylphyPage<SylphyTrackRef> & {total: number}>;
+  call(method: "player.play" | "player.pause" | "player.next" | "player.previous", args?: Record<string, never>): Promise<boolean>;
+  call(method: "player.seek", args: {positionMs: number}): Promise<boolean>;
+  call(method: "player.volume", args: {value: number}): Promise<boolean>;
+  call(method: "player.mode", args: {mode: "listLoop" | "singleLoop" | "shuffle"}): Promise<boolean>;
+  call(method: "player.setQueue", args: {tracks: SylphyTrackRef[]; start?: number; autoplay?: boolean}): Promise<boolean>;
+  call(method: "player.enqueue", args: {tracks: SylphyTrackRef[]}): Promise<boolean>;
+  call(method: "playlists.list", args?: {offset?: number; limit?: number}): Promise<SylphyPage<SylphyPlaylist> & {total: number}>;
+  call(method: "playlists.entries", args: {id: string; offset?: number; limit?: number}): Promise<SylphyPage<{entryId: string; ref: SylphyTrackRef}>>;
+  call(method: "playlists.create", args: {name: string; tracks?: SylphyTrackRef[]}): Promise<SylphyPlaylist>;
+  call(method: "playlists.rename", args: {id: string; name: string}): Promise<boolean>;
+  call(method: "playlists.append", args: {id: string; tracks: SylphyTrackRef[]}): Promise<string[]>;
+  call(method: "playlists.removeEntry", args: {id: string; entryId: string}): Promise<boolean>;
+  call(method: "favorites.containsLocal", args: {ref: SylphyTrackRef}): Promise<boolean>;
+  call(method: "favorites.setLocal", args: {ref: SylphyTrackRef; selected: boolean}): Promise<boolean>;
+  call(method: "lyrics.get", args: {ref: SylphyTrackRef}): Promise<{text: string; timed: boolean} | null>;
+  call(method: "artwork.cached", args: {ref: SylphyTrackRef}): Promise<{base64: string; bytes: number; mimeType: string} | null>;
+  /** Current user-approved declared configuration, not private storage. */
+  call(method: "config.get", args?: Record<string, never>): Promise<Record<string, string | number | boolean>>;
+  on(name: string, handler: SylphyHandler): void;
+  command(name: string, handler: SylphyHandler): void;
+  /** Optional transform hook. Registration does not guarantee a host point exists. */
+  hook(name: "lyrics.display.transform", handler: (input: {value: string; context: SylphyLyricsContext}) => string | null | Promise<string | null>): void;
+  hook(name: string, handler: SylphyHandler): void;
+  /** Provider contracts are defined by the host extension point. */
+  provider(name: `source.provider.${string}`, handler: (input: SylphySourceRequest) => SylphySourceResponse | Promise<SylphySourceResponse>): void;
+  provider(name: `player.component.${string}`, handler: (input: {instanceId: string; event: "open" | "refresh" | "trackChanged"}) => string | null | Promise<string | null>): void;
+  provider(name: `ui.page.${string}`, handler: (event: SylphyPageEvent) => SylphyPageModel | Promise<SylphyPageModel>): void;
+  provider(name: "lyrics.missing", handler: (input: SylphyLyricsContext) => string | null | Promise<string | null>): void;
+  provider(name: string, handler: SylphyHandler): void;
+  call(method: "log.write", args: {level: "info" | "warn" | "error"; message: string}): Promise<boolean>;
+  call(method: "api.describe", args?: Record<string, never>): Promise<{version: string; methods: string[]; events: string[]; extensions: {name: string; kind: "hook" | "provider"}[]}>;
+  call(method: "tasks.schedule", args: {id: string; delayMs: number; intervalMs?: number; payload?: SylphyJson}): Promise<boolean>;
+  call(method: "tasks.cancel", args: {id: string}): Promise<boolean>;
+  call(method: "tasks.list", args?: Record<string, never>): Promise<{id: string; delayMs: number; intervalMs: number | null; running: boolean}[]>;
+  call(method: "sources.list", args?: Record<string, never>): Promise<SylphySource[]>;
+  call(method: "storage.get", args: {key: string}): Promise<SylphyJson>;
+  call(method: "storage.set", args: {key: string; value: SylphyJson}): Promise<boolean>;
+  call(method: "storage.remove", args: {key: string}): Promise<boolean>;
+  call(method: "storage.keys", args?: Record<string, never>): Promise<string[]>;
+  call(method: "storage.clear", args?: Record<string, never>): Promise<boolean>;
+  call(method: "network.request", args: SylphyHttpRequest): Promise<SylphyHttpResponse>;
+  call(method: "sources.endpoint.list", args?: Record<string, never>): Promise<SylphyEndpointGrant[]>;
+  call(method: "sources.endpoint.probe", args: {sourceId: string; url: string}): Promise<SylphyProbeResult>;
+}
+declare const sylphy: SylphyApi;

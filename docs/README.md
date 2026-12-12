@@ -4,6 +4,9 @@
 
 | 文档 | 用途 |
 |---|---|
+| [插件商店](PLUGIN_MARKETPLACE.md) | GitHub 静态索引、手动更新、订阅、缓存与来源绑定 |
+| [插件基础设施](PLUGIN_FOUNDATION.md) / [QuickJS 运行时](PLUGIN_RUNTIME.md) / [安装与授权](PLUGIN_INSTALLATION.md) / [能力 API](PLUGIN_CAPABILITIES.md) / [扩展平台契约](PLUGIN_EXTENSIONS.md) / [配置与版本](PLUGIN_CONFIGURATION.md) / [界面扩展](PLUGIN_UI.md) / [开放分发](PLUGIN_DISTRIBUTION.md) / [音乐业务 API](PLUGIN_MUSIC_API.md) / [事件与任务](PLUGIN_TASKS.md) / [故障与停用](PLUGIN_RELIABILITY.md) | 实验性插件契约、执行后端、默认关闭、安装权限及云构建边界 |
+| [模型管理与用途](LLM_MODELS.md) | 添加、测试和选用模型、备用与重试、升级兼容 |
 | [听歌报告](LISTENING_REPORT.md) | 日 / 周 / 月 / 年统计、长期汇总、旧数据范围与图片分享 |
 | [分层长期记忆 V25](RP_LAYERED_V25.md) | 日记 / 周记 / 月记、互动证据、摘要撤回与 v24 迁移 |
 | [日记优先记忆 V24](RP_JOURNAL_FIRST_V24.md) | 单一路径、四项连续认知、移除话题锁及一次性历史重置 |
@@ -75,3 +78,9 @@
 | [测试音频](../test/fixtures/README.md) | 合成素材与用途 |
 
 用户当前指令决定工作范围。需求与计划提供背景，代码说明当前实现，日志和进度记录实际验证；编译成功即可交付；静态分析、测试和设备验证由用户负责，不默认执行验证修复流程。发现冲突时核对代码和用户已确认的变更，更新对应文档。
+
+- [第三方播放页组件扩展](PLUGIN_PLAYER_COMPONENTS.md)
+
+- [音源 Provider](PLUGIN_SOURCE_PROVIDER.md) / [原生音源读取路由](PLUGIN_ENDPOINTS.md)
+
+- [音源界面及实例配置](PLUGIN_SOURCE_UI.md)

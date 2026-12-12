@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
@@ -150,8 +151,34 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
     if (!_closing) await _accept(response);
   }
 
+  // Snapshot events from Media3 interleave clock samples with state changes.
+  // Queue contents are revisioned; progress itself is not a visual state key.
+  Object get _viewKey => (
+    _sessionId,
+    _acceptedRevision,
+    current,
+    snapshot.index,
+    snapshot.repeat,
+    snapshot.shuffle,
+    playing,
+    buffering,
+    error,
+    duration,
+    speed,
+    volume,
+    replayGain,
+    mixWithOthers,
+    usbAudioConnected,
+    eqEnabled,
+    eqCanUndo,
+    eqPreset,
+    _loadedOutput,
+  );
+
   Future<void> _accept(String? json) => _updates.synchronized(() async {
     if (json == null || _closing) return;
+    final previousView = _viewKey;
+    final previousEq = eqGains;
     final data = jsonDecode(json) as Map<String, dynamic>;
     if (_sessionId != data['sessionId']) {
       _sessionId = data['sessionId'] as String?;
@@ -241,7 +268,13 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
       _warmCurrent();
     }
     _scheduleAhead();
-    notifyListeners();
+    if (changed ||
+        previousView != _viewKey ||
+        !listEquals(previousEq, eqGains)) {
+      notifyListeners();
+    } else {
+      notifyPositionChanged();
+    }
     await _control.invokeMethod<void>('ackSnapshot', {
       'sessionId': _sessionId,
       'revision': _acceptedRevision,
@@ -292,7 +325,7 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
         await _setOpenListLease(true);
         if (!valid()) throw StateError('Source changed');
       }
-      final adapter = proxy.factory.create(source);
+      final adapter = proxy.factory.createRead(source);
       _adapters[adapter] = source.id;
       try {
         final uri = await adapter.mediaUrl(track);
@@ -454,42 +487,33 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
         if (refs.isEmpty) return;
         final epoch = ++_queueEpoch;
         final additions = await _metadata(refs, epoch);
-        if (additions == null) return;
-        await _command('snapshot');
-        if (_closing || epoch != _queueEpoch) return;
-        final items = [..._entries];
-        items.insertAll(
-          next && items.isNotEmpty ? snapshot.index + 1 : items.length,
-          additions,
-        );
-        await _command('queue', {
-          'items': items,
-          'index': snapshot.index,
-          'keepOutput': true,
-          'play': _intent,
-          'position': position.inMilliseconds,
+        if (additions == null || _closing || epoch != _queueEpoch) return;
+        // The native service owns the current item, position and play order.
+        // Send only the new entries; never write back a sampled queue.
+        await _command(next ? 'queue.insertNext' : 'queue.append', {
+          'items': additions,
         });
       });
+
   @override
-  Future<void> removeAt(int index) => _queueEdits.synchronized(() async {
-    await _command('snapshot');
-    if (index < 0 || index >= _entries.length) return;
-    final items = [..._entries]..removeAt(index);
-    await _command('queue', {
-      'items': items,
-      'index': (index < snapshot.index ? snapshot.index - 1 : snapshot.index)
-          .clamp(0, max(0, items.length - 1)),
-      'keepOutput': index != snapshot.index,
-      'play': _intent,
-      'position': index == snapshot.index ? 0 : position.inMilliseconds,
+  Future<void> removeAt(int index) async {
+    if (_closing || index < 0 || index >= _entries.length) return;
+    // Capture the selected entry before waiting for any other edit. Duplicate
+    // tracks have different entry IDs and an old index may now refer to another.
+    final entryId = _entries[index]['entryId'] as String?;
+    if (entryId == null || entryId.isEmpty) return;
+    await _queueEdits.synchronized(() async {
+      if (_closing) return;
+      await _command('queue.remove', {'entryId': entryId});
     });
-  });
-  @override
-  Future<void> clearQueue() async {
-    ++_queueEpoch;
-    emitListeningBoundary(currentRef, ListeningBoundaryKind.stopped);
-    await _command('queue', {'items': <Object>[], 'play': false});
   }
+
+  @override
+  Future<void> clearQueue() => _queueEdits.synchronized(() async {
+    if (_closing) return;
+    ++_queueEpoch;
+    await _command('queue.clear');
+  });
 
   @override
   void invalidateSource(String id) {

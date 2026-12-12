@@ -163,7 +163,7 @@ class DeviceTransferConfig {
   Future<TransferBundle> export(TransferScope scope) async {
     final sources = <Map<String, dynamic>>[];
     for (final profile in app.sources) {
-      if (profile.kind == SourceKind.local) continue;
+      if (profile.kind == SourceKind.local || profile.kind == SourceKind.plugin) continue;
       final secrets = <String, String>{};
       for (final field in ['token', 'password', 'userId', 'serverId']) {
         final value = await app.vault.read(profile.id, field);
@@ -285,8 +285,8 @@ class DeviceTransferConfig {
     }
 
     final kind = SourceKind.values.byName(require('kind', max: 30));
-    if (kind == SourceKind.local) {
-      throw const FormatException('本地音乐需要在新设备重新选取目录');
+    if (kind == SourceKind.local || kind == SourceKind.plugin) {
+      throw const FormatException('本地或插件音源需要在新设备重新添加');
     }
     final url = require('url');
     final uri = Uri.tryParse(url);
@@ -453,19 +453,45 @@ class DeviceTransferConfig {
         row['secrets'] as Map,
       );
     }
+    // An older bundle may replace the legacy key. Do not change that
+    // credential behind an already saved catalog's endpoint.
+    final hasModelCatalog =
+        await app.db.setting(ApiSettings.llmCatalogSetting) != null;
+    final importedSettings = {...bundle.settings};
+    final importedKeys = {...bundle.keys};
+    if (hasModelCatalog) {
+      importedSettings.remove('api_llm_url');
+      importedSettings.remove('api_llm_model');
+      importedKeys.remove('llm');
+    } else if (importedKeys.containsKey('llm')) {
+      // Key-only legacy exports use the default OpenAI endpoint, not the
+      // address currently set on the receiving device.
+      importedSettings.putIfAbsent(
+        'api_llm_url',
+        () => ApiSettings.defaultLlmUrl,
+      );
+    }
     final oldSettings = <String, String?>{};
-    final bumpLlm = bundle.settings.keys.any(
+    final bumpLlm = importedSettings.keys.any(
       (key) => key.startsWith('api_llm_'),
     );
     for (final key in <String>{
-      ...bundle.settings.keys,
+      ...importedSettings.keys,
       if (bumpLlm) 'api_llm_revision',
     }) {
       oldSettings[key] = await app.db.setting(key);
     }
     final oldKeys = <String, String?>{};
-    for (final key in bundle.keys.keys) {
+    for (final key in importedKeys.keys) {
       oldKeys[key] = await app.vault.read(key, 'token');
+    }
+    final importedUrl = importedSettings['api_llm_url'];
+    final dropOldLlmKey =
+        importedUrl != null &&
+        ApiSettings.validateLlmUrl(importedUrl) != app.apiSettings.llmUrl &&
+        !importedKeys.containsKey('llm');
+    if (dropOldLlmKey) {
+      oldKeys['llm'] = await app.vault.read('llm', 'token');
     }
     final oldPrimary = await app.db.db.query(
       'penpal_cards',
@@ -530,14 +556,15 @@ class DeviceTransferConfig {
           await app.vault.write(entry.key, secret.key, secret.value);
         }
       }
-      for (final entry in bundle.keys.entries) {
+      if (dropOldLlmKey) await app.vault.delete('llm');
+      for (final entry in importedKeys.entries) {
         await app.vault.write(entry.key, 'token', entry.value);
       }
       await app.db.db.transaction((tx) async {
         for (final profile in created) {
           await tx.insert('sources', profile.toRow());
         }
-        for (final item in bundle.settings.entries) {
+        for (final item in importedSettings.entries) {
           await tx.rawInsert(
             'INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)',
             [item.key, item.value],

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../core/models.dart';
+import '../core/daily_model_record.dart';
 import '../core/recommendation_models.dart';
 import '../core/penpal_mailbox_models.dart';
 import '../data/app_db.dart';
@@ -10,7 +11,7 @@ import '../data/recommendation_repository.dart';
 import '../data/penpal_mailbox_repository.dart';
 import 'public_music_trends.dart';
 import 'recommendation_engine.dart';
-import 'api_settings.dart' show LlmTier;
+import 'api_settings.dart' show LlmEndpoint;
 import 'llm_recommendations.dart';
 import 'penpal_memory.dart';
 import 'rp_runtime.dart';
@@ -146,6 +147,7 @@ class RecommendationService {
               ? '写给你的今日音乐信'
               : previous.letterTitle,
           llmSucceeded: previous.llmSucceeded,
+          modelStages: previous.modelStages,
         );
       }
     }
@@ -203,6 +205,7 @@ class RecommendationService {
     var introduction = _localLetter(hydrated, mainLetter: mainLetter);
     var title = '写给你的今日音乐信';
     var letterFromLlm = false;
+    final modelStages = <DailyModelStage>[];
     var selfReflection = '';
     var letterTopic = '';
     if (!_closed && llm?.enabled == true && hydrated.isNotEmpty) {
@@ -261,6 +264,7 @@ class RecommendationService {
                   song.asContext(),
               ],
               onWriting: () => dailyStage.value = DailyLetterStage.writing,
+              onModelStage: modelStages.add,
               playCounts: {
                 for (final candidate in candidates)
                   candidate.track.ref.key: candidate.plays,
@@ -337,6 +341,7 @@ class RecommendationService {
       llmTag: llmTag,
       refreshPeriod: period,
       llmSucceeded: letterFromLlm,
+      modelStages: modelStages,
       answeredNote: letterFromLlm ? pendingNote : null,
     );
     // Only actual user interaction is RP memory evidence. Generated letters
@@ -349,6 +354,7 @@ class RecommendationService {
       introduction: introduction,
       title: title,
       llmSucceeded: letterFromLlm,
+      modelStages: List.unmodifiable(modelStages),
     );
   }
 
@@ -625,10 +631,9 @@ class RecommendationService {
   }
 
   Future<LlmConnectionTestResult> checkLlmConnection({
-    LlmTier tier = LlmTier.light,
-    bool backup = false,
+    required LlmEndpoint endpoint,
   }) async =>
-      await llm?.checkConnection(tier: tier, backup: backup) ??
+      await llm?.checkConnection(endpoint: endpoint) ??
       const LlmConnectionTestResult(success: false, error: 'LLM 服务尚未初始化');
 
   Future<void> shutdown() async {

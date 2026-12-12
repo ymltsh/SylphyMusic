@@ -33,6 +33,8 @@ enum MiuixDockWidth { short, long }
 
 enum ToolbarFoldMode { always, automatic, never }
 
+enum ArtistLibraryLayout { list, grid, compact }
+
 /// User preference. Whether Miuix can render is decided by UiStyleAvailability.
 enum UiStyle { material3, miuix }
 
@@ -62,6 +64,9 @@ class Appearance extends ChangeNotifier {
   static const _toolbarFoldModeKey = 'ui_toolbar_fold_mode';
   ToolbarFoldMode _toolbarFoldMode = ToolbarFoldMode.always;
   ToolbarFoldMode get toolbarFoldMode => _toolbarFoldMode;
+  static const _artistLibraryLayoutKey = 'ui_artist_library_layout';
+  ArtistLibraryLayout _artistLibraryLayout = ArtistLibraryLayout.list;
+  ArtistLibraryLayout get artistLibraryLayout => _artistLibraryLayout;
   bool albumCoverFlow = false;
   bool playlistCoverFlow = false;
   static final _managedName = RegExp(r'^background-[0-9a-f-]+\.png$');
@@ -126,6 +131,14 @@ class Appearance extends ChangeNotifier {
         if (_toolbarFoldMode == mode) return false;
         await db.setSetting(_toolbarFoldModeKey, mode.name);
         _toolbarFoldMode = mode;
+        return true;
+      });
+
+  Future<void> setArtistLibraryLayout(ArtistLibraryLayout layout) =>
+      _updateUiStyle(() async {
+        if (_artistLibraryLayout == layout) return false;
+        await db.setSetting(_artistLibraryLayoutKey, layout.name);
+        _artistLibraryLayout = layout;
         return true;
       });
 
@@ -196,6 +209,11 @@ class Appearance extends ChangeNotifier {
   }
 
   Future<void> initialize() async {
+    final savedArtistLayout = await db.setting(_artistLibraryLayoutKey);
+    _artistLibraryLayout = ArtistLibraryLayout.values.firstWhere(
+      (layout) => layout.name == savedArtistLayout,
+      orElse: () => ArtistLibraryLayout.list,
+    );
     albumCoverFlow = await db.setting('ui_album_cover_flow') == 'true';
     playlistCoverFlow = await db.setting('ui_playlist_cover_flow') == 'true';
     final savedStyle = await db.setting('ui_style');

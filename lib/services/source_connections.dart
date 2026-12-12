@@ -66,6 +66,7 @@ class SourceConnections {
         current.url != source.url ||
         current.username != source.username ||
         current.kind != source.kind ||
+        current.remoteUserId != source.remoteUserId ||
         current.webdavBasePath != source.webdavBasePath ||
         current.webdavMaxDepth != source.webdavMaxDepth) {
       throw StateError('来源连接已变更，请重新操作');

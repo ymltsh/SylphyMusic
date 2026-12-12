@@ -2,7 +2,7 @@ part of 'settings_page.dart';
 
 enum _Destination {
   sources('音乐源管理'),
-  openList('OpenList Lite · 网盘管理'),
+  openList('网盘管理'),
   library('音乐库与同步'),
   transfer('设备间快速迁移'),
   cache('下载与缓存'),
@@ -20,6 +20,9 @@ enum _Destination {
   onlineServices('在线服务'),
   onlineLyrics('在线歌词服务'),
   llmConnection('模型连接'),
+  llmModels('模型管理'),
+  llmUsage('模型用途'),
+  plugins('插件管理'),
   diagnostics('诊断与反馈'),
   about('关于风灵音乐');
 
@@ -82,6 +85,13 @@ const _settingsGroups = [
         '音源 服务器 连接 本地文件夹 emby navidrome opensubsonic webdav',
       ),
       _SettingEntry(
+        _Destination.openList,
+        Icons.cloud_outlined,
+        '管理网盘与服务',
+        'openlist lite 网盘 云盘 内置服务 智能 持续运行',
+        availability: _Availability.android,
+      ),
+      _SettingEntry(
         _Destination.library,
         Icons.library_music_outlined,
         '曲库分类、自动同步与收藏偏好',
@@ -122,13 +132,6 @@ const _settingsGroups = [
             '占用空间 缓存文件',
           ),
         ],
-      ),
-      _SettingEntry(
-        _Destination.openList,
-        Icons.cloud_outlined,
-        '管理网盘、内置 Web UI 和服务运行方式',
-        'openlist lite 网盘 云盘 内置服务 智能 持续运行',
-        availability: _Availability.android,
       ),
     ],
   ),
@@ -260,6 +263,12 @@ const _settingsGroups = [
     title: '应用与帮助',
     entries: [
       _SettingEntry(
+        _Destination.plugins,
+        Icons.extension_outlined,
+        '可选插件系统，默认关闭',
+        '插件 扩展 安装 权限 javascript quickjs',
+      ),
+      _SettingEntry(
         _Destination.diagnostics,
         Icons.bug_report_outlined,
         '记录、导出、分享和清理诊断日志',
@@ -268,8 +277,8 @@ const _settingsGroups = [
       _SettingEntry(
         _Destination.about,
         Icons.info_outline_rounded,
-        '查看应用信息、检查更新与开源许可证',
-        '版本号 关于 版权 开源许可 检查更新 更新 升级 版本更新',
+        '查看应用信息、社区交流、检查更新与开源许可证',
+        '版本号 关于 版权 开源许可 检查更新 更新 升级 版本更新 QQ 群 群聊 交流群 社区 反馈',
       ),
     ],
   ),

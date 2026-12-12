@@ -10,8 +10,10 @@ import 'package:uuid/uuid.dart';
 import 'package:xml/xml.dart';
 
 import '../core/models.dart';
+import 'library_added_time.dart';
 import 'local_library.dart' show audioExtensions;
 import 'openlist_lite.dart';
+import 'lyric_encoding.dart';
 import 'lyrics.dart';
 
 part 'webdav.dart';
@@ -42,6 +44,8 @@ abstract class MusicAdapter {
   }
 
   Future<List<Track>> fetchLibrary();
+  void checkReadActive() {}
+  Stream<List<Track>> libraryPagesWithBudget(Future<void> Function()? beforeRequest) => libraryPages();
   Stream<List<Track>> libraryPages() async* {
     yield await fetchLibrary();
   }
@@ -256,8 +260,9 @@ class EmbyAdapter extends MusicAdapter {
       body: body,
       retrySafe: method == 'GET',
     );
-    if (resp.body.trim().isEmpty) return <String, dynamic>{};
-    return jsonDecode(resp.body);
+    final jsonBody = utf8.decode(resp.bodyBytes);
+    if (jsonBody.trim().isEmpty) return <String, dynamic>{};
+    return jsonDecode(jsonBody);
   }
 
   @override
@@ -268,7 +273,7 @@ class EmbyAdapter extends MusicAdapter {
       headers: await _headers(),
       body: {'Username': profile.username, 'Pw': password},
     );
-    final data = jsonDecode(r.body) as Map<String, dynamic>;
+    final data = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
     final token = data['AccessToken'] as String?;
     if (token == null || token.isEmpty) {
       throw StateError('Emby 未返回 AccessToken');
@@ -295,7 +300,7 @@ class EmbyAdapter extends MusicAdapter {
       appendPath(profile, 'System/Info/Public'),
       retrySafe: true,
     );
-    final info = jsonDecode(public.body) as Map;
+    final info = jsonDecode(utf8.decode(public.bodyBytes)) as Map;
     final expected = await vault.read(profile.id, 'serverId');
     if (expected != null && info['Id']?.toString() != expected) {
       throw StateError('服务器身份已变化，请重新编辑连接并登录');
@@ -375,6 +380,7 @@ class EmbyAdapter extends MusicAdapter {
       year: (x['ProductionYear'] as num?)?.toInt() ?? 0,
       number: (x['IndexNumber'] as num?)?.toInt() ?? 0,
       disc: (x['ParentIndexNumber'] as num?)?.toInt() ?? 0,
+      addedAtMs: libraryAddedIsoMillis(x['DateCreated']),
       coverId: (x['ImageTags'] as Map?)?['Primary'] != null
           ? x['Id'].toString()
           : x['AlbumPrimaryImageTag'] != null
@@ -710,9 +716,20 @@ class SubsonicAdapter extends MusicAdapter {
     await _api('ping');
   }
 
-  Future<Uri> _url(String method, [Map<String, String>? q]) async {
+  Future<String> _readPassword() async {
     final password = await vault.read(profile.id, 'password');
     if (password == null) throw StateError('缺少 OpenSubsonic 密码');
+    return password;
+  }
+
+  Future<Uri> _url(String method, [Map<String, String>? q]) async =>
+      _authenticatedUrl(method, q, await _readPassword());
+
+  Uri _authenticatedUrl(
+    String method,
+    Map<String, String>? q,
+    String password,
+  ) {
     final salt = const Uuid().v4().replaceAll('-', '').substring(0, 12);
     final token = md5.convert(utf8.encode('$password$salt')).toString();
     return appendPath(profile, 'rest/$method.view', {
@@ -726,13 +743,17 @@ class SubsonicAdapter extends MusicAdapter {
     });
   }
 
-  Future<Map<String, dynamic>> _api(
-    String method, [
-    Map<String, String>? q,
-  ]) async {
+  Future<Map<String, dynamic>> _api(String method, [Map<String, String>? q]) =>
+      _request(method, q);
+
+  Future<Map<String, dynamic>> _request(
+    String method,
+    Map<String, String>? q, {
+    String? scanPassword,
+  }) async {
     final r = await transport.request(
       'GET',
-      await _url(method, q),
+      _authenticatedUrl(method, q, scanPassword ?? await _readPassword()),
       retrySafe: const {
         'ping',
         'getAlbumList2',
@@ -746,7 +767,8 @@ class SubsonicAdapter extends MusicAdapter {
       headers: const {'Accept': 'application/json'},
     );
     final data =
-        (jsonDecode(r.body) as Map<String, dynamic>)['subsonic-response']
+        (jsonDecode(utf8.decode(r.bodyBytes))
+                as Map<String, dynamic>)['subsonic-response']
             as Map<String, dynamic>;
     if (data['status'] != 'ok') {
       final code = (data['error'] as Map?)?['code'];
@@ -779,6 +801,7 @@ class SubsonicAdapter extends MusicAdapter {
     year: (x['year'] as num?)?.toInt() ?? 0,
     number: (x['track'] as num?)?.toInt() ?? 0,
     disc: (x['discNumber'] as num?)?.toInt() ?? 0,
+    addedAtMs: libraryAddedIsoMillis(x['created']),
     remote: {
       ...x,
       'format': x['suffix']?.toString().toUpperCase(),
@@ -799,34 +822,93 @@ class SubsonicAdapter extends MusicAdapter {
 
   @override
   Stream<List<Track>> libraryPages() async* {
+    const listSize = 300;
+    const maxAlbumOffset = 1000000;
+    const albumConcurrency = 4;
+    const trackPageSize = 250;
+    // The scan adapter is closed by LibrarySync on cancellation or source edit.
+    // Keep a single credential snapshot in this scan, not on the adapter.
+    final password = await _readPassword();
     final seenAlbums = <String>{};
-    for (var offset = 0; offset < 1000000; offset += 300) {
-      final res = await _api('getAlbumList2', {
+    var offset = 0;
+    while (offset <= maxAlbumOffset) {
+      final res = await _request('getAlbumList2', {
         'type': 'alphabeticalByName',
-        'size': '300',
+        'size': '$listSize',
         'offset': '$offset',
-      });
-      final albums = ((res['albumList2'] as Map?)?['album'] as List? ?? []);
-      for (final a in albums.whereType<Map<String, dynamic>>()) {
-        if (!seenAlbums.add(a['id'].toString())) {
+      }, scanPassword: password);
+      final result = res['albumList2'];
+      if (result is! Map) {
+        throw StateError('OpenSubsonic 未返回专辑列表，已保留旧索引');
+      }
+      final albums = _scanEntries(result['album']);
+      if (albums.isEmpty) return;
+      final ids = <String>[];
+      for (final album in albums) {
+        final id = _scanIdentity(album);
+        if (!seenAlbums.add(id)) {
           throw StateError('服务器专辑分页没有前进，已保留旧索引');
         }
-        final data = await _api('getAlbum', {'id': a['id'].toString()});
-        final album = data['album'] as Map?;
-        final page = <Track>[];
-        for (final song
-            in (album?['song'] as List? ?? [])
-                .whereType<Map<String, dynamic>>()) {
-          page.add(_track(song));
-          if (page.length == 250) {
-            yield List.of(page);
-            page.clear();
+        ids.add(id);
+      }
+      for (var start = 0; start < ids.length; start += albumConcurrency) {
+        final end = min(start + albumConcurrency, ids.length);
+        // Future.wait keeps request order even if network responses arrive out
+        // of order. Never start another batch until all of this one settle.
+        final details = await Future.wait([
+          for (final id in ids.getRange(start, end)) _scanAlbum(id, password),
+        ]);
+        for (final tracks in details) {
+          for (var start = 0; start < tracks.length; start += trackPageSize) {
+            yield tracks
+                .getRange(start, min(start + trackPageSize, tracks.length))
+                .map(_track)
+                .toList();
           }
         }
-        if (page.isNotEmpty) yield page;
       }
-      if (albums.length < 300) break;
+      // Offset is an item ordinal, not a page number. A partial page can be
+      // a server-imposed cap, so only an empty page finishes the scan.
+      offset += albums.length;
     }
+    throw StateError('OpenSubsonic 索引页数超出安全上限，已保留旧索引');
+  }
+
+  Future<List<Map<String, dynamic>>> _scanAlbum(
+    String id,
+    String password,
+  ) async {
+    final data = await _request('getAlbum', {'id': id}, scanPassword: password);
+    final album = data['album'];
+    if (album is! Map || _scanIdentity(album) != id) {
+      throw StateError('OpenSubsonic 专辑响应与请求不一致，已保留旧索引');
+    }
+    final songs = _scanEntries(album['song']);
+    final count = album['songCount'];
+    if (count != null && count != songs.length) {
+      throw StateError('OpenSubsonic 专辑曲目未返回完整，已保留旧索引');
+    }
+    for (final song in songs) {
+      _scanIdentity(song);
+    }
+    return songs;
+  }
+
+  static List<Map<String, dynamic>> _scanEntries(Object? value) {
+    if (value == null) return const [];
+    if (value is! List ||
+        value.any((entry) => entry is! Map<String, dynamic>)) {
+      throw StateError('OpenSubsonic 索引响应格式错误，已保留旧索引');
+    }
+    return value.cast<Map<String, dynamic>>();
+  }
+
+  static String _scanIdentity(Map entry) {
+    final id = entry['id'];
+    if (id is! String || id.trim().isEmpty) {
+      throw StateError('OpenSubsonic 索引未返回有效身份，已保留旧索引');
+    }
+    return id;
   }
 
   @override
@@ -935,7 +1017,8 @@ class SubsonicAdapter extends MusicAdapter {
     final uri = Uri.parse('$base&$suffix');
     final r = await transport.request('GET', uri);
     final body =
-        (jsonDecode(r.body) as Map<String, dynamic>)['subsonic-response']
+        (jsonDecode(utf8.decode(r.bodyBytes))
+                as Map<String, dynamic>)['subsonic-response']
             as Map;
     if (body['status'] != 'ok') {
       throw StateError('OpenSubsonic 歌单写入失败');
@@ -1003,6 +1086,12 @@ class SubsonicAdapter extends MusicAdapter {
 class AdapterFactory {
   AdapterFactory(this.vault);
   final AuthVault vault;
+  MusicAdapter? Function(SourceProfile)? readRoute;
+  MusicAdapter Function(SourceProfile)? pluginAdapter;
+
+  /// Read operations only. Login, validation and cloud writes use create().
+  MusicAdapter createRead(SourceProfile profile) => readRoute?.call(profile) ?? create(profile);
+
   MusicAdapter create(SourceProfile profile) => switch (profile.kind) {
     SourceKind.emby => EmbyAdapter(profile, vault),
     SourceKind.jellyfin => JellyfinAdapter(profile, vault),
@@ -1011,5 +1100,6 @@ class AdapterFactory {
     SourceKind.webdav => WebDavAdapter(profile, vault),
     SourceKind.fnMusic => FnMusicAdapter(profile, vault),
     SourceKind.local => throw UnsupportedError('本地音乐使用直接文件路径'),
+    SourceKind.plugin => pluginAdapter?.call(profile) ?? (throw StateError('插件音源不可用')),
   };
 }

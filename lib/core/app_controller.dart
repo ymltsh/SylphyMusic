@@ -39,6 +39,12 @@ import '../services/sync_foreground.dart';
 import '../services/webdav_metadata_enricher.dart';
 import '../services/library_sync.dart';
 import '../services/source_connections.dart';
+import '../plugins/plugin_manager.dart';
+import '../plugins/plugin_music_api.dart';
+import '../plugins/plugin_extension_points.dart';
+import '../plugins/plugin_media_api.dart';
+import '../plugins/plugin_music_events.dart';
+import '../plugins/plugin_service.dart';
 import 'models.dart';
 import 'penpal_song_reference.dart';
 import 'appearance.dart';
@@ -62,6 +68,8 @@ import '../services/recommendation_service.dart';
 import '../services/llm_recommendations.dart';
 import 'player_layout_store.dart';
 
+enum RefreshDomain { sources, catalog, playlists, blacklist, recommendations }
+
 class SylphyApp extends ChangeNotifier {
   SylphyApp._(
     this.root,
@@ -79,6 +87,12 @@ class SylphyApp extends ChangeNotifier {
   final AppDb db;
   final AdapterFactory factory;
   final AuthVault vault;
+  final _pluginManager = PluginManager();
+  PluginMusicEvents? _pluginMusicEvents;
+  late final plugins = PluginService(
+    db, Directory(p.join(root.path, 'plugins')), _pluginManager, vault,
+    githubMirror: () => apiSettings.githubMirror,
+  );
   final CacheManager cache;
   final DiagnosticLogs diagnostics;
   final MediaProxy proxy;
@@ -91,6 +105,13 @@ class SylphyApp extends ChangeNotifier {
   int catalogRevision = 0;
   // WebDAV metadata updates must not rebuild the entire app shell.
   final ValueNotifier<int> catalogListenable = ValueNotifier<int>(0);
+  // Playlist data changes, unlike operation progress, require database reads.
+  final ValueNotifier<int> playlistDataListenable = ValueNotifier<int>(0);
+  Future<void>? _reloadTask;
+  Future<void>? _disposeTask;
+  final Set<RefreshDomain> _reloadDomains = {};
+  final ValueNotifier<int> recommendationListenable = ValueNotifier<int>(0);
+  Future<void>? _backgroundResumeTask;
   late final catalog = LibraryCatalog(db);
   late final appearance = Appearance(db);
   late final desktopPreferences = DesktopPreferences(db);
@@ -99,7 +120,7 @@ class SylphyApp extends ChangeNotifier {
     appearance: appearance,
     loadLyrics: loadLyrics,
   );
-  late final apiSettings = ApiSettings(db);
+  late final apiSettings = ApiSettings(db, vault: vault);
   late final userProfile = RpUserProfileRepository(db);
   late final lrcApi = LrcApiClient(apiSettings, vault);
   late final playerLayouts = PlayerLayoutStore(db);
@@ -202,7 +223,11 @@ class SylphyApp extends ChangeNotifier {
     lrcApi: lrcApi,
     tags: webDavTags,
   );
-  late final index = LibrarySync(db, factory);
+  late final index = LibrarySync(
+    db,
+    factory,
+    deferFnMusicWork: () => playback.buffering,
+  );
   late final connections = SourceConnections(
     db,
     factory,
@@ -285,11 +310,19 @@ class SylphyApp extends ChangeNotifier {
       jobs,
       diagnostics,
     );
+    factory.readRoute = app.plugins.routedRead;
+    factory.pluginAdapter = app.plugins.createSourceAdapter;
+    app.plugins.onPluginSourceEdited = () => app.reload();
+    app.plugins.onPluginSourceAdded = (source) async {
+      await app.reload();
+      if (!app._disposed) await app.syncSourceForeground(source);
+    };
     await app.assets.initialize();
     app.index.addListener(app._indexChanged);
     app._sleepLifecycle = AppLifecycleListener(
       onResume: () {
         app._appForeground = true;
+        app.plugins.emit('app.resumed');
         unawaited(app.sleepTimer.checkDue());
       },
       onPause: () => app._appForeground = false,
@@ -314,6 +347,39 @@ class SylphyApp extends ChangeNotifier {
         int.tryParse(await db.setting('auto_sync_minutes') ?? '') ?? 360;
     app.autoSyncNotice = await db.setting('auto_sync_notice') == 'true';
     await app.reload();
+    PluginMusicApi(
+      db: app.db,
+      catalog: app.catalog,
+      playback: app.playback,
+      cloud: app.cloud,
+      reload: () => app.reload(domains: {
+        RefreshDomain.playlists,
+        RefreshDomain.recommendations,
+      }),
+      playlists: () => app.playlists,
+    ).register(app._pluginManager.host);
+    PluginMediaApi(
+      db: app.db,
+      lyrics: () => app.lyrics,
+      artwork: () => app.artwork,
+    ).register(app._pluginManager.host);
+    app._pluginManager.host.register(
+      'sources.list',
+      (call, arguments) async {
+        call.checkActive();
+        return [
+          for (final source in app.sources)
+            {
+              'id': source.id,
+              'name': source.name,
+              'kind': source.kind.name,
+              'enabled': source.enabled,
+              if (source.kind != SourceKind.local) 'url': source.url,
+            },
+        ];
+      },
+      permission: 'sources.read',
+    );
     app._autoSyncTimer = Timer.periodic(
       const Duration(minutes: 1),
       (_) => unawaited(app.refreshIfStale().catchError((Object _) {})),
@@ -336,7 +402,15 @@ class SylphyApp extends ChangeNotifier {
       app.desktop = DesktopControls(playback, app.disposeAsync);
       await app.desktop!.initialize();
     }
-    if (resumeBackground) unawaited(app._backgroundResume());
+    app._pluginMusicEvents = PluginMusicEvents(
+      service: app.plugins, playback: app.playback, catalog: app.catalogListenable,
+    );
+    // Read the opt-in switch and activate plugins independently of playback.
+    unawaited(app.plugins.startup());
+    if (resumeBackground) {
+      app._backgroundResumeTask = app._backgroundResume();
+      unawaited(app._backgroundResumeTask!);
+    }
     return app;
   }
 
@@ -345,7 +419,9 @@ class SylphyApp extends ChangeNotifier {
       unawaited(jobs.run());
       final interrupted = await index.interruptedSources();
       for (final source in [...sources]) {
+        if (_disposed) return;
         if (source.kind != SourceKind.local &&
+            plugins.sourceProviderAvailable(source) &&
             source.enabled &&
             (interrupted.contains(source.id) ||
                 (autoSyncMinutes > 0 &&
@@ -356,8 +432,11 @@ class SylphyApp extends ChangeNotifier {
           } catch (_) {}
         }
       }
-      await cloud.syncAll();
+      if (_disposed) return;
+      await cloud.syncAll(isCancelled: () => _disposed);
+      if (_disposed) return;
       await reload();
+      if (_disposed) return;
       for (final source in sources) {
         if (source.enabled && source.kind == SourceKind.webdav) {
           metadataEnricher.start(source);
@@ -388,6 +467,7 @@ class SylphyApp extends ChangeNotifier {
         .where(
           (source) =>
               source.kind != SourceKind.local &&
+              plugins.sourceProviderAvailable(source) &&
               source.enabled &&
               !sourceChanging(source.id) &&
               !sourceSyncing(source.id) &&
@@ -410,7 +490,7 @@ class SylphyApp extends ChangeNotifier {
         }
       }
       if (!_disposed) {
-        await cloud.syncAll();
+        await cloud.syncAll(isCancelled: () => _disposed);
         await reload();
         if (autoSyncNotice) {
           final message = failed == 0
@@ -454,17 +534,58 @@ class SylphyApp extends ChangeNotifier {
       catalogRevision++;
       // Only catalog consumers need to react to background tag enrichment.
       catalogListenable.value = catalogRevision;
+      playlistDataListenable.value++;
+      recommendationListenable.value++;
     });
   }
 
-  Future<void> reload() async {
-    if (_disposed) return;
-    sources = await db.sources();
-    playlists = await db.playlists();
-    blacklist = await db.blacklist();
-    catalogRevision++;
-    catalogListenable.value = catalogRevision;
-    notifyListeners();
+  Future<void> reload({Set<RefreshDomain>? domains}) {
+    if (_disposed) return Future<void>.value();
+    _reloadDomains.addAll(domains ?? RefreshDomain.values);
+    return _reloadTask ??= Future<void>.microtask(_drainReloads);
+  }
+
+  Future<void> _drainReloads() async {
+    try {
+      while (_reloadDomains.isNotEmpty && !_disposed) {
+        final domains = Set<RefreshDomain>.of(_reloadDomains);
+        _reloadDomains.clear();
+        final sourceChanged = domains.contains(RefreshDomain.sources);
+        final playlistsChanged = domains.contains(RefreshDomain.playlists);
+        final blacklistChanged = domains.contains(RefreshDomain.blacklist);
+        final catalogChanged = sourceChanged || blacklistChanged ||
+            domains.contains(RefreshDomain.catalog);
+        // If reading fails, keep the dirty domains for the next request.
+        final snapshot = await db.readAppSnapshot(
+          includeSources: sourceChanged,
+          includePlaylists: playlistsChanged,
+          includeBlacklist: blacklistChanged,
+        ).catchError((Object error, StackTrace stack) {
+          _reloadDomains.addAll(domains);
+          Error.throwWithStackTrace(error, stack);
+        });
+        if (_disposed) return;
+        sources = snapshot.sources ?? sources;
+        playlists = snapshot.playlists ?? playlists;
+        blacklist = snapshot.blacklist ?? blacklist;
+        if (catalogChanged) {
+          catalogRevision++;
+          catalogListenable.value = catalogRevision;
+        }
+        if (playlistsChanged || catalogChanged) {
+          playlistDataListenable.value++;
+        }
+        if (catalogChanged || domains.contains(RefreshDomain.recommendations)) {
+          recommendationListenable.value++;
+        }
+        if (playlistsChanged) {
+          _pluginMusicEvents?.playlistsInvalidated(playlistDataListenable.value);
+        }
+        notifyListeners();
+      }
+    } finally {
+      _reloadTask = null;
+    }
   }
 
   void _indexChanged() {
@@ -569,14 +690,18 @@ class SylphyApp extends ChangeNotifier {
 
   Future<void> _pauseForegroundSync() async {
     final id = _foregroundSourceId;
+    final task = _foregroundSyncTask;
     _interruptForegroundSync();
-    if (id != null) {
-      await Future.wait([
-        index.cancelAndWait(id),
-        metadataEnricher.cancelAndWait(id),
-      ]);
+    try {
+      if (id != null) {
+        await Future.wait([
+          index.cancelAndWait(id),
+          metadataEnricher.cancelAndWait(id),
+        ]);
+      }
+    } finally {
+      await task?.catchError((Object _) {});
     }
-    await _foregroundSyncTask?.catchError((Object _) {});
   }
 
   void cancelActiveSync(String sourceId) {
@@ -665,19 +790,26 @@ class SylphyApp extends ChangeNotifier {
       if (includeCloud && !_foregroundSyncCancelled && !_disposed) {
         _foregroundSourceId = null;
         await syncForeground.update('风灵音乐 · 同步歌单', '正在同步远程歌单', force: true);
-        await cloud.syncAll();
+        await cloud.syncAll(isCancelled: () => _foregroundSyncCancelled || _disposed);
       }
     } finally {
-      final interruptedSource = _foregroundSourceId;
-      if (_foregroundSyncCancelled && interruptedSource != null) {
-        await metadataEnricher.cancelAndWait(interruptedSource);
-      }
-      _foregroundSourceId = null;
-      _foregroundSyncRunning = false;
       try {
-        if (!_disposed) await reload();
+        final interruptedSource = _foregroundSourceId;
+        if (_foregroundSyncCancelled && interruptedSource != null) {
+          await metadataEnricher.cancelAndWait(interruptedSource);
+        }
       } finally {
-        await syncForeground.stop();
+        _foregroundSourceId = null;
+        try {
+          if (!_disposed) await reload();
+        } finally {
+          try {
+            await syncForeground.stop();
+          } finally {
+            _foregroundSyncRunning = false;
+            if (!_disposed) notifyListeners();
+          }
+        }
       }
     }
   }
@@ -760,6 +892,7 @@ class SylphyApp extends ChangeNotifier {
     String? webdavBasePath,
     int? webdavMaxDepth,
   }) async {
+    if (source.kind == SourceKind.plugin) throw StateError('插件音源请通过插件管理配置');
     final target = url.trim();
     final basePath = webdavBasePath ?? source.webdavBasePath;
     final maxDepth = webdavMaxDepth ?? source.webdavMaxDepth;
@@ -825,12 +958,15 @@ class SylphyApp extends ChangeNotifier {
           throw StateError('无法确认是原服务器和原账号，已保留原连接；请添加独立来源');
         }
       }
-      if (scopeChanged) {
+      if (scopeChanged || source.kind == SourceKind.fnMusic) {
+        // fnOS scans hold a token snapshot. Drain the old scan before replacing
+        // credentials or endpoint, not just when the source is disabled.
         await index.cancelAndWait(source.id);
-        await metadataEnricher.cancelAndWait(source.id);
       }
+      if (scopeChanged) await metadataEnricher.cancelAndWait(source.id);
       if (playback.currentRef?.sourceId == source.id) await playback.pause();
       playback.invalidateSource(source.id);
+      plugins.beginSourceChange(source.id);
       for (final key in ['token', 'password', 'userId', 'serverId']) {
         final value = await vault.read(candidate.id, key);
         if (value != null) await vault.write(source.id, key, value);
@@ -856,6 +992,7 @@ class SylphyApp extends ChangeNotifier {
         if (updated != null) await syncSourceForeground(updated);
       }
     } finally {
+      plugins.endSourceChange(source.id);
       adapter.close();
       await vault.delete(candidate.id);
     }
@@ -900,6 +1037,7 @@ class SylphyApp extends ChangeNotifier {
   }
 
   Future<void> _suspendSource(SourceProfile source) async {
+    plugins.invalidateSourceRoute(source.id);
     if (_foregroundSourceId == source.id) _interruptForegroundSync();
     _cancelledSourceSyncs.add(source.id);
     cloud.cancelRefresh(source.id);
@@ -916,6 +1054,7 @@ class SylphyApp extends ChangeNotifier {
     await index.cancelAndWait(source.id);
     await metadataEnricher.cancelAndWait(source.id);
     await _sourceSyncs[source.id]?.catchError((Object _) {});
+    await cloud.drainSource(source.id);
   }
 
   Future<void> deleteSource(SourceProfile source) async {
@@ -934,7 +1073,7 @@ class SylphyApp extends ChangeNotifier {
     await cache.clear(sourceId: source.id);
     await listeningAnalytics.forgetSource(source.id);
     await history.forgetSource(source.id);
-    await db.removeSourceData(source.id);
+    await cloud.removeSourceData(source.id);
     await artwork.clearSource(source.id);
     await lyrics.clearSource(source.id);
     await vault.delete(source.id);
@@ -958,8 +1097,8 @@ class SylphyApp extends ChangeNotifier {
   }
 
   Future<void> toggleBlacklist(Track ref) async {
-    await db.setBlocked(ref.ref, !blacklist.contains(ref.ref.key));
-    await reload();
+    await db.setBlocked(ref.ref, !await db.blocked(ref.ref));
+    await reload(domains: {RefreshDomain.blacklist});
   }
 
   String favoritePlaylistId(Track track) {
@@ -971,40 +1110,16 @@ class SylphyApp extends ChangeNotifier {
 
   Future<void> toggleFavorite(Track track) async {
     final id = favoritePlaylistId(track);
-    final keys = await db.playlistKeys(id);
-    final starred = !keys.contains(track.ref.key);
-    if (id != 'favorites') {
-      final source = sources.where((s) => s.id == track.ref.sourceId).first;
-      if (!source.enabled) throw StateError('音乐源已停用，无法修改云端收藏');
-      final adapter = factory.create(source);
-      try {
-        await adapter.setStarred(track.ref.id, starred);
-      } finally {
-        adapter.close();
-      }
-      if (await db.playlist(id) == null) {
-        await db.putPlaylist(
-          PlaylistModel(
-            id: id,
-            name: '${source.name} · 云端收藏',
-            kind: PlaylistKind.favorites,
-            sourceId: source.id,
-          ),
-        );
-      }
-    }
-    if (starred) {
-      keys.add(track.ref.key);
-    } else {
-      keys.removeWhere((key) => key == track.ref.key);
-    }
-    await db.replacePlaylistKeys(id, keys);
-    await reload();
+    await cloud.toggleFavorite(track.ref, cloud: id != 'favorites');
+    await reload(domains: {
+      RefreshDomain.playlists,
+      RefreshDomain.recommendations,
+    });
   }
 
   Future<void> movePlaylistDisplay(String id, String targetId) async {
     await db.movePlaylistDisplay(id, targetId);
-    await reload();
+    await reload(domains: {RefreshDomain.playlists});
   }
 
   Future<void> addPlaylist(String name, {SourceProfile? cloudSource}) async {
@@ -1013,7 +1128,7 @@ class SylphyApp extends ChangeNotifier {
     } else {
       await cloud.createCloud(cloudSource, name);
     }
-    await reload();
+    await reload(domains: {RefreshDomain.playlists});
   }
 
   Future<int> importPlaylistJson(Stream<List<int>> bytes) async {
@@ -1023,7 +1138,7 @@ class SylphyApp extends ChangeNotifier {
       playlist.name,
       keys: [for (final track in playlist.tracks) track.key],
     );
-    await reload();
+    await reload(domains: {RefreshDomain.playlists});
     return playlist.tracks.length;
   }
 
@@ -1042,10 +1157,13 @@ class SylphyApp extends ChangeNotifier {
     List<String> keys,
   ) async {
     await cloud.editLocal(playlist.id, keys);
-    await reload();
+    await reload(domains: {
+      RefreshDomain.playlists,
+      if (playlist.kind == PlaylistKind.favorites) RefreshDomain.recommendations,
+    });
     if (playlist.kind == PlaylistKind.cloud) {
       await cloud.syncOne(playlist.id);
-      await reload();
+      await reload(domains: {RefreshDomain.playlists});
     }
   }
 
@@ -1053,32 +1171,20 @@ class SylphyApp extends ChangeNotifier {
     PlaylistModel playlist,
     String entryId,
   ) async {
-    if (playlist.kind == PlaylistKind.favorites && playlist.sourceId != null) {
-      final entries = await db.playlistEntries(playlist.id);
-      final key = entries.where((e) => e.id == entryId).firstOrNull?.key;
-      if (key == null) return;
-      final source = await db.source(playlist.sourceId!);
-      if (source == null || !source.enabled) {
-        throw StateError('音乐源已停用，无法修改云端收藏');
-      }
-      final adapter = factory.create(source);
-      try {
-        await adapter.setStarred(TrackRef.parse(key).id, false);
-      } finally {
-        adapter.close();
-      }
-    }
     await cloud.removeEntry(playlist.id, entryId);
-    await reload();
+    await reload(domains: {
+      RefreshDomain.playlists,
+      if (playlist.kind == PlaylistKind.favorites) RefreshDomain.recommendations,
+    });
     if (playlist.kind == PlaylistKind.cloud) {
       await cloud.syncOne(playlist.id);
-      await reload();
+      await reload(domains: {RefreshDomain.playlists});
     }
   }
 
   Future<void> syncPlaylist(PlaylistModel playlist) async {
     await cloud.syncOne(playlist.id);
-    await reload();
+    await reload(domains: {RefreshDomain.playlists});
   }
 
   Future<void> copyPlaylist(
@@ -1090,7 +1196,7 @@ class SylphyApp extends ChangeNotifier {
     } else {
       await cloud.copyToCloud(playlist, target, '${playlist.name} · 云端副本');
     }
-    await reload();
+    await reload(domains: {RefreshDomain.playlists});
   }
 
   Future<void> deletePlaylist(
@@ -1100,9 +1206,9 @@ class SylphyApp extends ChangeNotifier {
     if (remote) {
       await cloud.deleteRemoteOnline(playlist);
     } else {
-      await db.removePlaylist(playlist.id);
+      await cloud.deleteLocal(playlist.id);
     }
-    await reload();
+    await reload(domains: {RefreshDomain.playlists});
   }
 
   Future<int> enqueuePlaylist(PlaylistModel playlist) async {
@@ -1128,6 +1234,55 @@ class SylphyApp extends ChangeNotifier {
 
   Future<String?> loadLyrics(Track track, {bool forceRefresh = false}) =>
       lyrics.load(track, forceRefresh: forceRefresh);
+
+  /// Display only. Never persist plugin output or send it to song-reference
+  /// consumers; raw lyrics and manual imports keep their existing precedence.
+  Future<String?> loadDisplayLyrics(Track track, {bool forceRefresh = false}) async {
+    final revision = plugins.extensionRevision.value;
+    final original = await loadLyrics(track, forceRefresh: forceRefresh);
+    bool current() => plugins.enabled && !_disposed &&
+        plugins.extensionRevision.value == revision;
+    if (!current()) return original;
+    final missing = original == null || original.trim().isEmpty;
+    final provide = missing && plugins.hasActiveExtension(PluginExtensionPoint.lyricsProvider);
+    final transform = plugins.hasActiveExtension(PluginExtensionPoint.lyricsTransform);
+    if (!provide && !transform) return original;
+    // Unlike raw cached lyrics, sending metadata to a third party extension
+    // requires a still enabled source at each dispatch.
+    Future<bool> sourceAvailable() async {
+      if (!current()) return false;
+      final source = await db.source(track.ref.sourceId);
+      return current() && source != null && source.enabled;
+    }
+    try {
+      if (!await sourceAvailable()) return original;
+      final context = {
+        'ref': {'sourceId': track.ref.sourceId, 'id': track.ref.id},
+        'title': track.title, 'artist': track.artist, 'album': track.album,
+        'durationMs': track.durationMs,
+      };
+      var displayed = original;
+      if (provide) {
+        final provided = await plugins.invokeSelectedExtension(
+          PluginExtensionPoint.lyricsProvider, context,
+        );
+        if (provided is String) displayed = provided;
+      }
+      if (!current()) return original;
+      if (transform && PluginExtensionPoint.lyricsTransform.accepts(displayed)) {
+        if (provide && !await sourceAvailable()) return original;
+        final transformed = await plugins.invokeSelectedExtension(
+          PluginExtensionPoint.lyricsTransform,
+          {'value': displayed, 'context': context},
+        );
+        if (transformed is String) displayed = transformed;
+      }
+      return await sourceAvailable() ? displayed : original;
+    } catch (_) {
+      // Optional extensions never replace a valid native result with an error.
+      return original;
+    }
+  }
 
   Future<PenpalSongReference> referencePenpalSong(Track track) async {
     var text = '';
@@ -1448,13 +1603,23 @@ class SylphyApp extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> disposeAsync() async {
-    if (_disposed) return;
+  Future<void> disposeAsync() {
+    final existing = _disposeTask;
+    if (existing != null) return existing;
     _disposed = true;
-    _interruptForegroundSync();
-    final metadataStopped = metadataEnricher.shutdown();
+    return _disposeTask = Future<void>.microtask(_disposeAsync);
+  }
+
+  Future<void> _disposeAsync() async {
     _autoSyncTimer?.cancel();
     _catalogRefreshTimer?.cancel();
+    // Revoke guest access and drain host operations before closing services.
+    _pluginMusicEvents?.dispose();
+    _pluginMusicEvents = null;
+    _interruptForegroundSync();
+    final cloudStopped = cloud.shutdown();
+    await plugins.shutdown().catchError((Object _) {});
+    final metadataStopped = metadataEnricher.shutdown();
     _sleepLifecycle?.dispose();
     await sleepTimer.shutdown();
     desktop?.dispose();
@@ -1480,6 +1645,11 @@ class SylphyApp extends ChangeNotifier {
         (task) => task.catchError((Object _) {}),
       ),
     );
+    await _backgroundResumeTask?.catchError((Object _) {});
+    await _foregroundSyncTask?.catchError((Object _) {});
+    await _autoSyncTask?.catchError((Object _) {});
+    await _reloadTask?.catchError((Object _) {});
+    await cloudStopped;
     await connections.shutdown();
     await jobs.shutdown();
     await desktopLyrics.shutdown();
@@ -1488,8 +1658,6 @@ class SylphyApp extends ChangeNotifier {
     await cache.shutdown();
     await webDavTags.shutdown();
     await metadataStopped;
-    await _foregroundSyncTask?.catchError((Object _) {});
-    await _autoSyncTask?.catchError((Object _) {});
     await artwork.shutdown();
     await lyrics.shutdown();
     await assets.shutdown();
@@ -1502,5 +1670,7 @@ class SylphyApp extends ChangeNotifier {
     await syncForeground.stop();
     syncForeground.dispose();
     catalogListenable.dispose();
+    playlistDataListenable.dispose();
+    recommendationListenable.dispose();
   }
 }

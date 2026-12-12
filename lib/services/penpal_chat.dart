@@ -73,6 +73,7 @@ class PenpalChatService {
     required List<PenpalChatMessage> messages,
     required bool remember,
     required PenpalChatRequest request,
+    String? modelOverrideId,
   }) {
     if (_closed) return Future.error(StateError('聊天服务已关闭'));
     final thread = '$persona:$letter';
@@ -87,6 +88,7 @@ class PenpalChatService {
           messages: messages,
           remember: remember,
           request: request,
+          modelOverrideId: modelOverrideId,
         ).whenComplete(() {
           _threads.remove(thread);
           _requests.remove(request);
@@ -103,6 +105,7 @@ class PenpalChatService {
     required List<PenpalChatMessage> messages,
     required bool remember,
     required PenpalChatRequest request,
+    String? modelOverrideId,
   }) async {
     final revision = settings.llmRevision;
     final memoryRevision = memory.revision;
@@ -124,6 +127,12 @@ class PenpalChatService {
         (messages.last.content.trim().isEmpty &&
             messages.last.songReferences.isEmpty)) {
       throw StateError('请填写消息或引用歌曲');
+    }
+    final modelOverride = modelOverrideId == null
+        ? null
+        : settings.llmModelById(modelOverrideId);
+    if (modelOverrideId != null && modelOverride == null) {
+      throw StateError('所选模型已删除，请重新选择');
     }
     final current = messages.last;
     final state = await memory.snapshot();
@@ -209,6 +218,7 @@ class PenpalChatService {
           settings: settings,
           vault: vault,
           tier: LlmTier.heavy,
+          primaryOverride: modelOverride?.endpoint,
           payload: payload,
           timeout: timeout,
           isCurrent: valid,

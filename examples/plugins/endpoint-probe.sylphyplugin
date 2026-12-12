@@ -1,0 +1,17 @@
+{
+  "format": "sylphy.plugin.v1",
+  "manifest": {
+    "id": "org.sylphy.endpointprobe",
+    "name": "端点探测示例",
+    "version": "0.1.0",
+    "apiVersion": "0.1.0",
+    "permissions": [
+      "sources.endpoint.probe"
+    ],
+    "commands": {
+      "endpoint.inspect": "查看已授权端点",
+      "endpoint.probe": "尝试探测已授权端点"
+    }
+  },
+  "script": "sylphy.command('endpoint.inspect', async () => await sylphy.call('sources.endpoint.list', {}));\nsylphy.command('endpoint.probe', async () => {\n  const grants = await sylphy.call('sources.endpoint.list', {});\n  const results = [];\n  for (const grant of grants.slice(0, 2)) {\n    try {\n      const result = await sylphy.call('sources.endpoint.probe', {sourceId: grant.sourceId, url: grant.url});\n      results.push({sourceId: grant.sourceId, url: grant.url, ...result});\n    } catch (_) { results.push({sourceId: grant.sourceId, url: grant.url, ok: false}); }\n  }\n  return results;\n});\n"
+}

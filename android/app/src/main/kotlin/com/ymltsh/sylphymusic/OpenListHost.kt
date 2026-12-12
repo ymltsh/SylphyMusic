@@ -5,11 +5,13 @@ import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.net.BindException
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -85,10 +87,22 @@ internal object OpenListHost {
             initialized = true
         }
         if (!started) {
-            // Do not attach to an unrelated server on the fixed loopback port.
-            ServerSocket().use { socket ->
-                socket.reuseAddress = false
-                socket.bind(InetSocketAddress("127.0.0.1", PORT))
+            // Match Go listener reuse semantics: TIME_WAIT is not an active
+            // listener. Do not use SO_REUSEPORT or attach to another server.
+            val bindDeadline = SystemClock.elapsedRealtime() + 2_000L
+            while (true) {
+                try {
+                    ServerSocket().use { socket ->
+                        socket.reuseAddress = true
+                        socket.bind(InetSocketAddress("127.0.0.1", PORT))
+                    }
+                    break
+                } catch (e: BindException) {
+                    if (SystemClock.elapsedRealtime() >= bindDeadline) {
+                        throw IllegalStateException("OpenList 端口 10486 被占用，请重试", e)
+                    }
+                    Thread.sleep(100)
+                }
             }
             Openlistlib.start()
             val deadline = System.currentTimeMillis() + 15_000L
@@ -126,9 +140,13 @@ internal object OpenListHost {
 
     private fun stopIdle() {
         if (!started) return
-        Openlistlib.stop()
-        started = false
-        ++generation
+        try {
+            Openlistlib.stop()
+        } finally {
+            // Go marks itself inactive before the SQLite checkpoint, which may fail.
+            started = false
+            ++generation
+        }
     }
 
     /** When the user opens the app after process death, restore opt-in persistent mode. */

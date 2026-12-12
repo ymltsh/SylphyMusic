@@ -594,7 +594,7 @@ class CacheManager {
         epoch != (_sourceEpochs[profile.id] ?? 0)) {
       throw StateError('缓存任务已取消或来源已变化');
     }
-    final adapter = factory.create(profile);
+    final adapter = factory.createRead(profile);
     final t = token ?? TransferToken();
     _active[track.ref.key] = t;
     final tmp = File(p.join(root.path, 'tmp', '${const Uuid().v4()}.partial'));
@@ -688,7 +688,7 @@ class CacheManager {
         current.username != profile.username) {
       return;
     }
-    final adapter = factory.create(profile);
+    final adapter = factory.createRead(profile);
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10);
     _prefetchClient = client;

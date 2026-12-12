@@ -153,8 +153,13 @@ class PenpalCardStore extends ChangeNotifier {
           final preset = possiblePreset == 'venti'
               ? await PenpalPromptPreset.venti()
               : await PenpalPromptPreset.sylphiette();
-          if (currentSystem == preset.system &&
-              settings.llmUserPrompt == preset.user) {
+          if ((currentSystem == preset.system &&
+                  settings.llmUserPrompt == preset.user) ||
+              PenpalPromptPreset.matchesLegacyCard(
+                possiblePreset,
+                currentSystem,
+                settings.llmUserPrompt,
+              )) {
             knownPreset = possiblePreset;
           }
         } catch (_) {

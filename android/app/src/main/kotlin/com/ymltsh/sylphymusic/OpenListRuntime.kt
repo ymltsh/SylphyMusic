@@ -10,6 +10,8 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
+import android.os.RemoteException
+import android.os.SystemClock
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
 
@@ -20,22 +22,26 @@ internal object OpenListRuntime {
     private val main = Handler(Looper.getMainLooper())
     private var app: Context? = null
     private var remote: Messenger? = null
-    private var bound = false
+    private var remoteBinder: IBinder? = null
+    private var connection: ServiceConnection? = null
+    private var retiringBinder: IBinder? = null
+    private var closingId: Int? = null
     private var nextId = 0
     private var disabled = false
     private var lastMode = "smart"
-    private var restartAfter = 0L
     private data class Request(val method: String, val args: Map<String, Any?>, val callback: MethodChannel.Result)
     private val pending = mutableMapOf<Int, Request>()
     private val outgoing = mutableListOf<Int>()
     private val replies = Messenger(Handler(Looper.getMainLooper()) { message ->
         val request = pending.remove(message.arg1) ?: return@Handler true
+        if (closingId == message.arg1) closingId = null
         val data = message.data
+        val terminating = data.getBoolean("terminating")
         if (data.containsKey("enabled")) disabled = !data.getBoolean("enabled")
         val error = data.getString("error")
         if (error != null) {
-            if (disabled) {
-                restartAfter = android.os.SystemClock.uptimeMillis() + 300L
+            if (terminating) {
+                retireBinder()
                 fail("OpenList 服务已停止")
             }
             request.callback.error("openlist_error", error, null)
@@ -53,35 +59,60 @@ internal object OpenListRuntime {
             if (request.method == "openUi") {
                 app!!.startActivity(Intent(app, OpenListWebActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
-            if (disabled || request.method == "shutdown") {
-                restartAfter = android.os.SystemClock.uptimeMillis() + 300L
+            if (terminating) {
+                retireBinder()
                 fail("OpenList 服务已停止")
             }
             request.callback.success(result)
         }
         true
     })
-    private val connection = object : ServiceConnection {
+    private fun newConnection() = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+            if (connection !== this) return
+            remoteBinder = binder
             remote = Messenger(binder)
             val ids = outgoing.toList()
             outgoing.clear()
             ids.forEach { send(it) }
         }
-        override fun onServiceDisconnected(name: ComponentName) { fail("OpenList 服务已停止") }
-        override fun onBindingDied(name: ComponentName) { fail("OpenList 服务进程已退出") }
-        override fun onNullBinding(name: ComponentName) { fail("无法连接 OpenList 服务") }
+        override fun onServiceDisconnected(name: ComponentName) {
+            if (connection === this) fail("OpenList 服务已停止")
+        }
+        override fun onBindingDied(name: ComponentName) {
+            if (connection === this) fail("OpenList 服务进程已退出")
+        }
+        override fun onNullBinding(name: ComponentName) {
+            if (connection === this) fail("无法连接 OpenList 服务")
+        }
     }
     fun bind(context: Context) { app = context.applicationContext }
+
+    // Keep the old Binder after unbinding until its process really dies.
+    private fun retireBinder() {
+        val binder = remoteBinder ?: return
+        retiringBinder = binder
+        try {
+            binder.linkToDeath({
+                main.post {
+                    if (retiringBinder === binder) retiringBinder = null
+                }
+            }, 0)
+        } catch (_: RemoteException) {
+            retiringBinder = null
+        }
+    }
+
     private fun disconnect() {
         remote = null
-        if (bound) {
-            bound = false
-            runCatching { app!!.unbindService(connection) }
-        }
+        remoteBinder = null
+        val old = connection
+        connection = null
+        if (old != null) runCatching { app!!.unbindService(old) }
     }
     private fun fail(message: String) {
         disconnect()
+        closingId = null
         val callbacks = pending.values.toList()
         pending.clear()
         outgoing.clear()
@@ -103,14 +134,27 @@ internal object OpenListRuntime {
         } catch (_: Exception) { fail("无法连接 OpenList 服务，请重试") }
     }
     fun dispatch(method: String, args: Map<String, Any?>, callback: MethodChannel.Result) {
+        dispatchUntil(method, args, callback, SystemClock.uptimeMillis() + 60_000L)
+    }
+
+    private fun dispatchUntil(
+        method: String,
+        args: Map<String, Any?>,
+        callback: MethodChannel.Result,
+        deadline: Long,
+    ) {
         main.post {
-            if (disabled && method == "status") {
-                callback.success(mapOf("enabled" to false, "running" to false, "mode" to lastMode, "url" to BASE, "leaseCount" to 0))
+            if (retiringBinder?.isBinderAlive == false) retiringBinder = null
+            if (closingId != null || retiringBinder != null) {
+                if (SystemClock.uptimeMillis() >= deadline) {
+                    callback.error("openlist_error", "OpenList 停止超时，请重试", null)
+                } else {
+                    main.postDelayed({ dispatchUntil(method, args, callback, deadline) }, 100L)
+                }
                 return@post
             }
-            val delay = restartAfter - android.os.SystemClock.uptimeMillis()
-            if (remote == null && delay > 0 && method != "release") {
-                main.postDelayed({ dispatch(method, args, callback) }, delay)
+            if (disabled && method == "status") {
+                callback.success(mapOf("enabled" to false, "running" to false, "mode" to lastMode, "url" to BASE, "leaseCount" to 0))
                 return@post
             }
             if (disabled && method in setOf("ensure", "acquire", "openUi", "mode")) {
@@ -123,19 +167,31 @@ internal object OpenListRuntime {
             }
             val id = ++nextId
             pending[id] = Request(method, args, callback)
+            if (method == "shutdown" || (method == "enabled" && args["value"] == false) ||
+                (disabled && method != "enabled")
+            ) closingId = id
             main.postDelayed({
-                if (pending.remove(id) != null) {
-                    outgoing.remove(id)
+                val request = pending[id]
+                if (request != null) {
+                    if (closingId == id && remoteBinder != null) {
+                        // Still consume the eventual stop acknowledgement or death.
+                        pending[id] = request.copy(callback = ignored)
+                    } else {
+                        pending.remove(id)
+                        outgoing.remove(id)
+                        if (closingId == id) closingId = null
+                        if (pending.isEmpty()) disconnect()
+                    }
                     callback.error("openlist_error", "OpenList 请求超时，请重试", null)
-                    if (pending.isEmpty()) disconnect()
                 }
-            }, 60_000L)
+            }, (deadline - SystemClock.uptimeMillis()).coerceAtLeast(1L))
             if (remote != null) send(id) else {
                 outgoing.add(id)
-                if (!bound) {
-                    bound = true
+                if (connection == null) {
+                    val current = newConnection()
+                    connection = current
                     try {
-                        check(app!!.bindService(Intent(app, OpenListProcessService::class.java), connection, Context.BIND_AUTO_CREATE))
+                        check(app!!.bindService(Intent(app, OpenListProcessService::class.java), current, Context.BIND_AUTO_CREATE))
                     } catch (_: Exception) { fail("无法启动 OpenList 服务") }
                 }
             }

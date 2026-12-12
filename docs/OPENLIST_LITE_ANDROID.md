@@ -100,8 +100,10 @@ OpenList v4.2.9 does not automatically provision an administrator on a fresh dat
 - Web UI is embedded in an Android WebView. HTTPS links such as external OAuth
   login flows are opened in the system browser; auth callback behavior depends
   on individual storage providers and needs per-driver validation.
-- The fixed port 10486 is checked before startup, and conflicts fail explicitly.
-  There is intentionally no silent fallback to a different server.
+- The fixed port 10486 is checked before startup with address reuse and a
+  bounded retry. Active listener conflicts fail explicitly. Master-switch
+  restart waits for Binder death rather than a fixed delay. There is
+  intentionally no silent fallback to a different server.
 - On Android, saved WebDAV sources using `http://127.0.0.1:5244/dav` or its
   descendants are migrated to port 10486 before background work starts. Only
   the URL port changes; source IDs, credentials, scan scope and references remain.

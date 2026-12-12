@@ -206,10 +206,7 @@ class _LetterJourneyState extends State<_LetterJourney>
     WidgetsBinding.instance.addObserver(this);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_foreground && mounted)
-        setState(() => _seconds = _clock.elapsed.inSeconds);
-    });
+    _syncTimer();
   }
 
   @override
@@ -237,10 +234,25 @@ class _LetterJourneyState extends State<_LetterJourney>
     }
   }
 
+  void _syncTimer() {
+    if (!_foreground) {
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+    _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _seconds = _clock.elapsed.inSeconds);
+    });
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _foreground = state == AppLifecycleState.resumed;
+    final foreground = state == AppLifecycleState.resumed;
+    if (_foreground == foreground) return;
+    _foreground = foreground;
     _sync();
+    _syncTimer();
+    if (_foreground) setState(() => _seconds = _clock.elapsed.inSeconds);
   }
 
   @override

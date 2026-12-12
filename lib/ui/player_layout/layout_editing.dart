@@ -25,17 +25,25 @@ class PlayerSnapEngine {
     bool resize = false,
     bool square = false,
     double minSize = 24,
+    Size? minimum,
   }) {
     final grid = divisions == 4 ? 4 : 3;
-    final min = math.min(minSize, math.min(canvas.width, canvas.height));
+    final min = math.min(square ? (minimum?.width ?? minSize) : minSize, math.min(canvas.width, canvas.height));
+    final minWidth = math.min(minimum?.width ?? min, canvas.width);
+    final minHeight = math.min(minimum?.height ?? min, canvas.height);
     var rect = _clampRect(proposed, canvas, min, square);
+    if (!square) {
+      final width = math.max(minWidth, rect.width);
+      final height = math.max(minHeight, rect.height);
+      rect = Rect.fromLTWH(rect.left.clamp(0.0, canvas.width-width), rect.top.clamp(0.0,canvas.height-height),width,height);
+    }
     if (!enabled) {
       return SnapResult(rect, const [], const []);
     }
     final xs = _anchors(canvas.width, grid);
     final ys = _anchors(canvas.height, grid);
     if (square) {
-      return _snapSquare(rect, canvas, xs, ys, resize, min);
+      return _snapSquare(rect, canvas, xs, ys, resize, math.min(minimum?.width ?? min,math.min(canvas.width,canvas.height)));
     }
     if (resize) {
       final x = _nearest(rect.right, xs);
@@ -45,11 +53,11 @@ class PlayerSnapEngine {
       final guidesX = <double>[];
       final guidesY = <double>[];
       if (x != null) {
-        width = (x - rect.left).clamp(min, canvas.width - rect.left);
+        width = (x - rect.left).clamp(math.min(minWidth,canvas.width-rect.left), canvas.width - rect.left);
         guidesX.add(x);
       }
       if (y != null) {
-        height = (y - rect.top).clamp(min, canvas.height - rect.top);
+        height = (y - rect.top).clamp(math.min(minHeight,canvas.height-rect.top), canvas.height - rect.top);
         guidesY.add(y);
       }
       rect = Rect.fromLTWH(rect.left, rect.top, width, height);
@@ -203,7 +211,7 @@ class PlayerLayoutDraft extends ChangeNotifier {
   }
 
   void begin() {
-    _gestureStart = value;
+    _gestureStart ??= value;
   }
 
   void commit() {
@@ -247,7 +255,20 @@ class PlayerLayoutDraft extends ChangeNotifier {
     select(null);
   }
 
+  void moveLayer(int delta) {
+    final e = selected;
+    if (e == null || e.locked) return;
+    final items = List<PlayerElement>.of(value.elements);
+    final index = items.indexWhere((item) => item.id == e.id);
+    final target = index + delta;
+    if (target < 0 || target >= items.length) return;
+    items.removeAt(index);
+    items.insert(target,e);
+    change(value.copyWith(elements:items));
+  }
+
   void undo() {
+    commit();
     if (!canUndo) return;
     _redo.add(value);
     value = _undo.removeLast();
@@ -255,6 +276,7 @@ class PlayerLayoutDraft extends ChangeNotifier {
   }
 
   void redo() {
+    commit();
     if (!canRedo) return;
     _undo.add(value);
     value = _redo.removeLast();

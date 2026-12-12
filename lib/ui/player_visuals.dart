@@ -1,11 +1,9 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
 import '../core/player_layout.dart';
-import 'cover_art.dart';
+import 'blurred_cover_backdrop.dart';
 
 /// Shared atmosphere for the live player and layout preview. It follows the
 /// active light/dark theme and the global solid-background preference; the
@@ -18,12 +16,13 @@ class PlayerBackdrop extends StatelessWidget {
     this.background = PlayerBackground.album,
     this.opacity = .65,
     this.showAmbientBlur = true,
+    this.layoutOwnsBlur = false,
   });
   final SylphyApp app;
   final Track? track;
   final PlayerBackground background;
   final double opacity;
-  final bool showAmbientBlur;
+  final bool showAmbientBlur, layoutOwnsBlur;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +34,7 @@ class PlayerBackdrop extends StatelessWidget {
     final coverBlur =
         showAmbientBlur &&
         background == PlayerBackground.album &&
-        app.appearance.ambient &&
+        (layoutOwnsBlur || app.appearance.ambient) &&
         track != null;
     return Stack(
       fit: StackFit.expand,
@@ -48,35 +47,16 @@ class PlayerBackdrop extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  scheme.primaryContainer.withValues(alpha: .88),
+                  scheme.primaryContainer.withValues(alpha: opacity),
                   scheme.surface,
-                  scheme.secondaryContainer.withValues(alpha: .82),
+                  scheme.secondaryContainer.withValues(alpha: opacity),
                 ],
                 stops: const [0, .52, 1],
               ),
             ),
           ),
         if (coverBlur)
-          ClipRect(
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 48, sigmaY: 48),
-              child: AnimatedSwitcher(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 500),
-                child: Opacity(
-                  key: ValueKey('${track!.ref.key}/${track!.artworkVersion}'),
-                  opacity: opacity,
-                  child: SizedBox.expand(
-                    child: FittedBox(
-                      fit: BoxFit.cover,
-                      child: CoverArt(app: app, track: track!, size: 640),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          BlurredCoverBackdrop(app: app, track: track!, opacity: opacity),
         if (coverBlur)
           DecoratedBox(
             decoration: BoxDecoration(

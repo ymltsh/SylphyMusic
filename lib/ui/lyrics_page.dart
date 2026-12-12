@@ -24,7 +24,7 @@ class LyricsPage extends StatefulWidget {
     required this.track,
     required this.theme,
     required this.lyrics,
-    this.background = PlayerBackground.album,
+    this.background = PlayerBackground.solid,
     this.backgroundOpacity = .65,
   });
   final SylphyApp app;
@@ -64,10 +64,20 @@ class _LyricsPageState extends State<LyricsPage> {
     _lyrics =
         track.ref == widget.track.ref &&
             track.resourceVersion == widget.track.resourceVersion
-        ? widget.lyrics ?? widget.app.loadLyrics(track)
-        : widget.app.loadLyrics(track);
-    widget.app.playback.addListener(_trackChanged);
+        ? widget.lyrics ?? widget.app.loadDisplayLyrics(track)
+        : widget.app.loadDisplayLyrics(track);
+    widget.app.playback.viewState.addListener(_trackChanged);
     widget.app.assets.addListener(_assetChanged);
+    widget.app.plugins.extensionRevision.addListener(_extensionChanged);
+  }
+
+  void _extensionChanged() {
+    if (!mounted) return;
+    final track = _track;
+    setState(() {
+      _refreshing = null;
+      _lyrics = track == null ? null : widget.app.loadDisplayLyrics(track);
+    });
   }
 
   void _assetChanged() {
@@ -88,7 +98,7 @@ class _LyricsPageState extends State<LyricsPage> {
         _paletteKey = null;
       }
       if (lyricsChanged && _refreshing == null) {
-        _lyrics = widget.app.loadLyrics(track);
+        _lyrics = widget.app.loadDisplayLyrics(track);
       }
     });
   }
@@ -103,7 +113,7 @@ class _LyricsPageState extends State<LyricsPage> {
       if (changedSong ||
           current?.resourceVersion != previous?.resourceVersion) {
         _refreshing = null;
-        _lyrics = current == null ? null : widget.app.loadLyrics(current);
+        _lyrics = current == null ? null : widget.app.loadDisplayLyrics(current);
       }
       if (changedSong || current?.artworkVersion != previous?.artworkVersion) {
         _useOpeningTheme = false;
@@ -123,20 +133,37 @@ class _LyricsPageState extends State<LyricsPage> {
     );
     if (_paletteKey != key) {
       _paletteKey = key;
-      _paletteFuture = _loadPalette(track, brightness);
+      _paletteFuture = _loadPalette(
+        track,
+        brightness,
+        () =>
+            mounted &&
+            _paletteKey == key &&
+            widget.app.playback.currentRef == track.ref &&
+            widget.app.playback.current?.artworkVersion ==
+                track.artworkVersion &&
+            widget.app.artwork.revision(track) == key.$3,
+      );
     }
     return _paletteFuture;
   }
 
-  Future<CoverPalette?> _loadPalette(Track track, Brightness brightness) async {
+  Future<CoverPalette?> _loadPalette(
+    Track track,
+    Brightness brightness,
+    bool Function() isCurrent,
+  ) async {
     final file = await widget.app.artwork.load(track);
-    return file == null ? null : coverColorScheme(file, brightness: brightness);
+    return file == null || !isCurrent()
+        ? null
+        : coverColorScheme(file, brightness: brightness, isCurrent: isCurrent);
   }
 
   @override
   void dispose() {
-    widget.app.playback.removeListener(_trackChanged);
+    widget.app.playback.viewState.removeListener(_trackChanged);
     widget.app.assets.removeListener(_assetChanged);
+    widget.app.plugins.extensionRevision.removeListener(_extensionChanged);
     super.dispose();
   }
 
@@ -155,7 +182,7 @@ class _LyricsPageState extends State<LyricsPage> {
   Future<void> _reload() async {
     final track = _track;
     if (track == null || _refreshing != null) return;
-    final next = widget.app.loadLyrics(track, forceRefresh: true);
+    final next = widget.app.loadDisplayLyrics(track, forceRefresh: true);
     setState(() {
       _refreshing = next;
       _lyrics = next;
@@ -217,29 +244,34 @@ class _LyricsPageState extends State<LyricsPage> {
                     : Colors.black,
               LyricColorMode.fixed => appearance.lyricPageFixedColor,
             };
-            final standard = LyricsView(
-              key: ValueKey('lyrics/${track.ref.key}'),
-              showToolbar: false,
-              text: text,
-              position: playback.position,
-              initialFontSize: appearance.lyricFontSize,
-              fontWeight: appearance.lyricPageWeight.fontWeight,
-              highlightColor: highlightColor,
-              onSeek: (position) => _seek(track.ref, position),
-            );
-            if (!appearance.lyricSkylineEnabled) return standard;
-            return SkylineLyrics(
-              text: text,
-              position: playback.position,
-              duration: playback.duration > Duration.zero
-                  ? playback.duration
-                  : Duration(milliseconds: track.durationMs),
-              advancing: playback.playing && !playback.buffering,
-              speed: playback.speed,
-              fontSize: appearance.lyricFontSize,
-              fontWeight: appearance.lyricPageWeight.fontWeight,
-              color: highlightColor,
-              untimedLyrics: standard,
+            return ListenableBuilder(
+              listenable: playback,
+              builder: (context, _) {
+                final standard = LyricsView(
+                  key: ValueKey('lyrics/${track.ref.key}'),
+                  showToolbar: false,
+                  text: text,
+                  position: playback.position,
+                  initialFontSize: appearance.lyricFontSize,
+                  fontWeight: appearance.lyricPageWeight.fontWeight,
+                  highlightColor: highlightColor,
+                  onSeek: (position) => _seek(track.ref, position),
+                );
+                if (!appearance.lyricSkylineEnabled) return standard;
+                return SkylineLyrics(
+                  text: text,
+                  position: playback.position,
+                  duration: playback.duration > Duration.zero
+                      ? playback.duration
+                      : Duration(milliseconds: track.durationMs),
+                  advancing: playback.playing && !playback.buffering,
+                  speed: playback.speed,
+                  fontSize: appearance.lyricFontSize,
+                  fontWeight: appearance.lyricPageWeight.fontWeight,
+                  color: highlightColor,
+                  untimedLyrics: standard,
+                );
+              },
             );
           },
         );
@@ -358,7 +390,7 @@ class _LyricsPageState extends State<LyricsPage> {
               child: PlayerControls(
                 app: widget.app,
                 radius: _playControls?.radius ?? 24,
-                color: _playControls?.color,
+                color: _playControls?.buttonColor,
               ),
             ),
           ],
@@ -386,7 +418,7 @@ class _LyricsPageState extends State<LyricsPage> {
           data: theme,
           child: AnimatedBuilder(
             animation: Listenable.merge([
-              widget.app.playback,
+              widget.app.playback.viewState,
               widget.app.appearance,
               widget.app.playerLayouts,
             ]),
@@ -411,6 +443,7 @@ class _LyricsPageState extends State<LyricsPage> {
                 track: track,
                 background: widget.background,
                 opacity: widget.backgroundOpacity,
+                layoutOwnsBlur: true,
               ),
             ),
           ),

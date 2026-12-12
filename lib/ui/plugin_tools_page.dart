@@ -1,0 +1,229 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+
+import '../plugins/plugin_configuration.dart';
+import '../plugins/plugin_service.dart';
+import '../plugins/plugin_ui.dart';
+import 'plugin_ui_components.dart';
+
+class PluginToolsPage extends StatefulWidget {
+  const PluginToolsPage({super.key, required this.service});
+  final PluginService service;
+
+  @override
+  State<PluginToolsPage> createState() => _PluginToolsPageState();
+}
+
+class _PluginToolsPageState extends State<PluginToolsPage> {
+  bool _busy = false;
+
+  Future<void> _command(String id, String name, String label) async {
+    if (_busy) return;
+    final service = widget.service;
+    final session = service.uiSession(id);
+    if (session == null) return;
+    setState(() => _busy = true);
+    try {
+      final result = await service.runCommand(id, name);
+      if (!mounted || !identical(service.uiSession(id), session)) return;
+      final output = const JsonEncoder.withIndent('  ').convert(result);
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(label),
+          content: SingleChildScrollView(
+            child: SelectableText(output.length > 8192
+                ? output.substring(0, 8192) + '\n…' : output),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('关闭')),
+          ],
+        ),
+      );
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('插件操作失败')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.service,
+    builder: (context, _) => Scaffold(
+      appBar: AppBar(title: const Text('插件工具')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (widget.service.uiPlugins.isEmpty)
+              const ListTile(title: Text('没有可用的插件工具')),
+            for (final plugin in widget.service.uiPlugins)
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(title: Text(plugin.manifest.name)),
+                    for (final page in plugin.manifest.ui.pages.entries)
+                      ListTile(
+                        leading: const Icon(Icons.extension_outlined),
+                        title: Text(page.value),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: _busy ? null : () {
+                          final session = widget.service.uiSession(plugin.id);
+                          if (session == null) return;
+                          Navigator.of(context).push<void>(MaterialPageRoute(
+                            builder: (_) => _PluginDynamicPage(
+                              service: widget.service,
+                              pluginId: plugin.id,
+                              pluginName: plugin.manifest.name,
+                              pageId: page.key,
+                              title: page.value,
+                              session: session,
+                            ),
+                          ));
+                        },
+                      ),
+                    for (final command in plugin.manifest.ui.shortcuts)
+                      ListTile(
+                        leading: const Icon(Icons.play_arrow),
+                        title: Text(plugin.manifest.commands[command]!),
+                        onTap: _busy ? null : () => _command(
+                          plugin.id, command, plugin.manifest.commands[command]!,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _PluginDynamicPage extends StatefulWidget {
+  const _PluginDynamicPage({
+    required this.service, required this.pluginId, required this.pluginName,
+    required this.pageId, required this.title, required this.session,
+  });
+  final PluginService service;
+  final String pluginId, pluginName, pageId, title;
+  final Object session;
+
+  @override
+  State<_PluginDynamicPage> createState() => _PluginDynamicPageState();
+}
+
+class _PluginDynamicPageState extends State<_PluginDynamicPage> {
+  var _form = GlobalKey<FormState>();
+  Map<String, Object?> _values = {};
+  PluginPageModel? _model;
+  bool _busy = false;
+  bool _error = false;
+
+  bool get _active => identical(
+    widget.service.uiSession(widget.pluginId), widget.session,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load([String? action]) async {
+    if (_busy || !_active) return;
+    if (action != null) {
+      if (!(_form.currentState?.validate() ?? false)) return;
+      _form.currentState!.save();
+    }
+    setState(() { _busy = true; _error = false; });
+    try {
+      final model = await widget.service.loadPage(
+        pluginId: widget.pluginId, pageId: widget.pageId,
+        session: widget.session, previous: action == null ? null : _model,
+        action: action, values: action == null ? const {} : Map.of(_values),
+      );
+      if (!mounted || !_active) return;
+      setState(() {
+        _model = model;
+        _values = PluginConfigField.resolve(model.fields, null);
+        _form = GlobalKey<FormState>();
+      });
+    } catch (_) {
+      if (mounted) setState(() => _error = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.service,
+    builder: (context, _) {
+      final model = _model;
+      return Scaffold(
+        appBar: AppBar(title: Text(widget.pluginName + ' · ' + widget.title)),
+        body: SafeArea(
+          child: !_active
+              ? const Center(child: Text('插件已停用或会话已结束，请返回。'))
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        if (_busy) const LinearProgressIndicator(),
+                        if (_error) ...[
+                          const Text('插件页面加载或操作失败。'),
+                          TextButton(
+                            onPressed: _busy ? null : () => _load(),
+                            child: const Text('重新打开页面'),
+                          ),
+                        ],
+                        if (model != null)
+                          Form(
+                            key: _form,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (final text in model.text)
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    child: SelectableText(text),
+                                  ),
+                                for (final block in model.blocks)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    child: PluginPresentationBlock(block: block),
+                                  ),
+                                PluginSettingFields(
+                                  fields: model.fields,
+                                  values: _values,
+                                  busy: _busy || _error,
+                                  changed: () => setState(() {}),
+                                ),
+                                for (final action in model.actions.entries)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    child: FilledButton(
+                                      onPressed: _busy || _error ? null : () => _load(action.key),
+                                      child: Text(action.value),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+        ),
+      );
+    },
+  );
+}

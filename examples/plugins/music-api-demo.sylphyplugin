@@ -1,0 +1,20 @@
+{
+  "format": "sylphy.plugin.v1",
+  "manifest": {
+    "id": "org.sylphy.musicapi",
+    "name": "音乐业务 API 示例",
+    "version": "0.1.0",
+    "apiVersion": "0.1.0",
+    "permissions": [
+      "library.read",
+      "player.read",
+      "playlists.read"
+    ],
+    "commands": {
+      "demo.library": "查看曲库前十首",
+      "demo.player": "查看播放状态",
+      "demo.playlists": "查看歌单"
+    }
+  },
+  "script": "sylphy.command('demo.library', async () => await sylphy.call('library.search',{limit:10}));\nsylphy.command('demo.player', async () => await sylphy.call('player.state',{}));\nsylphy.command('demo.playlists', async () => await sylphy.call('playlists.list',{limit:20}));\n"
+}
