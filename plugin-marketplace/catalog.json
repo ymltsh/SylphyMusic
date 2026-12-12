@@ -12,6 +12,16 @@
       "category": "工具",
       "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/75220721a2acc3218e3d7ae9b25c33c6beca13ab/examples/plugins/source-info.sylphyplugin",
       "sha256": "8fee70330ea3d5d5a6574cbaa5570182230cdeea6e4fc04134ba41a97d0bb5a8"
+    },
+    {
+      "id": "org.sylphytest.endpoint_switch",
+      "name": "内外网音源自动切换",
+      "version": "0.4.2",
+      "apiVersion": "0.1.0",
+      "description": "自动探测已授权的主地址，不可用时回退原音源地址，提供主备连接状态。",
+      "category": "音源增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/3b4a70062da1450f9cdd41b497d76961966d1a36/plugin-marketplace/plugins/endpoint-switch-0.4.2.sylphyplugin",
+      "sha256": "c89196c8943fc4b0a3dec4aa029154372e9dcf0ca6f3523f3775f2ec46f6ab37"
     }
   ]
 }
