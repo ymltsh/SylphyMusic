@@ -1,8 +1,10 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 
 import '../../core/appearance.dart';
 import 'pui_glyphs.dart';
+import '../miuix/miuix_iconography.dart';
 
 /// Independent icon family, inherited by routes and overlays. Unmapped
 /// actions retain their original Material glyph instead of disappearing.
@@ -29,7 +31,80 @@ abstract final class SylphyIconography {
       forFamily(SylphyIconScope.of(context), icon);
 
   static IconData forFamily(UiIconFamily family, IconData icon) =>
-      family == UiIconFamily.cupertino ? _cupertino[icon] ?? icon : icon;
+      switch (family) {
+        UiIconFamily.cupertino => _cupertino[icon] ?? icon,
+        UiIconFamily.miui => SylphyMiuixIconography.rounded(icon),
+        _ => icon,
+      };
+
+  // Native Miuix vector paths take precedence over rounded font fallbacks.
+  // Reuse the established semantic roles, not the Cupertino glyph artwork.
+  static MiuixVectorIcon? miuiVector(IconData icon) {
+    final role = _cupertino[icon] ?? icon;
+    final name = _miuiNames[role];
+    return name == null ? null : MiuixIcons.extended.byName(name);
+  }
+
+  static final _miuiNames = <IconData, String>{
+    CupertinoIcons.house: 'home',
+    CupertinoIcons.music_albums: 'music',
+    CupertinoIcons.music_note_list: 'playlist',
+    CupertinoIcons.person: 'contactsCircle',
+    CupertinoIcons.search: 'search',
+    CupertinoIcons.gear_alt: 'settings',
+    CupertinoIcons.heart: 'favorites',
+    CupertinoIcons.heart_fill: 'favoritesFill',
+    CupertinoIcons.clock: 'recent',
+    CupertinoIcons.arrow_down_circle: 'download',
+    CupertinoIcons.play_fill: 'play',
+    CupertinoIcons.pause_fill: 'pause',
+    CupertinoIcons.ellipsis: 'more',
+    CupertinoIcons.ellipsis_vertical: 'more',
+    CupertinoIcons.chevron_right: 'chevronForward',
+    CupertinoIcons.chevron_left: 'chevronBackward',
+    CupertinoIcons.chevron_down: 'expandMore',
+    CupertinoIcons.chevron_up: 'expandLess',
+    CupertinoIcons.back: 'back',
+    CupertinoIcons.arrow_right: 'forward',
+    CupertinoIcons.xmark: 'close',
+    CupertinoIcons.check_mark: 'ok',
+    CupertinoIcons.plus: 'add',
+    CupertinoIcons.minus: 'remove',
+    CupertinoIcons.trash: 'delete',
+    CupertinoIcons.pencil: 'edit',
+    CupertinoIcons.folder: 'folder',
+    CupertinoIcons.music_note: 'music',
+    CupertinoIcons.music_note_2: 'album',
+    CupertinoIcons.cloud: 'cloudFill',
+    CupertinoIcons.arrow_clockwise: 'refresh',
+    CupertinoIcons.square_grid_2x2: 'gridView',
+    CupertinoIcons.list_bullet: 'listView',
+    CupertinoIcons.line_horizontal_3_decrease: 'sort',
+    CupertinoIcons.location: 'location',
+    CupertinoIcons.info: 'info',
+    CupertinoIcons.share: 'share',
+    CupertinoIcons.link: 'link',
+    CupertinoIcons.lock: 'lock',
+    CupertinoIcons.photo: 'image',
+    CupertinoIcons.speaker_2: 'volumeUp',
+    CupertinoIcons.speaker_slash: 'volumeOff',
+    CupertinoIcons.slider_horizontal_3: 'tune',
+    CupertinoIcons.paintbrush: 'theme',
+    CupertinoIcons.timer: 'timer',
+    CupertinoIcons.doc: 'file',
+    CupertinoIcons.text_bubble: 'notes',
+    CupertinoIcons.device_phone_portrait: 'phone',
+    CupertinoIcons.square_stack: 'layers',
+    CupertinoIcons.question_circle: 'help',
+    CupertinoIcons.envelope: 'email',
+    CupertinoIcons.nosign: 'blocklist',
+    CupertinoIcons.line_horizontal_3: 'listView',
+    CupertinoIcons.rectangle_stack: 'photos',
+    CupertinoIcons.doc_on_doc: 'copy',
+    CupertinoIcons.square_arrow_down: 'fileDownloads',
+    CupertinoIcons.folder_badge_plus: 'addFolder',
+    CupertinoIcons.square_pencil: 'edit',
+  };
 
   static final _cupertino = <IconData, IconData>{
     Icons.home: CupertinoIcons.house,
@@ -278,6 +353,26 @@ class SylphyIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final chosen = family ?? SylphyIconScope.of(context);
     final glyph = icon;
+    if (chosen == UiIconFamily.miui && glyph != null) {
+      final vector = SylphyIconography.miuiVector(glyph);
+      if (vector != null) {
+        final theme = IconTheme.of(context);
+        final tint = color ?? theme.color ??
+            Theme.of(context).colorScheme.onSurface;
+        final effectiveTint = tint.withValues(alpha: tint.a * (theme.opacity ?? 1));
+        final direction = textDirection ?? Directionality.maybeOf(context)
+            ?? TextDirection.ltr;
+        return Directionality(
+          textDirection: direction,
+          child: MiuixIcon(
+            vector: vector,
+            size: size ?? theme.size ?? 24,
+            tint: effectiveTint,
+            contentDescription: semanticLabel,
+          ),
+        );
+      }
+    }
     if (chosen == UiIconFamily.pui && glyph != null) {
       final name = puiIconName(
         SylphyIconography.forFamily(UiIconFamily.cupertino, glyph),
