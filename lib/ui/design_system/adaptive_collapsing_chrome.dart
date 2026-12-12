@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import 'iconography.dart';
 import 'package:flutter_miuix/miuix.dart';
 
 import 'miuix_adaptive.dart';
@@ -143,7 +145,7 @@ class SylphyHeaderAction extends StatelessWidget {
               customBorder: shape,
               child: SizedBox.square(
                 dimension: 44,
-                child: Icon(icon, color: foreground, size: 24),
+                child: SylphyIcon(icon, color: foreground, size: 24),
               ),
             ),
           ),
@@ -183,7 +185,7 @@ class SylphyHeaderActionCapsule extends StatelessWidget {
       final glyph = Center(
         child: miuix
             ? MiuixIcon(icon: icon, tint: inkColor, size: 24)
-            : Icon(icon, color: inkColor, size: 24),
+            : SylphyIcon(icon, color: inkColor, size: 24),
       );
       return Tooltip(
         message: label,
