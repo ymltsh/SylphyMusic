@@ -17,7 +17,9 @@ class WideMiniPlayer extends StatelessWidget {
     required this.onOpen,
     required this.onQueue,
     this.onCollapse,
+    this.transparentSurface = false,
   });
+  final bool transparentSurface;
   final SylphyApp app;
   final VoidCallback onOpen, onQueue;
   final VoidCallback? onCollapse;
@@ -367,14 +369,16 @@ class WideMiniPlayer extends StatelessWidget {
               fontExtra * 2 +
               MediaQuery.paddingOf(context).bottom,
           child: Material(
-            color: colors.surfaceContainerLow,
+            color: transparentSurface
+                ? Colors.transparent
+                : colors.surfaceContainerLow,
             child: SafeArea(
               top: false,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   border: Border(
                     top: BorderSide(
-                      color: colors.outlineVariant.withValues(alpha: .6),
+                      color: colors.outlineVariant.withValues(alpha: transparentSurface ? 0 : .6),
                     ),
                   ),
                 ),
