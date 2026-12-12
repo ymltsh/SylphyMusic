@@ -270,12 +270,10 @@ class SylphyFoldedHeaderSlot extends StatelessWidget {
         ? Duration.zero
         : const Duration(milliseconds: 240),
     curve: Curves.easeOutCubic,
-    child: visible
-        ? Padding(
-            padding: const EdgeInsetsDirectional.only(start: _headerActionGap),
-            child: child,
-          )
-        : null,
+    child: Padding(
+      padding: const EdgeInsetsDirectional.only(start: _headerActionGap),
+      child: child,
+    ),
     builder: (context, progress, child) {
       // Unmounting the anchor dismisses any open menu when the toolbar expands.
       if (child == null || progress == 0) {
@@ -286,9 +284,17 @@ class SylphyFoldedHeaderSlot extends StatelessWidget {
           alignment: AlignmentDirectional.centerStart,
           widthFactor: progress,
           heightFactor: 1,
-          child: Opacity(
-            opacity: progress,
-            child: Transform.scale(scale: .8 + .2 * progress, child: child),
+          child: IgnorePointer(
+            ignoring: !visible,
+            child: ExcludeSemantics(
+              excluding: !visible,
+              child: SylphyIconScope.materialOf(context) == UiSurfaceMaterial.standard
+                  ? Opacity(
+                      opacity: progress,
+                      child: Transform.scale(scale: .8 + .2 * progress, child: child),
+                    )
+                  : child,
+            ),
           ),
         ),
       );
@@ -412,14 +418,12 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
     final themes = InheritedTheme.capture(from: context, to: navigator.context);
     _opening = true;
     try {
-      final action = await showGeneralDialog<VoidCallback>(
-        context: context,
-        useRootNavigator: false,
+      final route = RawDialogRoute<VoidCallback>(
         barrierDismissible: true,
         barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
         barrierColor: Colors.transparent,
         transitionDuration: reduceMotion
-            ? Duration.zero : const Duration(milliseconds: 180),
+            ? Duration.zero : const Duration(milliseconds: 260),
         pageBuilder: (context, _, _) => themes.wrap(
           _GlassOverflowPanel(
             anchor: bounds,
@@ -430,11 +434,12 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
             items: widget.items,
           ),
         ),
-        transitionBuilder: (context, animation, _, child) => FadeTransition(
-          opacity: animation,
-          child: child,
-        ),
+        // The panel animates its own clip and rows, not the backdrop layer.
+        transitionBuilder: (context, animation, secondary, child) => child,
       );
+      final action = await navigator.push(route);
+      // Let the reverse animation finish before opening another route.
+      await route.completed;
       if (mounted) action?.call();
     } finally {
       _opening = false;
@@ -566,6 +571,7 @@ class _GlassOverflowPanel extends StatefulWidget {
 class _GlassOverflowPanelState extends State<_GlassOverflowPanel> {
   final _levels = <SubmenuButton>[];
   bool _closing = false;
+  bool _returning = false;
 
   void _activate(MenuItemButton item) {
     if (_closing || !mounted || ModalRoute.of(context)?.isCurrent != true) return;
@@ -588,7 +594,12 @@ class _GlassOverflowPanelState extends State<_GlassOverflowPanel> {
         closeOnActivate: false,
         overflowAxis: Axis.vertical,
         onPressed: item.menuChildren.isEmpty ? null : () {
-          if (mounted && !_closing) setState(() => _levels.add(item));
+          if (mounted && !_closing) {
+            setState(() {
+              _returning = false;
+              _levels.add(item);
+            });
+          }
         },
         child: item.child,
       );
@@ -613,6 +624,8 @@ class _GlassOverflowPanelState extends State<_GlassOverflowPanel> {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final selected = _levels.lastOrNull;
+    final items = selected?.menuChildren ?? widget.items;
+    final direction = Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0;
     final content = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -624,14 +637,18 @@ class _GlassOverflowPanelState extends State<_GlassOverflowPanel> {
             overflowAxis: Axis.vertical,
             onPressed: () {
               if (mounted && !_closing && _levels.isNotEmpty) {
-                setState(() => _levels.removeLast());
+                setState(() {
+                  _returning = true;
+                  _levels.removeLast();
+                });
               }
             },
             child: selected.child ?? const Text('返回'),
           ),
           const Divider(height: 1),
         ],
-        for (final item in selected?.menuChildren ?? widget.items) _row(item),
+        for (var i = 0; i < items.length; i++)
+          SylphyMenuRowMotion(index: i, count: items.length, child: _row(items[i])),
       ],
     );
     return LayoutBuilder(
@@ -657,13 +674,21 @@ class _GlassOverflowPanelState extends State<_GlassOverflowPanel> {
               width: width,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: maxHeight),
-                child: Material(
+                child: SylphyMenuReveal(
+                  animation: ModalRoute.of(context)!.animation!,
+                  alignment: Alignment(
+                    direction,
+                    openAbove ? 1 : -1,
+                  ),
+                  child: Material(
                   type: MaterialType.transparency,
                   child: MenuButtonTheme(
                     data: MenuButtonThemeData(style: widget.buttonStyle),
                     child: AnimatedSize(
                       duration: media.disableAnimations
-                          ? Duration.zero : const Duration(milliseconds: 200),
+                          ? Duration.zero : const Duration(milliseconds: 220),
+                      reverseDuration: media.disableAnimations
+                          ? Duration.zero : const Duration(milliseconds: 180),
                       curve: Curves.easeOutCubic,
                       alignment: openAbove ? Alignment.bottomCenter : Alignment.topCenter,
                       child: SylphyGlassSurface(
@@ -681,16 +706,25 @@ class _GlassOverflowPanelState extends State<_GlassOverflowPanel> {
                               key: ValueKey(selected),
                               tween: Tween(begin: 0, end: 1),
                               duration: media.disableAnimations
-                                  ? Duration.zero : const Duration(milliseconds: 160),
+                                  ? Duration.zero : const Duration(milliseconds: 180),
                               curve: Curves.easeOutCubic,
-                              builder: (context, value, child) =>
-                                  Opacity(opacity: value, child: child),
+                              builder: (context, value, child) => Opacity(
+                                opacity: value,
+                                child: Transform.translate(
+                                  offset: Offset(
+                                    (_returning ? -1 : 1) * direction * 12 * (1 - value),
+                                    0,
+                                  ),
+                                  child: child,
+                                ),
+                              ),
                               child: content,
                             ),
                           ),
                         ),
                       ),
                     ),
+                  ),
                   ),
                 ),
               ),
