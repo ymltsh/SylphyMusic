@@ -69,6 +69,87 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
     }
   }
 
+  Future<void> _manageRepositories() async {
+    final result = await showModalBottomSheet<({String action, String? source})>(
+      context: context,
+      useSafeArea: true,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Text(
+                '仓库管理',
+                style: Theme.of(ctx).textTheme.titleLarge,
+              ),
+            ),
+            for (final source in [officialMarketplaceUrl, ..._repositories])
+              ListTile(
+                leading: Icon(
+                  source == _source
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color: source == _source
+                      ? Theme.of(ctx).colorScheme.primary
+                      : null,
+                ),
+                title: Text(
+                  source == officialMarketplaceUrl
+                      ? 'SylphyMusic 社区仓库'
+                      : source == _source && _snapshot != null
+                      ? _snapshot!.catalog.name
+                      : Uri.parse(source).host,
+                ),
+                subtitle: source == officialMarketplaceUrl
+                    ? null
+                    : Text(
+                        source,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                onTap: () => Navigator.pop(ctx, (action: 'select', source: source)),
+                trailing: source == officialMarketplaceUrl
+                    ? null
+                    : IconButton(
+                        tooltip: '移除仓库',
+                        icon: const Icon(Icons.remove_circle_outline),
+                        onPressed: () => Navigator.pop(
+                          ctx,
+                          (action: 'remove', source: source),
+                        ),
+                      ),
+              ),
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.add_link),
+              title: const Text('添加仓库'),
+              onTap: () => Navigator.pop(ctx, (action: 'add', source: null)),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == null || !mounted || !service.enabled || _busy) return;
+    switch (result.action) {
+      case 'add':
+        await _addRepository();
+      case 'remove':
+        await _removeRepository(result.source!);
+      case 'select':
+        final source = result.source!;
+        if (source != _source) {
+          setState(() {
+            _source = source;
+            _snapshot = null;
+          });
+          await _refresh();
+        }
+    }
+  }
+
   Future<void> _addRepository() async {
     var value = '';
     final raw = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
@@ -100,13 +181,20 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
     return unique;
   }
 
-  Future<void> _removeRepository() async {
-    final next = _repositories.where((v) => v != _source).toList();
+  Future<void> _removeRepository(String source) async {
+    final next = _repositories.where((v) => v != source).toList();
     try {
       await service.saveMarketplaceRepositories(next);
       if (!mounted) return;
-      setState(() { _repositories = next; _source = officialMarketplaceUrl; _snapshot = null; });
-      await _refresh();
+      final selected = source == _source;
+      setState(() {
+        _repositories = next;
+        if (selected) {
+          _source = officialMarketplaceUrl;
+          _snapshot = null;
+        }
+      });
+      if (selected) await _refresh();
     } catch (_) {
       if (mounted) _message('无法移除仓库。');
     }
@@ -228,28 +316,11 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
         appBar: AppBar(title: const Text('插件仓库'), actions: [
           IconButton(tooltip: '投稿插件', onPressed: !service.enabled ? null : _submitPlugin, icon: const Icon(Icons.groups_outlined)),
           IconButton(tooltip: '刷新 / 检查更新', onPressed: _busy || !service.enabled ? null : _refresh, icon: const Icon(Icons.refresh)),
-          IconButton(tooltip: '添加仓库', onPressed: _busy || !service.enabled ? null : _addRepository, icon: const Icon(Icons.add_link)),
+          IconButton(tooltip: '仓库管理', onPressed: _busy || !service.enabled ? null : _manageRepositories, icon: const Icon(Icons.add_link)),
         ]),
         body: !service.enabled ? const Center(child: Text('插件系统已关闭')) : SafeArea(
           child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760),
             child: ListView(padding: const EdgeInsets.all(16), children: [
-              Row(children: [
-                Expanded(child: DropdownButtonFormField<String>(
-                  initialValue: _source, isExpanded: true, key: ValueKey(_source),
-                  decoration: const InputDecoration(labelText: '插件仓库'),
-                  items: [
-                    const DropdownMenuItem(value: officialMarketplaceUrl, child: Text('SylphyMusic 社区仓库')),
-                    for (final source in _repositories) DropdownMenuItem(value: source, child: Text(source, overflow: TextOverflow.ellipsis)),
-                  ],
-                  onChanged: _busy ? null : (value) {
-                    if (value == null || value == _source) return;
-                    setState(() { _source = value; _snapshot = null; });
-                    _refresh();
-                  },
-                )),
-                if (_source != officialMarketplaceUrl) IconButton(tooltip: '移除订阅', onPressed: _busy ? null : _removeRepository, icon: const Icon(Icons.remove_circle_outline)),
-              ]),
-              const SizedBox(height: 12),
               TextField(onChanged: (v) => setState(() => _query = v),
                 decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: '搜索插件')),
               const SizedBox(height: 8),
