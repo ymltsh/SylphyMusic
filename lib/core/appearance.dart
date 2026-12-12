@@ -39,6 +39,9 @@ enum ArtistLibraryLayout { list, grid, compact }
 /// User preference. Whether Miuix can render is decided by UiStyleAvailability.
 enum UiStyle { material3, miuix }
 
+/// Icon appearance is independent of the layout and material style.
+enum UiIconFamily { material, cupertino }
+
 /// The last main-library category and its existing shared sort preferences.
 class LibraryViewPreferences {
   const LibraryViewPreferences({
@@ -92,6 +95,8 @@ class Appearance extends ChangeNotifier {
   static const defaultSeed = Color(0xff5094b2);
   ThemeMode mode = ThemeMode.system;
   UiStyle uiStyle = UiStyle.material3;
+  UiIconFamily _iconFamily = UiIconFamily.material;
+  UiIconFamily get iconFamily => _iconFamily;
   Color seed = defaultSeed;
   LyricColorMode lyricPageColorMode = LyricColorMode.album;
   Color lyricPageFixedColor = const Color(0xffd5f1ea);
@@ -168,6 +173,13 @@ class Appearance extends ChangeNotifier {
     notifyListeners();
     await db.setSetting('ui_library_categories', '$next');
   }
+
+  Future<void> setIconFamily(UiIconFamily next) => _updateUiStyle(() async {
+    if (_iconFamily == next) return false;
+    await db.setSetting('ui_icon_family', next.name);
+    _iconFamily = next;
+    return true;
+  });
 
   Future<void> setUiStyle(UiStyle next) => _updateUiStyle(() async {
     if (uiStyle == next) return false;
@@ -284,6 +296,11 @@ class Appearance extends ChangeNotifier {
     );
     albumCoverFlow = await db.setting('ui_album_cover_flow') == 'true';
     playlistCoverFlow = await db.setting('ui_playlist_cover_flow') == 'true';
+    final savedIconFamily = await db.setting('ui_icon_family');
+    _iconFamily = UiIconFamily.values.firstWhere(
+      (family) => family.name == savedIconFamily,
+      orElse: () => UiIconFamily.material,
+    );
     final savedStyle = await db.setting('ui_style');
     uiStyle = UiStyle.values.firstWhere(
       (value) => value.name == savedStyle,
