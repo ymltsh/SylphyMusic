@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.1.4",
-    "build": 118,
-    "name": "风灵音乐 v1.1.4",
+    "version": "1.1.5",
+    "build": 119,
+    "name": "风灵音乐 v1.1.5",
     "date": "2026-12-12",
-    "notes": "### 插件体验优化\n\n- 调整插件管理页面布局，优先展示已安装插件，将全局开关和歌词相关选项收纳至插件设置。\n- 精简插件仓库筛选，仅保留「全部」和「可更新」。\n- 将仓库切换、添加和移除整合至右上角的仓库管理菜单，减少页面空间占用。\n- 修复关于页面和插件投稿的 QQ 加群入口，使用官方邀请链接。\n",
+    "notes": "### 界面与个性化\n\n- 统一 Material 3 与 Miuix 的设置卡片、功能图标、顶部按钮及悬浮导航样式，优化选中状态、搜索框和菜单动画。\n- 图标新增 Cupertino、PUI 和 MIUI 风格，支持独立切换。扩充 PUI 图标覆盖，更多按钮默认使用横向三点，可在设置中切换为纵向。\n- 材质新增 Liquid Glass、Hyper Glass 和柔光玻璃，可在主题与背景中选择，也可使用标准不透明样式。悬浮控件和更多操作菜单跟随材质。\n\n### 播放与歌词\n\n- 播放页编辑器按功能分组，新增可自由调整的音质信息控件，也可在进度条时间之间显示音源格式、采样率、位深和比特率（视音源提供的数据而定）。\n- 进度条新增 One 波形光晕和 Hyper 胶囊光晕样式，保留已有样式。One 的波形为装饰效果。\n- 完整歌词页新增雾光、深海、余晖、霓虹、星辉主题，保留经典及浮光沉际。\n- 新增大模型歌词翻译，使用已配置的轻需求模型，由用户手动触发，可显示或隐藏译文。\n- 优化均衡器的预设与频段布局，新增随增益调整变化的曲线预览。\n\n### 曲库与歌单\n\n- 优化音乐源卡片启停重排动画与查看曲库入口。\n- 记住音乐库分类、排序和升降序。\n- 专辑和艺术家详情采用更大的封面、取色背景及播放、随机播放入口，统一从首页、音乐库和播放页进入的详情体验。\n\n### 首次使用与其他调整\n\n- 首次启动新增界面风格选择及完成页彩纸动画。支持 Miuix 的新用户默认使用 Miuix，已有用户保留原有偏好。\n- 优化更新按钮图标对比度、设置选中项卡片边界及更多菜单的显示效果。\n\nAndroid 和 Windows 可在应用内检查更新。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.4%2B118/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.4%2B118/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.4%2B118/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.4%2B118/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.4%2B118/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.5%2B119/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.5%2B119/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.5%2B119/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.5%2B119/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.5%2B119/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.4+118"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.5%2B119"
   },
   "history": [
+    {
+      "version": "1.1.4",
+      "build": 118,
+      "name": "风灵音乐 v1.1.4",
+      "date": "2026-12-12",
+      "notes": "### 插件体验优化\n\n- 调整插件管理页面布局，优先展示已安装插件，将全局开关和歌词相关选项收纳至插件设置。\n- 精简插件仓库筛选，仅保留「全部」和「可更新」。\n- 将仓库切换、添加和移除整合至右上角的仓库管理菜单，减少页面空间占用。\n- 修复关于页面和插件投稿的 QQ 加群入口，使用官方邀请链接。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.4%2B118/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.4%2B118/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.4%2B118/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.4%2B118/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.4%2B118/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.4+118"
+    },
     {
       "version": "1.1.3",
       "build": 117,
