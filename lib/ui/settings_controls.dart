@@ -3,6 +3,7 @@ import 'package:flutter_miuix/miuix.dart';
 
 import '../core/appearance.dart';
 import 'design_system/miuix_adaptive.dart';
+import 'design_system/iconography.dart';
 import 'miuix/miuix_iconography.dart';
 
 class SettingsIcon extends StatelessWidget {
@@ -14,8 +15,9 @@ class SettingsIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!SylphyMiuixStyle.enabled(context)) {
-      return Icon(icon, size: size, color: color);
+    if (!SylphyMiuixStyle.enabled(context) ||
+        SylphyIconScope.of(context) != UiIconFamily.material) {
+      return SylphyIcon(icon, size: size, color: color);
     }
 
     final colors = MiuixTheme.of(context).colors;
@@ -37,7 +39,8 @@ class SettingsIcon extends StatelessWidget {
 }
 
 Widget? settingsBackButton(BuildContext context) {
-  if (!SylphyMiuixStyle.enabled(context)) return null;
+  if (!SylphyMiuixStyle.enabled(context) &&
+      SylphyIconScope.of(context) == UiIconFamily.material) return null;
   final route = ModalRoute.of(context);
   if (route?.impliesAppBarDismissal != true) return null;
 
