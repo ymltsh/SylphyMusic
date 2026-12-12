@@ -150,24 +150,66 @@ extension _ThemeSettings on _SettingsPageState {
     Key? checkKey,
     required VoidCallback onTap,
   }) {
-    final scheme = Theme.of(context).colorScheme;
-    return ListTile(
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final miuix = SylphyMiuixStyle.enabled(context);
+    final tile = ListTile(
       key: key,
       leading: leading,
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
       subtitle: subtitle == null ? null : Text(subtitle),
       selected: selected,
       selectedColor: scheme.onSurface,
-      selectedTileColor: scheme.primary.withValues(alpha: .07),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      trailing: selected
-          ? SettingsIcon(
-              Icons.check_rounded,
-              key: checkKey,
-              color: scheme.primary,
-            )
-          : const SizedBox(width: 24),
+      tileColor: miuix ? Colors.transparent : null,
+      selectedTileColor: miuix
+          ? Colors.transparent
+          : scheme.primary.withValues(alpha: .07),
+      shape: miuix
+          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))
+          : null,
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: miuix ? 10 : 16,
+        vertical: miuix ? 0 : 2,
+      ),
+      trailing: SizedBox.square(
+        dimension: 24,
+        child: selected
+            ? SettingsIcon(
+                Icons.check_rounded,
+                key: checkKey,
+                color: scheme.primary,
+                size: 22,
+              )
+            : null,
+      ),
       onTap: onTap,
+    );
+    if (!miuix) return tile;
+    // Inset every choice equally so selection never changes row geometry.
+    // The group card stays visible on all four sides, including when the
+    // first or last row is selected.
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      child: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: selected
+              ? scheme.primary.withValues(
+                  alpha: theme.brightness == Brightness.dark ? .16 : .09,
+                )
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: tile,
+        ),
+      ),
     );
   }
 
