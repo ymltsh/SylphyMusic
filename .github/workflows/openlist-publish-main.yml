@@ -2,7 +2,7 @@ name: Publish OpenList from main
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/openlist-publish-main.yml']
+    paths: ['.github/workflows/openlist-publish-main.yml', 'tool/publish_openlist_main.py']
   workflow_run:
     workflows: ['Build signed OpenList Android release']
     branches: ['feature/android-openlist-lite']

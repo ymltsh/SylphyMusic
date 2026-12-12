@@ -105,7 +105,12 @@ def main():
         output = root / 'release'
         output.mkdir()
         with zipfile.ZipFile(archive) as z:
-            require(set(z.namelist()) == FILES and len(z.namelist()) == len(FILES), 'Unexpected artifact files')
+            names = z.namelist()
+            # apksigner also writes a v4 detached signature. Historical releases
+            # include only the APK, matching source ZIP and checksum manifest.
+            optional = {'sylphy-music-arm64-v8a.apk.idsig'}
+            require(FILES.issubset(names) and set(names).issubset(FILES | optional)
+                    and len(names) == len(set(names)), 'Unexpected artifact files: ' + repr(names))
             for name in FILES:
                 with z.open(name) as src, (output / name).open('wb') as dst:
                     import shutil
