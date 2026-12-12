@@ -20,7 +20,7 @@
       "apiVersion": "0.1.0",
       "description": "自动检测服务器连接，在内外网地址之间切换，并显示当前连接状态。",
       "category": "音源增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/e1d86cb40d3d828d55dfc3fa522e9217d94fbcbe/plugin-marketplace/plugins/endpoint-switch-0.4.2.sylphyplugin",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/88ecfaaee7257a01ff4035e38bf02f8b699545ea/plugin-marketplace/plugins/endpoint-switch-0.4.2.sylphyplugin",
       "sha256": "ce2e0d730950ba4f1b18d2ce3600316d545bd24927d388e71052bd4d0edd5788"
     }
   ]
