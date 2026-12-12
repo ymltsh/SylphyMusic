@@ -65,7 +65,6 @@ class PlayerElement {
     this.controlSpacing = 12,
     this.quickActionSpacing,
     this.progressStyle = PlayerProgressStyle.classic,
-    this.progressShowAudioInfo = false,
     this.progressThickness = 2,
     this.waveAmplitude = 4,
     this.waveLength = 24,
@@ -92,7 +91,6 @@ class PlayerElement {
   final double fontSize, opacity, radius, playWidth, playHeight, controlSpacing;
   final double? quickActionSpacing;
   final PlayerProgressStyle progressStyle;
-  final bool progressShowAudioInfo;
   final double progressThickness, waveAmplitude, waveLength;
   final double lyricLineHeight;
   final FontWeight? lyricFontWeight;
@@ -120,7 +118,6 @@ class PlayerElement {
     double? quickActionSpacing,
     bool clearQuickActionSpacing = false,
     PlayerProgressStyle? progressStyle,
-    bool? progressShowAudioInfo,
     double? progressThickness,
     double? waveAmplitude,
     double? waveLength,
@@ -155,7 +152,6 @@ class PlayerElement {
         ? null
         : quickActionSpacing ?? this.quickActionSpacing,
     progressStyle: progressStyle ?? this.progressStyle,
-    progressShowAudioInfo: progressShowAudioInfo ?? this.progressShowAudioInfo,
     progressThickness: progressThickness ?? this.progressThickness,
     waveAmplitude: waveAmplitude ?? this.waveAmplitude,
     waveLength: waveLength ?? this.waveLength,
@@ -250,10 +246,6 @@ class PlayerElement {
     ).copyWith(locked: locked, hidden: hidden);
     for (final property in properties) {
       if (!style.containsKey(property.key)) {
-        // Added to v5 without invalidating layouts saved before this option.
-        if (type == PlayerPart.progress && property.key == 'showAudioInfo') {
-          continue;
-        }
         throw const FormatException('缺少组件属性');
       }
       element = property.write(element, style[property.key]);
@@ -406,8 +398,8 @@ PlayerLayout playerTemplate({bool lyrics = false}) => PlayerLayout(
       fontSize: 20,
       lyricFollowSystemColor: true,
       frame: lyrics
-          ? const Rect.fromLTWH(.06, .235, .88, .45)
-          : const Rect.fromLTWH(.08, .575, .84, .12),
+          ? const Rect.fromLTWH(.06, .235, .88, .415)
+          : const Rect.fromLTWH(.08, .575, .84, .075),
       wideFrame: lyrics
           ? const Rect.fromLTWH(.55, .14, .40, .56)
           : const Rect.fromLTWH(.55, .16, .40, .56),
@@ -415,9 +407,7 @@ PlayerLayout playerTemplate({bool lyrics = false}) => PlayerLayout(
     PlayerElement(
       id: 'quick-actions',
       type: PlayerPart.quickActions,
-      frame: lyrics
-          ? const Rect.fromLTWH(.08, .692, .84, .075)
-          : const Rect.fromLTWH(.08, .703, .84, .075),
+      frame: const Rect.fromLTWH(.08, .66, .84, .075),
       wideFrame: lyrics
           ? const Rect.fromLTWH(.09, .73, .40, .06)
           : const Rect.fromLTWH(.07, .75, .40, .06),
@@ -425,20 +415,22 @@ PlayerLayout playerTemplate({bool lyrics = false}) => PlayerLayout(
     PlayerElement(
       id: 'progress',
       type: PlayerPart.progress,
-      progressShowAudioInfo: true,
-      frame: lyrics
-          ? const Rect.fromLTWH(.08, .78, .84, .08)
-          : const Rect.fromLTWH(.08, .79, .84, .08),
+      frame: const Rect.fromLTWH(.08, .74, .84, .08),
       wideFrame: lyrics
           ? const Rect.fromLTWH(.08, .80, .42, .08)
           : const Rect.fromLTWH(.06, .82, .42, .08),
     ),
+    const PlayerElement(
+      id: 'audio-info',
+      type: PlayerPart.audioInfo,
+      fontSize: 12,
+      frame: Rect.fromLTWH(.08, .845, .84, .035),
+      wideFrame: Rect.fromLTWH(.55, .74, .40, .045),
+    ),
     PlayerElement(
       id: 'controls',
       type: PlayerPart.controls,
-      frame: lyrics
-          ? const Rect.fromLTWH(.06, .88, .88, .11)
-          : const Rect.fromLTWH(.06, .885, .88, .10),
+      frame: const Rect.fromLTWH(.06, .89, .88, .10),
       wideFrame: lyrics
           ? const Rect.fromLTWH(.08, .89, .42, .10)
           : const Rect.fromLTWH(.06, .90, .42, .09),
