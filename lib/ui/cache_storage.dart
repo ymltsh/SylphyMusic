@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
 
 import '../core/app_controller.dart';
 import '../data/cache_catalog.dart';
@@ -370,7 +371,7 @@ class _CacheStoragePageState extends State<CacheStoragePage> {
       spacing: 8,
       runSpacing: 8,
       children: [
-        PopupMenuButton<String>(
+        SylphyPopupMenuButton<String>(
           tooltip: '按来源筛选',
           onSelected: (id) => setState(() {
             sourceId = id.isEmpty ? null : id;
@@ -396,7 +397,7 @@ class _CacheStoragePageState extends State<CacheStoragePage> {
             sourceId == null ? '全部来源' : _sourceName(sourceId!),
           ),
         ),
-        PopupMenuButton<String>(
+        SylphyPopupMenuButton<String>(
           tooltip: '排序',
           onSelected: (value) => setState(() {
             _sort = value;
