@@ -26,6 +26,7 @@ Future<void> main() async {
     MediaKit.ensureInitialized();
   }
   registerLyricEncodingLicense();
+  registerPuiIconLicense();
   runApp(const _Bootstrap());
 }
 
