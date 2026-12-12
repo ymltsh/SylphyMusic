@@ -494,7 +494,6 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     final customBackground =
         app.appearance.backgroundFile != null && !solidBackground;
     final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final railDestinations = List.generate(
       labels.length,
       (i) => NavigationRailDestination(
@@ -634,18 +633,10 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                 children: [
                   NavigationBar(
                     elevation: 0,
-                    backgroundColor: dark
-                        ? scheme.surfaceContainerLow.withValues(
-                            alpha: customBackground ? .92 : 1,
-                          )
-                        : solidBackground
-                        ? Colors.transparent
-                        : customBackground
-                        ? scheme.surfaceContainer.withValues(alpha: .90)
-                        : null,
-                    surfaceTintColor: dark || solidBackground
-                        ? Colors.transparent
-                        : null,
+                    backgroundColor: scheme.surface.withValues(
+                      alpha: customBackground ? .94 : 1,
+                    ),
+                    surfaceTintColor: Colors.transparent,
                     height: _navigationBarHeight(context),
                     maintainBottomViewPadding: true,
                     selectedIndex: tab,
@@ -659,22 +650,14 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     ),
                   ),
                   Positioned(
-                    top: -6,
+                    top: 0,
                     left: 0,
                     right: 0,
-                    height: 6,
                     child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.bottomCenter,
-                            end: Alignment.topCenter,
-                            colors: [
-                              Colors.black.withValues(alpha: dark ? .18 : .07),
-                              Colors.transparent,
-                            ],
-                          ),
-                        ),
+                      child: Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: scheme.outlineVariant.withValues(alpha: .35),
                       ),
                     ),
                   ),
@@ -794,7 +777,11 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
 
   Widget _headerTitle({required bool showCount}) {
     final title = tab == 0 ? appDisplayName() : labels[tab];
-    const style = TextStyle(fontWeight: FontWeight.w700);
+    final style = TextStyle(
+      fontWeight: SylphyMiuixStyle.enabled(context)
+          ? FontWeight.w700
+          : FontWeight.w600,
+    );
     final titleOnly = Text(title, style: style);
     if (!showCount) return titleOnly;
 
@@ -1042,12 +1029,13 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       context,
       app.desktopPreferences.compactPageCards,
     );
+    final radius = SylphyMiuixStyle.enabled(context) ? 24.0 : 20.0;
     return SylphyAdaptiveCard(
-      cornerRadius: 24,
+      cornerRadius: radius,
       materialFilled: true,
       child: SylphyAdaptivePressable(
         onTap: onTap,
-        cornerRadius: 24,
+        cornerRadius: radius,
         child: Padding(
           padding: EdgeInsets.symmetric(
             horizontal: compact ? 12 : 18,
@@ -1108,9 +1096,9 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         constraints: const BoxConstraints(maxWidth: 1040),
         child: ListView(
           padding: EdgeInsets.fromLTRB(
-            20,
+            16,
             16 + headerPadding,
-            20,
+            16,
             (_usesDockedPlayer(context) || playerCollapsed ? 32 : 116) +
                 dockReserve,
           ),
@@ -1175,8 +1163,8 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
             ),
             _personalHeading('音乐管理'),
             SylphyAdaptiveCard(
-              cornerRadius: 24,
-              materialOutlined: true,
+              cornerRadius: SylphyMiuixStyle.enabled(context) ? 24 : 20,
+              materialFilled: true,
               child: Column(
                 children: [
                   ListTile(
@@ -1186,7 +1174,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     ),
                     leading: const SylphyIcon(Icons.insights_rounded),
                     title: const Text('听歌报告'),
-                    subtitle: const Text('点击查看'),
+                    subtitle: const Text('回顾你的听歌记录'),
                     trailing: const SylphyIcon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
