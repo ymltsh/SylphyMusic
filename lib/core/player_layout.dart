@@ -229,7 +229,15 @@ class PlayerElement {
     } else if (json.containsKey('pluginId') || json.containsKey('componentId')) {
       throw const FormatException('原生组件不能绑定插件');
     }
-    final style = _map(json['style']);
+    final style = Map<String, dynamic>.of(_map(json['style']));
+    // v1.1.6 saved this v5 progress flag before audio quality became
+    // independent. Ignore only this retired boolean, not arbitrary fields.
+    if (type == PlayerPart.progress && style.containsKey('showAudioInfo')) {
+      if (style['showAudioInfo'] is! bool) {
+        throw const FormatException('无效开关');
+      }
+      style.remove('showAudioInfo');
+    }
     final properties = playerProperties(type);
     if (style.keys.any((key) => !properties.any((property) => property.key == key))) {
       throw const FormatException('不支持的组件属性');
