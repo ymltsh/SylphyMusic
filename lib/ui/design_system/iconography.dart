@@ -285,7 +285,8 @@ class SylphyIcon extends StatelessWidget {
       if (name != null) {
         final theme = IconTheme.of(context);
         final dimension = size ?? theme.size ?? 24;
-        final tint = color ?? theme.color ?? Theme.of(context).colorScheme.onSurface;
+        final tint = color ?? theme.color ??
+            Theme.of(context).colorScheme.onSurface;
         final effectiveTint = tint.withValues(
           alpha: tint.a * (theme.opacity ?? 1),
         );
@@ -298,7 +299,8 @@ class SylphyIcon extends StatelessWidget {
               painter: PuiGlyphPainter(
                 name,
                 effectiveTint,
-                mirror: glyph.matchTextDirection && direction == TextDirection.rtl,
+                mirror: glyph.matchTextDirection &&
+                    direction == TextDirection.rtl,
               ),
             ),
           ),
@@ -306,16 +308,16 @@ class SylphyIcon extends StatelessWidget {
       }
     }
     return Icon(
-    glyph == null ? null : SylphyIconography.forFamily(chosen, glyph),
-    size: size,
-    color: color,
-    semanticLabel: semanticLabel,
-    textDirection: textDirection,
-    shadows: shadows,
-    fill: fill,
-    weight: weight,
-    grade: grade,
-    opticalSize: opticalSize,
+      glyph == null ? null : SylphyIconography.forFamily(chosen, glyph),
+      size: size,
+      color: color,
+      semanticLabel: semanticLabel,
+      textDirection: textDirection,
+      shadows: shadows,
+      fill: fill,
+      weight: weight,
+      grade: grade,
+      opticalSize: opticalSize,
     );
   }
 }
