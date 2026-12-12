@@ -1052,7 +1052,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         child: Padding(
           padding: EdgeInsets.symmetric(
             horizontal: compact ? 12 : 18,
-            vertical: (compact ? 12.0 : 18.0) - (miuix ? 2 : 0),
+            vertical: compact ? 12.0 : 16.0,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1074,7 +1074,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                   ),
                 ),
               ),
-              SizedBox(height: compact ? 6 : 14),
+              SizedBox(height: compact ? 6 : 12),
               Text(
                 title,
                 style: Theme.of(context).textTheme.titleSmall
@@ -1147,7 +1147,8 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                   childAspectRatio:
                       size.maxWidth /
                       columns /
-                      (126 + (textScale - 1).clamp(0.0, 3.0) * 65),
+                      ((SylphyMiuixStyle.enabled(context) ? 126 : 118) +
+                          (textScale - 1).clamp(0.0, 3.0) * 65),
                   children: [
                     _personalShortcut(
                       Icons.history_rounded,
