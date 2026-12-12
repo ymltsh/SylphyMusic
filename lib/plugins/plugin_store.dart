@@ -143,9 +143,15 @@ class PluginManifest {
 }
 
 class PluginPackage {
-  PluginPackage._(this.manifest, this.script, this.digest);
+  PluginPackage._(this.manifest, this.script, this.digest, Uint8List bytes)
+      : _bytes = Uint8List.fromList(bytes);
   final PluginManifest manifest;
   final String script, digest;
+  final Uint8List _bytes;
+
+  /// Original package, not reconstructed from installed settings or script.
+  Uint8List exportBytes() => Uint8List.fromList(_bytes);
+  String get packageDigest => sha256.convert(_bytes).toString();
 
   /// Parse off the UI isolate. This first format is a bounded, single-file
   /// JSON package, not a ZIP; no arbitrary archive extraction is involved.
@@ -186,7 +192,7 @@ PluginPackage _parsePackage(Uint8List bytes) {
   if (scriptBytes.length > pluginScriptLimit) {
     throw const FormatException('插件脚本过大');
   }
-  return PluginPackage._(manifest, script, sha256.convert(scriptBytes).toString());
+  return PluginPackage._(manifest, script, sha256.convert(scriptBytes).toString(), bytes);
 }
 
 class InstalledPlugin {
@@ -196,6 +202,7 @@ class InstalledPlugin {
     required this.enabled,
     Map<String, Object?> values = const {},
     this.previous,
+    this.catalogSource,
     Set<String> selectedExtensions = const {},
   }) : values = Map.unmodifiable(values),
        selectedExtensions = Set.unmodifiable(selectedExtensions);
@@ -204,6 +211,7 @@ class InstalledPlugin {
   final bool enabled;
   final Map<String, Object?> values;
   final InstalledPlugin? previous;
+  final String? catalogSource;
   final Set<String> selectedExtensions;
   String get id => manifest.id;
 
@@ -214,6 +222,10 @@ class InstalledPlugin {
       throw const FormatException('插件安装记录无效');
     }
     final manifest = PluginManifest.parse(raw['manifest']);
+    final source = raw['catalogSource'];
+    if (source != null && (source is! String || source.length > 8192 || source.isEmpty)) {
+      throw const FormatException('插件来源记录无效');
+    }
     final previousRaw = raw['previous'];
     if (!allowPrevious && previousRaw != null) {
       throw const FormatException('插件版本记录无效');
@@ -229,6 +241,7 @@ class InstalledPlugin {
       enabled: raw['enabled'] as bool,
       values: PluginConfigField.resolve(manifest.configuration, raw['values']),
       previous: previous,
+      catalogSource: source as String?,
       selectedExtensions: parseSelectedExtensions(raw['selectedExtensions'], manifest.permissions),
     );
   }
@@ -239,22 +252,23 @@ class InstalledPlugin {
     enabled: value,
     values: values,
     previous: previous,
+    catalogSource: catalogSource,
     selectedExtensions: selectedExtensions,
   );
 
   InstalledPlugin withValues(Map<String, Object?> value) => InstalledPlugin(
     manifest: manifest, digest: digest, enabled: enabled,
-    values: value, previous: previous,
+    values: value, previous: previous, catalogSource: catalogSource,
     selectedExtensions: selectedExtensions,
   );
 
   InstalledPlugin withExtensions(Set<String> value) => InstalledPlugin(
     manifest: manifest, digest: digest, enabled: enabled,
-    values: values, previous: previous, selectedExtensions: value,
+    values: values, previous: previous, catalogSource: catalogSource, selectedExtensions: value,
   );
 
   InstalledPlugin snapshot() => InstalledPlugin(
-    manifest: manifest, digest: digest, enabled: false, values: values,
+    manifest: manifest, digest: digest, enabled: false, values: values, catalogSource: catalogSource,
   );
 
   Map<String, Object?> toJson() => {
@@ -264,6 +278,7 @@ class InstalledPlugin {
     'values': values,
     if (selectedExtensions.isNotEmpty) 'selectedExtensions': selectedExtensions.toList(),
     if (previous != null) 'previous': previous!.toJson(),
+    if (catalogSource != null) 'catalogSource': catalogSource,
   };
 }
 

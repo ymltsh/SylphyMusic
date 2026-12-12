@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/app_updates.dart';
 import 'app_update_dialog.dart';
+import 'official_qq_group.dart';
 import 'settings_controls.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 
@@ -18,6 +18,7 @@ class AboutPage extends StatefulWidget {
     this.updateMirror = AppUpdates.defaultMirror,
   });
 
+  static const qqGroup = OfficialQqGroup.number;
   final Future<UpdateCheck> Function({bool beta}) onCheckForUpdates;
   final String updateMirror;
 
@@ -26,7 +27,6 @@ class AboutPage extends StatefulWidget {
 }
 
 class _AboutPageState extends State<AboutPage> {
-  static const _qqGroup = '1130281898';
   late final Future<AppVersion> _version;
 
   @override
@@ -50,20 +50,9 @@ class _AboutPageState extends State<AboutPage> {
     }
   }
 
-  Future<void> _copyQqGroup() async {
-    try {
-      await Clipboard.setData(const ClipboardData(text: _qqGroup));
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已复制群号，可在 QQ 中搜索加入')),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('复制失败，请手动搜索群号 1130281898')),
-      );
-    }
-  }
+  Future<void> _copyQqGroup() => OfficialQqGroup.copy(context);
+
+  Future<void> _joinQqGroup() => OfficialQqGroup.join(context);
 
   Future<void> _showConstellation() async {
     var releaseLine = '1.1';
@@ -250,13 +239,13 @@ class _AboutPageState extends State<AboutPage> {
                           icon: Icons.groups_outlined,
                         ),
                         title: const Text('QQ 交流群'),
-                        subtitle: const Text('群号：$_qqGroup'),
+                        subtitle: const Text('群号：${AboutPage.qqGroup}'),
                         trailing: IconButton(
                           tooltip: '复制 QQ 群号',
                           icon: const Icon(Icons.copy_rounded, size: 20),
                           onPressed: _copyQqGroup,
                         ),
-                        onTap: _copyQqGroup,
+                        onTap: _joinQqGroup,
                       ),
                     ],
                   ),

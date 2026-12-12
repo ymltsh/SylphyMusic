@@ -21,6 +21,9 @@ on:
 permissions:
   contents: read
 
+env:
+  SYLPHY_PLUGIN_STORE_PUBLIC_KEY: ${{ vars.SYLPHY_PLUGIN_STORE_PUBLIC_KEY }}
+
 concurrency:
   group: sylphy-standard-release
   cancel-in-progress: false
@@ -112,7 +115,8 @@ jobs:
           # configuration in Gradle and signing passwords are not inherited.
           env -u ANDROID_RELEASE_STORE_PASSWORD -u ANDROID_RELEASE_KEY_PASSWORD \
             SYLPHY_ALLOW_UNSIGNED_RELEASE=1 flutter build apk --release --split-per-abi \
-            --dart-define="SYLPHY_RELEASE_VERSION=$RELEASE_VERSION"
+            --dart-define="SYLPHY_RELEASE_VERSION=$RELEASE_VERSION" \
+            --dart-define="SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$SYLPHY_PLUGIN_STORE_PUBLIC_KEY"
           buildtools="$ANDROID_HOME/build-tools/36.0.0"
           if [[ ! -x "$buildtools/apksigner" || ! -x "$buildtools/zipalign" ]]; then
             sdkmanager 'build-tools;36.0.0'
@@ -183,7 +187,7 @@ jobs:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
           RELEASE_BUILD: ${{ needs.prepare.outputs.build }}
         run: |
-          flutter build windows --release "--dart-define=SYLPHY_RELEASE_VERSION=$env:RELEASE_VERSION"
+          flutter build windows --release "--dart-define=SYLPHY_RELEASE_VERSION=$env:RELEASE_VERSION" "--dart-define=SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$env:SYLPHY_PLUGIN_STORE_PUBLIC_KEY"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -c "import os, release; from pathlib import Path; release.package_windows(Path('build/windows/x64/runner/Release').resolve(), Path('dist/windows').resolve(), os.environ['RELEASE_VERSION'], int(os.environ['RELEASE_BUILD']))"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -216,7 +220,7 @@ jobs:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
           RELEASE_BUILD: ${{ needs.prepare.outputs.build }}
         run: |
-          flutter build linux --release --dart-define="SYLPHY_RELEASE_VERSION=$RELEASE_VERSION"
+          flutter build linux --release --dart-define="SYLPHY_RELEASE_VERSION=$RELEASE_VERSION" --dart-define="SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$SYLPHY_PLUGIN_STORE_PUBLIC_KEY"
           bash installer/linux/build-deb.sh
           mkdir -p dist/linux
           cp "build/installers/sylphy-music_${RELEASE_VERSION}+${RELEASE_BUILD}_amd64.deb" dist/linux/sylphy-music-linux-amd64.deb
@@ -270,7 +274,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          flutter build macos --release --dart-define="SYLPHY_RELEASE_VERSION=$RELEASE_VERSION"
+          flutter build macos --release --dart-define="SYLPHY_RELEASE_VERSION=$RELEASE_VERSION" --dart-define="SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$SYLPHY_PLUGIN_STORE_PUBLIC_KEY"
           shopt -s nullglob
           apps=(build/macos/Build/Products/Release/*.app)
           test "${#apps[@]}" -eq 1
