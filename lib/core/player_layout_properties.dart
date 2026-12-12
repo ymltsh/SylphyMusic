@@ -130,7 +130,7 @@ final _fadeDirection = PlayerProperty(
 );
 final _progressStyle = PlayerProperty(
   key:'progressStyle',label:'进度条样式',group:_content,kind:PlayerPropertyKind.choice,
-  choices:const {'classic':'经典','wave':'波浪','segmented':'分段'},
+  choices:const {'classic':'经典','wave':'波浪','segmented':'分段','one':'One','hyper':'Hyper'},
   read:(e)=>e.progressStyle.name,
   apply:(e,v)=>e.copyWith(progressStyle:_enum(PlayerProgressStyle.values,v)),
 );
@@ -138,15 +138,16 @@ final _thickness = _numeric('thickness','轨道粗细',_content,1,8,14,
     (e)=>e.progressThickness,(e,v)=>e.copyWith(progressThickness:v));
 final _amplitude = _numeric('waveAmplitude','波浪振幅',_content,0,8,16,
     (e)=>e.waveAmplitude,(e,v)=>e.copyWith(waveAmplitude:v),
-    visible:(e)=>e.progressStyle==PlayerProgressStyle.wave);
+    visible:(e)=>e.progressStyle==PlayerProgressStyle.wave || e.progressStyle==PlayerProgressStyle.one);
 final _wavelength = _numeric('waveLength','波浪长度',_content,12,64,52,
     (e)=>e.waveLength,(e,v)=>e.copyWith(waveLength:v),
-    visible:(e)=>e.progressStyle==PlayerProgressStyle.wave);
+    visible:(e)=>e.progressStyle==PlayerProgressStyle.wave || e.progressStyle==PlayerProgressStyle.one);
 
 final _schema = <PlayerPart,List<PlayerProperty>>{
   PlayerPart.cover: [_opacity,_radius,_coverStyle,_rotation,_fadeStart,_fadeDirection],
   PlayerPart.title: [_opacity,_color,_fontSize,_fontWeight,_alignment],
   PlayerPart.artist: [_opacity,_color,_fontSize,_fontWeight,_alignment],
+  PlayerPart.audioInfo: [_opacity,_color,_fontSize,_fontWeight,_alignment],
   PlayerPart.lyrics: [_opacity,_color,_fontSize,_fontWeight,_alignment,_lineHeight],
   PlayerPart.progress: [_opacity,_color,_progressStyle,_thickness,_amplitude,_wavelength],
   PlayerPart.quickActions: [_opacity,_color,_spacing],
