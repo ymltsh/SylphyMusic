@@ -729,7 +729,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ? null
         : IconButton(
             tooltip: '清空搜索',
-            icon: const SettingsIcon(Icons.clear),
+            icon: const SylphyIcon(Icons.clear, size: 20),
             onPressed: () => setState(_searchController.clear),
           );
     return [
@@ -739,21 +739,12 @@ class _SettingsPageState extends State<SettingsPage> {
           controller: _searchController,
           textInputAction: TextInputAction.search,
           onChanged: (_) => setState(() {}),
-          decoration: SylphyMiuixStyle.enabled(context)
-              ? SylphyMiuixStyle.searchDecoration(
-                  context,
-                  hintText: '搜索设置',
-                  suffixIcon: clearButton,
-                )
-              : InputDecoration(
-                  hintText: '搜索设置',
-                  prefixIcon: const SettingsIcon(Icons.search),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
-                  ),
-                  suffixIcon: clearButton,
-                ),
+          decoration: SylphyMiuixStyle.searchDecoration(
+            context,
+            hintText: '搜索设置',
+            suffixIcon: clearButton,
+            prominent: true,
+          ),
         ),
       ),
       if (query.isEmpty)
