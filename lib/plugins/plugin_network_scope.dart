@@ -2,7 +2,6 @@
 /// broad network permission; an empty set allows no destinations.
 /// This is a URL-origin policy, not an IP-address firewall or DNS pin.
 class PluginNetworkScope {
-  static const maxOrigins = 32;
   static const schemes = {'http', 'https', 'ws', 'wss'};
 
   static String origin(Uri uri) {
@@ -19,7 +18,7 @@ class PluginNetworkScope {
 
   static Set<String>? parse(Object? raw) {
     if (raw == null) return null;
-    if (raw is! List || raw.length > maxOrigins) {
+    if (raw is! List) {
       throw const FormatException('网络地址无效');
     }
     final result = <String>{};

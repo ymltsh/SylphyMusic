@@ -83,7 +83,8 @@ class PluginNativeActions {
             actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('取消'))],
           ));
           if(!context.mounted || !active() || selected==null)return;
-          final bytes=service.exportUserResource(pluginId,session,selected['id'] as String);
+          final bytes=await service.exportUserResource(pluginId,session,selected['id'] as String);
+          if(!context.mounted || !active())return;
           final saved=await FilePicker.saveFile(dialogTitle:'保存文件',fileName:selected['name'] as String,bytes:bytes);
           if(context.mounted && saved!=null)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('文件已保存')));
       }

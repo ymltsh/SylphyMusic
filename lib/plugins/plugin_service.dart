@@ -176,12 +176,7 @@ class PluginService extends ChangeNotifier {
   /// These trusted entry points are intentionally not guest API methods.
   Future<JsonObject> importUserFile(String id, Object identity, String path, String name) async {
     final session = _fileSession(id, identity, 'files.import');
-    final file = File(path);
-    if (await file.length() > PluginResources.resourceLimit) {
-      throw const PluginException('resource_limit');
-    }
-    _fileSession(id, identity, 'files.import');
-    final info = await resources.ingest(session, file.openRead(), name: name, kind: 'file',
+    final info = await resources.openUserFile(session,File(path), name: name,
       checkActive: () { _fileSession(id, identity, 'files.import'); });
     _fileSession(id, identity, 'files.import');
     // Best effort hint; resource.list remains the authoritative inbox.
@@ -192,20 +187,22 @@ class PluginService extends ChangeNotifier {
 
   /// A displayed image is a small sealed resource owned by this exact session.
   /// This does not grant files.export or expose an OS path.
-  Uint8List? uiImage(String id,Object identity,String resourceId){
+  Future<Uint8List?> uiImage(String id,Object identity,String resourceId)async{
     final session=_manager.activeSession(id,identity);
     if(!enabled || session==null)return null;
     final info=resources.list(session).where((r)=>r['id']==resourceId).firstOrNull;
     if(info==null || info['sealed']!=true || (info['bytes'] as int)>512*1024 ||
         !const {'image/png','image/jpeg','image/webp'}.contains(info['mimeType']))return null;
-    try{return resources.export(session,resourceId);}catch(_){return null;}
+    try{return await resources.export(session,resourceId,maxBytes:512*1024);}catch(_){return null;}
   }
 
   List<JsonObject> exportableResources(String id, Object identity) =>
       resources.list(_fileSession(id, identity, 'files.export')).where((r)=>r['sealed']==true).toList();
 
-  Uint8List exportUserResource(String id, Object identity, String resourceId) =>
-      resources.export(_fileSession(id, identity, 'files.export'), resourceId);
+  Future<Uint8List> exportUserResource(String id, Object identity, String resourceId) async {
+    final bytes=await resources.export(_fileSession(id,identity,'files.export'),resourceId);
+    _fileSession(id,identity,'files.export');return bytes;
+  }
 
   List<Map<String, Object?>> lanConnections(String id) => enabled ? _lan.connections(id) : const [];
   Future<List<JsonObject>> lanPeers(String id,Object identity)async{
@@ -1392,6 +1389,7 @@ class PluginService extends ChangeNotifier {
     _distribution.cancel();
     try {
       await _manager.shutdown();
+      await resources.drain();
     } finally {
       // Finish pending registry operations before AppDb is closed.
       await _lock.synchronized(() async {});

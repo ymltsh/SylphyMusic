@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import '../../lib/plugins/plugin_host.dart';
 import '../../lib/plugins/plugin_resources.dart';
@@ -19,7 +20,7 @@ void main() {
       await expectLater(host.invoke(b,'resource.read',{'id':id}),throwsA(isA<PluginException>()));
       await host.invoke(a,'resource.seal',{'id':id});
       await expectLater(host.invoke(a,'resource.append',{'id':id,'base64':'AA=='}),throwsA(isA<PluginException>()));
-      expect(resources.export(a,id as String).length,65538);
+      expect((await resources.export(a,id as String)).length,65538);
       host.revoke(a);
       expect(resources.list(a),isEmpty);
       final next=host.open('test.a',{});
@@ -27,6 +28,22 @@ void main() {
     } finally {host.close();}
   });
 
+  test('user-selected file is accessed in chunks independent of memory buffer limit',()async{
+    final dir=await Directory.systemTemp.createTemp('plugin-file-');
+    final host=PluginHost(),resources=PluginResources();resources.register(host);
+    final owner=host.open('test.file',{});
+    try{
+      final file=File('${dir.path}/large.bin');
+      final writer=await file.open(mode:FileMode.write);
+      await writer.setPosition(PluginResources.resourceLimit+20);
+      await writer.writeByte(42);await writer.close();
+      final item=await resources.openUserFile(owner,file,name:'large.bin');
+      expect(item['bytes'],PluginResources.resourceLimit+21);
+      final part=await host.invoke(owner,'resource.read',{'id':item['id'],'offset':PluginResources.resourceLimit+20,'limit':1}) as Map;
+      expect(base64Decode(part['base64'] as String),[42]);
+      host.revoke(owner);await resources.drain();expect(resources.list(owner),isEmpty);
+    }finally{host.close();await resources.drain();await dir.delete(recursive:true);}
+  });
   test('ingestion is atomic and quotas are released on close', () async {
     final host=PluginHost(), resources=PluginResources();
     final owner=host.open('test.a',{});

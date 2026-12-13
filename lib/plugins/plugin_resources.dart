@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'package:synchronized/synchronized.dart';
 import 'dart:typed_data';
 import 'dart:math' as math;
 import 'package:uuid/uuid.dart';
@@ -13,6 +15,8 @@ class _Resource {
   final String id = const Uuid().v4();
   final String name, mimeType, kind;
   final pages = <Uint8List>[];
+  RandomAccessFile? file;
+  final fileLock=Lock();
   bool visible, sealed = false;
   int length = 0;
   void Function()? unregister;
@@ -27,6 +31,8 @@ class PluginResources {
   static const globalLimit = 32 * 1024 * 1024;
   static const _sessionCount = 8, _globalCount = 64;
   final _items = <String,_Resource>{};
+  // Count descriptors being closed until the operating system releases them.
+  final _closingFiles=<Future<void>>{};
   int _allocated = 0;
 
   void register(PluginHost host) {
@@ -43,7 +49,8 @@ class PluginResources {
       final item = _owned(call.session,args['id']);
       final offset = _integer(args['offset'] ?? 0,0,item.length);
       final limit = _integer(args['limit'] ?? chunkLimit,1,chunkLimit);
-      final bytes = _read(item,offset,limit);
+      final bytes = await _readBytes(item,offset,limit,checkActive:call.checkActive);
+      call.checkActive();
       final end = offset + bytes.length;
       return {'base64':base64Encode(bytes),'bytes':bytes.length,'offset':offset,
         'nextOffset':end < item.length ? end : null};
@@ -100,7 +107,7 @@ class PluginResources {
 
   _Resource _create(PluginSession owner,String name,String mime,String kind,bool visible) {
     if (!owner.active) throw const PluginException('cancelled');
-    if (_items.length >= _globalCount ||
+    if (_items.length + _closingFiles.length >= _globalCount ||
         _items.values.where((r)=>identical(r.owner,owner)).length >= _sessionCount) {
       throw const PluginException('resource_limit');
     }
@@ -155,12 +162,55 @@ class PluginResources {
     return result;
   }
 
+  Future<Uint8List> _readBytes(_Resource item,int offset,int limit,{void Function()? checkActive}) async {
+    if(item.file==null)return _read(item,offset,limit);
+    return item.fileLock.synchronized(()async{
+      checkActive?.call();
+      if(!identical(_items[item.id],item)||!item.owner.active)throw const PluginException('resource_unavailable');
+      final file=item.file!;
+      final count=math.min(limit,item.length-offset);
+      if(count==0)return Uint8List(0);
+      await file.setPosition(offset);
+      final bytes=await file.read(count);
+      checkActive?.call();
+      if(!identical(_items[item.id],item)||!item.owner.active)throw const PluginException('resource_unavailable');
+      if(bytes.length!=count)throw const PluginException('resource_changed');
+      return bytes;
+    });
+  }
+
+  /// Trusted file chooser result only. Read-only descriptor, no guest path,
+  /// no whole-file allocation. The selected file may change externally.
+  Future<JsonObject> openUserFile(PluginSession owner,File source,{required String name,void Function()? checkActive})async{
+    final item=_create(owner,_name(name),_mime(null),'file',false);
+    RandomAccessFile? opened;
+    try{
+      opened=await source.open(mode:FileMode.read);
+      final length=await opened.length();
+      checkActive?.call();
+      if(!identical(_items[item.id],item)||!owner.active)throw const PluginException('cancelled');
+      item.file=opened;opened=null;
+      item.length=length;item.sealed=true;item.visible=true;
+      return item.describe();
+    }catch(_){_remove(item);rethrow;}
+    finally{await opened?.close();}
+  }
+
   void _remove(_Resource item) {
     if (!identical(_items[item.id],item)) return;
     _items.remove(item.id);
     item.unregister?.call();
     _allocated -= item.pages.length*chunkLimit;
     item.pages.clear();
+    final file=item.file;
+    if(file!=null){
+      late final Future<void> closing;
+      closing=item.fileLock.synchronized(()async{
+        try{await file.close();}catch(_){}
+        item.file=null;
+      }).whenComplete(()=>_closingFiles.remove(closing));
+      _closingFiles.add(closing);
+    }
     item.length = 0;
   }
 
@@ -193,10 +243,16 @@ class PluginResources {
   }
 
   /// Trusted explicit export only; bounded snapshot never exposes a path.
-  Uint8List export(PluginSession owner,String id) {
+  Future<Uint8List> export(PluginSession owner,String id,{int maxBytes=resourceLimit}) async {
     final item = _owned(owner,id);
     if (!item.sealed) throw const PluginException('resource_not_sealed');
-    return _read(item,0,item.length);
+    if(item.length>maxBytes)throw const PluginException('resource_limit');
+    return _readBytes(item,0,item.length);
+  }
+
+  /// Drain descriptor disposal before the application shuts down.
+  Future<void> drain()async{
+    while(_closingFiles.isNotEmpty){await Future.wait(_closingFiles.toList());}
   }
 
   void close(PluginSession owner,String id) => _remove(_owned(owner,id));

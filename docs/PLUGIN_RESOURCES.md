@@ -1,19 +1,21 @@
 # 通用资源句柄
 
-ResourceHandle 是会话内的宿主管理二进制缓冲区，不是文件路径、原生对象或跨会话授权。无需额外权限创建私有缓冲区；由其他能力产生资源时仍需对应权限。
+ResourceHandle 是会话内的宿主管理二进制资源引用，不是文件路径或原生对象。无需额外权限创建自己的内存缓冲；其他生产者仍使用对应权限。平台限制实际占用，不按文件业务类型限制可读大小。参见 [设计原则](PLUGIN_DESIGN_PRINCIPLES.md)。
 
 - resource.create({name,mimeType?})、resource.list()
-- resource.append({id,base64})：追加最多 64 KiB 原始数据。
-- resource.read({id,offset?,limit?})：按字节分页，返回 base64/bytes/offset/nextOffset；null 表示当前末尾。
-- resource.seal({id})：封存，之后不可写；由宿主导入的资源直接封存。
+- resource.append({id,base64})：每次最多 64 KiB 原始数据。
+- resource.read({id,offset?,limit?})：按字节分页，返回 base64/bytes/offset/nextOffset。
+- resource.seal({id})：禁止插件继续写入。
 - resource.close({id})：释放资源。
 
-每资源最大 8 MiB，每会话最多 8 个、16 MiB，全局最多 64 个、32 MiB；内存按 64 KiB 页计费，空资源也占句柄配额。仅在同一授权会话使用，停止/撤销自动释放。不会保存到磁盘，不持久化，不保证跨会话有效。宿主生产者逐块接收，成功后原子公开句柄；失败不暴露部分数据。仍通过 JSON Bridge 分块访问，不是零拷贝或无限流。
+内存缓冲当前单个 8 MiB、单会话 16 MiB、全局 32 MiB，按实际分配页计费。句柄数（会话 8/全局 64）约束活跃对象和文件描述符，而非持久数据数量。停止/撤销时立即失效并释放，不跨会话。
 
-## 用户授权文件交换
+## 用户选择的文件
 
-插件声明 `files.import` / `files.export` 后，用户在插件管理的对应插件操作菜单中选择“导入文件给插件”或“导出插件资源”。导入通过系统文件选择器选取单个文件，宿主分块读取、限制 8 MiB 并封存；插件仅收到 `files.imported` 定向通知和 `resource.list` 中的句柄，不获路径或目录访问权。事件为尽力通知，列表可重新查询。导出由用户选择已封存资源，再通过系统保存对话框另存为文件。插件不能自行弹出选择器、传入路径、覆盖任意文件或持久化文件授权。选择器返回后复核当次会话和授权；已提交的系统保存操作无法被后续撤销追回。导出会产生至多 8 MiB 的临时副本。
+files.pick 原生操作或插件管理的导入入口通过系统选择器选择文件。宿主只读打开文件描述符，返回 files.imported 和 resource.list 中的句柄。resource.read 按需读取，因此不受内存缓冲的 8 MiB 文件大小限制，不复制整个文件，不向插件暴露路径。bytes 是打开时的长度；sealed 表示插件只读，不保证外部程序不能修改原文件。文件缩短造成读取不足时返回 resource_changed，应用关闭释放描述符。插件自行决定如何处理内容。
 
-## 大型 HTTP 响应
+files.save 仍使用当前系统选择器的 bytes 保存接口，需要有限的整块内存副本（当前最多 8 MiB）。这不是业务文件大小政策；更大资源的流式导出待补充平台实现。选择器返回后复核会话和授权；已提交系统保存无法追回。
 
-`network.requestResource` 接受与 `network.request` 相同的请求参数（不接受 responseType），需要新增 `network.download` 权限及明确的 http/https Origin 授权。返回 status、headers 和封存的 resource 描述；支持原始响应字节，单资源上限 8 MiB、超时 30 秒，仍不自动重定向、不继承音乐源凭据。响应逐块进入资源缓冲区，全部完成才公开句柄，插件再使用 resource.read 分块读取。旧 network.request 的 128 KiB 限制不变。本机制为有界缓冲，不是响应未结束时可实时消费的 SSE 或无限流；后者按需求独立设计。
+## HTTP
+
+network.requestResource 仍把完整响应保存在内存缓冲，受实际内存预算（当前单响应 8 MiB）与 30 秒超时约束，需要 network.download 与明确 Origin。旧 network.request 的 128 KiB 不变。真正流式网络资源应通过分块/背压实现，不通过简单提高固定缓冲大小假装支持无限响应。

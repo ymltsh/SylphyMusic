@@ -53,7 +53,7 @@ class _PluginResourceImageState extends State<PluginResourceImage>{
     final generation=++_generation;
     ui.ImmutableBuffer? buffer;ui.ImageDescriptor? descriptor;ui.Codec? codec;ui.Image? decoded;
     try{
-      final bytes=widget.service.uiImage(widget.pluginId,widget.session,widget.node.props['resource'] as String);
+      final bytes=await widget.service.uiImage(widget.pluginId,widget.session,widget.node.props['resource'] as String);
       if(bytes==null||!_supported(bytes))return;
       buffer=await ui.ImmutableBuffer.fromUint8List(bytes);
       if(!_current(generation))return;
