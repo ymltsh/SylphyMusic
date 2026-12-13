@@ -8,7 +8,8 @@ enum PluginExtensionPoint {
   recommendationOrder('recommendations.order','hook','recommendations.order','推荐排序'),
   recommendationCandidates('recommendations.candidates','provider','recommendations.provide','推荐候选'),
   searchResults('search.results','provider','search.provide','歌曲搜索'),
-  artworkProvider('artwork.missing','provider','artwork.provide','缺失封面提供者');
+  artworkProvider('artwork.missing','provider','artwork.provide','缺失封面提供者'),
+  librarySortKey('library.sortKey', 'provider', 'library.sort', '曲库名称排序');
 
   const PluginExtensionPoint(this.pointName, this.kind, this.permission, this.label);
   final String pointName, kind, permission, label;
@@ -23,6 +24,7 @@ enum PluginExtensionPoint {
     recommendationCandidates || searchResults => value is List &&
         value.every((v)=>v is Map && v['sourceId'] is String && v['id'] is String &&
           (v['sourceId'] as String).isNotEmpty && (v['id'] as String).isNotEmpty),
+    librarySortKey => value is List && value.every((v) => v is String),
     artworkProvider => value is String && value.isNotEmpty && value.length <= 512*1024,
     _ => value is String && value.trim().isNotEmpty && utf8.encode(value).length <= 96 * 1024,
   };

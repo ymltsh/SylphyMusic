@@ -113,6 +113,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'media.read' => '读取已缓存的歌曲音频',
     'lyrics.write' => '保存和替换手动歌词',
     'recommendations.order' => '读取推荐歌曲和专辑并调整顺序',
+    'library.sort' => '读取曲库名称并提供排序键',
     'player.read' => '读取播放状态和播放队列',
     'player.control' => '控制播放、音量、进度和队列',
     'player.delegate' => '作为可选的播放设备控制音乐',

@@ -232,6 +232,8 @@ interface SylphyApi {
   provider(name: `source.provider.${string}`, handler: (input: SylphySourceRequest) => SylphySourceResponse | Promise<SylphySourceResponse>): void;
   provider(name: `player.component.${string}`, handler: (input: {instanceId:string;surface?:'shortcut';event:'open'|'refresh'|'trackChanged'|'action';action?:string;value?:number|boolean}) => string | SylphyPageModel | null | Promise<string | SylphyPageModel | null>): void;
   provider(name: `ui.page.${string}`, handler: (event: SylphyPageEvent) => SylphyPageModel | Promise<SylphyPageModel>): void;
+  /** Deterministic sort keys, one per input name in input order. */
+  provider(name: "library.sortKey", handler:(input:{names:string[]})=>string[]|null|Promise<string[]|null>):void;
   provider(name: "recommendations.candidates", handler:(input:{kind:"tracks";limit:number})=>SylphyTrackRef[]|null|Promise<SylphyTrackRef[]|null>):void;
   provider(name: "search.results", handler:(input:{query:string;sourceId:string|null;offset:number;limit:number})=>SylphyTrackRef[]|null|Promise<SylphyTrackRef[]|null>):void;
   provider(name: "artwork.missing", handler:(input:SylphyLyricsContext & {kind:"cover"|"artist"})=>string|null|Promise<string|null>):void;

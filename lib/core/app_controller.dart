@@ -46,6 +46,7 @@ import '../plugins/plugin_listening_api.dart';
 import '../plugins/plugin_extension_points.dart';
 import '../plugins/plugin_media_api.dart';
 import '../plugins/plugin_music_events.dart';
+import '../plugins/plugin_library_sort.dart';
 import '../plugins/plugin_service.dart';
 import 'models.dart';
 import 'recommendation_models.dart';
@@ -117,6 +118,13 @@ class SylphyApp extends ChangeNotifier {
   final ValueNotifier<int> recommendationListenable = ValueNotifier<int>(0);
   Future<void>? _backgroundResumeTask;
   late final catalog = LibraryCatalog(db);
+  late final _librarySortKeys = PluginLibrarySort(
+    catalog: catalog,
+    plugins: plugins,
+    onChanged: () {
+      if (!_disposed) catalogListenable.value = ++catalogRevision;
+    },
+  );
   late final appearance = Appearance(db);
   late final desktopPreferences = DesktopPreferences(db);
   late final desktopLyrics = DesktopLyrics(
@@ -397,6 +405,7 @@ class SylphyApp extends ChangeNotifier {
       service: app.plugins, playback: app.playback, catalog: app.catalogListenable,
       history: app.history,
     );
+    app._librarySortKeys.start();
     // Read the opt-in switch and activate plugins independently of playback.
     unawaited(app.plugins.startup());
     if (resumeBackground) {
@@ -524,6 +533,7 @@ class SylphyApp extends ChangeNotifier {
       _catalogRefreshTimer = null;
       if (_disposed) return;
       catalogRevision++;
+      _librarySortKeys.refresh(notify: false);
       // Only catalog consumers need to react to background tag enrichment.
       catalogListenable.value = catalogRevision;
       playlistDataListenable.value++;
@@ -561,6 +571,7 @@ class SylphyApp extends ChangeNotifier {
         playlists = snapshot.playlists ?? playlists;
         blacklist = snapshot.blacklist ?? blacklist;
         if (catalogChanged) {
+          _librarySortKeys.refresh(notify: false);
           catalogRevision++;
           catalogListenable.value = catalogRevision;
         }
@@ -1683,6 +1694,7 @@ class SylphyApp extends ChangeNotifier {
     _interruptForegroundSync();
     final cloudStopped = cloud.shutdown();
     playbackTarget.dispose();
+    await _librarySortKeys.shutdown();
     await plugins.shutdown().catchError((Object _) {});
     final metadataStopped = metadataEnricher.shutdown();
     _sleepLifecycle?.dispose();

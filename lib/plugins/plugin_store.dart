@@ -34,6 +34,7 @@ const supportedPluginPermissions = {
   'sources.provide',
   'sources.configure',
   'library.read',
+  'library.sort',
   'history.read',
   'listening.read',
   'player.read',
