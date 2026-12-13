@@ -228,7 +228,7 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
     builder: (context, _) {
       final model = _model;
       return Scaffold(
-        appBar: AppBar(title: Text(widget.title),
+        appBar: AppBar(title: Text(widget.title==widget.pluginName?widget.title:'${widget.pluginName} · ${widget.title}'),
           automaticallyImplyLeading:!widget.panel,
           actions:widget.panel?[IconButton(tooltip:'关闭',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close))]:null),
         body: SafeArea(

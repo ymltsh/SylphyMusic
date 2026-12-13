@@ -116,10 +116,9 @@ class PlayerQuickActions extends StatelessWidget {
         )
       else
         PlayerFavorite(app: app, track: track!, color: foregroundColor),
-      if(!preview)
-        for(final shortcut in app.plugins.pinnedPlayerShortcuts)
+      for(final shortcut in app.plugins.pinnedPlayerShortcuts)
           PluginComponentWidget(key:ValueKey(('shortcut',shortcut.pluginId,shortcut.componentId)),
-            service:app.plugins,track:track?.ref,preview:false,color:foregroundColor,shortcut:true,
+            service:app.plugins,track:track?.ref,preview:preview,color:foregroundColor,shortcut:true,
             element:PlayerElement(id:'shortcut:${shortcut.pluginId}:${shortcut.componentId}',type:PlayerPart.plugin,
               frame:const Rect.fromLTWH(0,0,1,1),radius:0,pluginId:shortcut.pluginId,componentId:shortcut.componentId)),
       if (!preview && app.plugins.contributedActions('player.actions').isNotEmpty)

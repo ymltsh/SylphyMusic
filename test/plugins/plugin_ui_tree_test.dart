@@ -14,6 +14,7 @@ void main(){
   test('grid and local stack are bounded, images require opaque resource IDs',(){
     expect(PluginUiNode.parse({'type':'grid','columns':2,'children':[{'type':'text','text':'A'}]}).props['columns'],2);
     expect(PluginUiNode.parse({'type':'stack','height':80,'children':[{'type':'icon','icon':'music','anchor':'bottomEnd'}]}).children.single.props['anchor'],'bottomEnd');
+    expect(()=>PluginUiNode.parse({'type':'column','children':List.generate(5,(_)=>{'type':'image','resource':'12345678-1234-1234-1234-123456789abc','width':80,'height':80})}),throwsFormatException);
     for(final raw in [{'type':'grid','columns':5,'children':[{'type':'text','text':'A'}]},
       {'type':'stack','height':10000,'children':[{'type':'text','text':'A'}]},
       {'type':'image','resource':'https://example.com','width':100,'height':100}]){

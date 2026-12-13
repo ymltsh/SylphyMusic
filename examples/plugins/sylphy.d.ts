@@ -48,14 +48,15 @@ type SylphyUiBlock =
   | {type: "progress"; label: string; progress: number}
   | {type: "divider"};
 type SylphyUiNode = {flex?:number;anchor?:'topStart'|'topCenter'|'topEnd'|'centerStart'|'center'|'centerEnd'|'bottomStart'|'bottomCenter'|'bottomEnd'} & (
-  | {type:'row'|'column'|'wrap';children:SylphyUiNode[];gap?:number;align?:'start'|'center'|'end'|'stretch'}
+  | {type:'row'|'wrap';children:SylphyUiNode[];gap?:number;align?:'start'|'center'|'end'}
+  | {type:'column';children:SylphyUiNode[];gap?:number;align?:'start'|'center'|'end'|'stretch'}
   | {type:'grid';children:SylphyUiNode[];columns?:number;gap?:number}
   | {type:'stack';children:SylphyUiNode[];height:number}
   | {type:'image';resource:string;label?:string;width:number;height:number;fit?:'contain'|'cover'}
   | {type:'box'|'card';children:[SylphyUiNode];padding?:number;radius?:number;width?:number;height?:number;tone?:'default'|'muted'|'accent'|'error'}
   | {type:'text';text:string;size?:number;weight?:'normal'|'medium'|'bold';tone?:'default'|'muted'|'accent'|'error';align?:'start'|'center'|'end'}
   | {type:'icon';icon:string;size?:number;tone?:'default'|'muted'|'accent'|'error'}
-  | ({type:'button'|'iconButton';label:string;icon?:string;enabled?:boolean;selected?:boolean} & ({action:string;page?:never;presentation?:never}|{page:string;action?:never;presentation?:'page'|'sheet'|'dialog'}))
+  | (({type:'button';label:string;enabled?:boolean}|{type:'iconButton';label:string;icon:string;enabled?:boolean;selected?:boolean}) & ({action:string;page?:never;presentation?:never}|{page:string;action?:never;presentation?:'page'|'sheet'|'dialog'}))
   | {type:'switch';label:string;action:string;value:boolean;enabled?:boolean}
   | {type:'slider';label:string;action:string;value:number;enabled?:boolean}
   | {type:'progress';value:number;label?:string}

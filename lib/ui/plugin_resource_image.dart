@@ -16,7 +16,10 @@ class PluginResourceImage extends StatefulWidget {
   State<PluginResourceImage> createState()=>_PluginResourceImageState();
 }
 class _PluginResourceImageState extends State<PluginResourceImage>{
+  static int _activeDecodes=0;
+  static int _liveImages=0;
   ui.Image? _image;
+  void _release(){if(_image!=null){_image!.dispose();_image=null;_liveImages--;}}
   int _generation=0;
   bool _decoding=false,_pending=false;
   @override
@@ -27,7 +30,7 @@ class _PluginResourceImageState extends State<PluginResourceImage>{
     if(oldWidget.node.props['resource']!=widget.node.props['resource'] ||
       !identical(oldWidget.session,widget.session)||oldWidget.pluginId!=widget.pluginId ||
       !identical(oldWidget.service,widget.service)){
-      _generation++;_image?.dispose();_image=null;_load();
+      _generation++;_release();_load();
     }
   }
   bool _current(int generation)=>mounted && generation==_generation &&
@@ -42,6 +45,10 @@ class _PluginResourceImageState extends State<PluginResourceImage>{
   }
   Future<void> _load()async{
     if(_decoding){_pending=true;return;}
+    // Bound native decoded memory across all plugin surfaces. Excess images
+    // remain placeholders; no global waiting queue or cache.
+    if(_activeDecodes>=4 || _liveImages>=24)return;
+    _activeDecodes++;
     _decoding=true;
     final generation=++_generation;
     ui.ImmutableBuffer? buffer;ui.ImageDescriptor? descriptor;ui.Codec? codec;ui.Image? decoded;
@@ -59,13 +66,14 @@ class _PluginResourceImageState extends State<PluginResourceImage>{
       if(!_current(generation))return;
       decoded=(await codec.getNextFrame()).image;
       if(!_current(generation))return;
-      setState((){_image?.dispose();_image=decoded;decoded=null;});
+      if(_liveImages>=24)return;
+      setState((){_release();_image=decoded;decoded=null;_liveImages++;});
     }catch(_){/* Unavailable image is an empty placeholder. */}
-    finally{decoded?.dispose();codec?.dispose();descriptor?.dispose();buffer?.dispose();_decoding=false;
+    finally{decoded?.dispose();codec?.dispose();descriptor?.dispose();buffer?.dispose();_activeDecodes--;_decoding=false;
       if(mounted&&_pending){_pending=false;_load();}}
   }
   @override
-  void dispose(){_generation++;_image?.dispose();super.dispose();}
+  void dispose(){_generation++;_release();super.dispose();}
   @override
   Widget build(BuildContext context){
     final p=widget.node.props;

@@ -77,7 +77,8 @@ class PluginUiTreeView extends StatelessWidget {
         };
         return LayoutBuilder(builder:(context,box)=>SizedBox(width:box.maxWidth.isFinite?box.maxWidth:320,
           height:p['height'] as double,child:Stack(clipBehavior:Clip.hardEdge,fit:StackFit.expand,
-            children:[for(var i=0;i<children.length;i++)Align(alignment:anchor(n.children[i].props['anchor']),child:ClipRect(child:children[i]))])));
+            children:[for(var i=0;i<children.length;i++)Align(alignment:anchor(n.children[i].props['anchor']),
+              child:ClipRect(child:SingleChildScrollView(child:children[i])))])));
       case 'box'||'card':
         final height=p['height'] as double?;
         return Container(width:p['width'] as double?,height:height,padding:EdgeInsets.all(p['padding'] as double? ?? 8),
@@ -98,10 +99,13 @@ class PluginUiTreeView extends StatelessWidget {
         return FilledButton(onPressed:disabled?null:tap,child:Text(p['label'] as String));
       case 'iconButton':
         return IconButton(tooltip:p['label'] as String,isSelected:p['selected'] as bool? ?? false,
-          color:tone,onPressed:disabled?null:tap,icon:Icon(pluginIcon(p['icon'] as String)));
+          color:p['selected']==true?scheme.primary:tone,onPressed:disabled?null:tap,icon:Icon(pluginIcon(p['icon'] as String)));
       case 'switch':
-        return SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(p['label'] as String),
-          value:p['value'] as bool,onChanged:disabled?null:(v)=>onAction(n.action!,v));
+        return LayoutBuilder(builder:(context,box){
+          final control=Switch(value:p['value'] as bool,onChanged:disabled?null:(v)=>onAction(n.action!,v));
+          if(box.maxWidth<160)return Column(mainAxisSize:MainAxisSize.min,children:[Text(p['label'] as String),FittedBox(fit:BoxFit.scaleDown,child:control)]);
+          return Row(children:[Expanded(child:Text(p['label'] as String)),control]);
+        });
       case 'slider':
         return _PluginSlider(label:p['label'] as String,value:p['value'] as double,
           onChanged:disabled?null:(v)=>onAction(n.action!,v));

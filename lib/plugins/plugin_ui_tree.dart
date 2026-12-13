@@ -27,7 +27,7 @@ class PluginUiNode {
   }
 
   static PluginUiNode parse(Object? raw) {
-    var nodes=0, textSize=0;
+    var nodes=0, textSize=0, images=0;
     Never invalid()=>throw const FormatException('Invalid plugin layout');
     String text(Object? v,int limit,{bool empty=false}) {
       if(v is! String || v.length>limit || (!empty && v.trim().isEmpty) ||
@@ -53,6 +53,7 @@ class PluginUiNode {
       if(++nodes>64 || depth>8 || value is! Map)invalid();
       final type=value['type'];
       if(type is! String)invalid();
+      if(type=='image' && ++images>4)invalid();
       final allowed = switch(type) {
         'row'||'column'||'wrap' => {'children','gap','align'},
         'grid' => {'children','gap','columns'},
@@ -100,7 +101,7 @@ class PluginUiNode {
           case 'weight': props[key]=choice(v,{'normal','medium','bold'});
           case 'gap'||'padding': props[key]=number(v,0,32);
           case 'radius': props[key]=number(v,0,32);
-          case 'size': props[key]=number(v,type=='spacer'?0:10,type=='spacer'?48:48);
+          case 'size': props[key]=number(v,type=='spacer'?0:10,48);
           case 'enabled'||'selected': props[key]=flag(v);
           case 'value': props[key]=type=='switch'?flag(v):number(v,0,1);
         }

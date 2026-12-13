@@ -93,7 +93,9 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
   void _schedule(String event) {
     _request++;
     _pendingRefresh = false;
-    _model = null;
+    // Keep a valid rendered model during ordinary refreshes. Invalidate
+    // immediately on a session/context change or when leaving the surface.
+    if(event!='refresh' || !_visible || widget.preview)_model = null;
     _busy = false;
     _event = event;
     if (widget.preview || !_visible || _scheduled) return;
@@ -147,10 +149,10 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
     final tree=_model?.layout?.tree;
     final session=e.pluginId==null?null:widget.service.uiSession(e.pluginId!);
     final model=_model;
-    bool validAction()=>mounted && _visible && !_busy && !widget.preview &&
+    bool validAction()=>mounted && _visible && !_busy && !_scheduled && !widget.preview &&
         identical(_model,model) && session!=null && identical(widget.service.uiSession(e.pluginId!),session);
     if(!widget.preview && component!=null && tree!=null){
-      final rendered=PluginUiTreeView(node:tree,busy:_busy||!_visible,color:widget.color,
+      final rendered=PluginUiTreeView(node:tree,busy:_busy||_scheduled||!_visible,color:widget.color,
         imageBuilder:(node)=>session==null?const SizedBox.shrink():PluginResourceImage(service:widget.service,pluginId:e.pluginId!,session:session,node:node),
         onAction:(id,value){if(validAction())unawaited(_load('action',action:id,value:value));},
         onPage:(id,presentation){if(validAction())unawaited(openPluginPage(context,widget.service,e.pluginId!,id,presentation:presentation));});

@@ -4,6 +4,14 @@ import '../../lib/plugins/plugin_ui_tree.dart';
 import '../../lib/ui/plugin_ui_tree_view.dart';
 
 void main(){
+  testWidgets('small canvas does not overflow on a compact switch and grid',(tester)async{
+    final node=PluginUiNode.parse({'type':'column','children':[
+      {'type':'switch','label':'Enabled','action':'toggle','value':false},
+      {'type':'grid','columns':3,'children':[{'type':'text','text':'A'},{'type':'text','text':'B'},{'type':'text','text':'C'}]},
+    ]});
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:SizedBox(width:100,height:100,child:SingleChildScrollView(child:PluginUiTreeView(node:node,onAction:(_,__) {},onPage:(_,__) {}))))));
+    expect(tester.takeException(),isNull);
+  });
   testWidgets('native tree routes explicit button and page gestures',(tester)async{
     final actions=<String>[],pages=<String>[];
     final node=PluginUiNode.parse({'type':'column','children':[
