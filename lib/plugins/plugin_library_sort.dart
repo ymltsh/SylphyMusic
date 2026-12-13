@@ -63,6 +63,9 @@ class PluginLibrarySort {
     _timer = null;
     // Revoke the old order immediately. Use default ordering until ready.
     _setNamespace(null, notify: notify);
+    plugins.librarySortStatus.value = active
+        ? PluginLibrarySortStatus.preparing
+        : PluginLibrarySortStatus.idle;
     if (active) _schedule();
   }
 
@@ -80,7 +83,12 @@ class PluginLibrarySort {
       // A failed or malformed result leaves the native catalog usable.
     }).whenComplete(() {
       _task = null;
-      if (!_closed && _epoch != epoch) _schedule();
+      if (_closed) return;
+      if (_epoch != epoch) {
+        _schedule();
+      } else if (_hasSelection && catalog.customSortNamespace == null) {
+        plugins.librarySortStatus.value = PluginLibrarySortStatus.failed;
+      }
     });
   }
 
@@ -126,6 +134,7 @@ class PluginLibrarySort {
       if (!current()) return;
       if (rows.isEmpty) {
         _setNamespace(namespace);
+        plugins.librarySortStatus.value = PluginLibrarySortStatus.ready;
         return;
       }
       final names = rows.map((row) => row['name'] as String).toList();
@@ -182,6 +191,7 @@ class PluginLibrarySort {
     _timer?.cancel();
     if (_started) plugins.extensionRevision.removeListener(_selectionChanged);
     _setNamespace(null, notify: false);
+    plugins.librarySortStatus.value = PluginLibrarySortStatus.idle;
     await _task;
   }
 }

@@ -2,6 +2,8 @@ import 'dart:convert';
 
 /// Public, named and permission-scoped application extension contracts.
 /// Selection belongs to the user, not a guest or its manifest.
+enum PluginLibrarySortStatus { idle, preparing, ready, failed }
+
 enum PluginExtensionPoint {
   lyricsProvider('lyrics.missing', 'provider', 'lyrics.provide', '缺失歌词提供者'),
   lyricsTransform('lyrics.display.transform', 'hook', 'lyrics.transform', '歌词展示处理'),

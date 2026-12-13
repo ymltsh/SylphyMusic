@@ -33,6 +33,17 @@
       "category": "播放增强",
       "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/c60e9a1141d8aa3883799c1657266dd8f9372dea/plugin-marketplace/plugins/sylphy-cast-0.2.1.sylphyplugin",
       "sha256": "a73a20db8bd588321d61247ced76198cfdfdd3ecaa6a09002ce0473d7aebd951"
+    },
+    {
+      "id": "org.sylphy.pinyin_sort",
+      "name": "中文拼音排序",
+      "version": "0.1.0",
+      "apiVersion": "0.1.0",
+      "description": "官方离线拼音排序插件，支持简繁体和中英文混排。安装启用后在插件设置选择曲库名称排序；需要支持曲库名称排序扩展的新版 SylphyMusic（1.1.11 及以前不兼容）。",
+      "author": "SylphyMusic",
+      "category": "曲库增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/9f8965918a0261613ae1992b7edbcc26817f3a47/plugin-marketplace/plugins/pinyin-sort-0.1.0.sylphyplugin",
+      "sha256": "9c583b2fe50cd3968288e0840470c7881b2084d45a4ecf0a9573348acbedf85f"
     }
   ]
 }

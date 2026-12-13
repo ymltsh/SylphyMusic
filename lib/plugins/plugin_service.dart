@@ -676,6 +676,7 @@ class PluginService extends ChangeNotifier {
   }
 
   final extensionRevision = ValueNotifier<int>(0);
+  final librarySortStatus = ValueNotifier(PluginLibrarySortStatus.idle);
   List<({InstalledPlugin record, Object session})?> _activeExtensions = [];
 
   List<InstalledPlugin> extensionCandidates(PluginExtensionPoint point) =>
@@ -1385,6 +1386,7 @@ class PluginService extends ChangeNotifier {
   Future<void> _shutdown() async {
     _closed = true;
     _enabled = false;
+    librarySortStatus.dispose();
     uiInvalidations.dispose();
     prompts.dispose();
     _endpoints.clearRoutes();

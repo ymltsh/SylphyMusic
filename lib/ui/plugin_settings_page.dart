@@ -885,6 +885,22 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
   );
 
   Widget _extensionTile(PluginExtensionPoint point, {required bool disabled}) {
+    if (point == PluginExtensionPoint.librarySortKey) {
+      return ValueListenableBuilder<PluginLibrarySortStatus>(
+        valueListenable: service.librarySortStatus,
+        builder: (_, status, _) => _extensionTileContent(
+          point, disabled: disabled, sortStatus: status,
+        ),
+      );
+    }
+    return _extensionTileContent(point, disabled: disabled);
+  }
+
+  Widget _extensionTileContent(
+    PluginExtensionPoint point, {
+    required bool disabled,
+    PluginLibrarySortStatus? sortStatus,
+  }) {
     final selected = service.selectedExtension(point);
     final unavailable = selected != null && !service.hasActiveExtension(point);
     return ListTile(
@@ -894,7 +910,13 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
             ? '应用默认'
             : unavailable
             ? '${selected.manifest.name}（不可用，使用默认）'
-            : selected.manifest.name,
+            : switch (sortStatus) {
+                PluginLibrarySortStatus.preparing =>
+                  '${selected.manifest.name}（正在准备，暂用默认排序）',
+                PluginLibrarySortStatus.failed =>
+                  '${selected.manifest.name}（准备失败，点击重新选择）',
+                _ => selected.manifest.name,
+              },
       ),
       trailing: const Icon(Icons.chevron_right),
       onTap: disabled ? null : () => _act(() => _selectExtension(point)),

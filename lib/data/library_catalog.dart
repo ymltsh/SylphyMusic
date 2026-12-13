@@ -438,7 +438,10 @@ class LibraryCatalog {
       'track_number' => 'disc,number',
       'artist' => _nameOrder('artist', custom: !query.blocked),
       'album' => _nameOrder('album', custom: !query.blocked),
-      _ => 'CASE WHEN catalog_is_folder=1 THEN catalog_folder ELSE title END COLLATE NOCASE',
+      _ => customSortNamespace != null && !query.blocked
+          ? 'CASE WHEN catalog_is_folder=1 THEN lower(catalog_folder) '
+              'ELSE ${_nameOrder('title', custom: true)} END COLLATE BINARY'
+          : 'CASE WHEN catalog_is_folder=1 THEN catalog_folder ELSE title END COLLATE NOCASE',
     };
     return db.db.transaction((tx) async {
       final count = await tx.rawQuery(
