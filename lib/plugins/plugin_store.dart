@@ -20,6 +20,8 @@ const pluginScriptLimit = 1024 * 1024;
 const supportedPluginPermissions = {
   'sources.read',
   'storage.readwrite',
+  'files.import',
+  'files.export',
   'network.access',
   'network.websocket',
   'lan.discover',

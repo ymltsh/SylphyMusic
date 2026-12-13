@@ -108,6 +108,7 @@ interface SylphyListeningReport {
 }
 interface SylphyResource {id:string;name:string;mimeType:string;kind:string;bytes:number;sealed:boolean}
 interface SylphyApi {
+  on(name: "files.imported", handler:(resource:SylphyResource)=>SylphyJson|void|Promise<SylphyJson|void>):void;
   call(method: "resource.create", args:{name:string;mimeType?:string}):Promise<SylphyResource>;
   call(method: "resource.list", args?:Record<string,never>):Promise<SylphyResource[]>;
   call(method: "resource.read", args:{id:string;offset?:number;limit?:number}):Promise<{base64:string;bytes:number;offset:number;nextOffset:number|null}>;

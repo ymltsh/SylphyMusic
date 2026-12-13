@@ -117,6 +117,8 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'artwork.read' => '读取已缓存的专辑封面',
     'tasks.schedule' => '应用运行时定时执行任务',
     'storage.readwrite' => '保存和读取插件自己的数据',
+    'files.import' => '读取用户明确选择导入该插件的文件',
+    'files.export' => '允许用户将插件封存的数据另存为文件',
     'network.access' => '访问网络（含局域网），可发送插件获得的数据',
     'network.websocket' => '与明确授权的 Origin 建立 WebSocket 长连接',
     'lan.discover' => '发现局域网中运行同一插件的设备',
@@ -571,6 +573,40 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     }
   }
 
+  Future<void> _importResource(InstalledPlugin plugin) async {
+    final session = service.uiSession(plugin.id);
+    if (session == null) return;
+    final picked = await FilePicker.pickFiles(type: FileType.any);
+    if (!mounted || picked.length != 1 || picked.single.path == null) return;
+    final info = await service.importUserFile(plugin.id, session, picked.single.path!, picked.single.name);
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('已向 ${plugin.manifest.name} 导入 ${info['name']}')));
+  }
+
+  Future<void> _exportResource(InstalledPlugin plugin) async {
+    final session = service.uiSession(plugin.id);
+    if (session == null) return;
+    final items = service.exportableResources(plugin.id, session);
+    final selected = await showDialog<Map<String,Object?>>(context: context, builder:(ctx)=>AlertDialog(
+      title: Text('从 ${plugin.manifest.name} 导出资源'),
+      content: SizedBox(width:420, child: SingleChildScrollView(child: Column(
+        mainAxisSize:MainAxisSize.min, children:[
+          if (items.isEmpty) const Text('没有已封存的资源'),
+          for(final item in items) ListTile(title:Text(item['name'] as String),
+            subtitle:Text('${item['bytes']} B · ${item['mimeType']}'),
+            onTap:()=>Navigator.pop(ctx,item)),
+        ],
+      ))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('取消'))],
+    ));
+    if (!mounted || selected == null) return;
+    final bytes = service.exportUserResource(plugin.id,session,selected['id'] as String);
+    final saved = await FilePicker.saveFile(dialogTitle:'保存插件资源',
+      fileName:selected['name'] as String,bytes:bytes);
+    if (mounted && saved != null) ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content:Text('资源已导出')));
+  }
+
   Future<void> _manageLan(InstalledPlugin plugin) async {
     await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
       title: Text('${plugin.manifest.name} · 局域网连接'),
@@ -697,6 +733,10 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                   },
                   itemBuilder: (_) => [
                     item('详情与权限', () => _showDetails(plugin)),
+                    if (running && plugin.grantedPermissions.contains('files.import'))
+                      item('导入文件给插件', () => _importResource(plugin)),
+                    if (running && plugin.grantedPermissions.contains('files.export'))
+                      item('导出插件资源', () => _exportResource(plugin)),
                     if (running && plugin.grantedPermissions.contains('lan.connect'))
                       item('局域网连接', () => _manageLan(plugin)),
                     if (plugin.grantedPermissions.contains(

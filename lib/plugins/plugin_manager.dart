@@ -75,6 +75,13 @@ class PluginManager {
     return slot != null && slot.ready && slot.session.active ? slot : null;
   }
 
+  /// Trusted host access only. Never expose a session object to the bridge.
+  PluginSession? activeSession(String id, Object identity) {
+    final slot = _plugins[id];
+    return identical(slot, identity) && slot != null && slot.ready && slot.session.active
+        ? slot.session : null;
+  }
+
   PluginRegistrations? registrations(String id) {
     final slot = _plugins[id];
     return slot != null && slot.ready && slot.session.active

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:synchronized/synchronized.dart';
@@ -132,6 +133,38 @@ class PluginService extends ChangeNotifier {
   final resources = PluginResources();
   final PluginEndpoints _endpoints;
   late final PluginLanApi _lan;
+
+  PluginSession _fileSession(String id, Object identity, String permission) {
+    _requireEnabled();
+    final session = _manager.activeSession(id, identity);
+    if (session == null || !session.permissions.contains(permission)) {
+      throw const PluginException('permission_denied');
+    }
+    return session;
+  }
+
+  /// These trusted entry points are intentionally not guest API methods.
+  Future<JsonObject> importUserFile(String id, Object identity, String path, String name) async {
+    final session = _fileSession(id, identity, 'files.import');
+    final file = File(path);
+    if (await file.length() > PluginResources.resourceLimit) {
+      throw const PluginException('resource_limit');
+    }
+    _fileSession(id, identity, 'files.import');
+    final info = await resources.ingest(session, file.openRead(), name: name, kind: 'file',
+      checkActive: () { _fileSession(id, identity, 'files.import'); });
+    _fileSession(id, identity, 'files.import');
+    // Best effort hint; resource.list remains the authoritative inbox.
+    unawaited(_manager.request(id, 'event', 'files.imported', info,
+      stillValid: () => enabled && session.active).then<void>((_) {},onError:(Object _,StackTrace __) {}));
+    return info;
+  }
+
+  List<JsonObject> exportableResources(String id, Object identity) =>
+      resources.list(_fileSession(id, identity, 'files.export')).where((r)=>r['sealed']==true).toList();
+
+  Uint8List exportUserResource(String id, Object identity, String resourceId) =>
+      resources.export(_fileSession(id, identity, 'files.export'), resourceId);
 
   List<Map<String, Object?>> lanConnections(String id) => enabled ? _lan.connections(id) : const [];
   void approveLanConnection(String id, String connectionId, String fingerprint) {
