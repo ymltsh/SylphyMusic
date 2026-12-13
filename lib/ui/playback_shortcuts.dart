@@ -123,7 +123,7 @@ class _PlaybackShortcutsState extends State<PlaybackShortcuts> {
     } else if (!control && key == LogicalKeyboardKey.keyM) {
       if (event is KeyRepeatEvent) return true;
       command = player.toggleMute;
-    } else if (player.snapshot.tracks.isNotEmpty) {
+    } else if (player.hasMediaOrQueue) {
       if (!control && key == LogicalKeyboardKey.space) {
         if (_focusedButton()) return false;
         if (event is KeyRepeatEvent) return true;

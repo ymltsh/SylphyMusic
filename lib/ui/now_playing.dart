@@ -268,7 +268,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         );
       }
       final nextLyricsKey =
-          '${track.ref.key}/${track.resourceVersion}/${widget.app.lyrics.revision(track)}/${widget.app.plugins.extensionRevision.value}';
+          '${track.ref.key}/${track.resourceVersion}/${track.displayLyrics.hashCode}/${widget.app.lyrics.revision(track)}/${widget.app.plugins.extensionRevision.value}';
       if (_entryReady && lyricsKey != nextLyricsKey) {
         lyricsKey = nextLyricsKey;
         lyrics = widget.app.loadDisplayLyrics(track);

@@ -199,7 +199,7 @@ class _LyricsPageState extends State<LyricsPage> {
     setState(() {
       _track = current;
       if (changedSong ||
-          current?.resourceVersion != previous?.resourceVersion) {
+          current?.resourceVersion != previous?.resourceVersion || current?.displayLyrics != previous?.displayLyrics) {
         _refreshing = null;
         _resetTranslation();
         _lyrics = current == null ? null : widget.app.loadDisplayLyrics(current);

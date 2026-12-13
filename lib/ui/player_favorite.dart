@@ -28,7 +28,7 @@ class PlayerFavorite extends StatefulWidget {
 class _PlayerFavoriteState extends State<PlayerFavorite> {
   late Future<List<String>> keys = _loadKeys();
   Future<List<String>> _loadKeys() =>
-      widget.app.db.playlistKeys(widget.app.favoritePlaylistId(widget.track));
+      widget.track.displayOnly?Future.value(const <String>[]):widget.app.db.playlistKeys(widget.app.favoritePlaylistId(widget.track));
   bool busy = false;
   @override
   void initState() {
@@ -74,7 +74,7 @@ class _PlayerFavoriteState extends State<PlayerFavorite> {
         icon: SylphyIcon(
           selected ? Icons.favorite_rounded : Icons.favorite_border_rounded,
         ),
-        onPressed: busy
+        onPressed: busy || widget.track.displayOnly
             ? null
             : () async {
                 setState(() => busy = true);

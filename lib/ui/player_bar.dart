@@ -130,7 +130,7 @@ class PlayerBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final player = app.playbackTarget, track = app.playbackTarget.current;
     final scheme = Theme.of(context).colorScheme;
-    final enabled = player.snapshot.tracks.isNotEmpty;
+    final enabled = player.hasMediaOrQueue;
     final size = MediaQuery.sizeOf(context);
     final usePcBar =
         docked ||
@@ -558,7 +558,7 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
   void _scrollToCurrent({bool animate = true}) {
     if (!_scrollController.hasClients) return;
     final snapshot = widget.app.playbackTarget.snapshot;
-    if (snapshot.tracks.isEmpty) return;
+    if (widget.app.playbackTarget.queueLength==0) return;
 
     final position = _scrollController.position;
     final offset =
@@ -589,19 +589,19 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
         return Column(
           children: [
             ListTile(
-              title: Text('播放队列 · ${snapshot.tracks.length} 首'),
+              title: Text('播放队列 · ${player.queueLength} 首'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
                     tooltip: '定位当前播放歌曲',
                     icon: const SylphyIcon(Icons.gps_fixed_rounded, size: 24),
-                    onPressed: snapshot.tracks.isEmpty
+                    onPressed: player.queueLength==0
                         ? null
                         : () => _scrollToCurrent(),
                   ),
                   TextButton(
-                    onPressed: snapshot.tracks.isEmpty
+                    onPressed: player.queueLength==0
                         ? null
                         : () => _act(player.clearQueue),
                     child: const Text('清空'),
@@ -622,15 +622,10 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
                   cacheExtent: 0,
                   padding: const EdgeInsets.only(bottom: 8, right: 8),
                   itemExtent: _rowExtent,
-                  itemCount: snapshot.tracks.length,
+                  itemCount: player.queueLength,
                   itemBuilder: (context, index) {
-                    final key = snapshot.tracks[index];
                     final isCurrent = index == snapshot.index;
-                    return TrackLookup(
-                      key: ValueKey('queue:$index:$key'),
-                      app: widget.app,
-                      ref: TrackRef.parse(key),
-                      builder: (context, track) => ListTile(
+                    Widget tile(BuildContext context,Track? track)=>ListTile(
                         selected: isCurrent,
                         selectedTileColor: scheme.primary.withValues(
                           alpha: .08,
@@ -689,8 +684,12 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
                           icon: const SylphyIcon(Icons.close),
                           onPressed: () => _act(() => player.removeAt(index)),
                         ),
-                      ),
-                    );
+                      );
+                    if(player.remote){
+                      return _ProjectedQueueRow(key:ValueKey((player.targetEpoch,player.queueEpoch,index)),app:widget.app,index:index,builder:tile);
+                    }
+                    final key=snapshot.tracks[index];
+                    return TrackLookup(key:ValueKey('queue:$index:$key'),app:widget.app,ref:TrackRef.parse(key),builder:tile);
                   },
                 ),
               ),
@@ -700,4 +699,20 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
       },
     ),
   );
+}
+
+class _ProjectedQueueRow extends StatefulWidget{
+  const _ProjectedQueueRow({super.key,required this.app,required this.index,required this.builder});
+  final SylphyApp app;
+  final int index;
+  final Widget Function(BuildContext,Track?) builder;
+  @override State<_ProjectedQueueRow> createState()=>_ProjectedQueueRowState();
+}
+class _ProjectedQueueRowState extends State<_ProjectedQueueRow>{
+  late final Future<Track?> _track=widget.app.playbackTarget.queueEntry(widget.index);
+  @override Widget build(BuildContext context){
+    final player=widget.app.playbackTarget;
+    if(player.snapshot.index==widget.index&&player.current!=null)return widget.builder(context,player.current);
+    return FutureBuilder<Track?>(future:_track,builder:(context,snapshot)=>widget.builder(context,snapshot.data));
+  }
 }

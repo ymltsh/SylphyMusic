@@ -15,6 +15,7 @@ Future<void> performTrackAction(
   String action,
   Track track,
 ) async {
+  if(track.displayOnly)throw StateError('此媒体未关联曲库');
   if (action.startsWith('plugin:')) {
     await app.plugins.runContribution('track.context', action, track: track.ref);
     if (context.mounted) {

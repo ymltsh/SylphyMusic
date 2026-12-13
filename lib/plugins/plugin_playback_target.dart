@@ -139,6 +139,7 @@ class PluginPlaybackTarget extends ChangeNotifier {
   int _generation = 0;
   String? _failure;
 
+  String? get selectedPluginId=>_id;
   bool get remote => _id != null;
   bool get switching => _switching;
   /// Capture this in UI gestures to prevent commands crossing targets.

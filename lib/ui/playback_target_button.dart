@@ -36,8 +36,8 @@ Future<void> choosePlaybackTarget(BuildContext context, SylphyApp app) async {
             Text('${target.targetLabel} · ${target.status}'),
             const Text('选择其他设备后，本机将暂停播放。锁屏控制和睡眠定时仍仅控制本机。'),
             ListTile(title: const Text('本机播放'), onTap: () => Navigator.pop(ctx, 'local')),
-            if (!target.remote)
-              for (final plugin in target.candidates)
+            for (final plugin in target.candidates)
+              if (plugin.id != target.selectedPluginId)
                 ListTile(title: Text(plugin.manifest.name),
                   onTap: () => Navigator.pop(ctx, plugin.id)),
           ],

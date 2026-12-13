@@ -61,15 +61,15 @@ class PlayerMetadataLinks extends StatelessWidget {
     Widget link(String text, bool isAlbum, double width) => SizedBox(
       width: width,
       child: Semantics(
-        button: !preview && track != null && text.trim().isNotEmpty,
+        button: !preview && track != null && !track!.displayOnly && text.trim().isNotEmpty,
         child: MouseRegion(
-          cursor: !preview && track != null && text.trim().isNotEmpty
+          cursor: !preview && track != null && !track!.displayOnly && text.trim().isNotEmpty
               ? SystemMouseCursors.click
               : MouseCursor.defer,
           child: GestureDetector(
             key: ValueKey(isAlbum ? 'player-open-album' : 'player-open-artist'),
             behavior: HitTestBehavior.opaque,
-            onTap: preview || track == null || text.trim().isEmpty
+            onTap: preview || track == null || track!.displayOnly || text.trim().isEmpty
                 ? null
                 : () => _open(context, isAlbum),
             child: PlayerMetadataText(

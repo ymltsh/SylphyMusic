@@ -53,6 +53,7 @@ class LyricsStore {
   );
 
   Future<String?> load(Track track, {bool forceRefresh = false}) {
+    if(track.displayOnly)return Future.value(track.displayLyrics);
     if (_stopped) return Future.value(null);
     final future = _load(track, forceRefresh);
     _loads.add(future);
@@ -212,7 +213,7 @@ class LyricsStore {
   }
 
   Future<void> saveManual(Track track,String text,{Future<bool> Function()? guard}) async {
-    if(_stopped)throw StateError('歌词服务不可用');
+    if(_stopped||track.displayOnly)throw StateError('歌词服务不可用');
     final imported = await assets.put(
       track.ref.sourceId,
       manualKey(track),

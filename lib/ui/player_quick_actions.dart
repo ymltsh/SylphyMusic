@@ -108,7 +108,7 @@ class PlayerQuickActions extends StatelessWidget {
         onPressed: preview ? () {} : onOpenLyrics,
         icon: const SylphyIcon(Icons.lyrics_outlined),
       ),
-      if (preview || track == null)
+      if (preview || track == null || track!.displayOnly)
         IconButton(
           tooltip: '收藏',
           onPressed: () {},
@@ -118,7 +118,7 @@ class PlayerQuickActions extends StatelessWidget {
         PlayerFavorite(app: app, track: track!, color: foregroundColor),
       for(final shortcut in app.plugins.pinnedPlayerShortcuts)
           PluginComponentWidget(key:ValueKey(('shortcut',shortcut.pluginId,shortcut.componentId)),
-            service:app.plugins,track:track?.ref,preview:preview,color:foregroundColor,shortcut:true,
+            service:app.plugins,track:track?.libraryRef,preview:preview,color:foregroundColor,shortcut:true,
             element:PlayerElement(id:'shortcut:${shortcut.pluginId}:${shortcut.componentId}',type:PlayerPart.plugin,
               frame:const Rect.fromLTWH(0,0,1,1),radius:0,pluginId:shortcut.pluginId,componentId:shortcut.componentId)),
       if (!preview && app.plugins.contributedActions('player.actions').isNotEmpty)
@@ -131,7 +131,7 @@ class PlayerQuickActions extends StatelessWidget {
           ],
           onSelected: (token) async {
             try {
-              await app.plugins.runContribution('player.actions', token, track: track?.ref);
+              await app.plugins.runContribution('player.actions', token, track: track?.libraryRef);
             } catch (_) {
               if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('操作失败，请重试')),
@@ -161,7 +161,7 @@ class PlayerQuickActions extends StatelessWidget {
               onQuality?.call();
             } else {
               final selectedTrack = track;
-              if (selectedTrack == null) return;
+              if (selectedTrack == null || selectedTrack.displayOnly) return;
               try {
                 await performTrackAction(context, app, value, selectedTrack);
               } catch (_) {
@@ -174,7 +174,7 @@ class PlayerQuickActions extends StatelessWidget {
           },
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'quality', child: Text('歌曲信息')),
-            if (track != null) ...[
+            if (track!=null&&!track!.displayOnly) ...[
               const PopupMenuItem(value: 'playlist', child: Text('加入歌单')),
               PopupMenuItem(
                 value: 'block',
@@ -202,7 +202,7 @@ class PlayerQuickActions extends StatelessWidget {
                   ),
                 ),
               ),
-            if (track != null) ...pluginTrackMenuItems(app),
+            if (track!=null&&!track!.displayOnly) ...pluginTrackMenuItems(app),
             if(app.plugins.playerShortcuts.isNotEmpty || app.plugins.playerShortcutOrder!=null && app.plugins.enabled)
               const PopupMenuItem(value:'pluginShortcuts',child:Text('播放页快捷操作')),
             const PopupMenuItem(value: 'edit', child: Text('编辑播放页')),

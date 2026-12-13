@@ -1079,6 +1079,7 @@ class SylphyApp extends ChangeNotifier {
   }
 
   Future<void> toggleBlacklist(Track ref) async {
+    if(ref.displayOnly)throw StateError('此媒体未关联曲库');
     await db.setBlocked(ref.ref, !await db.blocked(ref.ref));
     await reload(domains: {RefreshDomain.blacklist});
   }
@@ -1091,6 +1092,7 @@ class SylphyApp extends ChangeNotifier {
   }
 
   Future<void> toggleFavorite(Track track) async {
+    if(track.displayOnly)throw StateError('此媒体未关联曲库');
     final id = favoritePlaylistId(track);
     await cloud.toggleFavorite(track.ref, cloud: id != 'favorites');
     await reload(domains: {
@@ -1297,6 +1299,7 @@ class SylphyApp extends ChangeNotifier {
   /// Display only. Never persist plugin output or send it to song-reference
   /// consumers; raw lyrics and manual imports keep their existing precedence.
   Future<String?> loadDisplayLyrics(Track track, {bool forceRefresh = false}) async {
+    if(track.displayOnly)return track.displayLyrics;
     final revision = plugins.extensionRevision.value;
     final original = await loadLyrics(track, forceRefresh: forceRefresh);
     bool current() => plugins.enabled && !_disposed &&
@@ -1344,6 +1347,7 @@ class SylphyApp extends ChangeNotifier {
   }
 
   Future<PenpalSongReference> referencePenpalSong(Track track) async {
+    if(track.displayOnly)throw StateError('此媒体未关联曲库');
     var text = '';
     try {
       final source = await loadLyrics(track);
@@ -1362,6 +1366,7 @@ class SylphyApp extends ChangeNotifier {
   }
 
   Future<void> attachLyrics(Track track) async {
+    if(track.displayOnly)throw StateError('此媒体未关联曲库');
     final picked = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: ['lrc', 'txt'],

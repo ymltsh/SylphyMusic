@@ -43,7 +43,7 @@ class PlayerControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = app.playbackTarget;
-    final enabled = preview || p.snapshot.tracks.isNotEmpty;
+    final enabled = preview || p.hasMediaOrQueue;
     final transparent = color != null && Color(color!).a == 0;
     VoidCallback? action(Future<void> Function() task) => !enabled
         ? null

@@ -50,7 +50,7 @@ class WideMiniPlayer extends StatelessWidget {
       builder: (context, bounds) {
         final player = app.playbackTarget;
         final track = player.current;
-        final enabled = player.snapshot.tracks.isNotEmpty;
+        final enabled = player.hasMediaOrQueue;
         final colors = Theme.of(context).colorScheme;
         final safePadding = MediaQuery.paddingOf(context);
         final availableWidth = bounds.maxWidth - safePadding.horizontal - 32;
@@ -172,7 +172,7 @@ class WideMiniPlayer extends StatelessWidget {
             if (track != null) ...[
               const PopupMenuItem(value: 'open', child: Text('打开播放页')),
               const PopupMenuItem(value: 'lyrics', child: Text('查看歌词')),
-              const PopupMenuItem(value: 'favorite', child: Text('切换收藏')),
+              if(!track.displayOnly)const PopupMenuItem(value: 'favorite', child: Text('切换收藏')),
             ],
             if (!wide) ...[
               if (enabled) ...[
@@ -253,7 +253,7 @@ class WideMiniPlayer extends StatelessWidget {
                             children: [
                               if (wide &&
                                   app.desktopPreferences.showExtraControls &&
-                                  track != null)
+                                  track != null && !track.displayOnly)
                                 PlayerFavorite(app: app, track: track),
                               more(),
                             ],
@@ -334,7 +334,7 @@ class WideMiniPlayer extends StatelessWidget {
         );
 
         Widget queue() => IconButton(
-          tooltip: '播放队列 · ${player.snapshot.tracks.length} 首 · Ctrl + L',
+          tooltip: '播放队列 · ${player.queueLength} 首 · Ctrl + L',
           onPressed: onQueue,
           style: IconButton.styleFrom(
             minimumSize: Size.square(wide ? 40 : 36),
