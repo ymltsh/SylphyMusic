@@ -7,6 +7,7 @@ import '../plugins/plugin_configuration.dart';
 import '../plugins/plugin_service.dart';
 import '../plugins/plugin_ui.dart';
 import 'plugin_ui_components.dart';
+import 'plugin_prompt_list.dart';
 
 class PluginToolsPage extends StatefulWidget {
   const PluginToolsPage({super.key, required this.service});
@@ -60,6 +61,7 @@ class _PluginToolsPageState extends State<PluginToolsPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            PluginPromptList(service:widget.service),
             if (widget.service.uiPlugins.isEmpty)
               const ListTile(title: Text('没有可用的插件工具')),
             for (final plugin in widget.service.uiPlugins)

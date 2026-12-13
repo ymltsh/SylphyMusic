@@ -108,6 +108,9 @@ interface SylphyListeningReport {
 }
 interface SylphyResource {id:string;name:string;mimeType:string;kind:string;bytes:number;sealed:boolean}
 interface SylphyApi {
+  call(method: "ui.prompt", args:{title:string;message?:string;fields?:SylphyConfigField[]}):Promise<{id:string}>;
+  call(method: "ui.prompt.cancel", args:{id:string}):Promise<boolean>;
+  on(name: "ui.prompt.result", handler:(result:{id:string;status:'accepted'|'dismissed'|'cancelled'|'expired';values?:Record<string,SylphyJson>})=>SylphyJson|void|Promise<SylphyJson|void>):void;
   on(name: "files.imported", handler:(resource:SylphyResource)=>SylphyJson|void|Promise<SylphyJson|void>):void;
   call(method: "resource.create", args:{name:string;mimeType?:string}):Promise<SylphyResource>;
   call(method: "resource.list", args?:Record<string,never>):Promise<SylphyResource[]>;

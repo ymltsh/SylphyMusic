@@ -14,6 +14,7 @@ import '../services/app_updates.dart';
 import 'plugin_manager.dart';
 import 'plugin_capabilities.dart';
 import 'plugin_resources.dart';
+import 'plugin_prompts.dart';
 import 'plugin_network_scope.dart';
 import 'plugin_websocket_api.dart';
 import 'plugin_lan_api.dart';
@@ -41,6 +42,12 @@ class PluginService extends ChangeNotifier {
         _store = PluginStore(root),
         _capabilities = PluginCapabilities(_db),
         _endpoints = PluginEndpoints(_db, vault) {
+    prompts = PluginPrompts((owner,result) {
+      if(!enabled || !owner.active)return;
+      unawaited(_manager.request(owner.id,'event','ui.prompt.result',result,
+        stillValid:()=>enabled && owner.active).then<void>((_) {},onError:(Object _,StackTrace __) {}));
+    });
+    prompts.register(_manager.host);
     resources.register(_manager.host);
     _capabilities.register(_manager.host, resources:resources);
     // Own declared surfaces only; invalidation grants no new data access.
@@ -132,6 +139,7 @@ class PluginService extends ChangeNotifier {
   final PluginManager _manager;
   final PluginCapabilities _capabilities;
   final resources = PluginResources();
+  late final PluginPrompts prompts;
   final PluginEndpoints _endpoints;
   late final PluginLanApi _lan;
 
@@ -1253,6 +1261,7 @@ class PluginService extends ChangeNotifier {
     _closed = true;
     _enabled = false;
     uiInvalidations.dispose();
+    prompts.dispose();
     _endpoints.clearRoutes();
     _manager.onStateChanged = null;
     _manager.onFault = null;

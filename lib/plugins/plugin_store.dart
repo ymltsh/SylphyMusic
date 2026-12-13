@@ -38,6 +38,7 @@ const supportedPluginPermissions = {
   'player.read',
   'player.components',
   'ui.contribute',
+  'ui.prompt',
   'player.control',
   'player.delegate',
   'playlists.read',

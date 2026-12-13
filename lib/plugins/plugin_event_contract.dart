@@ -7,6 +7,7 @@ const pluginEvents = <String, String?>{
   'sources.config.changed': 'sources.configure',
   'task.fired': 'tasks.schedule',
   'files.imported': 'files.import',
+  'ui.prompt.result': 'ui.prompt',
   'network.websocket.message': 'network.websocket',
   'network.websocket.closed': 'network.websocket',
   'lan.connected': 'lan.connect',
