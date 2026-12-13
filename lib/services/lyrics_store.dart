@@ -212,7 +212,7 @@ class LyricsStore {
   }
 
   Future<void> saveManual(Track track,String text,{Future<bool> Function()? guard}) async {
-    if(_stopped || text.trim().isEmpty)throw StateError('歌词内容为空或不可用');
+    if(_stopped)throw StateError('歌词服务不可用');
     final imported = await assets.put(
       track.ref.sourceId,
       manualKey(track),

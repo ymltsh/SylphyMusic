@@ -18,9 +18,14 @@ class _Pull<T extends Object> {
   Future<T?>? pending;
   bool closed=false;
 
+  Future<T?> peek(){
+    if(closed)return Future.error(const PluginException('socket_unavailable'));
+    return pending??=iterator.moveNext().then<T?>((ok)=>ok?iterator.current:null);
+  }
+
   Future<({bool ready,T? value})> read(Duration wait)async{
     if(closed)throw const PluginException('socket_unavailable');
-    final work=pending??=iterator.moveNext().then<T?>((ok)=>ok?iterator.current:null);
+    final work=peek();
     final result=await work.then<({bool ready,T? value})>((v)=>(ready:true,value:v))
         .timeout(wait,onTimeout:()=>(ready:false,value:null));
     if(result.ready)pending=null;
@@ -51,7 +56,8 @@ class _Handle {
   _Pull<Socket>? accepts;
   Completer<Datagram?>? datagram;
   Uint8List? chunk;
-  int offset=0;
+  int offset=0,watchGeneration=0;
+  bool watching=false;
   bool reading=false,writing=false,closed=false,readEnded=false,writeEnded=false;
   void Function()? unregister;
   void Function()? cancelConnect;
@@ -61,7 +67,8 @@ class _Handle {
 /// protocol. One ownership table and a live descriptor budget, no arbitrary
 /// per-plugin listener count, message framing or peer trust policy.
 class PluginSocketApi {
-  PluginSocketApi({this.maxHandles=64});
+  PluginSocketApi({this.maxHandles=64,this.emit});
+  final Future<void> Function(PluginSession,String,JsonObject)? emit;
   final int maxHandles;
   static const chunkLimit=64*1024;
   static const _pollBudget=Duration(seconds:20);
@@ -70,6 +77,7 @@ class PluginSocketApi {
 
   void register(PluginHost host){
     const tcp='network.tcp', udp='network.udp';
+    host.register('socket.watch',_watch);
     host.register('tcp.connect',_connect,permission:tcp,timeout:_pollBudget);
     host.register('tcp.listen',_listen,permission:'network.listen');
     host.register('tcp.accept',_accept,permission:'network.listen',timeout:_pollBudget);
@@ -112,13 +120,48 @@ class PluginSocketApi {
     return h;
   }
 
-  _Handle _owned(PluginCall call,JsonObject args,String kind){
+  _Handle _owned(PluginCall call,JsonObject args,String? kind){
     call.checkActive();
     final h=_handles[args['id']];
-    if(h==null || h.closed || h.kind!=kind || !identical(h.owner,call.session)){
+    if(h==null || h.closed || (kind!=null && h.kind!=kind) || !identical(h.owner,call.session)){
       throw const PluginException('socket_unavailable');
     }
     return h;
+  }
+
+  void _notify(_Handle h,String name,JsonObject data){
+    final send=emit;
+    if(send==null || !h.owner.active)return;
+    unawaited(send(h.owner,name,{'id':h.id,'kind':h.kind,...data}).then<void>((_) {},onError:(Object _,StackTrace __){}));
+  }
+  void _disarm(_Handle h){
+    h.watching=false;h.watchGeneration++;
+    if(h.udp!=null && h.datagram==null && !h.closed)h.udp!.readEventsEnabled=false;
+  }
+  void _ready(_Handle h,int generation,String state){
+    if(h.closed || !h.watching || generation!=h.watchGeneration)return;
+    _disarm(h);
+    _notify(h,'socket.ready',{'state':state});
+  }
+  Future<Object?> _watch(PluginCall call,JsonObject args)async{
+    final h=_owned(call,args,null),enabled=args['enabled']??true;
+    if(enabled is! bool)throw const PluginException('invalid_argument');
+    if(!enabled){_disarm(h);return true;}
+    if(h.watching)return true;
+    if(h.reading || h.datagram!=null)throw const PluginException('busy');
+    h.watching=true;
+    final generation=++h.watchGeneration;
+    if(h.kind=='udp'){
+      h.udp!.readEventsEnabled=true;
+    }else if(h.kind=='tcp' && (h.chunk!=null || h.readEnded)){
+      _ready(h,generation,h.readEnded?'eof':'readable');
+    }else{
+      final Future<Object?> work=h.kind=='listener'?h.accepts!.peek():h.bytes!.peek();
+      unawaited(work.then<void>((value){
+        _ready(h,generation,value==null?'eof':h.kind=='listener'?'accept':'readable');
+      },onError:(Object _,StackTrace __){if(!h.closed)_close(h);}));
+    }
+    return true;
   }
 
   int _int(Object? value,int min,int max){
@@ -228,6 +271,7 @@ class PluginSocketApi {
   Future<Object?> _accept(PluginCall call,JsonObject args)async{
     final h=_owned(call,args,'listener'),wait=_wait(args);
     if(h.reading)throw const PluginException('busy');
+    _disarm(h);
     h.reading=true;
     final cancel=call.onCancel(()=>_close(h));
     try{
@@ -249,6 +293,7 @@ class PluginSocketApi {
     final h=_owned(call,args,'tcp'),wait=_wait(args),limit=_int(args['limit']??chunkLimit,1,chunkLimit);
     if(h.readEnded)return {'base64':'','bytes':0,'done':true,'idle':false};
     if(h.reading)throw const PluginException('busy');
+    _disarm(h);
     h.reading=true;
     final cancel=call.onCancel(()=>_close(h));
     try{
@@ -310,7 +355,10 @@ class PluginSocketApi {
       socket.listen((event){
         if(event!=RawSocketEvent.read || h.closed)return;
         final pending=h.datagram;
-        if(pending==null || pending.isCompleted){socket.readEventsEnabled=false;return;}
+        if(pending==null || pending.isCompleted){
+          socket.readEventsEnabled=false;
+          _ready(h,h.watchGeneration,'readable');return;
+        }
         final packet=socket.receive();
         if(packet!=null){socket.readEventsEnabled=false;pending.complete(packet);}
       },onError:(Object _)=>_close(h),onDone:()=>_close(h));
@@ -334,6 +382,7 @@ class PluginSocketApi {
   Future<Object?> _receiveDatagram(PluginCall call,JsonObject args)async{
     final h=_owned(call,args,'udp'),wait=_wait(args);
     if(h.datagram!=null)throw const PluginException('busy');
+    _disarm(h);
     final pending=Completer<Datagram?>();
     h.datagram=pending;
     final cancel=call.onCancel(()=>_close(h));
@@ -354,7 +403,8 @@ class PluginSocketApi {
 
   void _close(_Handle h){
     if(h.closed)return;
-    h.closed=true;_handles.remove(h.id);h.unregister?.call();
+    h.closed=true;h.watching=false;_handles.remove(h.id);h.unregister?.call();
+    _notify(h,'socket.closed',{});
     h.cancelConnect?.call();h.cancelConnect=null;
     h.bytes?.close();h.accepts?.close(discard:(socket)=>socket.destroy());
     h.tcp?.destroy();h.chunk=null;

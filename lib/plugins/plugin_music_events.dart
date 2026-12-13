@@ -25,6 +25,7 @@ class PluginMusicEvents {
   final ValueListenable<int> catalog;
   final Listenable? history;
   StreamSubscription<ListeningBoundary>? _boundaries;
+  StreamSubscription<({TrackRef ref,int positionMs})>? _seeks;
   bool _historyAttached = false;
   int _historyRevision = 0;
   bool _playbackAttached = false;
@@ -59,6 +60,9 @@ class PluginMusicEvents {
       unawaited(_boundaries!.cancel());
       _boundaries = null;
     }
+    if(service.hasSubscribers('player.seeked')){
+      _seeks??=playback.seekEvents.listen((e)=>service.emit('player.seeked',{'ref':_ref(e.ref),'positionMs':e.positionMs}));
+    }else if(_seeks!=null){unawaited(_seeks!.cancel());_seeks=null;}
     final needsHistory = history != null && service.hasSubscribers('history.changed');
     if (needsHistory && !_historyAttached) {
       history!.addListener(_historyChanged);
@@ -151,6 +155,8 @@ class PluginMusicEvents {
 
   void dispose() {
     service.removeListener(_refresh);
+    if(_seeks!=null)unawaited(_seeks!.cancel());
+    _seeks=null;
     if (_historyAttached) history?.removeListener(_historyChanged);
     _historyAttached = false;
     if (_boundaries != null) unawaited(_boundaries!.cancel());

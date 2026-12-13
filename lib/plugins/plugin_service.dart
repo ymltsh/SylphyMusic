@@ -90,7 +90,10 @@ class PluginService extends ChangeNotifier {
       await _manager.request(owner.id, 'event', name, data,
         stillValid: () => owner.active);
     }).register(_manager.host);
-    PluginSocketApi().register(_manager.host);
+    PluginSocketApi(emit:(owner,name,data)async{
+      if(!owner.active)return;
+      await _manager.request(owner.id,'event',name,data,stillValid:()=>owner.active);
+    }).register(_manager.host);
     _endpoints.register(_manager.host);
     _lan = PluginLanApi(_manager, _notify,trust:PluginPeerTrust(_db));
     _lan.register(_manager.host);

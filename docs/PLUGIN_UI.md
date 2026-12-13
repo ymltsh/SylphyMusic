@@ -93,3 +93,7 @@ v1.0.97 新增通用 [音源界面及实例配置](PLUGIN_SOURCE_UI.md)：在原
 只有交互权限而无页面/快捷操作声明的插件，也可以从插件工具处理请求。界面文案规范见 [PLUGIN_UI_COPY.md](PLUGIN_UI_COPY.md)。
 
 新增可嵌套的 [声明式布局树](PLUGIN_UI_TREE.md)，兼容旧页面协议。
+
+## 首页卡片与导航
+
+在 `ui.pages` 声明页面后，`ui.homePages` 与 `ui.navigationPages` 可分别列出页面 ID（需 ui.contribute）。首页卡片直接复用动态页面渲染、表单、UI Tree、刷新、NativeAction 与打开完整页面；导航菜单打开同一页面，横屏无标题栏时首页也提供入口。没有新 UI 协议，不新增强制导航 Tab。停用、授权撤销或会话变化隐藏贡献。宿主控制外层卡片，插件定义内容。

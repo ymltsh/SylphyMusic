@@ -26,3 +26,7 @@ network.udp 授权下，`udp.bind({address?,port,broadcast?,reuseAddress?,reuseP
 当前不额外封装 HTTP 服务端/WebSocket 服务端或 TLS socket：可按实际需求在这些原语之上提供可选协议适配器，不让适配器成为基础传输的必经路径。参见 [设计哲学](PLUGIN_DESIGN_PRINCIPLES.md)。
 
 Android 复用现有系统本地网络授权：非回环监听/绑定、已知局域网目的地址、.local 主机及组播操作可能触发系统授权，拒绝返回 local_network_permission_denied。公开互联网地址不额外申请；其他 DNS 主机和系统网络限制由底层连接结果体现。不会以配对作为基础传输的前置条件。
+
+## 可选就绪通知
+
+`socket.watch({id,enabled?:true})` 单次订阅本会话 TCP / listener / UDP 句柄，立即返回，不等待 I/O。`socket.ready` 返回 `{id,kind,state}`（readable/accept/eof），只是就绪提示；使用现有 read/accept/receive 消费，再按需重新 watch。`enabled:false` 取消尚未投递的订阅；主动读取也取消等待通知。`socket.closed` 返回 `{id,kind}`。事件仅投递资源所属会话，无额外权限；沿用有界邮箱，可能合并或丢失，插件可继续用主动读取恢复。不会自动泵入字节或强制轮询。EOF 仍遵循半关闭契约。

@@ -124,13 +124,65 @@ Future<void> openPluginPage(BuildContext context,PluginService service,String pl
   } else {await Navigator.of(context).push<void>(MaterialPageRoute(builder:(_)=>page));}
 }
 
+/// Same page contract and renderer, with the host owning the outer surface.
+class PluginHomeCards extends StatelessWidget {
+  const PluginHomeCards({super.key,required this.service});
+  final PluginService service;
+  @override Widget build(BuildContext context)=>ListenableBuilder(listenable:service,builder:(context,_){
+    final pages=_contributedPages(service,home:true);
+    if(pages.isEmpty)return const SizedBox.shrink();
+    return Column(children:[
+      for(final page in pages)Padding(padding:const EdgeInsets.only(top:16),
+        child:_PluginDynamicPage(key:ValueKey((page.pluginId,page.id,page.session)),service:service,
+          pluginId:page.pluginId,pluginName:page.pluginName,pageId:page.id,title:page.title,session:page.session,embedded:true)),
+    ]);
+  });
+}
+
+typedef _PageContribution=({String pluginId,String pluginName,String id,String title,Object session});
+List<_PageContribution> _contributedPages(PluginService service,{required bool home}){
+  final pages=<_PageContribution>[];
+  for(final plugin in service.uiPlugins){
+    if(!plugin.grantedPermissions.contains('ui.contribute'))continue;
+    final session=service.uiSession(plugin.id);
+    if(session==null)continue;
+    final ui=plugin.manifest.ui;
+    for(final id in home?ui.homePages:ui.navigationPages){
+      pages.add((pluginId:plugin.id,pluginName:plugin.manifest.name,id:id,title:ui.pages[id]!,session:session));
+    }
+  }
+  return pages;
+}
+
+/// Page navigation is a native menu, not a new tab/layout framework.
+class PluginNavigationMenu extends StatelessWidget {
+  const PluginNavigationMenu({super.key,required this.service,this.expanded=false});
+  final PluginService service;
+  final bool expanded;
+  @override Widget build(BuildContext context)=>ListenableBuilder(listenable:service,builder:(context,_){
+    final pages=_contributedPages(service,home:false);
+    if(pages.isEmpty)return const SizedBox.shrink();
+    Future<void> open(_PageContribution page)async{
+      if(identical(service.uiSession(page.pluginId),page.session)){
+        await openPluginPage(context,service,page.pluginId,page.id);
+      }
+    }
+    if(expanded)return Padding(padding:const EdgeInsets.only(top:16),child:Card(child:Column(children:[
+      for(final page in pages)ListTile(title:Text(page.title),subtitle:Text(page.pluginName),trailing:const Icon(Icons.chevron_right),onTap:()=>unawaited(open(page))),
+    ])));
+    return PopupMenuButton<_PageContribution>(tooltip:'插件页面',icon:const Icon(Icons.extension_outlined),
+      itemBuilder:(_)=>[for(final page in pages)PopupMenuItem(value:page,child:Text('${page.pluginName} · ${page.title}'))],
+      onSelected:(page)=>unawaited(open(page)));
+  });
+}
+
 class _PluginDynamicPage extends StatefulWidget {
   const _PluginDynamicPage({
-    required this.service, required this.pluginId, required this.pluginName,
+    super.key, required this.service, required this.pluginId, required this.pluginName,
     required this.pageId, required this.title, required this.session,
-    this.panel=false,
+    this.panel=false,this.embedded=false,
   });
-  final bool panel;
+  final bool panel,embedded;
   final PluginService service;
   final String pluginId, pluginName, pageId, title;
   final Object session;
@@ -155,7 +207,11 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
   void initState() {
     super.initState();
     widget.service.uiInvalidations.addListener(_invalidated);
-    unawaited(_load());
+    if(widget.embedded){
+      _pendingRefresh=true;
+    }else{
+      unawaited(_load());
+    }
   }
 
   @override
@@ -228,18 +284,15 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
     listenable: widget.service,
     builder: (context, _) {
       final model = _model;
-      return Scaffold(
-        appBar: AppBar(title: Text(widget.title==widget.pluginName?widget.title:'${widget.pluginName} · ${widget.title}'),
-          automaticallyImplyLeading:!widget.panel,
-          actions:widget.panel?[IconButton(tooltip:'关闭',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close))]:null),
-        body: SafeArea(
-          child: !_active
+      final content = !_active
               ? const Center(child: Text('插件已停用'))
               : Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 760),
                     child: ListView(
                       padding: const EdgeInsets.all(16),
+                      shrinkWrap:widget.embedded,
+                      physics:widget.embedded?const NeverScrollableScrollPhysics():null,
                       children: [
                         if (_busy) const LinearProgressIndicator(),
                         if (_pendingRefresh && _dirty)
@@ -303,8 +356,17 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
                       ],
                     ),
                   ),
-                ),
-        ),
+                );
+      if(widget.embedded)return Card(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        ListTile(title:Text(widget.title),subtitle:Text(widget.pluginName),
+          trailing:IconButton(tooltip:'打开',icon:const Icon(Icons.open_in_full),onPressed:()=>unawaited(openPluginPage(context,widget.service,widget.pluginId,widget.pageId)))),
+        content,
+      ]));
+      return Scaffold(
+        appBar: AppBar(title: Text(widget.title==widget.pluginName?widget.title:'${widget.pluginName} · ${widget.title}'),
+          automaticallyImplyLeading:!widget.panel,
+          actions:widget.panel?[IconButton(tooltip:'关闭',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close))]:null),
+        body: SafeArea(child:content),
       );
     },
   );

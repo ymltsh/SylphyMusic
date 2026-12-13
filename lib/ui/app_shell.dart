@@ -37,6 +37,7 @@ import 'wide_card_ratio.dart';
 import 'landscape_navigation_rail.dart';
 import 'music_source_connection_page.dart';
 import 'plugin_source_forms.dart';
+import 'plugin_tools_page.dart';
 import 'quick_start_wizard.dart';
 import '../data/library_catalog.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
@@ -574,6 +575,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                 title: _headerTitle(showCount: foldedHeader),
                 actionsPadding: const EdgeInsetsDirectional.only(end: 16),
                 actions: [
+                  PluginNavigationMenu(service:app.plugins),
                   SylphyHeaderActionCapsule(
                     onSearch: _openSearch,
                     onSettings: _openSettings,

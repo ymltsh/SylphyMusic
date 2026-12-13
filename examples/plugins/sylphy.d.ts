@@ -150,6 +150,10 @@ interface SylphyApi {
   on(name: "history.changed" | "sources.changed" | "favorites.invalidated", handler: (payload:{revision:number}) => SylphyJson | void | Promise<SylphyJson | void>): void;
   /** Coalesced refresh hint for a declared surface of this plugin. */
   call(method: "ui.invalidate", args: {kind: "page" | "component"; id: string}): Promise<boolean>;
+  call(method: "socket.watch", args:{id:string;enabled?:boolean}):Promise<boolean>;
+  on(name: "socket.ready",handler:(payload:{id:string;kind:"tcp"|"listener"|"udp";state:"readable"|"accept"|"eof"})=>SylphyJson|void|Promise<SylphyJson|void>):void;
+  on(name: "socket.closed",handler:(payload:{id:string;kind:"tcp"|"listener"|"udp"})=>SylphyJson|void|Promise<SylphyJson|void>):void;
+  on(name: "player.seeked",handler:(payload:{ref:SylphyTrackRef;positionMs:number})=>SylphyJson|void|Promise<SylphyJson|void>):void;
   call(method: "tcp.connect", args:{host:string;port:number}):Promise<{id:string;address:string;port:number;remoteAddress:string;remotePort:number}>;
   call(method: "tcp.listen", args:{address?:string;port:number;shared?:boolean}):Promise<{id:string;address:string;port:number}>;
   call(method: "tcp.accept", args:{id:string;waitMs?:number}):Promise<{id:string;address:string;port:number;remoteAddress:string;remotePort:number}|null>;

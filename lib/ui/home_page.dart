@@ -17,6 +17,7 @@ import 'cover_art.dart';
 import 'library_group_page.dart';
 import 'playing_song_tile.dart';
 import 'now_playing.dart';
+import 'plugin_tools_page.dart';
 import 'wide_card_ratio.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 
@@ -661,6 +662,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 ),
               ])));
             }),
+            PluginHomeCards(service:app.plugins),
+            PluginNavigationMenu(service:app.plugins,expanded:true),
             // The desktop footer already shows the current track and its controls.
             if (!desktop) ...[
               const SizedBox(height: 24),

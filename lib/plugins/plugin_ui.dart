@@ -27,10 +27,11 @@ Map<String, String> _labels(Object? raw) {
 
 /// Static menu declarations. Host-owned surfaces require explicit permission.
 class PluginUiContributions {
-  const PluginUiContributions._(this.pages, this.shortcuts, this.playerActions, this.trackActions, this.homeActions, this.playlistActions);
+  const PluginUiContributions._(this.pages, this.shortcuts, this.playerActions, this.trackActions, this.homeActions, this.playlistActions,this.homePages,this.navigationPages);
   final Map<String, String> pages;
   final List<String> shortcuts, playerActions, trackActions, homeActions, playlistActions;
-  bool get hasNativeActions => playerActions.isNotEmpty || trackActions.isNotEmpty || homeActions.isNotEmpty || playlistActions.isNotEmpty;
+  final List<String> homePages,navigationPages;
+  bool get hasNativeActions => playerActions.isNotEmpty || trackActions.isNotEmpty || homeActions.isNotEmpty || playlistActions.isNotEmpty || homePages.isNotEmpty || navigationPages.isNotEmpty;
   List<String> actionsAt(String location) => switch(location) {
     'player.actions' => playerActions,
     'track.context' => trackActions,
@@ -47,10 +48,10 @@ class PluginUiContributions {
   bool get isEmpty => pages.isEmpty && shortcuts.isEmpty && !hasNativeActions;
 
   factory PluginUiContributions.parse(Object? raw, Map<String, String> commands) {
-    if (raw == null) return const PluginUiContributions._({}, [], [], [], [], []);
+    if (raw == null) return const PluginUiContributions._({}, [], [], [], [], [], [], []);
     if (raw is! Map) throw const FormatException('插件界面清单无效');
     final pages = _labels(raw['pages']);
-    List<String> actions(String key) {
+    List<String> actions(String key,{Map<String,String>? declared}) {
       final items = raw[key] ?? const [];
       if (items is! List) {
         throw const FormatException('插件快捷操作无效');
@@ -58,7 +59,7 @@ class PluginUiContributions {
       final result = <String>{};
       for (final item in items) {
         final id = _name(item);
-        if (!commands.containsKey(id) || !result.add(id)) {
+        if (!(declared??commands).containsKey(id) || !result.add(id)) {
           throw const FormatException('插件快捷操作未声明或重复');
         }
       }
@@ -66,7 +67,8 @@ class PluginUiContributions {
     }
     return PluginUiContributions._(pages, actions('shortcuts'),
         actions('playerActions'), actions('trackActions'),
-        actions('homeActions'),actions('playlistActions'));
+        actions('homeActions'),actions('playlistActions'),
+        actions('homePages',declared:pages),actions('navigationPages',declared:pages));
   }
 
   Map<String, Object?> toJson() => {
@@ -75,6 +77,8 @@ class PluginUiContributions {
     if (trackActions.isNotEmpty) 'trackActions': trackActions,
     if (homeActions.isNotEmpty) 'homeActions': homeActions,
     if (playlistActions.isNotEmpty) 'playlistActions': playlistActions,
+    if(homePages.isNotEmpty)'homePages':homePages,
+    if(navigationPages.isNotEmpty)'navigationPages':navigationPages,
   };
 }
 
