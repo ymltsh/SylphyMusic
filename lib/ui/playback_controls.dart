@@ -35,6 +35,7 @@ class PlayerControls extends StatelessWidget {
     this.spacing = 12,
     this.iconScale = .56,
     this.iconFamily,
+    this.customVisualStyle = false,
   });
   final SylphyApp app;
   final bool preview;
@@ -44,6 +45,7 @@ class PlayerControls extends StatelessWidget {
   final double? spacing;
   final double iconScale;
   final String? iconFamily;
+  final bool customVisualStyle;
   @override
   Widget build(BuildContext context) {
     final p = app.playbackTarget;
@@ -87,7 +89,7 @@ class PlayerControls extends StatelessWidget {
                     disabledBackgroundColor: transparent
                         ? Colors.transparent
                         : null,
-                    foregroundColor: iconFamily != null && foregroundColor != null
+                    foregroundColor: customVisualStyle && foregroundColor != null
                         ? foregroundColor
                         : transparent
                         ? foregroundColor ?? Theme.of(context).colorScheme.onSurface

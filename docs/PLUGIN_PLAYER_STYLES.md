@@ -54,3 +54,5 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 
 样式可声明 `editable: {"layers.0.colors.0":"唱片颜色","layers.2.period":"旋转周期"}`。
 绑定必须指向实际存在的颜色或数值；层下标从 0 开始。图层数值支持 opacity/radius/stroke/angle/rotation/period；colors.N 绑定颜色；控件 options 支持已声明数值/颜色。宿主复用属性面板，颜色提供主题语义色或 ARGB 输入，数值采用原字段边界。参数保存在布局实例内，更新后不兼容的旧值自动忽略；恢复默认只清理实例覆盖值。rotation 是图层静态角度（度），与 angle 渐变方向独立。
+
+视觉样式作用于播放页与布局预览；完整歌词页、迷你播放器、系统通知仍使用原生外观。

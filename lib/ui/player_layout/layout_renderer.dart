@@ -238,7 +238,7 @@ class PlayerWidgetRegistry {
         playWidth:e.playWidth,playHeight:e.playHeight,
         spacing:e.controlSpacing < 0 ? null : e.controlSpacing,
         iconScale:style.number('iconScale') ?? .56,
-        iconFamily:style.text('icons'),
+        iconFamily:style.text('icons'),customVisualStyle:true,
       ));
     }
     return PluginVisualLayers(
@@ -373,9 +373,11 @@ class PlayerLayoutBackground extends StatelessWidget {
     super.key,
     required this.layout,
     required this.data,
+    this.showAmbientBlur = true,
   });
   final PlayerLayout layout;
   final PlayerWidgetContext data;
+  final bool showAmbientBlur;
   @override
   Widget build(BuildContext context) {
     Widget native() => PlayerBackdrop(
@@ -384,13 +386,14 @@ class PlayerLayoutBackground extends StatelessWidget {
       background: layout.background,
       opacity: layout.backgroundOpacity,
       layoutOwnsBlur: true,
+      showAmbientBlur: showAmbientBlur,
     );
     if (layout.backgroundVisualStyle == null) return native();
     return ListenableBuilder(
       listenable: data.app.plugins,
       builder: (context, _) {
         final style = data.app.plugins.playerStyle(layout.backgroundVisualStyle, PlayerStyleTarget.background)?.resolve(layout.backgroundVisualValues);
-        if (style == null) return native();
+        if (style == null || !showAmbientBlur) return native();
         return Stack(fit:StackFit.expand,children:[
           ColoredBox(color:Theme.of(context).colorScheme.surface),
           PluginVisualLayers(style:style,app:data.app,track:data.track,
