@@ -17,11 +17,12 @@ IconData pluginIcon(String name) => switch(name) {
 
 class PluginUiTreeView extends StatelessWidget {
   const PluginUiTreeView({super.key,required this.node,required this.onAction,
-    required this.onPage,this.fieldBuilder,this.busy=false,this.color});
+    required this.onPage,this.fieldBuilder,this.imageBuilder,this.busy=false,this.color});
   final PluginUiNode node;
   final void Function(String,Object?) onAction;
   final void Function(String,String) onPage;
   final Widget Function(String)? fieldBuilder;
+  final Widget Function(PluginUiNode)? imageBuilder;
   final bool busy;
   final Color? color;
 
@@ -32,7 +33,7 @@ class PluginUiTreeView extends StatelessWidget {
       _=>color,
     };
     final align=switch(p['align']){
-      'center'=>CrossAxisAlignment.center,'end'=>CrossAxisAlignment.end,_=>CrossAxisAlignment.start,
+      'center'=>CrossAxisAlignment.center,'end'=>CrossAxisAlignment.end,'stretch'=>CrossAxisAlignment.stretch,_=>CrossAxisAlignment.start,
     };
     final children=[for(final child in n.children)_render(context,child)];
     final gap=p['gap'] as double? ?? 8;
@@ -43,11 +44,15 @@ class PluginUiTreeView extends StatelessWidget {
     }
     switch(n.type) {
       case 'row':
-        // Native Wrap avoids overflow on very small canvas frames; children
-        // retain their intrinsic size, no arbitrary positioned layers.
-        return Wrap(spacing:gap,runSpacing:gap,
-          alignment:switch(p['align']){'center'=>WrapAlignment.center,'end'=>WrapAlignment.end,_=>WrapAlignment.start},
-          crossAxisAlignment:WrapCrossAlignment.center,children:children);
+        return LayoutBuilder(builder:(context,box){
+          if(!box.maxWidth.isFinite)return Wrap(spacing:gap,runSpacing:gap,children:children);
+          final spacing=children.length<=1?0.0:gap.clamp(0.0,box.maxWidth/(children.length-1)/2).toDouble();
+          return Row(mainAxisSize:MainAxisSize.max,
+            mainAxisAlignment:switch(p['align']){'center'=>MainAxisAlignment.center,'end'=>MainAxisAlignment.end,_=>MainAxisAlignment.start},
+            children:[for(var i=0;i<children.length;i++)...[if(i>0)SizedBox(width:spacing),
+              Flexible(flex:n.children[i].props['flex'] as int? ?? 1,
+                fit:n.children[i].props.containsKey('flex')?FlexFit.tight:FlexFit.loose,child:children[i])]]);
+        });
       case 'wrap':
         return Wrap(spacing:gap,runSpacing:gap,
           alignment:switch(p['align']){'center'=>WrapAlignment.center,'end'=>WrapAlignment.end,_=>WrapAlignment.start},
@@ -55,11 +60,33 @@ class PluginUiTreeView extends StatelessWidget {
       case 'column':
         return Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:align,
           children:[for(var i=0;i<children.length;i++)...[if(i>0)SizedBox(height:gap),children[i]]]);
+      case 'grid':
+        return LayoutBuilder(builder:(context,box){
+          final columns=p['columns'] as int? ?? 2;
+          final width=box.maxWidth.isFinite?box.maxWidth:320.0;
+          final spacing=gap.clamp(0.0,width/columns/2).toDouble();
+          final cell=(width-spacing*(columns-1))/columns;
+          return Wrap(spacing:spacing,runSpacing:spacing,children:[for(final child in children)SizedBox(width:cell,child:child)]);
+        });
+      case 'stack':
+        Alignment anchor(Object? value)=>switch(value){
+          'topStart'=>Alignment.topLeft,'topCenter'=>Alignment.topCenter,'topEnd'=>Alignment.topRight,
+          'centerStart'=>Alignment.centerLeft,'centerEnd'=>Alignment.centerRight,
+          'bottomStart'=>Alignment.bottomLeft,'bottomCenter'=>Alignment.bottomCenter,'bottomEnd'=>Alignment.bottomRight,
+          _=>Alignment.center,
+        };
+        return LayoutBuilder(builder:(context,box)=>SizedBox(width:box.maxWidth.isFinite?box.maxWidth:320,
+          height:p['height'] as double,child:Stack(clipBehavior:Clip.hardEdge,fit:StackFit.expand,
+            children:[for(var i=0;i<children.length;i++)Align(alignment:anchor(n.children[i].props['anchor']),child:ClipRect(child:children[i]))])));
       case 'box'||'card':
-        return Container(padding:EdgeInsets.all(p['padding'] as double? ?? 8),
+        final height=p['height'] as double?;
+        return Container(width:p['width'] as double?,height:height,padding:EdgeInsets.all(p['padding'] as double? ?? 8),
+          clipBehavior:Clip.antiAlias,
           decoration:BoxDecoration(borderRadius:BorderRadius.circular(p['radius'] as double? ?? 12),
-            color:n.type=='card'?scheme.surfaceContainerHighest:null),
-          child:children.single);
+            color:n.type=='card'?scheme.surfaceContainerHighest:switch(p['tone']){'muted'=>scheme.surfaceContainer,'accent'=>scheme.primaryContainer,'error'=>scheme.errorContainer,_=>null}),
+          child:height==null?children.single:SingleChildScrollView(child:children.single));
+      case 'image':
+        return imageBuilder?.call(n)??SizedBox(width:p['width'] as double,height:p['height'] as double,child:const Icon(Icons.image_outlined));
       case 'text':
         return Text(p['text'] as String,softWrap:true,
           textAlign:switch(p['align']){'center'=>TextAlign.center,'end'=>TextAlign.end,_=>TextAlign.start},

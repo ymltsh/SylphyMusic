@@ -183,6 +183,17 @@ class PluginService extends ChangeNotifier {
     return info;
   }
 
+  /// A displayed image is a small sealed resource owned by this exact session.
+  /// This does not grant files.export or expose an OS path.
+  Uint8List? uiImage(String id,Object identity,String resourceId){
+    final session=_manager.activeSession(id,identity);
+    if(!enabled || session==null)return null;
+    final info=resources.list(session).where((r)=>r['id']==resourceId).firstOrNull;
+    if(info==null || info['sealed']!=true || (info['bytes'] as int)>512*1024 ||
+        !const {'image/png','image/jpeg','image/webp'}.contains(info['mimeType']))return null;
+    try{return resources.export(session,resourceId);}catch(_){return null;}
+  }
+
   List<JsonObject> exportableResources(String id, Object identity) =>
       resources.list(_fileSession(id, identity, 'files.export')).where((r)=>r['sealed']==true).toList();
 

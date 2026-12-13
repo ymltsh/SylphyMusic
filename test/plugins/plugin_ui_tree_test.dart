@@ -11,6 +11,15 @@ void main(){
     expect(model.acceptsAction('missing',true),isFalse);
     expect(()=>PluginPageModel.parse({'tree':{'type':'button','label':'Test','action':'missing'}}),throwsFormatException);
   });
+  test('grid and local stack are bounded, images require opaque resource IDs',(){
+    expect(PluginUiNode.parse({'type':'grid','columns':2,'children':[{'type':'text','text':'A'}]}).props['columns'],2);
+    expect(PluginUiNode.parse({'type':'stack','height':80,'children':[{'type':'icon','icon':'music','anchor':'bottomEnd'}]}).children.single.props['anchor'],'bottomEnd');
+    for(final raw in [{'type':'grid','columns':5,'children':[{'type':'text','text':'A'}]},
+      {'type':'stack','height':10000,'children':[{'type':'text','text':'A'}]},
+      {'type':'image','resource':'https://example.com','width':100,'height':100}]){
+      expect(()=>PluginUiNode.parse(raw),throwsFormatException);
+    }
+  });
   test('tree rejects unknown nodes, invalid values and excessive depth',(){
     for(final raw in [{'type':'html'},{'type':'icon','icon':'unknown'},{'type':'slider','label':'X','action':'set','value':2},
       {'type':'button','label':'X','page':'a','action':'b'},{'type':'text','text':'X','url':'https://example.com'}]){

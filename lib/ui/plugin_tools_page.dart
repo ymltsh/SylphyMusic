@@ -9,6 +9,7 @@ import '../plugins/plugin_ui.dart';
 import 'plugin_ui_components.dart';
 import 'plugin_prompt_list.dart';
 import 'plugin_ui_tree_view.dart';
+import 'plugin_resource_image.dart';
 
 class PluginToolsPage extends StatefulWidget {
   const PluginToolsPage({super.key, required this.service});
@@ -263,6 +264,7 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 if(model.tree!=null) PluginUiTreeView(node:model.tree!,busy:_busy||_error,
+                                  imageBuilder:(node)=>PluginResourceImage(service:widget.service,pluginId:widget.pluginId,session:widget.session,node:node),
                                   onAction:(id,value)=>unawaited(_load(id,value)),
                                   onPage:(id,presentation)=>unawaited(openPluginPage(context,widget.service,widget.pluginId,id,presentation:presentation)),
                                   fieldBuilder:(id)=>PluginSettingFields(fields:model.fields.where((f)=>f.key==id).toList(),values:_values,busy:_busy||_error,changed:()=>setState(()=>_dirty=true))),

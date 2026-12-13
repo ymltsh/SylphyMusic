@@ -55,7 +55,10 @@ class PluginUiNode {
       if(type is! String)invalid();
       final allowed = switch(type) {
         'row'||'column'||'wrap' => {'children','gap','align'},
-        'box'||'card' => {'children','padding','radius','tone'},
+        'grid' => {'children','gap','columns'},
+        'stack' => {'children','height'},
+        'box'||'card' => {'children','padding','radius','tone','width','height'},
+        'image' => {'resource','label','width','height','fit'},
         'text' => {'text','size','weight','tone','align'},
         'icon' => {'icon','size','tone'},
         'button' => {'label','action','page','presentation','enabled'},
@@ -67,10 +70,11 @@ class PluginUiNode {
         'spacer' => {'size'},
         _ => invalid(),
       };
-      if(value.keys.any((k)=>k!='type' && !allowed.contains(k)))invalid();
+      final keys={...allowed,'flex','anchor'};
+      if(value.keys.any((k)=>k!='type' && !keys.contains(k)))invalid();
       final props=<String,Object?>{};
       final children=<PluginUiNode>[];
-      for(final key in allowed) {
+      for(final key in keys) {
         if(!value.containsKey(key))continue;
         final v=value[key];
         switch(key) {
@@ -80,9 +84,18 @@ class PluginUiNode {
           case 'text': props[key]=text(v,2048,empty:true);
           case 'label': props[key]=text(v,100);
           case 'action'||'page'||'field': props[key]=id(v);
+          case 'resource':
+            if(v is! String || !RegExp(r'^[a-fA-F0-9-]{36}$').hasMatch(v))invalid();
+            props[key]=v;
+          case 'flex'||'columns':
+            if(v is! int || v<1 || v>(key=='columns'?4:12))invalid();
+            props[key]=v;
+          case 'anchor': props[key]=choice(v,{'topStart','topCenter','topEnd','centerStart','center','centerEnd','bottomStart','bottomCenter','bottomEnd'});
+          case 'fit': props[key]=choice(v,{'contain','cover'});
+          case 'width'||'height': props[key]=number(v,16,640);
           case 'icon': props[key]=choice(v,pluginUiIcons);
           case 'presentation': props[key]=choice(v,{'sheet','dialog','page'});
-          case 'align': props[key]=choice(v,{'start','center','end'});
+          case 'align': props[key]=choice(v,type=='column'?{'start','center','end','stretch'}:{'start','center','end'});
           case 'tone': props[key]=choice(v,{'default','muted','accent','error'});
           case 'weight': props[key]=choice(v,{'normal','medium','bold'});
           case 'gap'||'padding': props[key]=number(v,0,32);
@@ -92,7 +105,9 @@ class PluginUiNode {
           case 'value': props[key]=type=='switch'?flag(v):number(v,0,1);
         }
       }
-      if(const {'row','column','wrap','box','card'}.contains(type) && children.isEmpty)invalid();
+      if(const {'row','column','wrap','box','card','grid','stack'}.contains(type) && children.isEmpty)invalid();
+      if(type=='stack' && !props.containsKey('height'))invalid();
+      if(type=='image' && (!props.containsKey('resource') || !props.containsKey('width') || !props.containsKey('height')))invalid();
       if(const {'box','card'}.contains(type) && children.length!=1)invalid();
       if(type=='text' && !props.containsKey('text'))invalid();
       if(const {'icon','iconButton'}.contains(type) && !props.containsKey('icon'))invalid();

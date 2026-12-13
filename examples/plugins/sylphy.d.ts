@@ -47,16 +47,19 @@ type SylphyUiBlock =
   | {type: "keyValue"; label: string; value: string}
   | {type: "progress"; label: string; progress: number}
   | {type: "divider"};
-type SylphyUiNode =
-  | {type:'row'|'column'|'wrap';children:SylphyUiNode[];gap?:number;align?:'start'|'center'|'end'}
-  | {type:'box'|'card';children:[SylphyUiNode];padding?:number;radius?:number;tone?:'default'|'muted'|'accent'|'error'}
+type SylphyUiNode = {flex?:number;anchor?:'topStart'|'topCenter'|'topEnd'|'centerStart'|'center'|'centerEnd'|'bottomStart'|'bottomCenter'|'bottomEnd'} & (
+  | {type:'row'|'column'|'wrap';children:SylphyUiNode[];gap?:number;align?:'start'|'center'|'end'|'stretch'}
+  | {type:'grid';children:SylphyUiNode[];columns?:number;gap?:number}
+  | {type:'stack';children:SylphyUiNode[];height:number}
+  | {type:'image';resource:string;label?:string;width:number;height:number;fit?:'contain'|'cover'}
+  | {type:'box'|'card';children:[SylphyUiNode];padding?:number;radius?:number;width?:number;height?:number;tone?:'default'|'muted'|'accent'|'error'}
   | {type:'text';text:string;size?:number;weight?:'normal'|'medium'|'bold';tone?:'default'|'muted'|'accent'|'error';align?:'start'|'center'|'end'}
   | {type:'icon';icon:string;size?:number;tone?:'default'|'muted'|'accent'|'error'}
   | ({type:'button'|'iconButton';label:string;icon?:string;enabled?:boolean;selected?:boolean} & ({action:string;page?:never;presentation?:never}|{page:string;action?:never;presentation?:'page'|'sheet'|'dialog'}))
   | {type:'switch';label:string;action:string;value:boolean;enabled?:boolean}
   | {type:'slider';label:string;action:string;value:number;enabled?:boolean}
   | {type:'progress';value:number;label?:string}
-  | {type:'field';field:string}|{type:'divider'}|{type:'spacer';size?:number};
+  | {type:'field';field:string}|{type:'divider'}|{type:'spacer';size?:number});
 type SylphyPageModel = {
   tree?:SylphyUiNode;
   text?: string[];
