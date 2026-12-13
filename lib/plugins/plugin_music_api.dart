@@ -63,6 +63,28 @@ class PluginMusicApi {
       await playback.setVolume(value.toDouble());
       return true;
     });
+    control('player.speed', (call, args) async {
+      final value = args['value'];
+      if (value is! num || !value.isFinite || value < 0.5 || value > 2) {
+        throw const PluginException('invalid_argument');
+      }
+      await playback.setSpeed(value.toDouble());
+      return true;
+    });
+    control('player.jumpTo', (call, args) async {
+      final index = _integer(args['index'], 0, playback.snapshot.tracks.length - 1);
+      await playback.jumpTo(index);
+      return true;
+    });
+    control('player.removeAt', (call, args) async {
+      final index = _integer(args['index'], 0, playback.snapshot.tracks.length - 1);
+      await playback.removeAt(index);
+      return true;
+    });
+    control('player.clearQueue', (call, args) async {
+      await playback.clearQueue();
+      return true;
+    });
     control('player.mode', (call, args) async {
       final mode = PlaybackMode.values.where((item) => item.name == args['mode']).firstOrNull;
       if (mode == null) throw const PluginException('invalid_argument');

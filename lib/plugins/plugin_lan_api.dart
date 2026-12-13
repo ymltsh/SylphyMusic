@@ -120,7 +120,7 @@ class PluginLanApi {
             };
           } catch (_) { /* Ignore malformed datagrams. */ }
         }
-      });
+      }, onError: (Object _) { /* Network may have changed during discovery. */ });
       socket.send(utf8.encode(jsonEncode({
         'protocol': _discoveryProtocol, 'plugin': call.session.id, 'nonce': nonce,
       })), InternetAddress('255.255.255.255'), _discoveryPort);

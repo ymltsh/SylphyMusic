@@ -283,9 +283,9 @@ class _Frames {
 /// ephemeral handshake transcript. Approval is transmitted with AES-GCM and
 /// never sent until the human confirms both screens display the same code.
 class TransferSession {
-  TransferSession._(this._frames, this._key, this.code);
+  TransferSession._(this._frames, this._sendKey, this._readKey, this.code);
   final _Frames _frames;
-  final SecretKey _key;
+  final SecretKey _sendKey, _readKey;
   final String code;
   final Cipher _cipher = AesGcm.with256bits();
   int _sendSequence = 0;
@@ -359,7 +359,17 @@ class TransferSession {
       // Preserve the existing migration handshake and six-digit UI unchanged.
       final code = purpose == null ? digits.toString().padLeft(6, '0') :
           checksum.take(16).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-      return TransferSession._(frames, key, code);
+      if (purpose == null) return TransferSession._(frames, key, key, code);
+      // Plugin channels use distinct directional keys so an encrypted
+      // approval or message cannot be reflected back to its sender.
+      Future<SecretKey> directional(String direction) =>
+          Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
+            secretKey: shared, nonce: checksum,
+            info: utf8.encode('$purpose:$direction'),
+          );
+      final outgoing = await directional(client ? 'client-to-server' : 'server-to-client');
+      final incoming = await directional(client ? 'server-to-client' : 'client-to-server');
+      return TransferSession._(frames, outgoing, incoming, code);
     } catch (_) {
       await frames.close();
       rethrow;
@@ -370,7 +380,7 @@ class TransferSession {
     final json = utf8.encode(
       jsonEncode({'seq': _sendSequence++, 'data': value}),
     );
-    final box = await _cipher.encrypt(json, secretKey: _key);
+    final box = await _cipher.encrypt(json, secretKey: _sendKey);
     await _frames.write([...box.nonce, ...box.mac.bytes, ...box.cipherText]);
   }
 
@@ -385,7 +395,7 @@ class TransferSession {
         nonce: raw.sublist(0, 12),
         mac: Mac(raw.sublist(12, 28)),
       ),
-      secretKey: _key,
+      secretKey: _readKey,
     );
     final value = jsonDecode(utf8.decode(clear));
     if (value is! Map<String, dynamic> ||

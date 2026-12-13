@@ -115,7 +115,9 @@ interface SylphyApi {
   call(method: "player.queue", args?: {offset?: number; limit?: number}): Promise<SylphyPage<SylphyTrackRef> & {total: number}>;
   call(method: "player.play" | "player.pause" | "player.next" | "player.previous", args?: Record<string, never>): Promise<boolean>;
   call(method: "player.seek", args: {positionMs: number}): Promise<boolean>;
-  call(method: "player.volume", args: {value: number}): Promise<boolean>;
+  call(method: "player.volume" | "player.speed", args: {value: number}): Promise<boolean>;
+  call(method: "player.jumpTo" | "player.removeAt", args: {index: number}): Promise<boolean>;
+  call(method: "player.clearQueue", args?: Record<string, never>): Promise<boolean>;
   call(method: "player.mode", args: {mode: "listLoop" | "singleLoop" | "shuffle"}): Promise<boolean>;
   call(method: "player.setQueue", args: {tracks: SylphyTrackRef[]; start?: number; autoplay?: boolean}): Promise<boolean>;
   call(method: "player.enqueue", args: {tracks: SylphyTrackRef[]}): Promise<boolean>;

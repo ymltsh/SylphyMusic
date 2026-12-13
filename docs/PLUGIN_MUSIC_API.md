@@ -69,3 +69,6 @@ SDK 类型：[sylphy.d.ts](../examples/plugins/sylphy.d.ts)。只读示例：[mu
 ### 跨设备引用与状态事件
 
 `library.exportRef({ref})` / `library.resolveRef({reference})` 需要 `library.read`，返回可移植引用/本地引用或 `null`。v1 使用保守的配置指纹（可关联同一音源，非认证凭证），不直接暴露账号或服务器 URL；配置不同、本地/插件音源、歧义和未同步歌曲不自动匹配。`player.queueChanged` 与 `player.parametersChanged` 需要 `player.read`；两者是状态通知，不代表用户命令。队列事件只返回摘要，可调用 `player.queue` 分页读取。
+
+
+新增 `player.speed({value})`（0.5–2）、`player.jumpTo({index})`、`player.removeAt({index})`、`player.clearQueue({})`，沿用 `player.control`，复用现有播放服务。
