@@ -6,6 +6,7 @@ import '../data/library_catalog.dart';
 import '../services/cloud_sync.dart';
 import '../services/playback.dart';
 import 'plugin_host.dart';
+import 'plugin_portable_ref.dart';
 
 /// Stable JSON projection over existing application services. No player
 /// internals, paths, raw remote metadata, credentials or database handles.
@@ -30,6 +31,8 @@ class PluginMusicApi {
   void register(PluginHost host) {
     host.register('library.search', _search, permission: 'library.read');
     host.register('library.get', _getTrack, permission: 'library.read');
+    host.register('library.exportRef', _exportRef, permission: 'library.read');
+    host.register('library.resolveRef', _resolveRef, permission: 'library.read');
     host.register('player.state', _state, permission: 'player.read');
     host.register('player.queue', _queue, permission: 'player.read');
     host.register('playlists.list', _playlists, permission: 'playlists.read');
@@ -248,6 +251,93 @@ class PluginMusicApi {
     final track = await db.track(_parseRef(args['ref']));
     call.checkActive();
     return track == null ? null : _track(track);
+  }
+
+  Future<Object?> _exportRef(PluginCall call, JsonObject args) async {
+    final ref = _parseRef(args['ref']);
+    final source = await db.source(ref.sourceId);
+    final track = await db.track(ref);
+    call.checkActive();
+    if (source == null || !source.enabled || track == null || track.missing) return null;
+    final key = portableSourceKey(source);
+    return key == null ? null : {'version': 1, 'sourceKey': key, 'trackId': ref.id};
+  }
+
+  Future<Object?> _resolveRef(PluginCall call, JsonObject args) async {
+    final raw = args['reference'];
+    if (raw is! Map || raw['version'] != 1) {
+      throw const PluginException('invalid_argument');
+    }
+    final key = _string(raw['sourceKey'], 64);
+    if (!RegExp(r'^[a-f0-9]{64}
+    call.checkActive();
+    final snapshot = playback.snapshot;
+    final current = playback.current;
+    return {
+      'current': current == null ? null : _track(current),
+      'playing': playback.playing, 'buffering': playback.buffering,
+      'positionMs': playback.position.inMilliseconds,
+      'durationMs': playback.duration.inMilliseconds,
+      'volume': playback.volume, 'speed': playback.speed,
+      'index': snapshot.index, 'queueLength': snapshot.tracks.length,
+      'shuffle': snapshot.shuffle, 'repeat': snapshot.repeat.name,
+      'hasError': playback.error != null,
+    };
+  }
+
+  Future<Object?> _queue(PluginCall call, JsonObject args) async {
+    call.checkActive();
+    final page = _page(args);
+    final tracks = playback.snapshot.tracks;
+    final items = tracks.skip(page.offset).take(page.limit)
+        .map((key) => _ref(TrackRef.parse(key))).toList();
+    final end = page.offset + items.length;
+    return {
+      'items': items, 'total': tracks.length, 'offset': page.offset,
+      'nextOffset': end < tracks.length && items.isNotEmpty ? end : null,
+    };
+  }
+
+  Future<Object?> _playlists(PluginCall call, JsonObject args) async {
+    call.checkActive();
+    final page = _page(args);
+    final list = playlists();
+    final items = list.skip(page.offset).take(page.limit).map(_playlist).toList();
+    final end = page.offset + items.length;
+    return {
+      'items': items, 'total': list.length, 'offset': page.offset,
+      'nextOffset': end < list.length && items.isNotEmpty ? end : null,
+    };
+  }
+
+  Future<Object?> _entries(PluginCall call, JsonObject args) async {
+    final page = _page(args);
+    final id = _string(args['id'], 256);
+    if (await db.playlist(id) == null) throw const PluginException('playlist_unavailable');
+    call.checkActive();
+    final entries = await db.playlistEntries(id, offset: page.offset, limit: page.limit + 1);
+    call.checkActive();
+    return {
+      'items': [
+        for (final entry in entries.take(page.limit))
+          {'entryId': entry.id, 'ref': _ref(TrackRef.parse(entry.key))},
+      ],
+      'offset': page.offset,
+      'nextOffset': entries.length > page.limit ? page.offset + page.limit : null,
+    };
+  }
+}
+).hasMatch(key)) {
+      throw const PluginException('invalid_argument');
+    }
+    final id = _string(raw['trackId'], 16384);
+    final source = resolvePortableSource(await db.sources(), key);
+    call.checkActive();
+    if (source == null) return null;
+    final ref = TrackRef(source.id, id);
+    final track = await db.track(ref);
+    call.checkActive();
+    return track == null || track.missing ? null : _ref(ref);
   }
 
   Future<Object?> _state(PluginCall call, JsonObject args) async {

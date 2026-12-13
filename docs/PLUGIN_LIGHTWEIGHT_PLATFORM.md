@@ -1,0 +1,19 @@
+# 轻量开放插件平台
+
+保持 QuickJS、JSON Bridge、PluginHost/PluginManager 和声明式 Flutter UI。通过 API、Event、Hook、Provider、Command 和 Contribution 开放通信、数据、业务、界面、生命周期，以真实插件验证原子能力。
+
+## 已接入
+
+- library.exportRef / library.resolveRef：跨设备映射远程歌曲引用。
+- player.queueChanged / player.parametersChanged：低频状态变化通知。
+
+## 后续验收（尚未完成）
+
+1. 声明与实际授权分离，资源级网络授权。
+2. 从配置转移传输层提取独立的、经过用户配对的局域网 JSON 消息通道；服务隔离、每会话配额、关闭时释放连接。不得共享迁移凭据或复用迁移服务端口。
+3. 双端示例插件验证发现、连接、歌曲映射与接收端播放控制。
+4. 统一播放命令和可选控制目标，隔离远程状态与本地音频引擎、收听统计及媒体会话。
+5. 原生菜单、播放器操作入口、声明式界面更新。
+6. 后续以真实需求逐步补齐数据、网络和事件。
+
+验收目标：A 原生界面控制 B，A 不解码音频，断线不得自动恢复播放。协议由插件定义，宿主无投送专用 API。本阶段不是完整投送实现。

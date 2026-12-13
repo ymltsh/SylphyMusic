@@ -54,6 +54,7 @@ type SylphyPageModel = {
   actions?: Record<string, string>;
 };
 interface SylphyTrackRef { sourceId: string; id: string }
+interface SylphyPortableTrackRef { version: 1; sourceKey: string; trackId: string }
 interface SylphyTrack {
   ref: SylphyTrackRef; title: string; artist: string; album: string;
   albumArtist: string; durationMs: number; year: number;
@@ -96,6 +97,8 @@ interface SylphyApi {
   call(method: "sources.endpoint.active", args?: Record<string, never>): Promise<{sourceId: string; url: string; remainingMs: number}[]>;
   call(method: "library.search", args?: {query?: string; sourceId?: string; offset?: number; limit?: number; sort?: "name" | "artist" | "album" | "year" | "duration"; descending?: boolean}): Promise<SylphyPage<SylphyTrack> & {total: number}>;
   call(method: "library.get", args: {ref: SylphyTrackRef}): Promise<SylphyTrack | null>;
+  call(method: "library.exportRef", args: {ref: SylphyTrackRef}): Promise<SylphyPortableTrackRef | null>;
+  call(method: "library.resolveRef", args: {reference: SylphyPortableTrackRef}): Promise<SylphyTrackRef | null>;
   call(method: "player.state", args?: Record<string, never>): Promise<SylphyPlayerState>;
   call(method: "player.queue", args?: {offset?: number; limit?: number}): Promise<SylphyPage<SylphyTrackRef> & {total: number}>;
   call(method: "player.play" | "player.pause" | "player.next" | "player.previous", args?: Record<string, never>): Promise<boolean>;
@@ -116,6 +119,8 @@ interface SylphyApi {
   call(method: "artwork.cached", args: {ref: SylphyTrackRef}): Promise<{base64: string; bytes: number; mimeType: string} | null>;
   /** Current user-approved declared configuration, not private storage. */
   call(method: "config.get", args?: Record<string, never>): Promise<Record<string, string | number | boolean>>;
+  on(name: "player.queueChanged", handler: (payload: {index: number; queueLength: number; shuffle: boolean; repeat: string}) => SylphyJson | void | Promise<SylphyJson | void>): void;
+  on(name: "player.parametersChanged", handler: (payload: {volume: number; speed: number}) => SylphyJson | void | Promise<SylphyJson | void>): void;
   on(name: string, handler: SylphyHandler): void;
   command(name: string, handler: SylphyHandler): void;
   /** Optional transform hook. Registration does not guarantee a host point exists. */

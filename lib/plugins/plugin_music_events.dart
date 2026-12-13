@@ -23,18 +23,26 @@ class PluginMusicEvents {
   bool _playbackAttached = false;
   bool _catalogAttached = false;
   ({TrackRef? ref, bool playing, bool buffering, bool hasError})? _last;
+  QueueSnapshot? _lastQueue;
+  ({num volume, num speed})? _lastParameters;
 
   void _refresh() {
     final needsPlayer = service.hasSubscribers('player.trackChanged') ||
-        service.hasSubscribers('player.stateChanged');
+        service.hasSubscribers('player.stateChanged') ||
+        service.hasSubscribers('player.queueChanged') ||
+        service.hasSubscribers('player.parametersChanged');
     if (needsPlayer && !_playbackAttached) {
       _last = _snapshot();
+      _lastQueue = playback.snapshot;
+      _lastParameters = (volume: playback.volume, speed: playback.speed);
       playback.viewState.addListener(_playerChanged);
       _playbackAttached = true;
     } else if (!needsPlayer && _playbackAttached) {
       playback.viewState.removeListener(_playerChanged);
       _playbackAttached = false;
       _last = null;
+      _lastQueue = null;
+      _lastParameters = null;
     }
     final needsCatalog = service.hasSubscribers('library.changed');
     if (needsCatalog && !_catalogAttached) {
@@ -60,6 +68,26 @@ class PluginMusicEvents {
     final previous = _last;
     final current = _snapshot();
     _last = current;
+    final queue = playback.snapshot;
+    final priorQueue = _lastQueue;
+    _lastQueue = queue;
+    if (service.hasSubscribers('player.queueChanged') &&
+        (priorQueue == null || priorQueue.index != queue.index ||
+         priorQueue.shuffle != queue.shuffle || priorQueue.repeat != queue.repeat ||
+         !listEquals(priorQueue.tracks, queue.tracks) ||
+         !listEquals(priorQueue.order, queue.order))) {
+      service.emit('player.queueChanged', {
+        'index': queue.index, 'queueLength': queue.tracks.length,
+        'shuffle': queue.shuffle, 'repeat': queue.repeat.name,
+      });
+    }
+    final parameters = (volume: playback.volume, speed: playback.speed);
+    if (_lastParameters != parameters && service.hasSubscribers('player.parametersChanged')) {
+      service.emit('player.parametersChanged', {
+        'volume': parameters.volume, 'speed': parameters.speed,
+      });
+    }
+    _lastParameters = parameters;
     if (previous == current) return;
     if (previous?.ref != current.ref &&
         service.hasSubscribers('player.trackChanged')) {
@@ -94,5 +122,7 @@ class PluginMusicEvents {
     _playbackAttached = false;
     _catalogAttached = false;
     _last = null;
+    _lastQueue = null;
+    _lastParameters = null;
   }
 }

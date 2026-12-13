@@ -64,3 +64,8 @@ SDK 类型：[sylphy.d.ts](../examples/plugins/sylphy.d.ts)。只读示例：[mu
 两项均要求存在且启用的音乐源；接口只在插件主动调用时初始化相关服务，不在应用启动时额外加载媒体资源。
 
 `lyrics.get` 仍读取原始歌词；播放页与完整歌词页另支持用户选择的展示扩展，不将插件结果写回原始缓存或提供给 `lyrics.get`。见 [歌词扩展契约](PLUGIN_LYRICS_EXTENSIONS.md)。
+
+
+### 跨设备引用与状态事件
+
+`library.exportRef({ref})` / `library.resolveRef({reference})` 需要 `library.read`，返回可移植引用/本地引用或 `null`。v1 使用保守的配置指纹（可关联同一音源，非认证凭证），不直接暴露账号或服务器 URL；配置不同、本地/插件音源、歧义和未同步歌曲不自动匹配。`player.queueChanged` 与 `player.parametersChanged` 需要 `player.read`；两者是状态通知，不代表用户命令。队列事件只返回摘要，可调用 `player.queue` 分页读取。

@@ -8,6 +8,8 @@ const pluginEvents = <String, String?>{
   'task.fired': 'tasks.schedule',
   'player.trackChanged': 'player.read',
   'player.stateChanged': 'player.read',
+  'player.queueChanged': 'player.read',
+  'player.parametersChanged': 'player.read',
   'library.changed': 'library.read',
   'playlists.invalidated': 'playlists.read',
 };
@@ -16,6 +18,8 @@ const broadcastPluginEvents = {
   'app.resumed',
   'player.trackChanged',
   'player.stateChanged',
+  'player.queueChanged',
+  'player.parametersChanged',
   'library.changed',
   'playlists.invalidated',
 };
