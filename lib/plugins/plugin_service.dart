@@ -12,6 +12,7 @@ import '../services/sources.dart';
 import '../services/app_updates.dart';
 import 'plugin_manager.dart';
 import 'plugin_capabilities.dart';
+import 'plugin_resources.dart';
 import 'plugin_network_scope.dart';
 import 'plugin_websocket_api.dart';
 import 'plugin_lan_api.dart';
@@ -39,6 +40,7 @@ class PluginService extends ChangeNotifier {
         _store = PluginStore(root),
         _capabilities = PluginCapabilities(_db),
         _endpoints = PluginEndpoints(_db, vault) {
+    resources.register(_manager.host);
     _capabilities.register(_manager.host);
     // Own declared surfaces only; invalidation grants no new data access.
     _manager.host.register('ui.invalidate', (call, args) async {
@@ -127,6 +129,7 @@ class PluginService extends ChangeNotifier {
   final PluginStore _store;
   final PluginManager _manager;
   final PluginCapabilities _capabilities;
+  final resources = PluginResources();
   final PluginEndpoints _endpoints;
   late final PluginLanApi _lan;
 

@@ -1,0 +1,195 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:math' as math;
+import 'package:uuid/uuid.dart';
+import 'plugin_host.dart';
+
+/// Bounded, host-managed binary buffers. All access is through session-owned
+/// opaque IDs. Fixed pages avoid allocating a list node per small append.
+class _Resource {
+  _Resource(this.owner, this.name, this.mimeType, this.kind, this.visible);
+  final PluginSession owner;
+  final String id = const Uuid().v4();
+  final String name, mimeType, kind;
+  final pages = <Uint8List>[];
+  bool visible, sealed = false;
+  int length = 0;
+  void Function()? unregister;
+  JsonObject describe() => {'id':id,'name':name,'mimeType':mimeType,
+    'kind':kind,'bytes':length,'sealed':sealed};
+}
+
+class PluginResources {
+  static const chunkLimit = 64 * 1024;
+  static const resourceLimit = 8 * 1024 * 1024;
+  static const sessionLimit = 16 * 1024 * 1024;
+  static const globalLimit = 32 * 1024 * 1024;
+  static const _sessionCount = 8, _globalCount = 64;
+  final _items = <String,_Resource>{};
+  int _allocated = 0;
+
+  void register(PluginHost host) {
+    host.register('resource.create', (call,args) async {
+      call.checkActive();
+      return _create(call.session, _name(args['name']), _mime(args['mimeType']),
+        'buffer', true).describe();
+    });
+    host.register('resource.list', (call,args) async {
+      call.checkActive();
+      return list(call.session);
+    });
+    host.register('resource.read', (call,args) async {
+      final item = _owned(call.session,args['id']);
+      final offset = _integer(args['offset'] ?? 0,0,item.length);
+      final limit = _integer(args['limit'] ?? chunkLimit,1,chunkLimit);
+      final bytes = _read(item,offset,limit);
+      final end = offset + bytes.length;
+      return {'base64':base64Encode(bytes),'bytes':bytes.length,'offset':offset,
+        'nextOffset':end < item.length ? end : null};
+    });
+    host.register('resource.append', (call,args) async {
+      final item = _owned(call.session,args['id']);
+      if (item.sealed || item.kind != 'buffer') throw const PluginException('resource_readonly');
+      final raw = args['base64'];
+      if (raw is! String || raw.length > ((chunkLimit+2)~/3)*4) {
+        throw const PluginException('invalid_argument');
+      }
+      Uint8List data;
+      try { data = base64Decode(raw); } catch (_) { throw const PluginException('invalid_argument'); }
+      if (data.length > chunkLimit) throw const PluginException('resource_limit');
+      _append(item,data);
+      return item.describe();
+    });
+    host.register('resource.seal', (call,args) async {
+      final item = _owned(call.session,args['id']);
+      item.sealed = true;
+      return item.describe();
+    });
+    host.register('resource.close', (call,args) async {
+      _remove(_owned(call.session,args['id']));
+      return true;
+    });
+  }
+
+  static String _name(Object? raw) {
+    if (raw is! String || raw.trim().isEmpty || raw.length > 128 ||
+        raw == '.' || raw == '..' || raw.contains(RegExp(r'[\x00-\x1f\x7f/\\:]'))) {
+      throw const PluginException('invalid_argument');
+    }
+    return raw;
+  }
+
+  static String _mime(Object? raw) {
+    if (raw == null) return 'application/octet-stream';
+    if (raw is! String || raw.length > 128 ||
+        !RegExp(r'^[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+$').hasMatch(raw)) {
+      throw const PluginException('invalid_argument');
+    }
+    return raw;
+  }
+
+  int _integer(Object? raw,int min,int max) {
+    if (raw is! int || raw < min || raw > max) throw const PluginException('invalid_argument');
+    return raw;
+  }
+
+  _Resource _create(PluginSession owner,String name,String mime,String kind,bool visible) {
+    if (!owner.active) throw const PluginException('cancelled');
+    if (_items.length >= _globalCount ||
+        _items.values.where((r)=>identical(r.owner,owner)).length >= _sessionCount) {
+      throw const PluginException('resource_limit');
+    }
+    final item = _Resource(owner,name,mime,kind,visible);
+    _items[item.id] = item;
+    item.unregister = owner.onRevoke(()=>_remove(item));
+    return item;
+  }
+
+  _Resource _owned(PluginSession owner,Object? id) {
+    final item = _items[id];
+    if (!owner.active || item == null || !item.visible || !identical(item.owner,owner)) {
+      throw const PluginException('resource_unavailable');
+    }
+    return item;
+  }
+
+  void _append(_Resource item,List<int> data) {
+    if (!item.owner.active || !identical(_items[item.id],item)) throw const PluginException('cancelled');
+    if (data.length > resourceLimit-item.length) throw const PluginException('resource_limit');
+    final required = (item.length+data.length+chunkLimit-1)~/chunkLimit;
+    final extra = (required-item.pages.length)*chunkLimit;
+    final ownerBytes = _items.values.where((r)=>identical(r.owner,item.owner))
+        .fold<int>(0,(sum,r)=>sum+r.pages.length*chunkLimit);
+    if (_allocated+extra > globalLimit || ownerBytes+extra > sessionLimit) {
+      throw const PluginException('resource_limit');
+    }
+    while (item.pages.length < required) {
+      item.pages.add(Uint8List(chunkLimit));
+      _allocated += chunkLimit;
+    }
+    var offset = 0;
+    while (offset < data.length) {
+      final within = item.length % chunkLimit;
+      final count = math.min(chunkLimit-within,data.length-offset);
+      item.pages[item.length~/chunkLimit].setRange(within,within+count,data,offset);
+      item.length += count;
+      offset += count;
+    }
+  }
+
+  Uint8List _read(_Resource item,int offset,int limit) {
+    final result = Uint8List(math.min(limit,item.length-offset));
+    var cursor = 0;
+    while (cursor < result.length) {
+      final within = offset%chunkLimit;
+      final count = math.min(chunkLimit-within,result.length-cursor);
+      result.setRange(cursor,cursor+count,item.pages[offset~/chunkLimit],within);
+      cursor += count;
+      offset += count;
+    }
+    return result;
+  }
+
+  void _remove(_Resource item) {
+    if (!identical(_items[item.id],item)) return;
+    _items.remove(item.id);
+    item.unregister?.call();
+    _allocated -= item.pages.length*chunkLimit;
+    item.pages.clear();
+    item.length = 0;
+  }
+
+  List<JsonObject> list(PluginSession owner) => [
+    for (final item in _items.values)
+      if (owner.active && identical(item.owner,owner) && item.visible) item.describe(),
+  ];
+
+  /// Trusted producer: data is invisible until the entire bounded input has
+  /// arrived. On cancellation or overflow there is no partial handle.
+  Future<JsonObject> ingest(PluginSession owner,Stream<List<int>> input,{
+    required String name,String? mimeType,required String kind,
+    void Function()? checkActive,
+  }) async {
+    final item = _create(owner,_name(name),_mime(mimeType),kind,false);
+    try {
+      await for (final data in input) {
+        checkActive?.call();
+        _append(item,data);
+      }
+      checkActive?.call();
+      if (!owner.active || !identical(_items[item.id],item)) throw const PluginException('cancelled');
+      item.sealed = true;
+      item.visible = true;
+      return item.describe();
+    } catch (_) { _remove(item); rethrow; }
+  }
+
+  /// Trusted explicit export only; bounded snapshot never exposes a path.
+  Uint8List export(PluginSession owner,String id) {
+    final item = _owned(owner,id);
+    if (!item.sealed) throw const PluginException('resource_not_sealed');
+    return _read(item,0,item.length);
+  }
+
+  void close(PluginSession owner,String id) => _remove(_owned(owner,id));
+}

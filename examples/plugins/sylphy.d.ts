@@ -106,7 +106,14 @@ interface SylphyListeningReport {
   tracks:{title:string;artist:string;playCount:number;listenedMs:number;playable:boolean;ref:SylphyTrackRef|null}[];
   artists:{name:string;playCount:number;listenedMs:number}[];
 }
+interface SylphyResource {id:string;name:string;mimeType:string;kind:string;bytes:number;sealed:boolean}
 interface SylphyApi {
+  call(method: "resource.create", args:{name:string;mimeType?:string}):Promise<SylphyResource>;
+  call(method: "resource.list", args?:Record<string,never>):Promise<SylphyResource[]>;
+  call(method: "resource.read", args:{id:string;offset?:number;limit?:number}):Promise<{base64:string;bytes:number;offset:number;nextOffset:number|null}>;
+  call(method: "resource.append", args:{id:string;base64:string}):Promise<SylphyResource>;
+  call(method: "resource.seal", args:{id:string}):Promise<SylphyResource>;
+  call(method: "resource.close", args:{id:string}):Promise<boolean>;
   call(method: "library.groups", args: {kind:'album'|'artist';query?:string;sourceId?:string;offset?:number;limit?:number;descending?:boolean}): Promise<SylphyPage<SylphyLibraryGroup> & {total:number}>;
   call(method: "history.recent", args?: {offset?:number;limit?:number}): Promise<SylphyPage<SylphyTrackRef> & {total:number}>;
   call(method: "listening.report", args: {period:'day'|'week'|'month'|'year';day:string}): Promise<SylphyListeningReport>;
