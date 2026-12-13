@@ -26,7 +26,6 @@ class _Listener {
   final PluginSession owner;
   final String name;
   ServerSocket? server;
-  RawDatagramSocket? udp;
   void Function()? unregister;
   bool closed = false;
 }
@@ -66,7 +65,9 @@ class PluginLanApi {
   final PluginManager manager;
   final void Function() changed;
   final _connections = <String, _Connection>{};
-  _Listener? _listener;
+  final _listeners=<PluginSession,_Listener>{};
+  final _discoveryLock=Lock();
+  RawDatagramSocket? _discovery;
 
   void register(PluginHost host) {
     host.register('lan.discover', _discover, permission: 'lan.discover',
@@ -74,8 +75,8 @@ class PluginLanApi {
     host.register('lan.advertise', _advertise, permission: 'lan.advertise',
         timeout: const Duration(seconds: 15));
     host.register('lan.stopAdvertise', (call, args) async {
-      final listener = _listener;
-      if (listener == null || !identical(listener.owner, call.session)) return false;
+      final listener = _listeners[call.session];
+      if (listener == null) return false;
       _stopListener(listener);
       return true;
     }, permission: 'lan.advertise');
@@ -156,15 +157,14 @@ class PluginLanApi {
         name.contains(RegExp(r'[\x00-\x1f\x7f]'))) {
       throw const PluginException('invalid_argument');
     }
-    // A single listener per app keeps discovery/port ownership simple in v1.
-    if (_listener != null) throw const PluginException('lan_listener_busy');
+    if (_listeners.containsKey(call.session)) throw const PluginException('lan_listener_busy');
     final requireConfirmation=args['requireConfirmation']??false;
     if(requireConfirmation is! bool)throw const PluginException('invalid_argument');
     final identity=await trust.identity();
     call.checkActive();
-    if(_listener!=null)throw const PluginException('lan_listener_busy');
+    if(_listeners.containsKey(call.session))throw const PluginException('lan_listener_busy');
     final listener = _Listener(call.session, name,identity,requireConfirmation);
-    _listener = listener;
+    _listeners[call.session] = listener;
     listener.unregister = call.session.onRevoke(() => _stopListener(listener));
     final unregister = call.onCancel(() => _stopListener(listener));
     try {
@@ -176,30 +176,9 @@ class PluginLanApi {
         throw const PluginException('cancelled');
       }
       listener.server = server;
-      final udp = await RawDatagramSocket.bind(InternetAddress.anyIPv4, _discoveryPort);
-      if (listener.closed || call.cancelled) {
-        udp.close();
-        throw const PluginException('cancelled');
-      }
-      listener.udp = udp;
-      udp.listen((event) {
-        if (event != RawSocketEvent.read || listener.closed) return;
-        Datagram? packet;
-        while ((packet = udp.receive()) != null) {
-          final item = packet!;
-          if (!isLanAddress(item.address) || item.data.length > 2048) continue;
-          try {
-            final raw = jsonDecode(utf8.decode(item.data));
-            if (raw is! Map || raw['protocol'] != _discoveryProtocol ||
-                raw['plugin'] != listener.owner.id || raw['nonce'] is! String ||
-                (raw['nonce'] as String).length != 36) continue;
-            udp.send(utf8.encode(jsonEncode({
-              'protocol': _discoveryProtocol, 'plugin': listener.owner.id,
-              'nonce': raw['nonce'], 'name': name, 'port': server.port,'peerId':listener.identity.id,
-            })), item.address, item.port);
-          } catch (_) { /* Ignore malformed broadcasts and transient I/O. */ }
-        }
-      }, onError: (Object _) => _stopListener(listener));
+      await _ensureDiscovery(call);
+      call.checkActive();
+      if(listener.closed)throw const PluginException('cancelled');
       server.listen((socket) {
         if (listener.closed || !listener.owner.active ||
             !isLanAddress(socket.remoteAddress) || !_hasCapacity(listener.owner)) {
@@ -223,12 +202,46 @@ class PluginLanApi {
     }
   }
 
+  // A single UDP discovery socket multiplexes existing plugin namespaces;
+  // each active provider owns its own TCP listener and lifetime.
+  Future<void> _ensureDiscovery(PluginCall call)=>_discoveryLock.synchronized(()async{
+    call.checkActive();
+    if(_discovery!=null)return;
+    final udp=await RawDatagramSocket.bind(InternetAddress.anyIPv4,_discoveryPort);
+    if(_listeners.isEmpty || call.cancelled){udp.close();throw const PluginException('cancelled');}
+    _discovery=udp;
+    udp.listen((event){
+      if(event!=RawSocketEvent.read || !identical(_discovery,udp))return;
+      Datagram? packet;
+      while((packet=udp.receive())!=null){
+        final item=packet!;
+        if(!isLanAddress(item.address)||item.data.length>2048)continue;
+        try{
+          final raw=jsonDecode(utf8.decode(item.data));
+          if(raw is! Map || raw['protocol']!=_discoveryProtocol || raw['plugin'] is! String ||
+              raw['nonce'] is! String || (raw['nonce'] as String).length!=36)continue;
+          final listener=_listeners.values.where((l)=>l.owner.id==raw['plugin'] &&
+              l.owner.active && !l.closed && l.server!=null).firstOrNull;
+          if(listener==null)continue;
+          udp.send(utf8.encode(jsonEncode({
+            'protocol':_discoveryProtocol,'plugin':listener.owner.id,'nonce':raw['nonce'],
+            'name':listener.name,'port':listener.server!.port,'peerId':listener.identity.id,
+          })),item.address,item.port);
+        }catch(_){/* Ignore malformed broadcasts and transient I/O. */}
+      }
+    },onError:(Object _){
+      if(!identical(_discovery,udp))return;
+      _discovery=null;udp.close();
+      for(final listener in _listeners.values.toList()){_stopListener(listener);}
+    });
+  });
+
   void _stopListener(_Listener listener) {
     if (listener.closed) return;
     listener.closed = true;
-    if (identical(_listener, listener)) _listener = null;
+    if(identical(_listeners[listener.owner],listener))_listeners.remove(listener.owner);
     listener.unregister?.call();
-    listener.udp?.close();
+    if(_listeners.isEmpty){_discovery?.close();_discovery=null;}
     final server = listener.server;
     if (server != null) unawaited(server.close().then<void>((_) {}, onError: (Object _, StackTrace __) {}));
     changed();

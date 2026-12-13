@@ -51,6 +51,21 @@ void approve(_Device d){
 }
 
 void main(){
+  test('multiple plugin listeners share discovery and stop independently',()async{
+    final device=_Device({});
+    try{
+      await device.start();
+      final first=await listen(device);
+      const other='test.other';
+      await device.manager.start(id:other,entry:'test',grantedPermissions:{'lan.connect','lan.advertise'},runtime:_Runtime());
+      final owner=device.manager.activeSession(other,device.manager.sessionIdentity(other)!)!;
+      final second=await device.manager.host.invoke(owner,'lan.advertise',{'name':'Other'}) as Map;
+      expect(second['port'],isNot(first));
+      expect(await device.call('lan.stopAdvertise'),isTrue);
+      expect(await device.manager.host.invoke(owner,'lan.stopAdvertise',{}),isTrue);
+      expect(await listen(device),isPositive);
+    }finally{await device.close();}
+  });
   test('real LAN pairing, remembered reconnect, forget and changed identity',()async{
     final diskA=<String,String>{},diskB=<String,String>{};
     var a=_Device(diskA),b=_Device(diskB);
