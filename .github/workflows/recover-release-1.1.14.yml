@@ -1,0 +1,157 @@
+name: Recover 1.1.14+128 (no rebuild)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: sylphy-standard-release
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: github.repository == 'ymltsh/SylphyMusic' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      actions: read
+    env:
+      ORIGINAL_RUN: '49134806421'
+      ORIGINAL_SHA: aaa717aa3a2450090a68cff8ea3b9a3d2c2a993c
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Verify exact release inputs and allowed changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          git switch -C main "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$ORIGINAL_SHA" "$GITHUB_SHA"
+          python3 - <<'PY'
+          import os
+          import subprocess
+          from pathlib import Path
+          import release
+
+          allowed = {
+              'plugin-marketplace/catalog.json',
+              'plugin-marketplace/plugins/record-themes-0.1.0.js',
+              'plugin-marketplace/plugins/record-themes-0.1.0.manifest.json',
+              'plugin-marketplace/plugins/record-themes-0.1.0.sylphyplugin',
+              'plugin-marketplace/plugins/record-themes.md',
+              '.github/workflows/recover-release-1.1.14.yml',
+          }
+          changed = set(subprocess.check_output([
+              'git', 'diff', '--name-only', '--no-renames', '-z',
+              os.environ['ORIGINAL_SHA'], os.environ['GITHUB_SHA'],
+          ]).decode('utf-8').split('\0')) - {''}
+          if not changed <= allowed:
+              raise SystemExit('Unexpected changes since original build: ' + repr(sorted(changed - allowed)))
+          m = release.PUB_VERSION.search(Path('pubspec.yaml').read_text(encoding='utf-8'))
+          if not m or (m[1], int(m[2])) != ('1.1.14', 128):
+              raise SystemExit('Unexpected client version')
+          previous = release.read_manifest(Path('version.json'))['latest']
+          if previous['version'] != '1.1.13' or int(previous['build']) != 127:
+              raise SystemExit('Unexpected previous release')
+          if not Path('docs/releases/1.1.14.md').read_text(encoding='utf-8').strip():
+              raise SystemExit('Missing release notes')
+          print('Verified unchanged application build inputs and expected version.')
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ORIGINAL_RUN" > "$RUNNER_TEMP/sylphy-original-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ORIGINAL_RUN/jobs?filter=all&per_page=100" > "$RUNNER_TEMP/sylphy-original-jobs.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          temp = Path(os.environ['RUNNER_TEMP'])
+          run = json.loads((temp / 'sylphy-original-run.json').read_text())
+          if (run['id'] != int(os.environ['ORIGINAL_RUN']) or
+              run['head_sha'] != os.environ['ORIGINAL_SHA'] or
+              run['head_branch'] != 'main' or
+              run['event'] != 'workflow_dispatch' or
+              run['path'] != '.github/workflows/release.yml' or
+              run['repository']['full_name'] != os.environ['GITHUB_REPOSITORY'] or
+              run['status'] != 'completed' or run['conclusion'] != 'failure'):
+              raise SystemExit('Unexpected original release run')
+          jobs = json.loads((temp / 'sylphy-original-jobs.json').read_text())['jobs']
+          completed = {j['name'] for j in jobs if j['conclusion'] == 'success'}
+          if not {'prepare', 'android', 'windows', 'linux', 'macos'} <= completed:
+              raise SystemExit('Original platform builds did not all succeed')
+          if not any(j['name'] == 'publish' and j['conclusion'] == 'failure' and
+                     any(s['name'] == 'Confirm the release still targets the exact main commit' and
+                         s['conclusion'] == 'failure' for s in j.get('steps', []))
+                     for j in jobs):
+              raise SystemExit('Expected original publish guard failure not found')
+          PY
+
+      - name: Retrieve and verify the original artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, subprocess, tempfile, zipfile, shutil
+          from pathlib import Path
+
+          expected = {
+              16684967689: ('release-android', 'e1945e976b89f29744c1b4deeff747d746bc79deb9c026952ad855c99faf054a',
+                  {'sylphy-music-arm64-v8a.apk', 'sylphy-music-armeabi-v7a.apk', 'sylphy-music-x86_64.apk'}),
+              16684897500: ('release-windows', 'ecaf0ae244a914aa4c228d6b2dcc19b837f9962a706552b4a1464d1aac8c2385',
+                  {'sylphy-music-setup.exe', 'sylphy-music-windows.zip'}),
+              16684822023: ('release-linux', '73fcbc37f3c0ddae4d8107f9103705e229cbd1516e8d0d0445c4ee149c40a21f',
+                  {'sylphy-music-linux-amd64.deb'}),
+              16685635169: ('release-macos', '6c925aa206cf690f6bc7876c216d17eb8d0611e3edb3e08cef3203df501d22c9',
+                  {'sylphy-music-macos-experimental.zip'}),
+          }
+          prefix = 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/artifacts/'
+          out = Path('build/releases/1.1.14-128')
+          out.mkdir(parents=True, exist_ok=False)
+          with tempfile.TemporaryDirectory(dir=os.environ['RUNNER_TEMP']) as temp:
+              for artifact_id, (name, digest, files) in expected.items():
+                  endpoint = prefix + str(artifact_id)
+                  meta = json.loads(subprocess.check_output(['gh', 'api', endpoint]))
+                  if (meta['id'] != artifact_id or meta['name'] != name or meta['expired'] or
+                      meta['digest'] != 'sha256:' + digest or
+                      meta['workflow_run']['id'] != int(os.environ['ORIGINAL_RUN']) or
+                      meta['workflow_run']['head_sha'] != os.environ['ORIGINAL_SHA']):
+                      raise SystemExit('Artifact metadata mismatch: ' + name)
+                  archive = Path(temp) / (name + '.zip')
+                  with archive.open('wb') as f:
+                      subprocess.run(['gh', 'api', endpoint + '/zip'], stdout=f, check=True)
+                  with archive.open('rb') as f:
+                      observed = hashlib.file_digest(f, 'sha256').hexdigest()
+                  if observed != digest:
+                      raise SystemExit('Artifact archive digest mismatch: ' + name)
+                  with zipfile.ZipFile(archive) as z:
+                      entries = [i for i in z.infolist() if not i.is_dir()]
+                      if {i.filename for i in entries} != files or len(entries) != len(files):
+                          raise SystemExit('Unexpected archive members: ' + name)
+                      for item in entries:
+                          with z.open(item) as src, (out / item.filename).open('xb') as dest:
+                              shutil.copyfileobj(src, dest)
+                  print('Verified and restored ' + name)
+          PY
+
+      - name: Publish with existing release verifier (skip build)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          output="build/releases/1.1.14-128"
+          python3 tool/package_source.py "$output/sylphy-music-source.zip"
+          if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then
+            sdkmanager 'build-tools;36.0.0'
+          fi
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          python3 release.py --version 1.1.14 --build 128 \
+            --skip-build --notes-file docs/releases/1.1.14.md
