@@ -10,6 +10,7 @@ import 'lyrics_page.dart';
 import 'player_cover.dart';
 import 'playback_mode_button.dart';
 import 'player_favorite.dart';
+import 'playback_target_button.dart';
 
 class WideMiniPlayer extends StatelessWidget {
   const WideMiniPlayer({
@@ -41,15 +42,15 @@ class WideMiniPlayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
-      app.playback.viewState,
+      app.playbackTarget.viewState,
       app.appearance,
       app.desktopPreferences,
     ]),
     builder: (context, _) => LayoutBuilder(
       builder: (context, bounds) {
-        final player = app.playback;
+        final player = app.playbackTarget;
         final track = player.current;
-        final enabled = player.snapshot.tracks.isNotEmpty;
+        final enabled = player.hasMediaOrQueue;
         final colors = Theme.of(context).colorScheme;
         final safePadding = MediaQuery.paddingOf(context);
         final availableWidth = bounds.maxWidth - safePadding.horizontal - 32;
@@ -130,7 +131,9 @@ class WideMiniPlayer extends StatelessWidget {
           tooltip: '更多播放控制',
           icon: const SylphyIcon(Icons.more_horiz_rounded),
           onSelected: (value) {
-            if (value == 'volume') {
+            if (value == 'target') {
+              choosePlaybackTarget(context, app);
+            } else if (value == 'volume') {
               volumePanel();
             } else if (value == 'mode') {
               _act(context, player.cyclePlaybackMode);
@@ -164,10 +167,12 @@ class WideMiniPlayer extends StatelessWidget {
               _act(context, () => app.toggleFavorite(track));
           },
           itemBuilder: (_) => [
+            if (player.remote || player.candidates.isNotEmpty)
+              PopupMenuItem(value: 'target', child: Text('播放目标 · ${player.targetLabel} · ${player.status}')),
             if (track != null) ...[
               const PopupMenuItem(value: 'open', child: Text('打开播放页')),
               const PopupMenuItem(value: 'lyrics', child: Text('查看歌词')),
-              const PopupMenuItem(value: 'favorite', child: Text('切换收藏')),
+              if(!track.displayOnly)const PopupMenuItem(value: 'favorite', child: Text('切换收藏')),
             ],
             if (!wide) ...[
               if (enabled) ...[
@@ -213,7 +218,7 @@ class WideMiniPlayer extends StatelessWidget {
                     onTap: track == null ? null : onOpen,
                     onLongPress: onCollapse,
                     child: Text(
-                      track?.title ?? '选择一首音乐',
+                      track?.title ?? (player.remote ? player.status : '选择一首音乐'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -248,7 +253,7 @@ class WideMiniPlayer extends StatelessWidget {
                             children: [
                               if (wide &&
                                   app.desktopPreferences.showExtraControls &&
-                                  track != null)
+                                  track != null && !track.displayOnly)
                                 PlayerFavorite(app: app, track: track),
                               more(),
                             ],
@@ -329,7 +334,7 @@ class WideMiniPlayer extends StatelessWidget {
         );
 
         Widget queue() => IconButton(
-          tooltip: '播放队列 · ${player.snapshot.tracks.length} 首 · Ctrl + L',
+          tooltip: '播放队列 · ${player.queueLength} 首 · Ctrl + L',
           onPressed: onQueue,
           style: IconButton.styleFrom(
             minimumSize: Size.square(wide ? 40 : 36),
@@ -447,18 +452,20 @@ class _InlineProgress extends StatefulWidget {
 
 class _InlineProgressState extends State<_InlineProgress> {
   double? _draft;
-  String? _track;
+  (int, String?)? _track;
+  (int, String?)? _seekTarget;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.app.playback,
+    listenable: widget.app.playbackTarget,
     builder: (context, _) => _buildProgress(context),
   );
 
   Widget _buildProgress(BuildContext context) {
-    final player = widget.app.playback;
-    if (_track != player.currentRef?.key) {
+    final player = widget.app.playbackTarget;
+    final key = (player.targetEpoch, player.currentRef?.key);
+    if (_track != key) {
       _draft = null;
-      _track = player.currentRef?.key;
+      _track = key;
     }
     final max = player.duration.inMilliseconds.toDouble();
     final value = (_draft ?? player.position.inMilliseconds.toDouble()).clamp(
@@ -481,13 +488,14 @@ class _InlineProgressState extends State<_InlineProgress> {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               value: value,
               max: max > 0 ? max : 1,
-              onChangeStart: max > 0 ? (v) => setState(() => _draft = v) : null,
+              onChangeStart: max > 0 ? (v) => setState(() { _draft = v; _seekTarget = key; }) : null,
               onChanged: max > 0 ? (v) => setState(() => _draft = v) : null,
               onChangeEnd: max > 0
                   ? (v) async {
-                      final track = _track;
+                      final track = _seekTarget;
+                      _seekTarget = null;
                       try {
-                        if (track == player.currentRef?.key)
+                        if (track == (player.targetEpoch, player.currentRef?.key))
                           await player.seek(Duration(milliseconds: v.round()));
                       } catch (_) {
                         if (context.mounted)
@@ -524,15 +532,17 @@ class _InlineVolumeState extends State<_InlineVolume> {
   bool _writing = false;
   bool _dragging = false;
   Timer? _delay;
+  int? _volumeEpoch;
   Future<void> _write(double value) async {
+    if (_volumeEpoch != widget.app.playbackTarget.targetEpoch) return;
     _pending = value;
     if (_writing) return;
     _writing = true;
     try {
-      while (_pending != null) {
+      while (_pending != null && _volumeEpoch == widget.app.playbackTarget.targetEpoch) {
         final next = _pending!;
         _pending = null;
-        await widget.app.playback.setVolume(next);
+        await widget.app.playbackTarget.setVolume(next);
       }
     } catch (_) {
       if (mounted)
@@ -540,6 +550,7 @@ class _InlineVolumeState extends State<_InlineVolume> {
             .showSnackBar(const SnackBar(content: Text('音量调整失败，请重试')));
     } finally {
       _writing = false;
+      _pending = null;
       if (mounted && !_dragging) setState(() => _draft = null);
     }
   }
@@ -552,7 +563,7 @@ class _InlineVolumeState extends State<_InlineVolume> {
 
   @override
   Widget build(BuildContext context) {
-    final volume = (_draft ?? widget.app.playback.volume).clamp(0.0, 100.0);
+    final volume = (_draft ?? widget.app.playbackTarget.volume).clamp(0.0, 100.0);
     return Row(
       children: [
         IconButton(
@@ -563,7 +574,7 @@ class _InlineVolumeState extends State<_InlineVolume> {
                   _delay?.cancel();
                   _pending = null;
                   try {
-                    await widget.app.playback.toggleMute();
+                    await widget.app.playbackTarget.toggleMute();
                   } catch (_) {
                     if (context.mounted)
                       ScaffoldMessenger.of(
@@ -590,7 +601,7 @@ class _InlineVolumeState extends State<_InlineVolume> {
               value: volume,
               max: 100,
               label: '应用内音量 ${volume.round()}%',
-              onChangeStart: (_) => _dragging = true,
+              onChangeStart: (_) { _dragging = true; _volumeEpoch = widget.app.playbackTarget.targetEpoch; },
               onChanged: (v) {
                 setState(() => _draft = v);
                 _delay?.cancel();

@@ -391,8 +391,12 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
   @override
   Future<void> previous() => _command('previous');
   @override
-  Future<void> seek(Duration target) =>
-      _command('seek', {'position': max(0, target.inMilliseconds)});
+  Future<void> seek(Duration target) async {
+    if(_closing)return;
+    final ref=currentRef,requested=max(0,target.inMilliseconds);
+    await _command('seek',{'position':requested});
+    if(!_closing && ref==currentRef)emitSeek(ref,requested);
+  }
   @override
   Future<void> jumpTo(int index) async {
     if (index >= 0 && index < _entries.length)

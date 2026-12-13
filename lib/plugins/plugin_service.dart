@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:synchronized/synchronized.dart';
@@ -12,12 +13,22 @@ import '../services/sources.dart';
 import '../services/app_updates.dart';
 import 'plugin_manager.dart';
 import 'plugin_capabilities.dart';
+import 'plugin_resources.dart';
+import 'plugin_prompts.dart';
+import 'plugin_services.dart';
+import 'plugin_network_scope.dart';
+import 'plugin_websocket_api.dart';
+import 'plugin_socket_api.dart';
+import 'plugin_lan_api.dart';
+import 'plugin_peer_trust.dart';
+import 'plugin_native_action.dart';
 import 'plugin_store.dart';
 import 'plugin_endpoints.dart';
 import 'plugin_diagnostics.dart';
 import 'plugin_host.dart';
 import 'plugin_configuration.dart';
 import 'plugin_ui.dart';
+import 'plugin_ui_invalidations.dart';
 import 'plugin_distribution.dart';
 import 'plugin_marketplace.dart';
 import 'plugin_event_contract.dart';
@@ -35,8 +46,57 @@ class PluginService extends ChangeNotifier {
         _store = PluginStore(root),
         _capabilities = PluginCapabilities(_db),
         _endpoints = PluginEndpoints(_db, vault) {
-    _capabilities.register(_manager.host);
+    prompts = PluginPrompts((owner,result) {
+      if(!enabled || !owner.active)return;
+      unawaited(_manager.request(owner.id,'event','ui.prompt.result',result,
+        stillValid:()=>enabled && owner.active).then<void>((_) {},onError:(Object _,StackTrace __) {}));
+    });
+    prompts.register(_manager.host);
+    PluginServices((id) {
+      if(!enabled)return null;
+      final owner=_manager.readySession(id);
+      final record=_records.where((r)=>r.id==id).firstOrNull;
+      if(owner==null || record==null || !owner.permissions.contains('services.provide'))return null;
+      return PluginServiceEndpoint(owner,record.manifest.serviceExports);
+    },(target,name,payload,valid)=>_manager.request(target.id,'provider',name,payload,
+      executionBudget:const Duration(seconds:5),stillValid:valid),
+      (caller,result) {
+        if(!enabled || !caller.active)return;
+        unawaited(_manager.request(caller.id,'event','services.result',result,
+          stillValid:()=>enabled && caller.active).then<void>((_) {},onError:(Object _,StackTrace __) {}));
+      },maxPending:_manager.maxQueued,codec:_manager.codec).register(_manager.host);
+    resources.register(_manager.host);
+    _capabilities.register(_manager.host, resources:resources);
+    // Own declared surfaces only; invalidation grants no new data access.
+    _manager.host.register('ui.invalidate', (call, args) async {
+      call.checkActive();
+      final session = uiSession(call.session.id);
+      final record = _records.where((item) => item.id == call.session.id).firstOrNull;
+      final kind = args['kind'], id = args['id'];
+      if (kind is! String || id is! String || id.length > 96 ||
+          session == null || record == null) throw const PluginException('invalid_argument');
+      final allowed = switch (kind) {
+        'page' => record.manifest.ui.pages.containsKey(id) &&
+            _manager.hasHandler(record.id, 'provider', 'ui.page.$id'),
+        'component' => playerComponent(record.id, id) != null,
+        _ => false,
+      };
+      if (!allowed) throw const PluginException('permission_denied');
+      uiInvalidations.invalidate(call.session, session, kind, id);
+      return true;
+    });
+    PluginWebSocketApi((owner, name, data) async {
+      if (!owner.active) return;
+      await _manager.request(owner.id, 'event', name, data,
+        stillValid: () => owner.active);
+    }).register(_manager.host);
+    PluginSocketApi(emit:(owner,name,data)async{
+      if(!owner.active)return;
+      await _manager.request(owner.id,'event',name,data,stillValid:()=>owner.active);
+    }).register(_manager.host);
     _endpoints.register(_manager.host);
+    _lan = PluginLanApi(_manager, _notify,trust:PluginPeerTrust(_db));
+    _lan.register(_manager.host);
     _manager.onStateChanged = _notify;
     _manager.onFault = _runtimeFault;
     _manager.host.register('log.write', (call, arguments) async {
@@ -72,10 +132,18 @@ class PluginService extends ChangeNotifier {
       return {
         'version': pluginApiVersion,
         'methods': _manager.host.availableMethods(call.session),
+        if (call.session.permissions.contains('network.access') ||
+            call.session.permissions.contains('network.websocket') ||
+            call.session.permissions.contains('network.download') ||
+            call.session.permissions.contains('network.tcp') ||
+            call.session.permissions.contains('network.udp'))
+          'networkOrigins': call.session.networkOrigins?.toList(),
         'extensions': [
           for (final point in PluginExtensionPoint.values)
             if (call.session.permissions.contains(point.permission))
               {'name': point.pointName, 'kind': point.kind},
+          if (call.session.permissions.contains('player.delegate'))
+            {'name': 'player.target', 'kind': 'provider'},
         ],
         'events': [
           for (final entry in pluginEvents.entries)
@@ -93,7 +161,91 @@ class PluginService extends ChangeNotifier {
   final PluginStore _store;
   final PluginManager _manager;
   final PluginCapabilities _capabilities;
+  final resources = PluginResources();
+  late final PluginPrompts prompts;
   final PluginEndpoints _endpoints;
+  late final PluginLanApi _lan;
+
+  Future<void> Function(String,Object,bool)? playbackTargetAction;
+  bool Function(String,Object,bool)? canPlaybackTargetAction;
+
+  Future<void> runPlaybackTargetAction(String id,Object identity,{required bool local})async{
+    _fileSession(id,identity,'player.delegate');
+    final action=playbackTargetAction;
+    if(action==null)throw const PluginException('target_unavailable');
+    await action(id,identity,local);
+  }
+
+  bool canNativeAction(String id,Object identity,PluginNativeAction action) {
+    final session=_manager.activeSession(id,identity);
+    if(!enabled || session==null || !session.permissions.contains(action.kind.permission))return false;
+    return switch(action.kind){
+      PluginNativeActionKind.selectPlaybackTarget=>canPlaybackTargetAction?.call(id,identity,false)==true,
+      PluginNativeActionKind.releasePlaybackTarget=>canPlaybackTargetAction?.call(id,identity,true)==true,
+      _=>true,
+    };
+  }
+
+  PluginSession _fileSession(String id, Object identity, String permission) {
+    _requireEnabled();
+    final session = _manager.activeSession(id, identity);
+    if (session == null || !session.permissions.contains(permission)) {
+      throw const PluginException('permission_denied');
+    }
+    return session;
+  }
+
+  /// These trusted entry points are intentionally not guest API methods.
+  Future<JsonObject> importUserFile(String id, Object identity, String path, String name) async {
+    final session = _fileSession(id, identity, 'files.import');
+    final info = await resources.openUserFile(session,File(path), name: name,
+      checkActive: () { _fileSession(id, identity, 'files.import'); });
+    _fileSession(id, identity, 'files.import');
+    // Best effort hint; resource.list remains the authoritative inbox.
+    unawaited(_manager.request(id, 'event', 'files.imported', info,
+      stillValid: () => enabled && session.active).then<void>((_) {},onError:(Object _,StackTrace __) {}));
+    return info;
+  }
+
+  /// A displayed image is a small sealed resource owned by this exact session.
+  /// This does not grant files.export or expose an OS path.
+  Future<Uint8List?> uiImage(String id,Object identity,String resourceId)async{
+    final session=_manager.activeSession(id,identity);
+    if(!enabled || session==null)return null;
+    final info=resources.list(session).where((r)=>r['id']==resourceId).firstOrNull;
+    if(info==null || info['sealed']!=true || (info['bytes'] as int)>512*1024 ||
+        !const {'image/png','image/jpeg','image/webp'}.contains(info['mimeType']))return null;
+    try{return await resources.export(session,resourceId,maxBytes:512*1024);}catch(_){return null;}
+  }
+
+  List<JsonObject> exportableResources(String id, Object identity) =>
+      resources.list(_fileSession(id, identity, 'files.export')).where((r)=>r['sealed']==true).toList();
+
+  Future<Uint8List> exportUserResource(String id, Object identity, String resourceId) async {
+    final bytes=await resources.export(_fileSession(id,identity,'files.export'),resourceId);
+    _fileSession(id,identity,'files.export');return bytes;
+  }
+
+  Future<void> saveUserResourceTo(String id,Object identity,String resourceId,String path)async{
+    final session=_fileSession(id,identity,'files.export');
+    await resources.copyTo(session,resourceId,File(path),checkActive:(){_fileSession(id,identity,'files.export');});
+  }
+
+  List<Map<String, Object?>> lanConnections(String id) => enabled ? _lan.connections(id) : const [];
+  Future<List<JsonObject>> lanPeers(String id,Object identity)async{
+    _fileSession(id,identity,'lan.connect');
+    final peers=await _lan.trust.peers(id);
+    _fileSession(id,identity,'lan.connect');return peers;
+  }
+  Future<void> forgetLanPeer(String id,Object identity,String peer)=>_lan.forget(_fileSession(id,identity,'lan.connect'),peer);
+  void approveLanConnection(String id, String connectionId, String fingerprint,{bool remember=false}) {
+    _requireEnabled();
+    _lan.approve(id, connectionId, fingerprint,remember:remember);
+  }
+  void disconnectLanConnection(String id, String connectionId) {
+    _requireEnabled();
+    _lan.disconnect(id, connectionId);
+  }
   final _lock = Lock();
   final _distribution = PluginDistribution();
   final _errors = <String, String>{};
@@ -123,6 +275,64 @@ class PluginService extends ChangeNotifier {
       ? List.unmodifiable(_records.where((item) =>
           running(item.id) && !item.manifest.ui.isEmpty))
       : const [];
+
+  bool get hasTools => enabled && (uiPlugins.isNotEmpty || _records.any((item) =>
+      running(item.id) && item.grantedPermissions.contains('ui.prompt')));
+
+  final _menuSessionIds = Expando<String>();
+  String _menuSessionId(Object identity) => _menuSessionIds[identity] ??= const Uuid().v4();
+
+  /// Namespaced native menu contributions. Only trusted UI invokes these.
+  List<({String token, String label})> contributedActions(String location) {
+    if (!enabled || !PluginUiContributions.locations.contains(location)) return const [];
+    final contextPermission = PluginUiContributions.contextPermission(location);
+    final actions = <({String token, String label})>[];
+    for (final record in _records) {
+      final identity = uiSession(record.id);
+      if (identity == null || !record.grantedPermissions.contains('ui.contribute') ||
+          (contextPermission != null && !record.grantedPermissions.contains(contextPermission))) continue;
+      final commands = record.manifest.ui.actionsAt(location);
+      for (final command in commands) {
+        if (!hasCommand(record.id, command)) continue;
+        actions.add((token: 'plugin:${record.id}:$command:${_menuSessionId(identity)}',
+          label: '${record.manifest.name} · ${record.manifest.commands[command]}'));
+      }
+    }
+    return actions;
+  }
+
+  Future<Object?> runContribution(String location, String token, {TrackRef? track, String? playlistId}) async {
+    _requireEnabled();
+    final parts = token.split(':');
+    if (parts.length != 4 || parts.first != 'plugin' ||
+        !contributedActions(location).any((action) => action.token == token)) {
+      throw const PluginException('command_unavailable');
+    }
+    final record = _records.firstWhere((item) => item.id == parts[1]);
+    final session = uiSession(record.id);
+    if (session == null || (location == 'track.context' && track == null) ||
+        (location == 'playlist.context' && (playlistId == null || playlistId.isEmpty))) {
+      throw const PluginException('command_unavailable');
+    }
+    final playlist = location == 'playlist.context' ? await _db.playlist(playlistId!) : null;
+    if (location == 'playlist.context' && playlist == null) throw const PluginException('command_unavailable');
+    if (!identical(uiSession(record.id),session) || !contributedActions(location).any((a)=>a.token==token)) {
+      throw const PluginException('command_unavailable');
+    }
+    final payload = <String, Object?>{
+      'location': location,
+      if (playlist != null) 'playlistId': playlist.id,
+      if (track != null && record.grantedPermissions.contains('library.read'))
+        'track': {'sourceId': track.sourceId, 'id': track.id},
+    };
+    try {
+      return await _manager.request(record.id, 'command', parts[2], payload,
+        stillValid: () => enabled && identical(uiSession(record.id), session) &&
+            contributedActions(location).any((action) => action.token == token));
+    } finally {
+      _notify();
+    }
+  }
 
   bool hasCommand(String id, String name) =>
       enabled && _manager.hasHandler(id, 'command', name);
@@ -372,6 +582,7 @@ class PluginService extends ChangeNotifier {
     await onPluginSourceEdited?.call();
   }
 
+  final uiInvalidations = PluginUiInvalidations();
   final playerComponentRevision = ValueNotifier<int>(0);
   List<({InstalledPlugin record, Object session})> _activeComponents = [];
 
@@ -390,33 +601,89 @@ class PluginService extends ChangeNotifier {
         ? component : null;
   }
 
-  Future<String?> loadPlayerComponent({
+  static const _shortcutKey='plugins.player.shortcuts.v1';
+  List<String>? _shortcutOrder;
+  List<String>? get playerShortcutOrder=>_shortcutOrder==null?null:List.unmodifiable(_shortcutOrder!);
+  static String shortcutId(String pluginId,String componentId)=>'$pluginId:$componentId';
+
+  Future<void> _loadPlayerShortcuts() async {
+    try {
+      final raw=await _db.setting(_shortcutKey);
+      final value=raw==null||raw.isEmpty?null:jsonDecode(raw);
+      _shortcutOrder=value is List && value.length<=4 && value.every((id)=>id is String && id.length<=161)
+        ? List.unmodifiable(value.cast<String>().toSet()):null;
+    }catch(_){_shortcutOrder=null;}
+  }
+
+  Future<void> setPlayerShortcutOrder(List<String>? order) => _lock.synchronized(() async {
+    _requireEnabled();
+    if(order!=null && (order.length>4 || order.toSet().length!=order.length ||
+        order.any((id)=>!playerShortcuts.any((s)=>shortcutId(s.pluginId,s.componentId)==id)))){
+      throw const PluginException('invalid_argument');
+    }
+    await _db.setSetting(_shortcutKey,jsonEncode(order));
+    _shortcutOrder=order==null?null:List.unmodifiable(order);
+    _notify();
+  });
+
+  List<({String pluginId,String componentId,String label,String icon})> get pinnedPlayerShortcuts {
+    final available=playerShortcuts;
+    final order=_shortcutOrder;
+    if(order==null)return available.take(2).toList();
+    final byId={for(final s in available)shortcutId(s.pluginId,s.componentId):s};
+    return [for(final id in order)if(byId[id]!=null)byId[id]!];
+  }
+
+  List<({String pluginId,String componentId,String label,String icon})> get playerShortcuts {
+    final result=<({String pluginId,String componentId,String label,String icon})>[];
+    for(final record in playerComponentPlugins){
+      if(!record.grantedPermissions.contains('ui.contribute'))continue;
+      for(final c in record.manifest.playerComponents.values){
+        if(c.quickIcon==null || playerComponent(record.id,c.id)==null)continue;
+        result.add((pluginId:record.id,componentId:c.id,label:c.label,icon:c.quickIcon!));
+      }
+    }
+    return result;
+  }
+
+  Future<PluginComponentModel?> loadPlayerComponent({
     required String pluginId, required String componentId, required String instanceId,
     required String event, required bool Function() isCurrent,
+    bool shortcut=false,PluginComponentModel? previous,String? action,Object? value,
   }) async {
     final component = playerComponent(pluginId, componentId);
     final session = uiSession(pluginId);
     if (component == null || session == null ||
-        !['open', 'refresh', 'trackChanged'].contains(event) ||
-        (event == 'trackChanged' && !component.refreshOnTrackChange)) return null;
+        !['open', 'refresh', 'trackChanged','action'].contains(event) ||
+        (event == 'trackChanged' && !component.refreshOnTrackChange) ||
+        (shortcut && !playerShortcuts.any((s)=>s.pluginId==pluginId && s.componentId==componentId))) return null;
+    if(event=='action' ? action==null || previous?.acceptsAction(action,value)!=true : action!=null || previous!=null || value!=null)return null;
     final revision = playerComponentRevision.value;
     var expired = false;
     bool valid() => !expired && isCurrent() &&
         playerComponentRevision.value == revision &&
         identical(uiSession(pluginId), session) &&
-        identical(playerComponent(pluginId, componentId), component);
+        identical(playerComponent(pluginId, componentId), component) &&
+        (!shortcut || playerShortcuts.any((s)=>s.pluginId==pluginId && s.componentId==componentId));
     if (!valid()) return null;
     try {
       final result = await _manager.request(pluginId, 'provider', component.handler,
-        {'instanceId': instanceId, 'event': event},
+        {'instanceId': instanceId, 'event': event,
+          if(shortcut)'surface':'shortcut',
+          if(action!=null)'action':action,if(value!=null)'value':value},
         executionBudget: const Duration(seconds: 2), stillValid: valid,
       ).timeout(const Duration(seconds: 4));
       if (!valid()) return null;
-      if (result is! String || result.length > 4096 || result.trim().isEmpty) {
-        if (result != null) _manager.diagnostics.add(pluginId, 'warn', 'component_result_rejected');
-        return null;
+      if(result==null)return null;
+      try{
+        final model=PluginComponentModel.parse(result,shortcut:shortcut);
+        final record=_records.firstWhere((r)=>r.id==pluginId);
+        if(model.layout?.tree?.descendants.any((n)=>n.page!=null && !record.manifest.ui.pages.containsKey(n.page))==true){
+          throw const FormatException('Unknown page');
+        }
+        return model;
       }
-      return result;
+      on FormatException{_manager.diagnostics.add(pluginId,'warn','component_result_rejected');return null;}
     } catch (_) {
       return null;
     } finally {
@@ -514,6 +781,8 @@ class PluginService extends ChangeNotifier {
         final records = _store.decode(await _db.setting(_registryKey));
         if (_closed) return;
         _records = records;
+        await _loadPlayerShortcuts();
+        if(_closed)return;
         _enabled = true;
       });
     } catch (_) {
@@ -573,6 +842,8 @@ class PluginService extends ChangeNotifier {
       await _db.setSetting(_globalKey, 'true');
       if (_closed) return;
       _records = records;
+      await _loadPlayerShortcuts();
+      if(_closed)return;
       _notice = null;
       _enabled = true;
       _notify();
@@ -649,7 +920,8 @@ class PluginService extends ChangeNotifier {
         id: plugin.id,
         entry: plugin.id,
         verifiedSource: source,
-        grantedPermissions: plugin.manifest.permissions,
+        grantedPermissions: plugin.grantedPermissions,
+        networkOrigins: plugin.networkOrigins,
       );
       if (!enabled) {
         await _manager.stop(plugin.id);
@@ -662,22 +934,32 @@ class PluginService extends ChangeNotifier {
           throw StateError('manifest_command_missing');
         }
       }
+      if(plugin.grantedPermissions.contains('services.provide')) {
+        for(final name in plugin.manifest.serviceExports.keys) {
+          if(!_manager.hasHandler(plugin.id,'provider','service.$name')) {
+            throw const PluginException('manifest_service_missing');
+          }
+        }
+      }
       for (final page in plugin.manifest.ui.pages.keys) {
         if (!_manager.hasHandler(plugin.id, 'provider', 'ui.page.' + page)) {
           throw const PluginException('manifest_page_missing');
         }
       }
-      for (final component in plugin.manifest.playerComponents.values) {
+      for (final component in plugin.grantedPermissions.contains('player.components')
+          ? plugin.manifest.playerComponents.values : const <PluginPlayerComponent>[]) {
         if (!_manager.hasHandler(plugin.id, 'provider', component.handler)) {
           throw const PluginException('manifest_component_missing');
         }
       }
-      for (final id in plugin.manifest.sourceProviders.keys) {
+      for (final id in plugin.grantedPermissions.contains('sources.provide')
+          ? plugin.manifest.sourceProviders.keys : const <String>[]) {
         if (!_manager.hasHandler(plugin.id, 'provider', sourceProviderHandler(id))) {
           throw const PluginException('manifest_source_provider_missing');
         }
       }
-      if (plugin.manifest.sourceEditor?.actions.isNotEmpty == true &&
+      if (plugin.grantedPermissions.contains('sources.configure') &&
+          plugin.manifest.sourceEditor?.actions.isNotEmpty == true &&
           !_manager.hasHandler(plugin.id,'provider','ui.source.action')) {
         throw const PluginException('manifest_source_action_missing');
       }
@@ -796,6 +1078,7 @@ class PluginService extends ChangeNotifier {
     // A fresh installation never inherits orphaned data from a removed ID.
     await _capabilities.clearStorage(record.id);
     await _endpoints.clear(record.id);
+    await _lan.trust.clear(record.id);
     await _store.write(record, package);
     if (!enabled) {
       await _store.remove(record);
@@ -829,6 +1112,9 @@ class PluginService extends ChangeNotifier {
       enabled: false,
       values: PluginConfigField.resolve(package.manifest.configuration, current.values),
       previous: current.snapshot(),
+      // A new declaration does not itself grant a capability.
+      grantedPermissions: current.grantedPermissions.intersection(package.manifest.permissions),
+      networkOrigins: current.networkOrigins,
     );
     final records = [for (final item in _records) item.id == current.id ? next : item];
     _store.encode(records);
@@ -837,6 +1123,7 @@ class PluginService extends ChangeNotifier {
     await _manager.stop(current.id);
     _requireEnabled();
     await _save(records);
+
     _errors.remove(current.id);
     _manager.diagnostics.clear(current.id);
     final obsolete = current.previous;
@@ -863,8 +1150,11 @@ class PluginService extends ChangeNotifier {
       manifest: previous.manifest, digest: previous.digest, enabled: false,
       catalogSource: previous.catalogSource,
       values: previous.values, previous: current.snapshot(),
+      grantedPermissions: current.grantedPermissions.intersection(previous.grantedPermissions),
+      networkOrigins: PluginNetworkScope.intersect(current.networkOrigins, previous.networkOrigins),
     );
     await _save([for (final item in _records) item.id == current.id ? restored : item]);
+
     _errors.remove(current.id);
     _manager.diagnostics.clear(current.id);
     _notify();
@@ -887,6 +1177,35 @@ class PluginService extends ChangeNotifier {
       unawaited(_manager.request(current.id, 'event', 'config.changed', null)
           .then<void>((_) {}, onError: (Object _, StackTrace __) {}));
     }
+  });
+
+  // Uninstall removes the plugin's consent records, never the shared device key.
+  Future<void> _clearPeerConsentAfterUninstall(String id)async{
+    try{await _lan.trust.clear(id);}
+    catch(_){_notice='无法清除已记住的设备。';_notify();}
+  }
+
+  /// Trusted UI only. Revoke the old session before starting with new grants.
+  Future<void> setGrantedPermissions(InstalledPlugin expected, Set<String> grants,
+      {Set<String>? networkOrigins, bool replaceNetworkOrigins = false}) =>
+      _lock.synchronized(() async {
+    _requireEnabled();
+    final current = _records.firstWhere((item) => item.id == expected.id);
+    if (!identical(current, expected)) throw StateError('插件授权已变化');
+    if (!current.manifest.permissions.containsAll(grants)) {
+      throw const PluginException('permission_denied');
+    }
+    final origins = replaceNetworkOrigins
+        ? PluginNetworkScope.parse(networkOrigins?.toList()) : current.networkOrigins;
+    if (setEquals(current.grantedPermissions, grants) &&
+        setEquals(current.networkOrigins, origins)) return;
+    await _manager.stop(current.id);
+    _requireEnabled();
+
+    final updated = current.withGrantedPermissions(grants, origins: origins, replaceOrigins: true);
+    await _save([for (final item in _records) item.id == current.id ? updated : item]);
+
+    if (updated.enabled && enabled) await _activate(updated);
   });
 
   Future<void> setPluginEnabled(String id, bool value) =>
@@ -914,6 +1233,7 @@ class PluginService extends ChangeNotifier {
     // A quarantined worker must not be silently replaced under the same ID.
     await _manager.stop(id);
     await _save(_records.where((item) => item.id != id).toList());
+    await _clearPeerConsentAfterUninstall(id);
     _errors.remove(id);
     _manager.diagnostics.clear(id);
     try {
@@ -934,7 +1254,7 @@ class PluginService extends ChangeNotifier {
     _requireEnabled();
     final plugin = _records.where((item) => item.id == id).firstOrNull;
     if (plugin == null ||
-        !plugin.manifest.permissions.contains(endpointProbePermission)) {
+        !plugin.grantedPermissions.contains(endpointProbePermission)) {
       throw StateError('插件未获得端点探测权限');
     }
   }
@@ -961,7 +1281,7 @@ class PluginService extends ChangeNotifier {
   ) => _lock.synchronized(() async {
     _requireEndpointPermission(id);
     if (allowRouting && !_records.any((item) => item.id == id &&
-        item.manifest.permissions.contains(endpointRoutePermission))) {
+        item.grantedPermissions.contains(endpointRoutePermission))) {
       throw const PluginException('permission_denied');
     }
     await _endpoints.grant(id, source, endpoint, allowRouting: allowRouting,
@@ -984,7 +1304,9 @@ class PluginService extends ChangeNotifier {
     required Object session,
     PluginPageModel? previous,
     String? action,
+    Object? value,
     Map<String, Object?> values = const {},
+    bool Function()? isCurrent,
   }) async {
     _requireEnabled();
     final record = _records.firstWhere((item) => item.id == pluginId);
@@ -993,39 +1315,28 @@ class PluginService extends ChangeNotifier {
       throw const PluginException('page_unavailable');
     }
     if (action != null) {
-      if (previous == null || !previous.actions.containsKey(action)) {
+      if (previous == null || !previous.acceptsAction(action,value)) {
         throw const PluginException('invalid_ui_action');
       }
       values = PluginConfigField.resolve(previous.fields, values, strict: true);
-    } else if (previous != null || values.isNotEmpty) {
+    } else if (previous != null || values.isNotEmpty || value!=null) {
       throw const PluginException('invalid_ui_action');
     }
-    PluginPageModel? model;
+    var expired=false;
+    bool valid()=>!expired && enabled && identical(uiSession(pluginId),session) &&
+        (isCurrent?.call()??true);
     try {
-      await invokeProvider(
-        pluginId: pluginId,
-        name: 'ui.page.' + pageId,
-        payload: {
-          'event': action == null ? 'open' : 'action',
-          if (action != null) 'action': action,
-          'values': values,
-        },
-        accepts: (result) {
-          try {
-            model = PluginPageModel.parse(result);
-            return true;
-          } catch (_) {
-            return false;
-          }
-        },
-      );
-      if (!identical(uiSession(pluginId), session)) {
-        throw const PluginException('cancelled');
+      final result=await _manager.request(pluginId,'provider','ui.page.$pageId',{
+        'event':action==null?'open':'action',
+        if(action!=null)'action':action,if(value!=null)'value':value,'values':values,
+      },stillValid:valid,executionBudget:const Duration(seconds:5)).timeout(const Duration(seconds:10));
+      if(!valid())throw const PluginException('cancelled');
+      final model=PluginPageModel.parse(result);
+      if(model.tree?.descendants.any((n)=>n.page!=null && !record.manifest.ui.pages.containsKey(n.page))==true){
+        throw const PluginException('invalid_ui_action');
       }
-      return model!;
-    } finally {
-      _notify();
-    }
+      return model;
+    } finally {expired=true;_notify();}
   }
 
   Future<Object?> runCommand(String id, String command) async {
@@ -1094,6 +1405,8 @@ class PluginService extends ChangeNotifier {
   Future<void> _shutdown() async {
     _closed = true;
     _enabled = false;
+    uiInvalidations.dispose();
+    prompts.dispose();
     _endpoints.clearRoutes();
     _manager.onStateChanged = null;
     _manager.onFault = null;
@@ -1102,6 +1415,7 @@ class PluginService extends ChangeNotifier {
     _distribution.cancel();
     try {
       await _manager.shutdown();
+      await resources.drain();
     } finally {
       // Finish pending registry operations before AppDb is closed.
       await _lock.synchronized(() async {});

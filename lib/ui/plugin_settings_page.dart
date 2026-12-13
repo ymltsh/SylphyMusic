@@ -9,10 +9,13 @@ import '../core/models.dart';
 import '../plugins/plugin_service.dart';
 import '../plugins/plugin_endpoints.dart';
 import '../plugins/plugin_store.dart';
+import '../plugins/plugin_network_scope.dart';
 import '../plugins/plugin_marketplace.dart';
 import '../plugins/plugin_extension_points.dart';
 import 'plugin_configuration_dialog.dart';
 import 'plugin_tools_page.dart';
+import 'plugin_native_actions.dart';
+import '../plugins/plugin_native_action.dart';
 import 'plugin_marketplace_page.dart';
 import 'plugin_package_export.dart';
 import 'plugin_source_forms.dart';
@@ -61,7 +64,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('插件操作失败，请检查文件、版本或运行状态。')));
+        ).showSnackBar(const SnackBar(content: Text('操作失败，请重试。')));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -97,13 +100,27 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'sources.configure' => '在音乐源编辑页添加设置和操作',
     'sources.endpoint.probe' => '使用音乐源的登录信息检测已授权的服务器',
     'library.read' => '读取曲库和歌曲信息',
-    'player.components' => '提供播放页组件',
+    'history.read' => '读取最近播放记录',
+    'listening.read' => '读取收听统计',
+    'player.components' => '在播放页显示内容',
+    'ui.contribute' => '在应用菜单添加操作',
+    'ui.prompt' => '请求你确认操作或填写信息',
+    'services.call' => '使用其他插件提供的功能',
+    'services.provide' => '允许指定插件使用此插件的功能',
+    'recommendations.provide' => '提供推荐候选歌曲',
+    'search.provide' => '提供歌曲搜索结果',
+    'artwork.provide' => '补充缺失的封面',
+    'media.read' => '读取已缓存的歌曲音频',
+    'lyrics.write' => '保存和替换手动歌词',
+    'recommendations.order' => '读取推荐歌曲和专辑并调整顺序',
     'player.read' => '读取播放状态和播放队列',
     'player.control' => '控制播放、音量、进度和队列',
+    'player.delegate' => '作为可选的播放设备控制音乐',
     'playlists.read' => '读取歌单和收藏',
     'playlists.write' => '创建本地歌单',
-    'playlists.edit' => '编辑本地歌单及歌曲',
-    'favorites.read' => '读取收藏状态',
+    'playlists.edit' => '修改本地歌单及其中的歌曲',
+    'playlists.delete' => '删除本地歌单',
+    'favorites.read' => '读取本地收藏',
     'favorites.write' => '添加或取消本地收藏',
     'lyrics.provide' => '为歌曲提供歌词',
     'lyrics.transform' => '调整歌词显示内容',
@@ -111,7 +128,17 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'artwork.read' => '读取已缓存的专辑封面',
     'tasks.schedule' => '应用运行时定时执行任务',
     'storage.readwrite' => '保存和读取插件自己的数据',
+    'files.import' => '读取你选择的文件',
+    'files.export' => '保存插件生成的文件',
     'network.access' => '访问网络（含局域网），可发送插件获得的数据',
+    'network.websocket' => '与指定网站保持连接',
+    'network.download' => '从指定网站下载数据',
+    'network.tcp' => '连接网络设备和服务，可发送及接收数据',
+    'network.listen' => '接收其他设备的网络连接',
+    'network.udp' => '发送和接收网络数据包（含广播和组播）',
+    'lan.discover' => '查找同一网络中的设备',
+    'lan.connect' => '经确认后与其他设备通信',
+    'lan.advertise' => '允许其他设备发现并连接',
     _ => id,
   };
 
@@ -153,7 +180,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           if (catalogSource != null)
             Text(catalogSource == officialMarketplaceUrl ? '社区插件仓库' : '第三方插件仓库'),
           if (existing != null)
-            const Text('更新后需重新启用，原有设置和授权将保留。'),
+            const Text('更新后需要重新启用插件。新增权限需要单独允许。'),
           const SizedBox(height: 12),
           const Text('所需权限'),
           if (manifest.permissions.isEmpty) const Text('无额外权限'),
@@ -294,7 +321,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('恢复版本：' + previous.manifest.version),
-          const Text('恢复旧版本和权限，需重新启用。插件数据保持现状。'),
+          const Text('恢复旧版本后需要重新启用。插件数据不变，已取消的权限不会恢复。'),
           for (final permission in previous.manifest.permissions)
             Text('• ' + _permissionLabel(permission)),
         ],
@@ -354,7 +381,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     );
     if (raw == null || !mounted || !service.enabled) return;
     final uri = parsePluginEndpoint(raw);
-    final routing = plugin.manifest.permissions.contains(
+    final routing = plugin.grantedPermissions.contains(
       endpointRoutePermission,
     );
     final approved = await _confirm(
@@ -487,9 +514,14 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
   Future<void> _showDetails(InstalledPlugin plugin) async {
     final manifest = plugin.manifest;
     final failure = service.failure(plugin.id);
-    await showDialog<void>(
+    final grants = {...plugin.grantedPermissions};
+    var limited = plugin.networkOrigins != null;
+    var originText = (plugin.networkOrigins?.toList() ?? const <String>[]).join('\n');
+    String? scopeError;
+    Set<String>? approvedOrigins;
+    final approved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
         title: Text(manifest.name),
         content: SingleChildScrollView(
           child: Column(
@@ -500,21 +532,69 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
               if (failure != null) const Text('运行异常，可在诊断中查看原因。'),
               const SizedBox(height: 12),
               Text('权限', style: Theme.of(ctx).textTheme.titleSmall),
+              const Text('更改权限后，插件将重新启动。'),
               if (manifest.permissions.isEmpty) const Text('无额外权限'),
               for (final permission in manifest.permissions)
-                Text('• ${_permissionLabel(permission)}'),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(_permissionLabel(permission)),
+                  value: grants.contains(permission),
+                  onChanged: (value) => setDialogState(() {
+                    if (value == true) { grants.add(permission); }
+                    else { grants.remove(permission); }
+                  }),
+                ),
+              if (manifest.permissions.contains('network.access') || manifest.permissions.contains('network.websocket') || manifest.permissions.contains('network.download') || manifest.permissions.contains('network.tcp') || manifest.permissions.contains('network.udp')) ...[
+                const Divider(),
+                SwitchListTile(contentPadding: EdgeInsets.zero,
+                  title: const Text('仅允许指定地址'),
+                  subtitle: const Text('关闭后，普通网络请求可以访问任意网站；持续连接和下载仍需要指定地址。'),
+                  value: limited,
+                  onChanged: (value) => setDialogState(() { limited = value; scopeError = null; })),
+                if (limited) TextFormField(
+                  initialValue: originText, maxLines: 5, maxLength: 8192,
+                  decoration: InputDecoration(labelText: '允许的地址（每行一个）',
+                    hintText: 'https://api.example.com', errorText: scopeError,
+                    helperText: '例如 https://example.com 或 tcp://192.168.1.5:8080。留空则禁止主动连接和发送。'),
+                  onChanged: (value) { originText = value; if (scopeError != null) setDialogState(() => scopeError = null); },
+                ),
+              ],
             ],
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('关闭'),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              try {
+                approvedOrigins = limited ? PluginNetworkScope.parse(originText.split('\n')
+                    .map((line) => line.trim()).where((line) => line.isNotEmpty).toList()) : null;
+                Navigator.pop(ctx, true);
+              } on FormatException catch (error) {
+                setDialogState(() => scopeError = error.message.toString());
+              }
+            },
+            child: const Text('保存'),
           ),
         ],
-      ),
+      )),
     );
+    if (approved == true && mounted && service.enabled) {
+      await service.setGrantedPermissions(plugin, grants,
+        networkOrigins: approvedOrigins, replaceNetworkOrigins: manifest.permissions.contains('network.access') || manifest.permissions.contains('network.websocket') || manifest.permissions.contains('network.download') || manifest.permissions.contains('network.tcp') || manifest.permissions.contains('network.udp'));
+    }
   }
+
+  Future<void> _nativeAction(InstalledPlugin plugin,PluginNativeActionKind kind)async{
+    final session=service.uiSession(plugin.id);
+    if(session!=null)await PluginNativeActions.run(context,service,plugin.id,session,PluginNativeAction(kind,null));
+  }
+  Future<void> _importResource(InstalledPlugin plugin)=>_nativeAction(plugin,PluginNativeActionKind.importFile);
+  Future<void> _exportResource(InstalledPlugin plugin)=>_nativeAction(plugin,PluginNativeActionKind.saveFile);
+  Future<void> _manageLan(InstalledPlugin plugin)=>_nativeAction(plugin,PluginNativeActionKind.lanConnections);
 
   Future<void> _chooseInstall() async {
     final action = await showModalBottomSheet<Future<void> Function()>(
@@ -607,7 +687,13 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                   },
                   itemBuilder: (_) => [
                     item('详情与权限', () => _showDetails(plugin)),
-                    if (manifest.permissions.contains(
+                    if (running && plugin.grantedPermissions.contains('files.import'))
+                      item('导入文件', () => _importResource(plugin)),
+                    if (running && plugin.grantedPermissions.contains('files.export'))
+                      item('保存文件', () => _exportResource(plugin)),
+                    if (running && plugin.grantedPermissions.contains('lan.connect'))
+                      item('局域网连接', () => _manageLan(plugin)),
+                    if (plugin.grantedPermissions.contains(
                       endpointProbePermission,
                     )) ...[
                       item('授权连接地址', () => _addEndpoint(plugin)),
@@ -713,7 +799,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
               icon: const Icon(Icons.storefront_outlined),
               onPressed: enabled && !disabled ? _browseCatalog : null,
             ),
-            if (enabled && service.uiPlugins.isNotEmpty)
+            if (service.hasTools)
               IconButton(
                 tooltip: '插件工具',
                 icon: const Icon(Icons.extension_outlined),

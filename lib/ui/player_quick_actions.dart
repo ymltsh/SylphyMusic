@@ -5,9 +5,13 @@ import 'design_system/iconography.dart';
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
+import '../core/player_layout.dart';
+import 'player_layout/plugin_component_widget.dart';
+import 'plugin_player_shortcuts.dart';
 import 'player_favorite.dart';
 import 'player_action_row.dart';
 import 'track_actions.dart';
+import 'playback_target_button.dart';
 
 class PlayerQuickActions extends StatelessWidget {
   const PlayerQuickActions({
@@ -88,8 +92,10 @@ class PlayerQuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([app.sleepTimer, app.appearance, app]),
+    listenable: Listenable.merge([app.sleepTimer, app.appearance, app, app.plugins, app.playbackTarget.viewState]),
     builder: (context, _) => _layout([
+      if (!preview && (app.playbackTarget.remote || app.playbackTarget.candidates.isNotEmpty))
+        PlaybackTargetButton(app: app),
       IconButton(
         tooltip: '睡眠定时',
         isSelected: !preview && app.sleepTimer.active,
@@ -102,7 +108,7 @@ class PlayerQuickActions extends StatelessWidget {
         onPressed: preview ? () {} : onOpenLyrics,
         icon: const SylphyIcon(Icons.lyrics_outlined),
       ),
-      if (preview || track == null)
+      if (preview || track == null || track!.displayOnly)
         IconButton(
           tooltip: '收藏',
           onPressed: () {},
@@ -110,6 +116,29 @@ class PlayerQuickActions extends StatelessWidget {
         )
       else
         PlayerFavorite(app: app, track: track!, color: foregroundColor),
+      for(final shortcut in app.plugins.pinnedPlayerShortcuts)
+          PluginComponentWidget(key:ValueKey(('shortcut',shortcut.pluginId,shortcut.componentId)),
+            service:app.plugins,track:track?.libraryRef,preview:preview,color:foregroundColor,shortcut:true,
+            element:PlayerElement(id:'shortcut:${shortcut.pluginId}:${shortcut.componentId}',type:PlayerPart.plugin,
+              frame:const Rect.fromLTWH(0,0,1,1),radius:0,pluginId:shortcut.pluginId,componentId:shortcut.componentId)),
+      if (!preview && app.plugins.contributedActions('player.actions').isNotEmpty)
+        SylphyPopupMenuButton<String>(
+          tooltip: '插件操作',
+          icon: const SylphyIcon(Icons.extension_outlined),
+          itemBuilder: (_) => [
+            for (final action in app.plugins.contributedActions('player.actions'))
+              PopupMenuItem(value: action.token, child: Text(action.label)),
+          ],
+          onSelected: (token) async {
+            try {
+              await app.plugins.runContribution('player.actions', token, track: track?.libraryRef);
+            } catch (_) {
+              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('操作失败，请重试')),
+              );
+            }
+          },
+        ),
       if (preview)
         IconButton(
           tooltip: '更多',
@@ -124,13 +153,15 @@ class PlayerQuickActions extends StatelessWidget {
           onSelected: (value) async {
             if (value == 'edit') {
               onOpenEditor?.call();
+            } else if(value=='pluginShortcuts') {
+              await editPluginPlayerShortcuts(context,app.plugins);
             } else if (value == 'desktopLyrics') {
               await _toggleDesktopLyrics(context);
             } else if (value == 'quality') {
               onQuality?.call();
             } else {
               final selectedTrack = track;
-              if (selectedTrack == null) return;
+              if (selectedTrack == null || selectedTrack.displayOnly) return;
               try {
                 await performTrackAction(context, app, value, selectedTrack);
               } catch (_) {
@@ -143,7 +174,7 @@ class PlayerQuickActions extends StatelessWidget {
           },
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'quality', child: Text('歌曲信息')),
-            if (track != null) ...[
+            if (track!=null&&!track!.displayOnly) ...[
               const PopupMenuItem(value: 'playlist', child: Text('加入歌单')),
               PopupMenuItem(
                 value: 'block',
@@ -171,6 +202,9 @@ class PlayerQuickActions extends StatelessWidget {
                   ),
                 ),
               ),
+            if (track!=null&&!track!.displayOnly) ...pluginTrackMenuItems(app),
+            if(app.plugins.playerShortcuts.isNotEmpty || app.plugins.playerShortcutOrder!=null && app.plugins.enabled)
+              const PopupMenuItem(value:'pluginShortcuts',child:Text('播放页快捷操作')),
             const PopupMenuItem(value: 'edit', child: Text('编辑播放页')),
           ],
         ),

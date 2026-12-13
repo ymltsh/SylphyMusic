@@ -421,7 +421,7 @@ class _ListeningReportPageState extends State<ListeningReportPage>
                           .toList();
                       final start = refs.indexOf(ranks[i].track!.ref);
                       if (start >= 0)
-                        await widget.app.playback.setQueue(refs, start: start);
+                        await widget.app.playbackTarget.setQueue(refs, start: start);
                     } catch (_) {
                       _notice('暂时无法播放，请检查音乐来源');
                     }

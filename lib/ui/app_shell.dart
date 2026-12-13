@@ -37,6 +37,7 @@ import 'wide_card_ratio.dart';
 import 'landscape_navigation_rail.dart';
 import 'music_source_connection_page.dart';
 import 'plugin_source_forms.dart';
+import 'plugin_tools_page.dart';
 import 'quick_start_wizard.dart';
 import '../data/library_catalog.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
@@ -175,7 +176,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     app.addListener(_update);
-    app.playback.viewState.addListener(_update);
+    app.playbackTarget.viewState.addListener(_update);
     final preferences = app.appearance.libraryViewPreferences;
     libraryView = app.appearance.libraryCategories.contains(preferences.view)
         ? preferences.view
@@ -207,7 +208,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     app.removeListener(_update);
-    app.playback.viewState.removeListener(_update);
+    app.playbackTarget.viewState.removeListener(_update);
     app.appearance.removeListener(_appearanceChanged);
     _libraryToolbarActions.dispose();
     _librarySelection.dispose();
@@ -274,7 +275,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           animation: Listenable.merge([
             app,
             app.appearance,
-            if (showPlayer) app.playback.viewState,
+            if (showPlayer) app.playbackTarget.viewState,
           ]),
           builder: (context, _) => Scaffold(
             appBar: sylphyGradientAppBar(title: Text(title)),
@@ -334,8 +335,8 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: app.desktopPreferences,
       builder: (context, _) => PlaybackNotice(
-        playback: app.playback.viewState,
-        readError: () => app.playback.error,
+        playback: app.playbackTarget.viewState,
+        readError: () => app.playbackTarget.error,
         child: _buildContent(context),
       ),
     );
@@ -574,6 +575,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                 title: _headerTitle(showCount: foldedHeader),
                 actionsPadding: const EdgeInsetsDirectional.only(end: 16),
                 actions: [
+                  PluginNavigationMenu(service:app.plugins),
                   SylphyHeaderActionCapsule(
                     onSearch: _openSearch,
                     onSettings: _openSettings,
@@ -1006,7 +1008,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
             bottomPadding: libraryView == 3
                 ? (_usesDockedPlayer(context) ||
                           playerCollapsed ||
-                          app.playback.current == null
+                          app.playbackTarget.current == null
                       ? 12
                       : 96)
                 : null,
@@ -1287,7 +1289,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
               tooltip: '播放全部',
               icon: const SylphyIcon(Icons.play_circle),
               onPressed: () => _act(
-                () => app.playback.setQueue(tracks.map((t) => t.ref).toList()),
+                () => app.playbackTarget.setQueue(tracks.map((t) => t.ref).toList()),
               ),
             ),
             title: Text('${tracks.length}'),
@@ -1311,7 +1313,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           onTap: selecting
               ? () => batchSelection!.toggle(entryKey)
               : () => _act(
-                  () => app.playback.setQueue(
+                  () => app.playbackTarget.setQueue(
                     tracks.map((t) => t.ref).toList(),
                     start: i - (showPlayAll ? 1 : 0),
                   ),
@@ -1366,6 +1368,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                             : '加入黑名单',
                       ),
                     ),
+                     ...pluginTrackMenuItems(app),
                   ],
                 ),
         );
@@ -1701,6 +1704,14 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   }
 
   Future<void> _playlistAction(String action, PlaylistModel p) async {
+    if (action.startsWith('plugin:')) {
+      try {
+        await app.plugins.runContribution('playlist.context',action,playlistId:p.id);
+      } catch (_) {
+        if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('操作失败，请重试。')));
+      }
+      return;
+    }
     if (action == 'export_json') {
       await _act(() async {
         final playlist = await app.exportPlaylistJson(p.id);
@@ -2006,7 +2017,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   );
 
   Widget _collapsedPlayerFab({MiuixBackdrop? backdrop}) {
-    final player = app.playback, track = player.current;
+    final player = app.playbackTarget, track = player.current;
     final button = FloatingActionButton(
       key: const ValueKey('collapsed-player-fab'),
       heroTag: 'collapsed-player-fab',

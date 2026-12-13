@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'playback_target_button.dart';
 import 'design_system/material_popup_menu.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:share_plus/share_plus.dart';
@@ -140,6 +141,7 @@ class _SettingsPageState extends State<SettingsPage> {
       app,
       app.appearance,
       app.playback.viewState,
+      app.playbackTarget.viewState,
       app.playerLayouts,
       app.apiSettings,
       app.plugins,
@@ -206,7 +208,7 @@ class _SettingsPageState extends State<SettingsPage> {
   List<Widget> _pageContent(_Destination? destination) => switch (destination) {
     null => [
       ..._directory(),
-      if (app.plugins.uiPlugins.isNotEmpty)
+      if (app.plugins.hasTools)
         ListTile(
           leading: const SylphyIcon(Icons.extension_outlined, highlighted: true),
           title: const Text('插件工具'),
@@ -870,14 +872,15 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   List<Widget> _playbackCards() => [
+    ListTile(title: const Text('播放设备'), trailing: PlaybackTargetButton(app: app, alwaysVisible: true)),
     _group('音量与速度', [
       SettingsSlider(
         title: '应用内音量',
         formatValue: (value) => '${value.round()}%',
         min: 0,
         max: 100,
-        value: app.playback.volume,
-        onChanged: (v) => _act(() => app.playback.setVolume(v)),
+        value: app.playbackTarget.volume,
+        onChanged: (v) => _act(() => app.playbackTarget.setVolume(v)),
       ),
       SettingsSlider(
         title: '播放速度',
@@ -885,8 +888,8 @@ class _SettingsPageState extends State<SettingsPage> {
         min: .5,
         max: 2,
         divisions: 30,
-        value: app.playback.speed,
-        onChanged: (v) => _act(() => app.playback.setSpeed(v)),
+        value: app.playbackTarget.speed,
+        onChanged: (v) => _act(() => app.playbackTarget.setSpeed(v)),
       ),
     ]),
     _group('声音处理', [

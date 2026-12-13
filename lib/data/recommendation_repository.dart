@@ -194,6 +194,27 @@ class RecommendationRepository {
     return selected.values.toList();
   }
 
+  /// Resolve plugin-selected identities using the same visibility and
+  /// listening-statistics rules as native recommendation candidates.
+  Future<List<TrackCandidate>> candidatesForRefs(List<TrackRef> refs,{required bool personal})async{
+    final found=<TrackRef,TrackCandidate>{};
+    const batchSize=400;
+    for(var start=0;start<refs.length;start+=batchSize){
+      final batch=refs.sublist(start,min(start+batchSize,refs.length));
+      final where=List.filled(batch.length,'(t.source_id=? AND t.id=?)').join(' OR ');
+      final stats=personal?''' ,
+        COALESCE(ls.play_count,0) AS rec_plays,
+        COALESCE(ls.completion_count,0) AS rec_completions,
+        COALESCE(ls.skip_count,0) AS rec_skips,
+        ls.last_played_at_ms AS rec_last_played''':'';
+      final rows=await database.db.rawQuery(
+        'SELECT $_lightTrack$stats $_visible AND ($where)',
+        [for(final ref in batch)...[ref.sourceId,ref.id]]);
+      for(final row in rows){final candidate=_candidate(row);found[candidate.track.ref]=candidate;}
+    }
+    return [for(final ref in refs)if(found[ref]!=null)found[ref]!];
+  }
+
   Future<List<TrackCandidate>> randomCandidates(int seed) async {
     final rows = await database.db.rawQuery('SELECT COUNT(*) AS n $_visible');
     final total = (rows.first['n'] as int?) ?? 0;

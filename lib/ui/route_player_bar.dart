@@ -27,10 +27,10 @@ class _RoutePlayerBarState extends State<RoutePlayerBar> {
   Widget build(BuildContext context) {
     final app = widget.app;
     return ListenableBuilder(
-      listenable: Listenable.merge([app.playback.viewState, app.appearance]),
+      listenable: Listenable.merge([app.playbackTarget.viewState, app.appearance]),
       builder: (context, _) => SafeArea(
         top: false,
-        child: app.playback.current == null && !widget.showWhenIdle
+        child: app.playbackTarget.current == null && !app.playbackTarget.remote && !widget.showWhenIdle
             ? const SizedBox.shrink()
             : Padding(
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
@@ -72,7 +72,7 @@ class _RoutePlayerFabState extends State<RoutePlayerFab> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
-      widget.app.playback.viewState,
+      widget.app.playbackTarget.viewState,
       widget.app.appearance,
     ]),
     builder: (context, _) {
@@ -105,7 +105,7 @@ class _RoutePlayerExpandButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final track = app.playback.current;
+    final track = app.playbackTarget.current;
     final colors = Theme.of(context).colorScheme;
     return FloatingActionButton(
       heroTag: null,
@@ -122,7 +122,7 @@ class _RoutePlayerExpandButton extends StatelessWidget {
               size: 48,
               style: PlayerCoverStyle.vinyl,
               rotate: true,
-              playing: app.playback.playing,
+              playing: app.playbackTarget.playing,
             ),
     );
   }

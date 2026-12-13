@@ -1306,6 +1306,31 @@ class AppDb {
           where: 'playlist_id=? AND track_key=?',
           whereArgs: ['favorites', ref.key], limit: 1)).isNotEmpty;
 
+  /// Plugin-facing local-only mutations enforce the kind inside the same
+  /// transaction as the write. Never convert or remove a cloud/favorites list.
+  Future<bool> replaceLocalPlaylistEntries(String id, List<String> keys, {void Function()? checkActive}) =>
+      db.transaction((tx) async {
+        final rows = await tx.query('playlists', columns: ['kind'],
+          where: 'id=?', whereArgs: [id], limit: 1);
+        if (rows.isEmpty || rows.single['kind'] != PlaylistKind.local.name) return false;
+        checkActive?.call();
+        await _replacePlaylistKeys(tx, id, keys);
+        return true;
+      });
+
+  Future<bool> deleteLocalPlaylist(String id, {void Function()? checkActive}) =>
+      db.transaction((tx) async {
+        if (id == 'favorites') return false;
+        final rows = await tx.query('playlists', columns: ['kind'],
+          where: 'id=?', whereArgs: [id], limit: 1);
+        if (rows.isEmpty || rows.single['kind'] != PlaylistKind.local.name) return false;
+        checkActive?.call();
+        await tx.delete('sync_intents', where: 'playlist_id=?', whereArgs: [id]);
+        await tx.delete('playlist_items', where: 'playlist_id=?', whereArgs: [id]);
+        await tx.delete('playlists', where: 'id=?', whereArgs: [id]);
+        return true;
+      });
+
   Future<void> replacePlaylistKeys(String id, List<String> keys) async {
     await db.transaction((tx) => _replacePlaylistKeys(tx, id, keys));
   }
@@ -1520,6 +1545,41 @@ class AppDb {
     {'key': key, 'value': value},
     conflictAlgorithm: ConflictAlgorithm.replace,
   );
+  // Prefixes below are trusted ASCII namespaces ending in '/'. The indexed
+  // range is exact (the next character after '/' is '0'), not a LIKE pattern.
+  String _settingsEnd(String prefix)=>prefix.substring(0,prefix.length-1)+'0';
+
+  Future<void> migratePluginStorage(String legacy,String prefix,Map<String,String> values,
+      {required void Function() checkActive})=>db.transaction((tx)async{
+    checkActive();
+    final old=await tx.query('settings',where:'key=?',whereArgs:[legacy],limit:1);
+    if(old.isEmpty)return;
+    for(final entry in values.entries){
+      checkActive();
+      await tx.insert('settings',{'key':prefix+entry.key,'value':entry.value},
+        conflictAlgorithm:ConflictAlgorithm.ignore);
+    }
+    checkActive();
+    await tx.delete('settings',where:'key=?',whereArgs:[legacy]);
+  });
+
+  Future<List<String>> pluginStorageKeys(String prefix,{int offset=0,int? limit})async{
+    final rows=await db.query('settings',columns:['key'],where:'key>=? AND key<?',
+      whereArgs:[prefix,_settingsEnd(prefix)],orderBy:'key',offset:offset==0?null:offset,limit:limit);
+    return [for(final row in rows)(row['key'] as String).substring(prefix.length)];
+  }
+
+  Future<void> removeSetting(String key)async{
+    await db.delete('settings',where:'key=?',whereArgs:[key]);
+  }
+
+  Future<void> clearPluginStorage(String legacy,String prefix,
+      {void Function()? checkActive})=>db.transaction((tx)async{
+    checkActive?.call();
+    await tx.delete('settings',where:'key=? OR (key>=? AND key<?)',
+      whereArgs:[legacy,prefix,_settingsEnd(prefix)]);
+  });
+
   Future<QueueSnapshot> queue() async {
     try {
       return QueueSnapshot.fromJson(

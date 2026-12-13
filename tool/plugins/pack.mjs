@@ -22,7 +22,7 @@ if (!manifest || typeof manifest !== 'object' ||
     typeof manifest.version !== 'string' || manifest.version.length > 40 ||
     !/^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?$/.test(manifest.version) ||
     manifest.apiVersion !== '0.1.0' || !Array.isArray(manifest.permissions) ||
-    manifest.permissions.length > 32 || manifest.permissions.some(p => typeof p !== 'string')) {
+    manifest.permissions.some(p => typeof p !== 'string')) {
   throw new Error('Invalid manifest or incompatible API version');
 }
 const script = await read(scriptPath, 1024 * 1024);

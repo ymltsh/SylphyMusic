@@ -4,21 +4,34 @@ import '../core/app_controller.dart';
 import '../core/models.dart';
 import 'playlist_picker_sheet.dart';
 
+List<PopupMenuEntry<String>> pluginTrackMenuItems(SylphyApp app) => [
+  for (final action in app.plugins.contributedActions('track.context'))
+    PopupMenuItem(value: action.token, child: Text(action.label)),
+];
+
 Future<void> performTrackAction(
   BuildContext context,
   SylphyApp app,
   String action,
   Track track,
 ) async {
+  if(track.displayOnly)throw StateError('此媒体未关联曲库');
+  if (action.startsWith('plugin:')) {
+    await app.plugins.runContribution('track.context', action, track: track.ref);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('插件操作已执行')));
+    }
+    return;
+  }
   switch (action) {
     case 'favorite':
       await app.toggleFavorite(track);
     case 'cache':
       await app.cacheTrack(track);
     case 'next':
-      await app.playback.enqueue(track.ref, next: true);
+      await app.playbackTarget.enqueue(track.ref, next: true);
     case 'enqueue':
-      await app.playback.enqueue(track.ref);
+      await app.playbackTarget.enqueue(track.ref);
     case 'block':
       await app.toggleBlacklist(track);
     case 'playlist':

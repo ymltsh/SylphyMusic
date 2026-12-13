@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -20,6 +21,7 @@ import '../services/cloud_sync.dart';
 import '../services/diagnostic_logs.dart';
 import '../services/media_proxy.dart';
 import '../services/playback.dart';
+import '../plugins/plugin_playback_target.dart';
 import '../services/android_media3_playback.dart';
 import '../services/playlist_json.dart';
 import '../services/playback_sleep_timer.dart';
@@ -40,11 +42,13 @@ import '../services/library_sync.dart';
 import '../services/source_connections.dart';
 import '../plugins/plugin_manager.dart';
 import '../plugins/plugin_music_api.dart';
+import '../plugins/plugin_listening_api.dart';
 import '../plugins/plugin_extension_points.dart';
 import '../plugins/plugin_media_api.dart';
 import '../plugins/plugin_music_events.dart';
 import '../plugins/plugin_service.dart';
 import 'models.dart';
+import 'recommendation_models.dart';
 import 'penpal_song_reference.dart';
 import 'appearance.dart';
 import 'desktop_preferences.dart';
@@ -96,6 +100,7 @@ class SylphyApp extends ChangeNotifier {
   final DiagnosticLogs diagnostics;
   final MediaProxy proxy;
   final PlaybackCoordinator playback;
+  late final playbackTarget = PluginPlaybackTarget(playback, db, _pluginManager, plugins);
   late final sleepTimer = PlaybackSleepTimer(onStop: playback.pause);
   AppLifecycleListener? _sleepLifecycle;
   final PlaylistSyncService cloud;
@@ -162,6 +167,8 @@ class SylphyApp extends ChangeNotifier {
     rpRuntime: rpRuntime,
     journal: rpJournal,
     mailbox: penpalMailbox,
+    orderResults: _orderRecommendations,
+    provideCandidates: _provideRecommendationCandidates,
     llm: LlmRecommendationClient(
       apiSettings,
       vault,
@@ -212,6 +219,7 @@ class SylphyApp extends ChangeNotifier {
     root,
     assets: assets,
     tags: webDavTags,
+    provideMissing: _provideArtwork,
   );
   late final lyrics = LyricsStore(
     db,
@@ -304,8 +312,8 @@ class SylphyApp extends ChangeNotifier {
         app.plugins.emit('app.resumed');
         unawaited(app.sleepTimer.checkDue());
       },
-      onPause: () => app._appForeground = false,
-      onHide: () => app._appForeground = false,
+      onPause: app._pluginBackgrounded,
+      onHide: app._pluginBackgrounded,
     );
     await app.appearance.initialize();
     await app.desktopPreferences.initialize();
@@ -326,6 +334,7 @@ class SylphyApp extends ChangeNotifier {
         int.tryParse(await db.setting('auto_sync_minutes') ?? '') ?? 360;
     app.autoSyncNotice = await db.setting('auto_sync_notice') == 'true';
     await app.reload();
+    app.playbackTarget.register(app._pluginManager.host);
     PluginMusicApi(
       db: app.db,
       catalog: app.catalog,
@@ -337,10 +346,13 @@ class SylphyApp extends ChangeNotifier {
       }),
       playlists: () => app.playlists,
     ).register(app._pluginManager.host);
+    PluginListeningApi(recent: () => app.history.refs,
+      loadReport: app.listeningReports.load).register(app._pluginManager.host);
     PluginMediaApi(
       db: app.db,
       lyrics: () => app.lyrics,
       artwork: () => app.artwork,
+      cache:app.cache,resources:app.plugins.resources,
     ).register(app._pluginManager.host);
     app._pluginManager.host.register(
       'sources.list',
@@ -383,6 +395,7 @@ class SylphyApp extends ChangeNotifier {
     }
     app._pluginMusicEvents = PluginMusicEvents(
       service: app.plugins, playback: app.playback, catalog: app.catalogListenable,
+      history: app.history,
     );
     // Read the opt-in switch and activate plugins independently of playback.
     unawaited(app.plugins.startup());
@@ -560,6 +573,7 @@ class SylphyApp extends ChangeNotifier {
         if (playlistsChanged) {
           _pluginMusicEvents?.playlistsInvalidated(playlistDataListenable.value);
         }
+        if (sourceChanged) _pluginMusicEvents?.sourcesInvalidated(catalogRevision);
         notifyListeners();
       }
     } finally {
@@ -1065,6 +1079,7 @@ class SylphyApp extends ChangeNotifier {
   }
 
   Future<void> toggleBlacklist(Track ref) async {
+    if(ref.displayOnly)throw StateError('此媒体未关联曲库');
     await db.setBlocked(ref.ref, !await db.blocked(ref.ref));
     await reload(domains: {RefreshDomain.blacklist});
   }
@@ -1077,6 +1092,7 @@ class SylphyApp extends ChangeNotifier {
   }
 
   Future<void> toggleFavorite(Track track) async {
+    if(track.displayOnly)throw StateError('此媒体未关联曲库');
     final id = favoritePlaylistId(track);
     await cloud.toggleFavorite(track.ref, cloud: id != 'favorites');
     await reload(domains: {
@@ -1183,7 +1199,7 @@ class SylphyApp extends ChangeNotifier {
     final refs = (await db.playlistKeys(playlist.id))
         .map(TrackRef.parse)
         .toList();
-    await playback.enqueueAll(refs);
+    await playbackTarget.enqueueAll(refs);
     return refs.length;
   }
 
@@ -1200,12 +1216,90 @@ class SylphyApp extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _pluginBackgrounded() {
+    if (!_appForeground) return;
+    _appForeground = false;
+    plugins.emit('app.backgrounded');
+  }
+
+  Future<List<TrackCandidate>?> _provideRecommendationCandidates(bool personal,int limit) async {
+    const point=PluginExtensionPoint.recommendationCandidates;
+    if(_disposed || !plugins.hasActiveExtension(point))return null;
+    final revision=plugins.extensionRevision.value;
+    final raw=await plugins.invokeSelectedExtension(point,{'kind':'tracks','limit':limit});
+    if(raw is! List || raw.length>limit || _disposed || plugins.extensionRevision.value!=revision)return null;
+    final refs=<TrackRef>{for(final item in raw)TrackRef(item['sourceId'] as String,item['id'] as String)};
+    final result=await recommendationRepository.candidatesForRefs(refs.toList(),personal:personal);
+    return !_disposed && plugins.extensionRevision.value==revision?result:null;
+  }
+
+  /// Explicitly selected search provider, independently paged; the original
+  /// catalog search and its queue stay intact.
+  Future<({List<Track> tracks,bool more})?> pluginSearch(String query,String? sourceId,int offset)async{
+    const point=PluginExtensionPoint.searchResults;
+    if(_disposed || !plugins.hasActiveExtension(point))return null;
+    final revision=plugins.extensionRevision.value;
+    const limit=100;
+    final raw=await plugins.invokeSelectedExtension(point,{'query':query,'sourceId':sourceId,'offset':offset,'limit':limit});
+    if(raw is! List || raw.length>limit)return null;
+    bool current()=>!_disposed && plugins.extensionRevision.value==revision;
+    final refs=<TrackRef>{};
+    final tracks=<Track>[];
+    for(final item in raw){
+      if(!current())return null;
+      final ref=TrackRef(item['sourceId'] as String,item['id'] as String);
+      if((sourceId!=null && ref.sourceId!=sourceId)||!refs.add(ref))continue;
+      final track=await db.track(ref);
+      if(track!=null && !track.missing && (await db.source(ref.sourceId))?.enabled==true && !await db.blocked(ref)){
+        tracks.add(track);
+      }
+    }
+    return current()?(tracks:tracks,more:raw.length==limit):null;
+  }
+
+  Future<List<int>?> _provideArtwork(Track track,bool artist)async{
+    const point=PluginExtensionPoint.artworkProvider;
+    if(_disposed || !plugins.hasActiveExtension(point))return null;
+    final revision=plugins.extensionRevision.value;
+    final raw=await plugins.invokeSelectedExtension(point,{
+      'ref':{'sourceId':track.ref.sourceId,'id':track.ref.id},
+      'title':track.title,'artist':track.artist,'album':track.album,'durationMs':track.durationMs,
+      'kind':artist?'artist':'cover',
+    });
+    if(raw is! String || _disposed || plugins.extensionRevision.value!=revision ||
+        (await db.source(track.ref.sourceId))?.enabled!=true)return null;
+    if(_disposed || plugins.extensionRevision.value!=revision)return null;
+    try{return base64Decode(raw);}on FormatException{return null;}
+  }
+
+  Future<Object?> _orderRecommendations(String kind,List<Track> tracks) async {
+    const point=PluginExtensionPoint.recommendationOrder;
+    if(_disposed || !plugins.hasActiveExtension(point))return null;
+    final revision=plugins.extensionRevision.value;
+    bool current()=>!_disposed && plugins.enabled && plugins.extensionRevision.value==revision;
+    Future<bool> visible() async {
+      for(final id in tracks.map((t)=>t.ref.sourceId).toSet()) {
+        final source=await db.source(id);
+        if(!current() || source==null || !source.enabled)return false;
+      }
+      return current();
+    }
+    if(!await visible())return null;
+    final result=await plugins.invokeSelectedExtension(point,{
+      'kind':kind,
+      'items':[for(final t in tracks){'ref':{'sourceId':t.ref.sourceId,'id':t.ref.id},
+        'title':t.title,'artist':t.artist,'album':t.album,'durationMs':t.durationMs}],
+    });
+    return await visible()?result:null;
+  }
+
   Future<String?> loadLyrics(Track track, {bool forceRefresh = false}) =>
       lyrics.load(track, forceRefresh: forceRefresh);
 
   /// Display only. Never persist plugin output or send it to song-reference
   /// consumers; raw lyrics and manual imports keep their existing precedence.
   Future<String?> loadDisplayLyrics(Track track, {bool forceRefresh = false}) async {
+    if(track.displayOnly)return track.displayLyrics;
     final revision = plugins.extensionRevision.value;
     final original = await loadLyrics(track, forceRefresh: forceRefresh);
     bool current() => plugins.enabled && !_disposed &&
@@ -1253,6 +1347,7 @@ class SylphyApp extends ChangeNotifier {
   }
 
   Future<PenpalSongReference> referencePenpalSong(Track track) async {
+    if(track.displayOnly)throw StateError('此媒体未关联曲库');
     var text = '';
     try {
       final source = await loadLyrics(track);
@@ -1271,6 +1366,7 @@ class SylphyApp extends ChangeNotifier {
   }
 
   Future<void> attachLyrics(Track track) async {
+    if(track.displayOnly)throw StateError('此媒体未关联曲库');
     final picked = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: ['lrc', 'txt'],
@@ -1586,6 +1682,7 @@ class SylphyApp extends ChangeNotifier {
     _pluginMusicEvents = null;
     _interruptForegroundSync();
     final cloudStopped = cloud.shutdown();
+    playbackTarget.dispose();
     await plugins.shutdown().catchError((Object _) {});
     final metadataStopped = metadataEnricher.shutdown();
     _sleepLifecycle?.dispose();

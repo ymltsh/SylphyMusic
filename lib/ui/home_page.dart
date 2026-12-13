@@ -17,6 +17,7 @@ import 'cover_art.dart';
 import 'library_group_page.dart';
 import 'playing_song_tile.dart';
 import 'now_playing.dart';
+import 'plugin_tools_page.dart';
 import 'wide_card_ratio.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 
@@ -195,7 +196,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         return;
       }
       tracks.shuffle(Random());
-      await app.playback.setQueue(tracks);
+      await app.playbackTarget.setQueue(tracks);
       if (mounted) widget.onLibrary(0);
     } catch (_) {
       if (mounted) {
@@ -261,7 +262,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final app = widget.app, scheme = Theme.of(context).colorScheme;
     final desktop = MediaQuery.sizeOf(context).width > 750;
-    final current = app.playback.current;
+    final current = app.playbackTarget.current;
     return LayoutBuilder(
       builder: (context, viewport) {
         final compact =
@@ -347,7 +348,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       MaterialPageRoute(builder: (_) => DailyMixPage(app: app)),
                     ),
                     onPlay: () => unawaited(
-                      app.playback.setQueue(mix.refs).catchError((Object _) {}),
+                      app.playbackTarget.setQueue(mix.refs).catchError((Object _) {}),
                     ),
                   );
                 },
@@ -648,6 +649,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               SizedBox(height: desktop ? 16 : 24),
               albumSection,
             ],
+            ListenableBuilder(listenable:app.plugins,builder:(context,_) {
+              final actions=app.plugins.contributedActions('home.actions');
+              if(actions.isEmpty)return const SizedBox.shrink();
+              return Padding(padding:const EdgeInsets.only(top:16),child:Card.filled(child:Column(children:[
+                for(final action in actions) ListTile(
+                  title:Text(action.label),trailing:const Icon(Icons.chevron_right),
+                  onTap:() async {
+                    try {await app.plugins.runContribution('home.actions',action.token);}
+                    catch (_) {if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('操作失败，请重试。')));}
+                  },
+                ),
+              ])));
+            }),
+            PluginHomeCards(service:app.plugins),
+            PluginNavigationMenu(service:app.plugins,expanded:true),
             // The desktop footer already shows the current track and its controls.
             if (!desktop) ...[
               const SizedBox(height: 24),
@@ -732,7 +748,7 @@ class _ListeningHistoryPageState extends State<ListeningHistoryPage> {
             subtitle: track.artist,
             onTap: () async {
               try {
-                await widget.app.playback.setQueue(
+                await widget.app.playbackTarget.setQueue(
                   items.map((t) => t.ref).toList(),
                   start: index,
                 );

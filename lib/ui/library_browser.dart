@@ -21,6 +21,7 @@ import 'playing_song_tile.dart';
 import 'library_group_page.dart';
 import 'route_player_bar.dart';
 import 'wide_card_ratio.dart';
+import 'track_actions.dart';
 
 /// Space after the final item. The floating dock is allowed to overlay rows
 /// while scrolling, but the last song must scroll completely above it.
@@ -380,7 +381,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
           ?.name ??
       '来源已移除';
   Future<void> _locateCurrentTrack() async {
-    final current = widget.app.playback.currentRef;
+    final current = widget.app.playbackTarget.currentRef;
     if (current == null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('当前没有播放歌曲')));
@@ -423,7 +424,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
     final refs = await widget.app.catalog.queue(widget.query.songs);
     final start = track == null ? 0 : refs.indexOf(track.ref);
     if (start < 0) throw StateError('音乐库已变更，请重新选择歌曲');
-    await widget.app.playback.setQueue(refs, start: start);
+    await widget.app.playbackTarget.setQueue(refs, start: start);
   }
 
   Future<void> _playGroup({required bool shuffle}) async {
@@ -432,10 +433,10 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
     try {
       final refs = await widget.app.catalog.queue(widget.query.songs);
       if (refs.isEmpty || !mounted) return;
-      await widget.app.playback.setPlaybackMode(
+      await widget.app.playbackTarget.setPlaybackMode(
         shuffle ? PlaybackMode.shuffle : PlaybackMode.listLoop,
       );
-      await widget.app.playback.setQueue(
+      await widget.app.playbackTarget.setQueue(
         refs, start: shuffle ? math.Random().nextInt(refs.length) : 0,
       );
     } finally {
@@ -630,6 +631,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                     ),
                     const PopupMenuItem(value: 'cache', child: Text('缓存整首歌曲')),
                     const PopupMenuItem(value: 'block', child: Text('加入黑名单')),
+                    ...pluginTrackMenuItems(widget.app),
                   ],
                 ),
         ),
@@ -705,7 +707,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                   _act(() => widget.onAction(v, track));
                 }
               },
-              itemBuilder: (_) => const [
+              itemBuilder: (_) => [
                 PopupMenuItem(value: 'multi_select', child: Text('多选')),
                 PopupMenuItem(value: 'favorite', child: Text('收藏 / 取消收藏')),
                 PopupMenuItem(value: 'playlist', child: Text('添加到歌单')),
@@ -713,6 +715,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                 PopupMenuItem(value: 'enqueue', child: Text('添加到播放队列')),
                 PopupMenuItem(value: 'cache', child: Text('缓存整首歌曲')),
                 PopupMenuItem(value: 'block', child: Text('加入黑名单')),
+                ...pluginTrackMenuItems(widget.app),
               ],
             ),
     );

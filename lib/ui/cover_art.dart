@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
+import '../plugins/plugin_ui_tree.dart';
+import 'plugin_resource_image.dart';
 
 class CoverArt extends StatefulWidget {
   const CoverArt({
@@ -70,7 +72,15 @@ class _CoverArtState extends State<CoverArt> {
   }
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
+  Widget build(BuildContext context) {
+    final artwork=widget.app.playbackTarget.displayArtwork(widget.track);
+    if(artwork!=null&&!widget.artist){
+      final side=widget.size.clamp(16.0,640.0).toDouble();
+      return ClipRRect(borderRadius:BorderRadius.circular(widget.borderRadius),child:SizedBox.square(dimension:widget.size,
+        child:FittedBox(fit:BoxFit.cover,child:PluginResourceImage(service:widget.app.plugins,pluginId:artwork.pluginId,session:artwork.session,
+          node:PluginUiNode.parse({'type':'image','resource':artwork.resource,'width':side,'height':side,'fit':'cover'})))));
+    }
+    return ClipRRect(
     borderRadius: BorderRadius.circular(widget.borderRadius),
     child: SizedBox.square(
       dimension: widget.size,
@@ -100,4 +110,5 @@ class _CoverArtState extends State<CoverArt> {
       ),
     ),
   );
+  }
 }

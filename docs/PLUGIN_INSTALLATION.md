@@ -10,7 +10,7 @@
 
 ## 本地包
 
-当前采用单文件 UTF-8 JSON（.sylphyplugin）而非 ZIP；以后再扩展多文件包、签名及分发协议。包上限 2 MiB，脚本上限 1 MiB，安装数量初始上限 32。只接受 API 0.1.0 与当前宿主支持的权限。示例：[source-info.sylphyplugin](../examples/plugins/source-info.sylphyplugin)。
+当前采用单文件 UTF-8 JSON（.sylphyplugin）而非 ZIP；以后再扩展多文件包、签名及分发协议。包上限 2 MiB，脚本上限 1 MiB，安装记录受现有 256 Ki 字符序列化预算约束，不设独立安装数量上限；同时运行实例当前预算 32。只接受 API 0.1.0 与当前宿主支持的权限。示例：[source-info.sylphyplugin](../examples/plugins/source-info.sylphyplugin)。
 
 ```json
 {
@@ -36,3 +36,10 @@ sources.read：读取音乐源 ID、名称、类型、启用状态和远程地�
 ## 验证
 
 此为开发分支实验实现，以对应提交的 GitHub Actions Build 为云编译证据。编译成功不证明安装、授权、禁用、启动恢复、脚本执行或原生隔离通过实际设备验收。按项目约定默认不运行额外 analyze/test，不发布。
+
+
+### 独立授权
+
+安装记录单独保存实际授予的命名权限；旧记录沿用此前已批准的权限。用户可在“详情与权限”选择并保存权限，旧会话停止后以新授权重启。更新保留仍声明的已有授权，新增权限默认关闭；回滚不会重新授予已撤销权限。
+
+权限清单验证公开权限名称与用户实际授予的集合，不设独立的 32 项数量上限。用户授权与发布审核相互独立，参见 [插件平台设计哲学](PLUGIN_DESIGN_PRINCIPLES.md)。

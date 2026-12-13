@@ -62,7 +62,7 @@ class PlayerWidgetRegistry {
             fadeDirection: element.coverFadeDirection,
             radius: element.radius,
             rotate: element.coverRotation,
-            playing: data.app.playback.playing,
+            playing: data.app.playbackTarget.playing,
             preview: data.preview,
           ),
         );
@@ -149,14 +149,14 @@ class PlayerWidgetRegistry {
       ),
     ),
     PlayerPart.favorite: (context, e, data) => Center(
-      child: data.preview || data.track == null
+      child: data.preview || data.track == null || data.track!.displayOnly
           ? IconButton(tooltip: '收藏', onPressed: data.preview ? () {} : null,
               icon: const SylphyIcon(Icons.favorite_border_rounded), color: elementColor(context,e))
           : PlayerFavorite(app: data.app, track: data.track!, color: elementColor(context,e)),
     ),
     PlayerPart.plugin: (context, e, data) => PluginComponentWidget(
       key: ValueKey((e.id, e.pluginId, e.componentId)),
-      service: data.app.plugins, element: e, track: data.track?.ref,
+      service: data.app.plugins, element: e, track: data.track?.libraryRef,
       preview: data.preview,
       color: elementColor(context, e),
     ),
@@ -242,11 +242,11 @@ class PlayerWidgetRegistry {
                 );
               }
               return ListenableBuilder(
-                listenable: data.app.playback,
+                listenable: data.app.playbackTarget,
                 builder: (context, _) => LyricsPreview(
                   key: ValueKey('lyrics-preview/${e.id}'),
                   text: text,
-                  position: data.app.playback.position,
+                  position: data.app.playbackTarget.position,
                   fontSize: e.fontSize,
                   lineHeight: e.lyricLineHeight,
                   fontWeight: e.lyricFontWeight,

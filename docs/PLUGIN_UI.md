@@ -4,7 +4,7 @@
 
 ## 清单贡献
 
-manifest.ui 为可选对象。pages 为页面 ID 到标题的映射（最多 8 个）；shortcuts 为已声明 manifest.commands 中的命令 ID 列表（最多 16 个）。安装与更新确认页展示贡献名称。页面与快捷操作集中在「设置 → 插件工具」，插件管理页也提供入口。只显示实际运行中的插件，标题由宿主加上所属插件名称，不允许覆盖原生设置项。现有不含 ui 的包保持兼容。
+manifest.ui 为可选对象。pages 为页面 ID 到标题的映射；shortcuts 为已声明 manifest.commands 中的命令 ID 列表。安装与更新确认页展示贡献名称。页面与快捷操作集中在「设置 → 插件工具」，插件管理页也提供入口。只显示实际运行中的插件，标题由宿主加上所属插件名称，不允许覆盖原生设置项。现有不含 ui 的包保持兼容。
 
     "commands": {"demo.about":"关于"},
     "ui": {
@@ -25,7 +25,7 @@ manifest.ui 为可选对象。pages 为页面 ID 到标题的映射（最多 8 �
       };
     });
 
-Provider 收到 open 或 action 事件。open 的 values 是空对象；action 包含当前页面声明的 action ID 与完整表单值。返回完整页面模型，宿主更新界面。text 为纯文本数组（最多 32 条，单条 4096、合计 16384 字符）；fields 复用 text/boolean/integer/select 配置 schema（最多 24 个）；actions 是 ID 到按钮标题映射（最多 12 个）。所有结果和输入由宿主验证。表单是页面临时状态，不自动持久化，不自动写入用户配置；插件若获 storage.readwrite 权限可自行决定保存。点击操作前校验输入，操作期间禁用重复提交；失败不自动重放动作，用户可重新打开页面。每次结果替换表单，插件可自行将提交值作为新的默认值。
+Provider 收到 open 或 action 事件。open 的 values 是空对象；action 包含当前页面声明的 action ID 与完整表单值。返回完整页面模型，宿主更新界面。text 为纯文本数组（最多 32 条，单条 4096、合计 16384 字符）；fields 复用 text/boolean/integer/select 配置 schema；actions 是 ID 到按钮标题映射。所有结果和输入由宿主验证。表单是页面临时状态，不自动持久化，不自动写入用户配置；插件若获 storage.readwrite 权限可自行决定保存。点击操作前校验输入，操作期间禁用重复提交；失败不自动重放动作，用户可重新打开页面。每次结果替换表单，插件可自行将提交值作为新的默认值。
 
 页面绑定不可复用的运行会话身份。关闭、停用、更新或重启插件后旧页面失效，异步过期结果不能用于新会话。页面调用沿用宿主权限、邮箱和预算；界面贡献不会授予额外业务能力。宿主不执行返回的 HTML、Dart、原生 Widget 或任意链接，不隐式执行操作。插件已提交的宿主/外部操作仍遵循原有取消语义。
 
@@ -71,3 +71,29 @@ Provider 收到 open 或 action 事件。open 的 values 是空对象；action �
 
 
 v1.0.97 新增通用 [音源界面及实例配置](PLUGIN_SOURCE_UI.md)：在原生音源编辑页提供宿主渲染的表单、操作、逐地址授权及路由状态，第三方 Provider 可从普通添加入口创建独立配置的来源。
+
+
+### 宿主菜单贡献
+
+`ui.playerActions` / `ui.trackActions` 为已声明命令 ID 的数组。需要 `ui.contribute`，歌曲菜单另外需要 `library.read`。宿主播放快捷操作区的插件菜单及曲库/搜索/歌单歌曲菜单会展示带插件名称的入口。命令接收 `{location, track?}`，其中 track 仅在获得 `library.read` 且有歌曲上下文时提供；原有工具命令仍接收 null。菜单项执行时重新校验插件、版本、会话与权限。宿主不再按固定数量截断已启用的菜单贡献。
+
+
+### 主动刷新
+
+`ui.invalidate({kind:'page'|'component',id})` 通知宿主重新读取本插件已声明且可用的界面贡献。不直接注入 UI 或修改其他插件；无额外权限（组件仍需原有权限）。每会话 500ms 合并，同一界面的重复通知去重，停止会话取消待处理通知。仅可见界面消费：页面重新执行原有 open Provider，组件执行 refresh；后台页面不发起调用，恢复可见后处理待刷新状态。表单存在用户输入时延后自动刷新，用户可确认放弃输入后刷新，或提交原有操作。通知不保证立即渲染，也不用于高频动画。
+
+
+### 用户交互
+
+`ui.prompt({title,message?,fields?})` 需要 `ui.prompt` 权限，立即返回请求 id，不阻塞插件事件队列，不自动弹窗。用户在插件工具中打开请求，可确认、取消、填写或选择声明式字段。`ui.prompt.result` 为定向尽力事件，返回 `{id,status,values?}`；status 为 accepted、dismissed、cancelled、expired。`ui.prompt.cancel({id})` 只取消本会话请求。每会话最多一条、全局 16 条，5 分钟过期，停用时移除且不向已停止插件发事件。宿主始终显示插件名称；插件不能伪造系统权限确认。无字段请求可用作通知或确认。此接口不是系统通知或后台弹窗。
+
+
+`ui.homeActions` 和 `ui.playlistActions` 使用同一已声明命令 ID 列表，分别在首页及歌单菜单展示，需 `ui.contribute`，歌单额外需 `playlists.read`。命令上下文为 `{location:'home.actions'}` 或 `{location:'playlist.context',playlistId}`；不自动附带整份歌单数据。菜单令牌绑定当次运行实例，重启后的旧菜单无效。
+
+只有交互权限而无页面/快捷操作声明的插件，也可以从插件工具处理请求。界面文案规范见 [PLUGIN_UI_COPY.md](PLUGIN_UI_COPY.md)。
+
+新增可嵌套的 [声明式布局树](PLUGIN_UI_TREE.md)，兼容旧页面协议。
+
+## 首页卡片与导航
+
+在 `ui.pages` 声明页面后，`ui.homePages` 与 `ui.navigationPages` 可分别列出页面 ID（需 ui.contribute）。首页卡片直接复用动态页面渲染、表单、UI Tree、刷新、NativeAction 与打开完整页面；导航菜单打开同一页面，横屏无标题栏时首页也提供入口。没有新 UI 协议，不新增强制导航 Tab。停用、授权撤销或会话变化隐藏贡献。宿主控制外层卡片，插件定义内容。

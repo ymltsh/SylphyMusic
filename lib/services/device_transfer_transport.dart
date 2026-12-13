@@ -283,23 +283,27 @@ class _Frames {
 /// ephemeral handshake transcript. Approval is transmitted with AES-GCM and
 /// never sent until the human confirms both screens display the same code.
 class TransferSession {
-  TransferSession._(this._frames, this._key, this.code);
+  TransferSession._(this._frames, this._sendKey, this._readKey, this.code,this.transcriptId);
   final _Frames _frames;
-  final SecretKey _key;
+  final SecretKey _sendKey, _readKey;
   final String code;
+  /// Full ordered handshake digest for host-only identity proofs. Never expose
+  /// this or the abbreviated comparison code via the guest bridge.
+  final String transcriptId;
   final Cipher _cipher = AesGcm.with256bits();
   int _sendSequence = 0;
   int _readSequence = 0;
 
-  static Future<TransferSession> connect(Socket socket) =>
-      _handshake(socket, client: true);
+  static Future<TransferSession> connect(Socket socket, {String? purpose}) =>
+      _handshake(socket, client: true, purpose: purpose);
 
-  static Future<TransferSession> accept(Socket socket) =>
-      _handshake(socket, client: false);
+  static Future<TransferSession> accept(Socket socket, {String? purpose}) =>
+      _handshake(socket, client: false, purpose: purpose);
 
   static Future<TransferSession> _handshake(
     Socket socket, {
     required bool client,
+    String? purpose,
   }) async {
     final frames = _Frames(socket);
     try {
@@ -310,6 +314,7 @@ class TransferSession {
       final nonce = List<int>.generate(32, (_) => random.nextInt(256));
       final hello = <String, dynamic>{
         'v': _protocol,
+        if (purpose != null) 'purpose': purpose,
         'public': base64Encode(public.bytes),
         'nonce': base64Encode(nonce),
       };
@@ -321,7 +326,7 @@ class TransferSession {
         other = await frames.readJson().timeout(const Duration(seconds: 15));
         await frames.writeJson(hello);
       }
-      if (other['v'] != _protocol) {
+      if (other['v'] != _protocol || other['purpose'] != purpose) {
         throw const FormatException('两台设备的迁移协议不兼容');
       }
       final remotePublic = base64Decode(other['public'] as String);
@@ -330,6 +335,7 @@ class TransferSession {
         throw const FormatException('无效的设备握手信息');
       }
       final transcript = <int>[
+        if (purpose != null) ...utf8.encode('$purpose\u0000'),
         ...(client ? public.bytes : remotePublic),
         ...(client ? remotePublic : public.bytes),
         ...(client ? nonce : remoteNonce),
@@ -350,9 +356,24 @@ class TransferSession {
       final key = await Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
         secretKey: shared,
         nonce: checksum,
-        info: utf8.encode('SylphyMusic-device-migration-v1'),
+        info: utf8.encode(purpose ?? 'SylphyMusic-device-migration-v1'),
       );
-      return TransferSession._(frames, key, digits.toString().padLeft(6, '0'));
+      // Plugin sessions use a longer fingerprint, compared by both users.
+      // Preserve the existing migration handshake and six-digit UI unchanged.
+      final code = purpose == null ? digits.toString().padLeft(6, '0') :
+          checksum.take(16).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+      final transcriptId=checksum.map((b)=>b.toRadixString(16).padLeft(2,'0')).join();
+      if (purpose == null) return TransferSession._(frames, key, key, code,transcriptId);
+      // Plugin channels use distinct directional keys so an encrypted
+      // approval or message cannot be reflected back to its sender.
+      Future<SecretKey> directional(String direction) =>
+          Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
+            secretKey: shared, nonce: checksum,
+            info: utf8.encode('$purpose:$direction'),
+          );
+      final outgoing = await directional(client ? 'client-to-server' : 'server-to-client');
+      final incoming = await directional(client ? 'server-to-client' : 'client-to-server');
+      return TransferSession._(frames, outgoing, incoming, code,transcriptId);
     } catch (_) {
       await frames.close();
       rethrow;
@@ -363,14 +384,14 @@ class TransferSession {
     final json = utf8.encode(
       jsonEncode({'seq': _sendSequence++, 'data': value}),
     );
-    final box = await _cipher.encrypt(json, secretKey: _key);
+    final box = await _cipher.encrypt(json, secretKey: _sendKey);
     await _frames.write([...box.nonce, ...box.mac.bytes, ...box.cipherText]);
   }
 
-  Future<Map<String, dynamic>> receive({int maxBytes = _maxFrameBytes}) async {
-    final raw = await _frames
-        .read(maxBytes: maxBytes)
-        .timeout(const Duration(minutes: 2));
+  Future<Map<String, dynamic>> receive({int maxBytes = _maxFrameBytes,
+      Duration? timeout=const Duration(minutes:2)}) async {
+    final pending=_frames.read(maxBytes:maxBytes);
+    final raw=await (timeout==null?pending:pending.timeout(timeout));
     if (raw.length < 29) throw const FormatException('加密迁移消息不完整');
     final clear = await _cipher.decrypt(
       SecretBox(
@@ -378,7 +399,7 @@ class TransferSession {
         nonce: raw.sublist(0, 12),
         mac: Mac(raw.sublist(12, 28)),
       ),
-      secretKey: _key,
+      secretKey: _readKey,
     );
     final value = jsonDecode(utf8.decode(clear));
     if (value is! Map<String, dynamic> ||

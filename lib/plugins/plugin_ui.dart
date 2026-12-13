@@ -1,4 +1,5 @@
 import 'plugin_configuration.dart';
+import 'plugin_ui_tree.dart';
 
 String _name(Object? value) {
   if (value is! String || !RegExp(r'^[A-Za-z0-9_.-]{1,96}$').hasMatch(value)) {
@@ -7,9 +8,9 @@ String _name(Object? value) {
   return value;
 }
 
-Map<String, String> _labels(Object? raw, int limit) {
+Map<String, String> _labels(Object? raw) {
   if (raw == null) return const {};
-  if (raw is! Map || raw.length > limit) {
+  if (raw is! Map) {
     throw const FormatException('插件界面清单无效');
   }
   final result = <String, String>{};
@@ -24,32 +25,61 @@ Map<String, String> _labels(Object? raw, int limit) {
   return Map.unmodifiable(result);
 }
 
-/// Static menu declarations. Only visible in explicitly plugin-owned surfaces.
+/// Static menu declarations. Host-owned surfaces require explicit permission.
 class PluginUiContributions {
-  const PluginUiContributions._(this.pages, this.shortcuts);
+  const PluginUiContributions._(this.pages, this.shortcuts, this.playerActions, this.trackActions, this.homeActions, this.playlistActions,this.homePages,this.navigationPages);
   final Map<String, String> pages;
-  final List<String> shortcuts;
-  bool get isEmpty => pages.isEmpty && shortcuts.isEmpty;
+  final List<String> shortcuts, playerActions, trackActions, homeActions, playlistActions;
+  final List<String> homePages,navigationPages;
+  bool get hasNativeActions => playerActions.isNotEmpty || trackActions.isNotEmpty || homeActions.isNotEmpty || playlistActions.isNotEmpty || homePages.isNotEmpty || navigationPages.isNotEmpty;
+  List<String> actionsAt(String location) => switch(location) {
+    'player.actions' => playerActions,
+    'track.context' => trackActions,
+    'home.actions' => homeActions,
+    'playlist.context' => playlistActions,
+    _ => const [],
+  };
+  static const locations = {'player.actions','track.context','home.actions','playlist.context'};
+  static String? contextPermission(String location) => switch(location) {
+    'track.context' => 'library.read',
+    'playlist.context' => 'playlists.read',
+    _ => null,
+  };
+  bool get isEmpty => pages.isEmpty && shortcuts.isEmpty && !hasNativeActions;
 
   factory PluginUiContributions.parse(Object? raw, Map<String, String> commands) {
-    if (raw == null) return const PluginUiContributions._({}, []);
+    if (raw == null) return const PluginUiContributions._({}, [], [], [], [], [], [], []);
     if (raw is! Map) throw const FormatException('插件界面清单无效');
-    final pages = _labels(raw['pages'], 8);
-    final items = raw['shortcuts'] ?? const [];
-    if (items is! List || items.length > 16) {
-      throw const FormatException('插件快捷操作无效');
-    }
-    final shortcuts = <String>{};
-    for (final item in items) {
-      final id = _name(item);
-      if (!commands.containsKey(id) || !shortcuts.add(id)) {
-        throw const FormatException('插件快捷操作未声明或重复');
+    final pages = _labels(raw['pages']);
+    List<String> actions(String key,{Map<String,String>? declared}) {
+      final items = raw[key] ?? const [];
+      if (items is! List) {
+        throw const FormatException('插件快捷操作无效');
       }
+      final result = <String>{};
+      for (final item in items) {
+        final id = _name(item);
+        if (!(declared??commands).containsKey(id) || !result.add(id)) {
+          throw const FormatException('插件快捷操作未声明或重复');
+        }
+      }
+      return List.unmodifiable(result);
     }
-    return PluginUiContributions._(pages, List.unmodifiable(shortcuts));
+    return PluginUiContributions._(pages, actions('shortcuts'),
+        actions('playerActions'), actions('trackActions'),
+        actions('homeActions'),actions('playlistActions'),
+        actions('homePages',declared:pages),actions('navigationPages',declared:pages));
   }
 
-  Map<String, Object?> toJson() => {'pages': pages, 'shortcuts': shortcuts};
+  Map<String, Object?> toJson() => {
+    'pages': pages, 'shortcuts': shortcuts,
+    if (playerActions.isNotEmpty) 'playerActions': playerActions,
+    if (trackActions.isNotEmpty) 'trackActions': trackActions,
+    if (homeActions.isNotEmpty) 'homeActions': homeActions,
+    if (playlistActions.isNotEmpty) 'playlistActions': playlistActions,
+    if(homePages.isNotEmpty)'homePages':homePages,
+    if(navigationPages.isNotEmpty)'navigationPages':navigationPages,
+  };
 }
 
 /// Read-only, bounded presentation primitives. No callbacks, URLs, or code.
@@ -118,7 +148,15 @@ class PluginUiBlock {
 /// Bounded dynamic page model returned by a provider. No executable widgets,
 /// native objects or implicit actions. The host owns all rendering.
 class PluginPageModel {
-  const PluginPageModel._(this.text, this.fields, this.actions, this.blocks);
+  const PluginPageModel._(this.text, this.fields, this.actions, this.blocks, this.tree);
+  final PluginUiNode? tree;
+
+  bool acceptsAction(String id,Object? value) {
+    if(!actions.containsKey(id))return false;
+    if(tree==null)return value==null;
+    final node=tree!.descendants.where((n)=>n.action==id).firstOrNull;
+    return node!=null && node.props['enabled']!=false && node.acceptsValue(value);
+  }
   final List<String> text;
   final List<PluginUiBlock> blocks;
   final List<PluginConfigField> fields;
@@ -140,11 +178,20 @@ class PluginPageModel {
       if (size > 16384) throw const FormatException('插件页面文本过长');
       text.add(line);
     }
-    return PluginPageModel._(
-      List.unmodifiable(text),
-      PluginConfigField.parseList(raw['fields']),
-      _labels(raw['actions'], 12),
-      PluginUiBlock.parseList(raw['blocks']),
-    );
+    final fields=PluginConfigField.parseList(raw['fields']);
+    final actions=_labels(raw['actions']);
+    final blocks=PluginUiBlock.parseList(raw['blocks']);
+    final tree=raw['tree']==null?null:PluginUiNode.parse(raw['tree']);
+    if(tree!=null){
+      if(text.isNotEmpty || blocks.isNotEmpty)throw const FormatException('Layout and legacy blocks cannot be mixed');
+      final usedFields=<String>{},usedActions=<String>{};
+      for(final node in tree.descendants){
+        final field=node.field,action=node.action;
+        if(field!=null && (!fields.any((f)=>f.key==field)||!usedFields.add(field)))throw const FormatException('Invalid layout field');
+        if(action!=null && (!actions.containsKey(action)||!usedActions.add(action)))throw const FormatException('Invalid layout action');
+      }
+      if(usedFields.length!=fields.length || usedActions.length!=actions.length)throw const FormatException('Unused layout declaration');
+    }
+    return PluginPageModel._(List.unmodifiable(text),fields,actions,blocks,tree);
   }
 }

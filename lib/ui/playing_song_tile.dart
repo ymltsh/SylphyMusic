@@ -49,15 +49,15 @@ class _PlayingSongTileState extends State<PlayingSongTile> {
   void initState() {
     super.initState();
     _sync(notify: false);
-    widget.app.playback.viewState.addListener(_onPlaybackChanged);
+    widget.app.playbackTarget.viewState.addListener(_onPlaybackChanged);
   }
 
   @override
   void didUpdateWidget(covariant PlayingSongTile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.app.playback, widget.app.playback)) {
-      oldWidget.app.playback.viewState.removeListener(_onPlaybackChanged);
-      widget.app.playback.viewState.addListener(_onPlaybackChanged);
+    if (!identical(oldWidget.app.playbackTarget, widget.app.playbackTarget)) {
+      oldWidget.app.playbackTarget.viewState.removeListener(_onPlaybackChanged);
+      widget.app.playbackTarget.viewState.addListener(_onPlaybackChanged);
     }
     _sync(notify: false);
   }
@@ -65,8 +65,8 @@ class _PlayingSongTileState extends State<PlayingSongTile> {
   void _onPlaybackChanged() => _sync(notify: true);
 
   void _sync({required bool notify}) {
-    final isCurrent = widget.app.playback.currentRef == widget.track.ref;
-    final isPlaying = isCurrent && widget.app.playback.playing;
+    final isCurrent = widget.app.playbackTarget.currentRef == widget.track.ref;
+    final isPlaying = isCurrent && widget.app.playbackTarget.playing;
     if (_isCurrent == isCurrent && _isPlaying == isPlaying) return;
     _isCurrent = isCurrent;
     _isPlaying = isPlaying;
@@ -75,7 +75,7 @@ class _PlayingSongTileState extends State<PlayingSongTile> {
 
   @override
   void dispose() {
-    widget.app.playback.viewState.removeListener(_onPlaybackChanged);
+    widget.app.playbackTarget.viewState.removeListener(_onPlaybackChanged);
     super.dispose();
   }
 

@@ -18,7 +18,7 @@ class PluginConfigField {
 
   static List<PluginConfigField> parseList(Object? raw) {
     if (raw == null) return const [];
-    if (raw is! List || raw.length > 24) {
+    if (raw is! List) {
       throw const FormatException('插件配置清单无效');
     }
     final result = <PluginConfigField>[];
@@ -39,7 +39,7 @@ class PluginConfigField {
       final options = <String, String>{};
       if (type == 'select') {
         final entries = item['options'];
-        if (entries is! Map || entries.isEmpty || entries.length > 24) {
+        if (entries is! Map || entries.isEmpty) {
           throw const FormatException('插件配置选项无效');
         }
         for (final entry in entries.entries) {

@@ -6,6 +6,7 @@ import '../data/library_catalog.dart';
 import '../services/cloud_sync.dart';
 import '../services/playback.dart';
 import 'plugin_host.dart';
+import 'plugin_portable_ref.dart';
 
 /// Stable JSON projection over existing application services. No player
 /// internals, paths, raw remote metadata, credentials or database handles.
@@ -29,7 +30,10 @@ class PluginMusicApi {
 
   void register(PluginHost host) {
     host.register('library.search', _search, permission: 'library.read');
+    host.register('library.groups', _groups, permission: 'library.read');
     host.register('library.get', _getTrack, permission: 'library.read');
+    host.register('library.exportRef', _exportRef, permission: 'library.read');
+    host.register('library.resolveRef', _resolveRef, permission: 'library.read');
     host.register('player.state', _state, permission: 'player.read');
     host.register('player.queue', _queue, permission: 'player.read');
     host.register('playlists.list', _playlists, permission: 'playlists.read');
@@ -60,6 +64,28 @@ class PluginMusicApi {
       await playback.setVolume(value.toDouble());
       return true;
     });
+    control('player.speed', (call, args) async {
+      final value = args['value'];
+      if (value is! num || !value.isFinite || value < 0.5 || value > 2) {
+        throw const PluginException('invalid_argument');
+      }
+      await playback.setSpeed(value.toDouble());
+      return true;
+    });
+    control('player.jumpTo', (call, args) async {
+      final index = _integer(args['index'], 0, playback.snapshot.tracks.length - 1);
+      await playback.jumpTo(index);
+      return true;
+    });
+    control('player.removeAt', (call, args) async {
+      final index = _integer(args['index'], 0, playback.snapshot.tracks.length - 1);
+      await playback.removeAt(index);
+      return true;
+    });
+    control('player.clearQueue', (call, args) async {
+      await playback.clearQueue();
+      return true;
+    });
     control('player.mode', (call, args) async {
       final mode = PlaybackMode.values.where((item) => item.name == args['mode']).firstOrNull;
       if (mode == null) throw const PluginException('invalid_argument');
@@ -81,13 +107,19 @@ class PluginMusicApi {
       await playback.enqueueAll(refs);
       return true;
     });
-    void edit(String name, PluginHandler handler) {
+    control('player.enqueueNext', (call, args) async {
+      final refs = await _checkedTracks(call, args['tracks'], playable: true);
+      call.checkActive();
+      await playback.enqueueNextAll(refs);
+      return true;
+    });
+    void edit(String name, PluginHandler handler, {String permission = 'playlists.edit'}) {
       host.register(name, (call, args) => _writes.synchronized(() async {
         call.checkActive();
         final result = await handler(call, args);
         call.checkActive();
         return result;
-      }), permission: 'playlists.edit', timeout: const Duration(seconds: 20));
+      }), permission: permission, timeout: const Duration(seconds: 20));
     }
     edit('playlists.rename', (call, args) async {
       final id = _string(args['id'], 256);
@@ -106,6 +138,24 @@ class PluginMusicApi {
       await reload();
       return ids;
     });
+    edit('playlists.replace', (call, args) async {
+      final id = _string(args['id'], 256);
+      final refs = await _checkedTracks(call, args['tracks'], playable: false, allowEmpty: true);
+      if (!await db.replaceLocalPlaylistEntries(id, refs.map((ref) => ref.key).toList(),
+          checkActive: call.checkActive)) {
+        throw const PluginException('local_playlist_required');
+      }
+      await reload();
+      return true;
+    });
+    edit('playlists.delete', (call, args) async {
+      final id = _string(args['id'], 256);
+      if (!await db.deleteLocalPlaylist(id, checkActive: call.checkActive)) {
+        throw const PluginException('local_playlist_required');
+      }
+      await reload();
+      return true;
+    }, permission: 'playlists.delete');
     edit('playlists.removeEntry', (call, args) async {
       final id = _string(args['id'], 256);
       final entryId = _string(args['entryId'], 256);
@@ -114,6 +164,16 @@ class PluginMusicApi {
       await reload();
       return true;
     });
+    host.register('favorites.listLocal', (call, args) async {
+      final page = _page(args);
+      final entries = await db.playlistEntries('favorites', offset: page.offset, limit: page.limit + 1);
+      call.checkActive();
+      return {
+        'items': [for (final entry in entries.take(page.limit)) _ref(TrackRef.parse(entry.key))],
+        'offset': page.offset,
+        'nextOffset': entries.length > page.limit ? page.offset + page.limit : null,
+      };
+    }, permission: 'favorites.read');
     host.register('favorites.containsLocal', (call, args) async {
       final result = await db.isLocalFavorite(_parseRef(args['ref']));
       call.checkActive();
@@ -198,7 +258,7 @@ class PluginMusicApi {
   Future<List<TrackRef>> _checkedTracks(PluginCall call, Object? raw, {
     required bool playable, bool allowEmpty = false,
   }) async {
-    if (raw is! List || raw.length > 100 || (!allowEmpty && raw.isEmpty)) {
+    if (raw is! List || (!allowEmpty && raw.isEmpty)) {
       throw const PluginException('invalid_argument');
     }
     final refs = raw.map(_parseRef).toList();
@@ -230,7 +290,17 @@ class PluginMusicApi {
         descending is! bool) {
       throw const PluginException('invalid_argument');
     }
+    final group = args['group'];
+    String? groupKind, groupKey;
+    if (group != null) {
+      if (group is! Map || !const {'album','artist'}.contains(group['kind'])) {
+        throw const PluginException('invalid_argument');
+      }
+      groupKind = group['kind'] as String;
+      groupKey = _string(group['key'], 16384, empty: true);
+    }
     final result = await catalog.page(CatalogQuery(
+      groupKind: groupKind, groupKey: groupKey,
       search: _string(args['query'] ?? '', 256, empty: true),
       sourceId: args['sourceId'] == null ? null : _string(args['sourceId'], 256),
       sort: sort, descending: descending,
@@ -244,10 +314,66 @@ class PluginMusicApi {
     };
   }
 
+  Future<Object?> _groups(PluginCall call, JsonObject args) async {
+    final kind = args['kind'];
+    if (kind != 'album' && kind != 'artist') throw const PluginException('invalid_argument');
+    final page = _page(args);
+    final descending = args['descending'] ?? false;
+    if (descending is! bool) throw const PluginException('invalid_argument');
+    final result = await catalog.page(CatalogQuery(
+      view: kind == 'album' ? 1 : 2,
+      search: _string(args['query'] ?? '', 256, empty: true),
+      sourceId: args['sourceId'] == null ? null : _string(args['sourceId'], 256),
+      descending: descending,
+    ), offset: page.offset, limit: page.limit);
+    call.checkActive();
+    final end = page.offset + result.rows.length;
+    return {
+      'items': [for (final row in result.rows) {
+        'key': row.key, 'kind': kind,
+        'name': kind == 'album' ? row.track.album : row.track.artist,
+        if (kind == 'album') 'artist': row.track.albumArtist.isEmpty ? row.track.artist : row.track.albumArtist,
+        'trackCount': row.count, 'sourceCount': row.sources,
+        'representative': _ref(row.track.ref),
+      }],
+      'total': result.total, 'offset': page.offset,
+      'nextOffset': end < result.total && result.rows.isNotEmpty ? end : null,
+    };
+  }
+
   Future<Object?> _getTrack(PluginCall call, JsonObject args) async {
     final track = await db.track(_parseRef(args['ref']));
     call.checkActive();
     return track == null ? null : _track(track);
+  }
+
+  Future<Object?> _exportRef(PluginCall call, JsonObject args) async {
+    final ref = _parseRef(args['ref']);
+    final source = await db.source(ref.sourceId);
+    final track = await db.track(ref);
+    call.checkActive();
+    if (source == null || !source.enabled || track == null || track.missing) return null;
+    final key = portableSourceKey(source);
+    return key == null ? null : {'version': 1, 'sourceKey': key, 'trackId': ref.id};
+  }
+
+  Future<Object?> _resolveRef(PluginCall call, JsonObject args) async {
+    final raw = args['reference'];
+    if (raw is! Map || raw['version'] != 1) {
+      throw const PluginException('invalid_argument');
+    }
+    final key = _string(raw['sourceKey'], 64);
+    if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(key)) {
+      throw const PluginException('invalid_argument');
+    }
+    final id = _string(raw['trackId'], 16384);
+    final source = resolvePortableSource(await db.sources(), key);
+    call.checkActive();
+    if (source == null) return null;
+    final ref = TrackRef(source.id, id);
+    final track = await db.track(ref);
+    call.checkActive();
+    return track == null || track.missing ? null : _ref(ref);
   }
 
   Future<Object?> _state(PluginCall call, JsonObject args) async {

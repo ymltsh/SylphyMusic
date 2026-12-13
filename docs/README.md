@@ -4,6 +4,7 @@
 
 | 文档 | 用途 |
 |---|---|
+| [插件平台设计哲学](PLUGIN_DESIGN_PRINCIPLES.md) / [轻量开放插件平台](PLUGIN_LIGHTWEIGHT_PLATFORM.md) | 平台与插件职责、治理边界、资源约束、减法审计 |
 | [插件商店](PLUGIN_MARKETPLACE.md) | GitHub 静态索引、手动更新、订阅、缓存与来源绑定 |
 | [插件基础设施](PLUGIN_FOUNDATION.md) / [QuickJS 运行时](PLUGIN_RUNTIME.md) / [安装与授权](PLUGIN_INSTALLATION.md) / [能力 API](PLUGIN_CAPABILITIES.md) / [扩展平台契约](PLUGIN_EXTENSIONS.md) / [配置与版本](PLUGIN_CONFIGURATION.md) / [界面扩展](PLUGIN_UI.md) / [开放分发](PLUGIN_DISTRIBUTION.md) / [音乐业务 API](PLUGIN_MUSIC_API.md) / [事件与任务](PLUGIN_TASKS.md) / [故障与停用](PLUGIN_RELIABILITY.md) | 实验性插件契约、执行后端、默认关闭、安装权限及云构建边界 |
 | [模型管理与用途](LLM_MODELS.md) | 添加、测试和选用模型、备用与重试、升级兼容 |
@@ -83,3 +84,7 @@
 - [音源 Provider](PLUGIN_SOURCE_PROVIDER.md) / [原生音源读取路由](PLUGIN_ENDPOINTS.md)
 
 - [音源界面及实例配置](PLUGIN_SOURCE_UI.md)
+
+[基础网络传输（TCP/UDP）](PLUGIN_TRANSPORT.md)：独立原语与可选 LAN 配对协议。
+
+[通用业务扩展](PLUGIN_BUSINESS_EXTENSIONS.md)：推荐候选、搜索结果、缺失封面、手动歌词。

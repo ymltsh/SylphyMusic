@@ -78,7 +78,7 @@ class _DailyMixPageState extends State<DailyMixPage>
   Future<void> _play(DailyMix mix, {int start = 0}) async {
     if (mix.items.isEmpty) return;
     try {
-      await widget.app.playback.setQueue(mix.refs, start: start);
+      await widget.app.playbackTarget.setQueue(mix.refs, start: start);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)

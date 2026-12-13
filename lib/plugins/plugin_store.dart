@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'plugin_configuration.dart';
+import 'plugin_network_scope.dart';
+import 'plugin_services.dart';
 import 'plugin_ui.dart';
 import 'plugin_extension_points.dart';
 import 'plugin_player_components.dart';
@@ -19,27 +21,50 @@ const pluginScriptLimit = 1024 * 1024;
 const supportedPluginPermissions = {
   'sources.read',
   'storage.readwrite',
+  'files.import',
+  'files.export',
   'network.access',
+  'network.websocket',
+  'network.download',
+  'network.tcp',
+  'network.listen',
+  'network.udp',
+  'lan.discover',
+  'lan.connect',
+  'lan.advertise',
   'sources.endpoint.probe',
   'sources.endpoint.route',
   'sources.provide',
   'sources.configure',
   'library.read',
+  'history.read',
+  'listening.read',
   'player.read',
   'player.components',
+  'ui.contribute',
+  'ui.prompt',
+  'services.call',
+  'services.provide',
+  'recommendations.order',
+  'recommendations.provide',
+  'search.provide',
+  'artwork.provide',
+  'lyrics.write',
   'player.control',
+  'player.delegate',
   'playlists.read',
   'playlists.write',
   'playlists.edit',
+  'playlists.delete',
   'favorites.read',
   'favorites.write',
   'lyrics.read',
   'lyrics.provide',
   'lyrics.transform',
   'artwork.read',
+  'media.read',
   'tasks.schedule',
 };
-const _maxPlugins = 32;
 
 String _field(Object? value, int max) {
   if (value is! String || value.trim().isEmpty || value.length > max ||
@@ -62,10 +87,12 @@ class PluginManifest {
     required this.sourceProviders,
     required this.sourceEditor,
     required this.sourceConfiguration,
+    required this.serviceExports,
   });
 
   final String id, name, version;
   final Set<String> permissions;
+  final Map<String,Set<String>> serviceExports;
   final Map<String, String> commands;
   final List<PluginConfigField> configuration;
   final PluginUiContributions ui;
@@ -87,14 +114,14 @@ class PluginManifest {
       throw const FormatException('插件版本无效');
     }
     final requested = raw['permissions'];
-    if (requested is! List || requested.length > 32 ||
+    if (requested is! List ||
         requested.any((item) => item is! String ||
             !supportedPluginPermissions.contains(item))) {
       throw const FormatException('插件请求了当前版本不支持的权限');
     }
     final commands = <String, String>{};
     final entries = raw['commands'] ?? const <String, Object?>{};
-    if (entries is! Map || entries.length > 16) {
+    if (entries is! Map) {
       throw const FormatException('插件命令清单无效');
     }
     for (final item in entries.entries) {
@@ -105,6 +132,17 @@ class PluginManifest {
       commands[key] = _field(item.value, 80);
     }
     final providers = parseSourceProviders(raw['sourceProviders'], requested.cast<String>().toSet());
+    final ui = PluginUiContributions.parse(raw['ui'], commands);
+    if (ui.hasNativeActions &&
+        !requested.contains('ui.contribute')) {
+      throw const FormatException('宿主菜单贡献需要 ui.contribute 权限');
+    }
+    if (ui.trackActions.isNotEmpty && !requested.contains('library.read')) {
+      throw const FormatException('歌曲菜单贡献需要 library.read 权限');
+    }
+    if (ui.playlistActions.isNotEmpty && !requested.contains('playlists.read')) {
+      throw const FormatException('歌单菜单贡献需要 playlists.read 权限');
+    }
     return PluginManifest._(
       id: id,
       name: _field(raw['name'], 80),
@@ -112,11 +150,12 @@ class PluginManifest {
       permissions: Set.unmodifiable(requested.cast<String>()),
       commands: Map.unmodifiable(commands),
       configuration: PluginConfigField.parseList(raw['configuration']),
-      ui: PluginUiContributions.parse(raw['ui'], commands),
+      ui: ui,
       playerComponents: parsePlayerComponents(raw['playerComponents'], requested.cast<String>().toSet()),
       sourceProviders: providers,
       sourceEditor: PluginSourceEditor.parse(raw['sourceEditor'], requested.cast<String>().toSet()),
       sourceConfiguration: parseSourceConfiguration(raw['sourceConfiguration'], providers),
+      serviceExports: parseServiceExports(raw['services'],requested.cast<String>().toSet()),
     );
   }
 
@@ -127,6 +166,7 @@ class PluginManifest {
     'apiVersion': pluginApiVersion,
     'permissions': permissions.toList(),
     'commands': commands,
+    if(serviceExports.isNotEmpty) 'services': {for(final e in serviceExports.entries)e.key:e.value.toList()},
     if (!ui.isEmpty) 'ui': ui.toJson(),
     if (sourceProviders.isNotEmpty) 'sourceProviders': sourceProviders,
     if (sourceEditor != null) 'sourceEditor': sourceEditor!.toJson(),
@@ -204,7 +244,12 @@ class InstalledPlugin {
     this.previous,
     this.catalogSource,
     Set<String> selectedExtensions = const {},
-  }) : values = Map.unmodifiable(values),
+    Set<String>? grantedPermissions,
+    Set<String>? networkOrigins,
+  }) : networkOrigins = networkOrigins == null ? null : Set.unmodifiable(networkOrigins), values = Map.unmodifiable(values),
+       grantedPermissions = Set.unmodifiable(
+         (grantedPermissions ?? manifest.permissions).intersection(manifest.permissions),
+       ),
        selectedExtensions = Set.unmodifiable(selectedExtensions);
   final PluginManifest manifest;
   final String digest;
@@ -213,6 +258,10 @@ class InstalledPlugin {
   final InstalledPlugin? previous;
   final String? catalogSource;
   final Set<String> selectedExtensions;
+  /// User approvals, independent of package declarations.
+  final Set<String> grantedPermissions;
+  /// Null = broad grant; empty = deny all destinations.
+  final Set<String>? networkOrigins;
   String get id => manifest.id;
 
   factory InstalledPlugin.parse(Object? raw, {bool allowPrevious = true}) {
@@ -222,6 +271,12 @@ class InstalledPlugin {
       throw const FormatException('插件安装记录无效');
     }
     final manifest = PluginManifest.parse(raw['manifest']);
+    final grants = raw.containsKey('grantedPermissions')
+        ? raw['grantedPermissions'] : manifest.permissions.toList();
+    if (grants is! List ||
+        grants.any((item) => item is! String || !manifest.permissions.contains(item))) {
+      throw const FormatException('插件授权记录无效');
+    }
     final source = raw['catalogSource'];
     if (source != null && (source is! String || source.length > 8192 || source.isEmpty)) {
       throw const FormatException('插件来源记录无效');
@@ -243,6 +298,8 @@ class InstalledPlugin {
       previous: previous,
       catalogSource: source as String?,
       selectedExtensions: parseSelectedExtensions(raw['selectedExtensions'], manifest.permissions),
+      grantedPermissions: grants.cast<String>().toSet(),
+      networkOrigins: PluginNetworkScope.parse(raw['networkOrigins']),
     );
   }
 
@@ -254,27 +311,45 @@ class InstalledPlugin {
     previous: previous,
     catalogSource: catalogSource,
     selectedExtensions: selectedExtensions,
+    grantedPermissions: grantedPermissions,
+    networkOrigins: networkOrigins,
   );
 
   InstalledPlugin withValues(Map<String, Object?> value) => InstalledPlugin(
     manifest: manifest, digest: digest, enabled: enabled,
     values: value, previous: previous, catalogSource: catalogSource,
     selectedExtensions: selectedExtensions,
+    grantedPermissions: grantedPermissions,
+    networkOrigins: networkOrigins,
   );
 
   InstalledPlugin withExtensions(Set<String> value) => InstalledPlugin(
     manifest: manifest, digest: digest, enabled: enabled,
     values: values, previous: previous, catalogSource: catalogSource, selectedExtensions: value,
+    grantedPermissions: grantedPermissions,
+    networkOrigins: networkOrigins,
+  );
+
+  InstalledPlugin withGrantedPermissions(Set<String> value, {Set<String>? origins, bool replaceOrigins = false}) => InstalledPlugin(
+    manifest: manifest, digest: digest, enabled: enabled,
+    values: values, previous: previous, catalogSource: catalogSource,
+    selectedExtensions: selectedExtensions,
+    grantedPermissions: value,
+    networkOrigins: replaceOrigins ? origins : networkOrigins,
   );
 
   InstalledPlugin snapshot() => InstalledPlugin(
     manifest: manifest, digest: digest, enabled: false, values: values, catalogSource: catalogSource,
+    grantedPermissions: grantedPermissions,
+    networkOrigins: networkOrigins,
   );
 
   Map<String, Object?> toJson() => {
     'manifest': manifest.toJson(),
     'digest': digest,
     'enabled': enabled,
+    'grantedPermissions': grantedPermissions.toList()..sort(),
+    if (networkOrigins != null) 'networkOrigins': networkOrigins!.toList()..sort(),
     'values': values,
     if (selectedExtensions.isNotEmpty) 'selectedExtensions': selectedExtensions.toList(),
     if (previous != null) 'previous': previous!.toJson(),
@@ -297,7 +372,7 @@ class PluginStore {
       throw const FormatException('插件安装记录过大');
     }
     final raw = jsonDecode(value);
-    if (raw is! List || raw.length > _maxPlugins) {
+    if (raw is! List) {
       throw const FormatException('插件安装记录无效');
     }
     final records = raw.map(InstalledPlugin.parse).toList();
@@ -308,9 +383,6 @@ class PluginStore {
   }
 
   String encode(List<InstalledPlugin> records) {
-    if (records.length > _maxPlugins) {
-      throw const FormatException('已达到当前插件数量上限');
-    }
     final result = jsonEncode(records.map((item) => item.toJson()).toList());
     if (result.length > 256 * 1024) {
       throw const FormatException('插件安装记录过大');

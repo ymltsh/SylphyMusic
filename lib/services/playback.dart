@@ -45,6 +45,12 @@ class PlaybackCoordinator extends ChangeNotifier {
   final StreamController<ListeningBoundary> _listeningEvents =
       StreamController<ListeningBoundary>.broadcast(sync: true);
   final _viewState = ValueNotifier<int>(0);
+  final _seekEvents=StreamController<({TrackRef ref,int positionMs})>.broadcast(sync:true);
+  Stream<({TrackRef ref,int positionMs})> get seekEvents=>_seekEvents.stream;
+  @protected
+  void emitSeek(TrackRef? ref,int positionMs){
+    if(ref!=null && _seekEvents.hasListener && !_seekEvents.isClosed)_seekEvents.add((ref:ref,positionMs:positionMs));
+  }
 
   /// UI state excluding normal position samples. Progress and lyrics can
   /// continue listening to this coordinator for the full event stream.
@@ -60,6 +66,7 @@ class PlaybackCoordinator extends ChangeNotifier {
   void notifyPositionChanged() => super.notifyListeners();
 
   void _disposeNotifiers() {
+    unawaited(_seekEvents.close());
     _viewState.dispose();
     super.dispose();
   }
@@ -2936,6 +2943,7 @@ class PlaybackCoordinator extends ChangeNotifier {
         navigationEpoch != _navigationEpoch)
       return;
     position = target;
+    emitSeek(current?.ref,target.inMilliseconds);
     _notificationTimeline.reset(); // An old decoder sample is not seek proof.
     _publish(force: true); // Always anchor a seek, even a short one.
     await save();

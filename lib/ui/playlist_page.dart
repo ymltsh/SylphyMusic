@@ -353,6 +353,8 @@ List<PopupMenuEntry<String>> playlistMenuItems(
       PopupMenuItem(value: 'remove', child: Text(cloud ? '从本设备移除' : '删除本地歌单')),
     if (cloud && editable && online)
       const PopupMenuItem(value: 'delete_remote', child: Text('从服务器删除（在线）')),
+    for(final action in app.plugins.contributedActions('playlist.context'))
+      PopupMenuItem(value:action.token,child:Text(action.label)),
   ];
 }
 
@@ -463,7 +465,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
   Future<void> _locateCurrentTrack() async {
     final app = widget.app;
     final playlistId = widget.id;
-    if (app.playback.currentRef == null) {
+    if (app.playbackTarget.currentRef == null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('当前没有播放歌曲')));
       return;
@@ -482,7 +484,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
           _selection.active) {
         return;
       }
-      final ref = app.playback.currentRef;
+      final ref = app.playbackTarget.currentRef;
       if (ref == null) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('当前没有播放歌曲')));
@@ -494,7 +496,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
             .showSnackBar(const SnackBar(content: Text('当前播放的歌曲不在这个歌单里')));
         return;
       }
-      final queue = app.playback.snapshot;
+      final queue = app.playbackTarget.snapshot;
       // When playing this exact playlist order, prefer the active occurrence.
       // Otherwise find by track identity, never by the unrelated queue index.
       if (queue.index != index &&
@@ -544,10 +546,10 @@ class _PlaylistPageState extends State<PlaylistPage> {
     if (starting || items.isEmpty) return;
     setState(() => starting = true);
     try {
-      await widget.app.playback.setPlaybackMode(
+      await widget.app.playbackTarget.setPlaybackMode(
         shuffle ? PlaybackMode.shuffle : PlaybackMode.listLoop,
       );
-      await widget.app.playback.setQueue(
+      await widget.app.playbackTarget.setQueue(
         items.map((track) => track.ref).toList(),
         start: shuffle ? Random().nextInt(items.length) : 0,
       );
@@ -909,7 +911,7 @@ class _PlaylistSearchPageState extends State<_PlaylistSearchPage> {
             .showSnackBar(const SnackBar(content: Text('这首歌已不在歌单里')));
         return;
       }
-      await widget.app.playback.setQueue([
+      await widget.app.playbackTarget.setQueue([
         for (final entry in entries) TrackRef.parse(entry.key),
       ], start: start);
     } catch (_) {

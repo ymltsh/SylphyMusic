@@ -4,7 +4,7 @@
 
 ## 声明式配置
 
-manifest.configuration 为可选数组，最多 24 个字段，key 唯一。支持 text（最多 2048 字符）、boolean、integer（有符号 32 位整数）、select（最多 24 个固定选项）。default 必须匹配类型；select 的 options 是值到显示名称的对象。例：
+manifest.configuration 为可选数组，字段数量由包或 Bridge 的通用大小约束，key 唯一。支持 text（最多 2048 字符）、boolean、integer（有符号 32 位整数）、select（不设独立数量上限固定选项）。default 必须匹配类型；select 的 options 是值到显示名称的对象。例：
 
     "configuration": [
       {"key":"title","label":"名称","type":"text","default":"Sylphy"},
