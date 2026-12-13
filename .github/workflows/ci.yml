@@ -31,7 +31,7 @@ jobs:
         run: flutter test test/plugins
       - name: Plugin example protocol test
         if: runner.os == 'Linux'
-        run: node --test tool/plugins/remote_control_test.mjs
+        run: node --test tool/plugins/remote_control_test.mjs tool/plugins/contract_inventory_test.mjs
       - name: Windows build
         if: runner.os == 'Windows'
         run: flutter build windows --debug "--dart-define=SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$env:SYLPHY_PLUGIN_STORE_PUBLIC_KEY"

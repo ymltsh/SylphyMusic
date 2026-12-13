@@ -185,6 +185,11 @@ interface SylphyApi {
   call(method: "config.get", args?: Record<string, never>): Promise<Record<string, string | number | boolean>>;
   on(name: "player.queueChanged", handler: (payload: {index: number; queueLength: number; shuffle: boolean; repeat: string}) => SylphyJson | void | Promise<SylphyJson | void>): void;
   on(name: "player.parametersChanged", handler: (payload: {volume: number; speed: number}) => SylphyJson | void | Promise<SylphyJson | void>): void;
+  on(name: "app.started" | "app.resumed" | "config.changed", handler: (payload:null) => SylphyJson|void|Promise<SylphyJson|void>):void;
+  on(name: "task.fired", handler: (payload:{id:string;payload:SylphyJson}) => SylphyJson|void|Promise<SylphyJson|void>):void;
+  on(name: "player.trackChanged", handler:(payload:{previous:SylphyTrackRef|null;current:SylphyTrackRef|null})=>SylphyJson|void|Promise<SylphyJson|void>):void;
+  on(name: "player.stateChanged", handler:(payload:{current:SylphyTrackRef|null;playing:boolean;buffering:boolean;hasError:boolean})=>SylphyJson|void|Promise<SylphyJson|void>):void;
+  on(name: "library.changed" | "playlists.invalidated", handler:(payload:{revision:number})=>SylphyJson|void|Promise<SylphyJson|void>):void;
   on(name: string, handler: SylphyHandler): void;
   /** Native menu commands receive {location, track?, playlistId?}; tool commands receive null. */
   command(name: string, handler: SylphyHandler): void;
