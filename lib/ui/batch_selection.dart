@@ -178,11 +178,11 @@ Future<bool> showBatchTrackActions(
       if (refs.isEmpty) return false;
       switch (action) {
         case 'play':
-          await app.playback.setQueue(refs);
+          await app.playbackTarget.setQueue(refs);
         case 'next':
-          await app.playback.enqueueNextAll(refs);
+          await app.playbackTarget.enqueueNextAll(refs);
         case 'queue':
-          await app.playback.enqueueAll(refs);
+          await app.playbackTarget.enqueueAll(refs);
         case 'playlist':
           final candidates = app.playlists.where(
             (p) =>

@@ -381,7 +381,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
           ?.name ??
       '来源已移除';
   Future<void> _locateCurrentTrack() async {
-    final current = widget.app.playback.currentRef;
+    final current = widget.app.playbackTarget.currentRef;
     if (current == null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('当前没有播放歌曲')));
@@ -424,7 +424,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
     final refs = await widget.app.catalog.queue(widget.query.songs);
     final start = track == null ? 0 : refs.indexOf(track.ref);
     if (start < 0) throw StateError('音乐库已变更，请重新选择歌曲');
-    await widget.app.playback.setQueue(refs, start: start);
+    await widget.app.playbackTarget.setQueue(refs, start: start);
   }
 
   Future<void> _playGroup({required bool shuffle}) async {
@@ -433,10 +433,10 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
     try {
       final refs = await widget.app.catalog.queue(widget.query.songs);
       if (refs.isEmpty || !mounted) return;
-      await widget.app.playback.setPlaybackMode(
+      await widget.app.playbackTarget.setPlaybackMode(
         shuffle ? PlaybackMode.shuffle : PlaybackMode.listLoop,
       );
-      await widget.app.playback.setQueue(
+      await widget.app.playbackTarget.setQueue(
         refs, start: shuffle ? math.Random().nextInt(refs.length) : 0,
       );
     } finally {

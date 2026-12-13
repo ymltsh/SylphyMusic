@@ -102,7 +102,7 @@ class _PlaybackShortcutsState extends State<PlaybackShortcuts> {
         keyboard.isMetaPressed ||
         keyboard.isShiftPressed)
       return false;
-    final player = widget.app.playback;
+    final player = widget.app.playbackTarget;
     final key = event.logicalKey;
     final control = keyboard.isControlPressed;
     Future<void> Function()? command;

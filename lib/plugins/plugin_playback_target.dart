@@ -261,7 +261,9 @@ class PluginPlaybackTarget extends ChangeNotifier {
       () => local.setQueue(refs, start: start, autoplay: autoplay));
   Future<void> enqueueAll(List<TrackRef> refs) => _route('enqueue', remote ? {'tracks': _refs(refs), 'next': false} : {}, () => local.enqueueAll(refs));
   Future<void> enqueueNextAll(List<TrackRef> refs) => _route('enqueue', remote ? {'tracks': _refs(refs), 'next': true} : {}, () => local.enqueueNextAll(refs));
-  Future<void> enqueue(TrackRef ref, {bool next = false}) => next ? enqueueNextAll([ref]) : enqueueAll([ref]);
+  Future<void> enqueue(TrackRef ref, {bool next = false}) =>
+    _route('enqueue', remote ? {'tracks': _refs([ref]), 'next': next} : {},
+      () => local.enqueue(ref, next: next));
   Future<void> jumpTo(int index) => _route('jumpTo', {'index': index}, () => local.jumpTo(index));
   Future<void> removeAt(int index) => _route('removeAt', {'index': index}, () => local.removeAt(index));
   Future<void> clearQueue() => _route('clearQueue', {}, local.clearQueue);

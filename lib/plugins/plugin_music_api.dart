@@ -106,6 +106,12 @@ class PluginMusicApi {
       await playback.enqueueAll(refs);
       return true;
     });
+    control('player.enqueueNext', (call, args) async {
+      final refs = await _checkedTracks(call, args['tracks'], playable: true);
+      call.checkActive();
+      await playback.enqueueNextAll(refs);
+      return true;
+    });
     void edit(String name, PluginHandler handler) {
       host.register(name, (call, args) => _writes.synchronized(() async {
         call.checkActive();

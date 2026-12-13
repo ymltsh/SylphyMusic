@@ -101,6 +101,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'ui.contribute' => '在宿主播放页和歌曲菜单添加插件操作',
     'player.read' => '读取播放状态和播放队列',
     'player.control' => '控制播放、音量、进度和队列',
+    'player.delegate' => '经用户选择后接管前台播放命令并提供远程状态',
     'playlists.read' => '读取歌单和收藏',
     'playlists.write' => '创建本地歌单',
     'playlists.edit' => '编辑本地歌单及歌曲',

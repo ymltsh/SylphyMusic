@@ -129,7 +129,7 @@ interface SylphyApi {
   call(method: "player.clearQueue", args?: Record<string, never>): Promise<boolean>;
   call(method: "player.mode", args: {mode: "listLoop" | "singleLoop" | "shuffle"}): Promise<boolean>;
   call(method: "player.setQueue", args: {tracks: SylphyTrackRef[]; start?: number; autoplay?: boolean}): Promise<boolean>;
-  call(method: "player.enqueue", args: {tracks: SylphyTrackRef[]}): Promise<boolean>;
+  call(method: "player.enqueue" | "player.enqueueNext", args: {tracks: SylphyTrackRef[]}): Promise<boolean>;
   call(method: "playlists.list", args?: {offset?: number; limit?: number}): Promise<SylphyPage<SylphyPlaylist> & {total: number}>;
   call(method: "playlists.entries", args: {id: string; offset?: number; limit?: number}): Promise<SylphyPage<{entryId: string; ref: SylphyTrackRef}>>;
   call(method: "playlists.create", args: {name: string; tracks?: SylphyTrackRef[]}): Promise<SylphyPlaylist>;

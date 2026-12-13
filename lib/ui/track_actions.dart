@@ -28,9 +28,9 @@ Future<void> performTrackAction(
     case 'cache':
       await app.cacheTrack(track);
     case 'next':
-      await app.playback.enqueue(track.ref, next: true);
+      await app.playbackTarget.enqueue(track.ref, next: true);
     case 'enqueue':
-      await app.playback.enqueue(track.ref);
+      await app.playbackTarget.enqueue(track.ref);
     case 'block':
       await app.toggleBlacklist(track);
     case 'playlist':

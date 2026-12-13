@@ -195,7 +195,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         return;
       }
       tracks.shuffle(Random());
-      await app.playback.setQueue(tracks);
+      await app.playbackTarget.setQueue(tracks);
       if (mounted) widget.onLibrary(0);
     } catch (_) {
       if (mounted) {
@@ -261,7 +261,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final app = widget.app, scheme = Theme.of(context).colorScheme;
     final desktop = MediaQuery.sizeOf(context).width > 750;
-    final current = app.playback.current;
+    final current = app.playbackTarget.current;
     return LayoutBuilder(
       builder: (context, viewport) {
         final compact =
@@ -347,7 +347,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       MaterialPageRoute(builder: (_) => DailyMixPage(app: app)),
                     ),
                     onPlay: () => unawaited(
-                      app.playback.setQueue(mix.refs).catchError((Object _) {}),
+                      app.playbackTarget.setQueue(mix.refs).catchError((Object _) {}),
                     ),
                   );
                 },
@@ -732,7 +732,7 @@ class _ListeningHistoryPageState extends State<ListeningHistoryPage> {
             subtitle: track.artist,
             onTap: () async {
               try {
-                await widget.app.playback.setQueue(
+                await widget.app.playbackTarget.setQueue(
                   items.map((t) => t.ref).toList(),
                   start: index,
                 );
