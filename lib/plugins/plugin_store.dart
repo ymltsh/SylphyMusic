@@ -21,6 +21,7 @@ const supportedPluginPermissions = {
   'sources.read',
   'storage.readwrite',
   'network.access',
+  'network.websocket',
   'lan.discover',
   'lan.connect',
   'lan.advertise',

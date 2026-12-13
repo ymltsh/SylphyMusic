@@ -96,7 +96,14 @@ interface SylphyTargetState {
   mode: 'listLoop' | 'singleLoop' | 'shuffle';
 }
 type SylphyTargetRequest = {operation: 'activate'} | {operation: 'command'; action: string; args: Record<string, SylphyJson>};
+interface SylphyWebSocketOpen { url: string; headers?: Record<string,string>; protocols?: string[] }
+type SylphyWebSocketMessage = {id:string; text:string; base64?:never} | {id:string; text?:never; base64:string};
 interface SylphyApi {
+  call(method: "network.websocket.open", args: SylphyWebSocketOpen): Promise<{id:string; protocol:string|null}>;
+  call(method: "network.websocket.send", args: SylphyWebSocketMessage): Promise<boolean>;
+  call(method: "network.websocket.close", args: {id:string}): Promise<boolean>;
+  on(name: "network.websocket.message", handler: (payload: SylphyWebSocketMessage) => SylphyJson | void | Promise<SylphyJson | void>): void;
+  on(name: "network.websocket.closed", handler: (payload: {id:string; reason:string}) => SylphyJson | void | Promise<SylphyJson | void>): void;
   call(method: "player.target.publishState", args: SylphyTargetState): Promise<boolean>;
   call(method: "player.target.unavailable", args?: Record<string, never>): Promise<boolean>;
   provider(name: "player.target", handler: (request: SylphyTargetRequest) => boolean | Promise<boolean>): void;

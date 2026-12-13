@@ -16,7 +16,7 @@ API（主动调用）、Event（观察变化）、Hook（干预明确流程）�
 
 | 维度 | 已接入或已有基础 | 后续平台任务 |
 | --- | --- | --- |
-| 通信 | HTTP、[Origin 资源授权](PLUGIN_NETWORK_SCOPE.md)、安全局域网 JSON 消息通道 | WebSocket 客户端、按实际需求提供有界流式传输 |
+| 通信 | HTTP、[Origin 资源授权](PLUGIN_NETWORK_SCOPE.md)、安全局域网 JSON 消息通道、[WebSocket 客户端](PLUGIN_WEBSOCKET.md) | 按实际需求提供有界流式传输 |
 | 数据与资源 | 曲库、歌单等业务 API，可移植歌曲引用 | 补齐通用数据读写与分页、宿主管理的资源引用、按需扩展私有存储与授权文件能力 |
 | 业务扩展 | API、歌词 Hook/Provider、音源 Provider、实验性前台播放目标 | 梳理关键业务边界；为确有公共价值的流程补充类型化 Hook/Provider，避免为具体功能设置专用接口 |
 | 界面与交互 | 声明式 UI、命令、播放器/歌曲菜单贡献 | 通用 UI 失效/刷新机制、必要的菜单和页面贡献点、上下文契约 |

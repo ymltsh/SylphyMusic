@@ -13,6 +13,7 @@ import '../services/app_updates.dart';
 import 'plugin_manager.dart';
 import 'plugin_capabilities.dart';
 import 'plugin_network_scope.dart';
+import 'plugin_websocket_api.dart';
 import 'plugin_lan_api.dart';
 import 'plugin_store.dart';
 import 'plugin_endpoints.dart';
@@ -38,6 +39,11 @@ class PluginService extends ChangeNotifier {
         _capabilities = PluginCapabilities(_db),
         _endpoints = PluginEndpoints(_db, vault) {
     _capabilities.register(_manager.host);
+    PluginWebSocketApi((owner, name, data) async {
+      if (!owner.active) return;
+      await _manager.request(owner.id, 'event', name, data,
+        stillValid: () => owner.active);
+    }).register(_manager.host);
     _endpoints.register(_manager.host);
     _lan = PluginLanApi(_manager, _notify);
     _lan.register(_manager.host);
@@ -76,7 +82,8 @@ class PluginService extends ChangeNotifier {
       return {
         'version': pluginApiVersion,
         'methods': _manager.host.availableMethods(call.session),
-        if (call.session.permissions.contains('network.access'))
+        if (call.session.permissions.contains('network.access') ||
+            call.session.permissions.contains('network.websocket'))
           'networkOrigins': call.session.networkOrigins?.toList(),
         'extensions': [
           for (final point in PluginExtensionPoint.values)

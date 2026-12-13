@@ -115,6 +115,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'tasks.schedule' => '应用运行时定时执行任务',
     'storage.readwrite' => '保存和读取插件自己的数据',
     'network.access' => '访问网络（含局域网），可发送插件获得的数据',
+    'network.websocket' => '与明确授权的 Origin 建立 WebSocket 长连接',
     'lan.discover' => '发现局域网中运行同一插件的设备',
     'lan.connect' => '经双方确认后建立局域网双向消息连接',
     'lan.advertise' => '在局域网发布插件服务并接收配对请求',
@@ -523,11 +524,11 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                     else { grants.remove(permission); }
                   }),
                 ),
-              if (manifest.permissions.contains('network.access')) ...[
+              if (manifest.permissions.contains('network.access') || manifest.permissions.contains('network.websocket')) ...[
                 const Divider(),
                 SwitchListTile(contentPadding: EdgeInsets.zero,
                   title: const Text('限制网络访问范围'),
-                  subtitle: const Text('关闭时允许访问任意 HTTP(S) 目标，包括局域网。'),
+                  subtitle: const Text('关闭时 HTTP(S) 保留广泛访问权；WebSocket 必须显式填写允许范围。'),
                   value: limited,
                   onChanged: (value) => setDialogState(() { limited = value; scopeError = null; })),
                 if (limited) TextFormField(
@@ -563,7 +564,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     );
     if (approved == true && mounted && service.enabled) {
       await service.setGrantedPermissions(plugin, grants,
-        networkOrigins: approvedOrigins, replaceNetworkOrigins: manifest.permissions.contains('network.access'));
+        networkOrigins: approvedOrigins, replaceNetworkOrigins: manifest.permissions.contains('network.access') || manifest.permissions.contains('network.websocket'));
     }
   }
 
