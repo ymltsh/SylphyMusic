@@ -43,7 +43,7 @@ class PluginRegistrations {
     }
     Set<String> names(String kind) {
       final items = value[kind];
-      if (items is! List || items.length > 256) {
+      if (items is! List) {
         throw const PluginException('invalid_registration');
       }
       final result = <String>{};
@@ -60,9 +60,6 @@ class PluginRegistrations {
     final commands = names('command');
     final hooks = names('hook');
     final providers = names('provider');
-    if (events.length + commands.length + hooks.length + providers.length > 256) {
-      throw const PluginException('invalid_registration');
-    }
     return PluginRegistrations._(events, commands, hooks, providers);
   }
 
