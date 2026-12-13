@@ -1,3 +1,5 @@
+import 'plugin_native_action.dart';
+
 /// Small, bounded native layout protocol. Values are data, not widget code.
 const pluginUiIcons = {
   'cast','devices','speaker','headphones','music','queue','play','pause',
@@ -13,6 +15,7 @@ class PluginUiNode {
   final List<PluginUiNode> children;
   String? get action => props['action'] as String?;
   String? get page => props['page'] as String?;
+  PluginNativeAction? get nativeAction=>props['nativeAction'] as PluginNativeAction?;
   String? get field => props['field'] as String?;
 
   bool acceptsValue(Object? value) => switch(type) {
@@ -62,8 +65,8 @@ class PluginUiNode {
         'image' => {'resource','label','width','height','fit'},
         'text' => {'text','size','weight','tone','align'},
         'icon' => {'icon','size','tone'},
-        'button' => {'label','action','page','presentation','enabled'},
-        'iconButton' => {'label','icon','action','page','presentation','enabled','selected'},
+        'button' => {'label','action','page','presentation','enabled','nativeAction'},
+        'iconButton' => {'label','icon','action','page','presentation','enabled','selected','nativeAction'},
         'switch'||'slider' => {'label','action','value','enabled'},
         'progress' => {'value','label'},
         'field' => {'field'},
@@ -95,6 +98,7 @@ class PluginUiNode {
           case 'fit': props[key]=choice(v,{'contain','cover'});
           case 'width'||'height': props[key]=number(v,16,640);
           case 'icon': props[key]=choice(v,pluginUiIcons);
+          case 'nativeAction': props[key]=PluginNativeAction.parse(v);
           case 'presentation': props[key]=choice(v,{'sheet','dialog','page'});
           case 'align': props[key]=choice(v,type=='column'?{'start','center','end','stretch'}:{'start','center','end'});
           case 'tone': props[key]=choice(v,{'default','muted','accent','error'});
@@ -114,7 +118,7 @@ class PluginUiNode {
       if(const {'icon','iconButton'}.contains(type) && !props.containsKey('icon'))invalid();
       if(const {'button','iconButton','switch','slider'}.contains(type) && !props.containsKey('label'))invalid();
       if(const {'button','iconButton'}.contains(type) &&
-          (props.containsKey('action')==props.containsKey('page')))invalid();
+          ['action','page','nativeAction'].where(props.containsKey).length!=1)invalid();
       if(props.containsKey('presentation') && !props.containsKey('page'))invalid();
       if(const {'switch','slider'}.contains(type) && !props.containsKey('action'))invalid();
       if(const {'switch','slider','progress'}.contains(type) && !props.containsKey('value'))invalid();

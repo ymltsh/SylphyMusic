@@ -8,6 +8,7 @@ import '../../plugins/plugin_service.dart';
 import '../../plugins/plugin_player_components.dart';
 import '../plugin_ui_tree_view.dart';
 import '../plugin_resource_image.dart';
+import '../plugin_native_actions.dart';
 import '../plugin_tools_page.dart';
 
 /// One UI-owned request generation per visible layout instance. Never call
@@ -153,6 +154,8 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
         identical(_model,model) && session!=null && identical(widget.service.uiSession(e.pluginId!),session);
     if(!widget.preview && component!=null && tree!=null){
       final rendered=PluginUiTreeView(node:tree,busy:_busy||_scheduled||!_visible,color:widget.color,
+        canNativeAction:(action)=>session!=null && widget.service.canNativeAction(e.pluginId!,session,action),
+        onNativeAction:(action){if(validAction() && session!=null)unawaited(PluginNativeActions.run(context,widget.service,e.pluginId!,session,action));},
         imageBuilder:(node)=>session==null?const SizedBox.shrink():PluginResourceImage(service:widget.service,pluginId:e.pluginId!,session:session,node:node),
         onAction:(id,value){if(validAction())unawaited(_load('action',action:id,value:value));},
         onPage:(id,presentation){if(validAction())unawaited(openPluginPage(context,widget.service,e.pluginId!,id,presentation:presentation));});

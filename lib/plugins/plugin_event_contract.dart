@@ -11,6 +11,7 @@ const pluginEvents = <String, String?>{
   'services.result': 'services.call',
   'network.websocket.message': 'network.websocket',
   'network.websocket.closed': 'network.websocket',
+  'lan.pairing': 'lan.connect',
   'lan.connected': 'lan.connect',
   'lan.message': 'lan.connect',
   'lan.disconnected': 'lan.connect',

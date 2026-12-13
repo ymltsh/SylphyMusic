@@ -19,6 +19,7 @@ import 'plugin_services.dart';
 import 'plugin_network_scope.dart';
 import 'plugin_websocket_api.dart';
 import 'plugin_lan_api.dart';
+import 'plugin_native_action.dart';
 import 'plugin_store.dart';
 import 'plugin_endpoints.dart';
 import 'plugin_diagnostics.dart';
@@ -156,6 +157,11 @@ class PluginService extends ChangeNotifier {
   late final PluginPrompts prompts;
   final PluginEndpoints _endpoints;
   late final PluginLanApi _lan;
+
+  bool canNativeAction(String id,Object identity,PluginNativeAction action) {
+    final session=_manager.activeSession(id,identity);
+    return enabled && session!=null && session.permissions.contains(action.kind.permission);
+  }
 
   PluginSession _fileSession(String id, Object identity, String permission) {
     _requireEnabled();

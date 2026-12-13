@@ -7,3 +7,7 @@
 同一布局树用于 V5 画布组件和独立快捷按钮；组件不允许 field，详见 [播放页组件](PLUGIN_PLAYER_COMPONENTS.md)。
 
 图片每树最多 4 张，全局同时解码最多 4 张、同时保留最多 24 张解码图像；超额显示占位，离开组件释放图像，不使用全局图像缓存。普通刷新保留旧界面直至新模型返回，刷新期间暂不执行旧动作。预览快捷图标仅使用静态声明，不运行插件。
+
+## 原生操作
+
+button/iconButton 可用 nativeAction 替代 action/page。支持 `{type:'lan.connections',id?}`（局域网连接/配对）、`{type:'files.pick'}`（选择文件）、`{type:'files.save',id?}`（保存自身封存资源）。仅真实点击当前有效模型触发；没有 guest 调用入口。复用原生管理界面和既有 lan.connect/files.import/files.export 权限，宿主核对会话、资源归属、有效配对代码。插件不能代替用户批准。操作只打开一个原生交互，文件导入仍通过 files.imported 通知，局域网新增 lan.pairing 事件（不含代码）。

@@ -265,6 +265,8 @@ class PluginLanApi {
       connection.deadline = Timer(const Duration(seconds: 90),
           () => _close(connection, 'pairing_timeout'));
       changed();
+      // No fingerprint or approval data leaves trusted UI.
+      unawaited(_event(connection,'lan.pairing',connection.describe()).catchError((Object _){}));
     } catch (_) {
       _close(connection, 'handshake_failed');
     }

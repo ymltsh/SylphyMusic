@@ -14,6 +14,8 @@ import '../plugins/plugin_marketplace.dart';
 import '../plugins/plugin_extension_points.dart';
 import 'plugin_configuration_dialog.dart';
 import 'plugin_tools_page.dart';
+import 'plugin_native_actions.dart';
+import '../plugins/plugin_native_action.dart';
 import 'plugin_marketplace_page.dart';
 import 'plugin_package_export.dart';
 import 'plugin_source_forms.dart';
@@ -578,82 +580,13 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     }
   }
 
-  Future<void> _importResource(InstalledPlugin plugin) async {
-    final session = service.uiSession(plugin.id);
-    if (session == null) return;
-    final picked = await FilePicker.pickFiles(type: FileType.any);
-    if (!mounted || picked.length != 1 || picked.single.path == null) return;
-    final info = await service.importUserFile(plugin.id, session, picked.single.path!, picked.single.name);
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('已导入 ${info['name']}')));
+  Future<void> _nativeAction(InstalledPlugin plugin,PluginNativeActionKind kind)async{
+    final session=service.uiSession(plugin.id);
+    if(session!=null)await PluginNativeActions.run(context,service,plugin.id,session,PluginNativeAction(kind,null));
   }
-
-  String _fileSize(int bytes) => bytes < 1024 ? '$bytes B' :
-      bytes < 1024 * 1024 ? '${(bytes / 1024).toStringAsFixed(1)} KB' :
-      '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-
-  Future<void> _exportResource(InstalledPlugin plugin) async {
-    final session = service.uiSession(plugin.id);
-    if (session == null) return;
-    final items = service.exportableResources(plugin.id, session);
-    final selected = await showDialog<Map<String,Object?>>(context: context, builder:(ctx)=>AlertDialog(
-      title: Text('${plugin.manifest.name} · 保存文件'),
-      content: SizedBox(width:420, child: SingleChildScrollView(child: Column(
-        mainAxisSize:MainAxisSize.min, children:[
-          if (items.isEmpty) const Text('暂无可保存的文件'),
-          for(final item in items) ListTile(title:Text(item['name'] as String),
-            subtitle:Text(_fileSize(item['bytes'] as int)),
-            onTap:()=>Navigator.pop(ctx,item)),
-        ],
-      ))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('取消'))],
-    ));
-    if (!mounted || selected == null) return;
-    final bytes = service.exportUserResource(plugin.id,session,selected['id'] as String);
-    final saved = await FilePicker.saveFile(dialogTitle:'保存文件',
-      fileName:selected['name'] as String,bytes:bytes);
-    if (mounted && saved != null) ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content:Text('文件已保存')));
-  }
-
-  Future<void> _manageLan(InstalledPlugin plugin) async {
-    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-      title: Text('${plugin.manifest.name} · 局域网连接'),
-      content: SizedBox(width: 420, child: ListenableBuilder(
-        listenable: service,
-        builder: (context, _) {
-          final connections = service.lanConnections(plugin.id);
-          return SingleChildScrollView(child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('请核对两台设备显示的完整代码，完全一致时再连接。'),
-              if (connections.isEmpty) const Text('暂无连接或配对请求'),
-              for (final connection in connections) ...[
-                const Divider(),
-                Text('${connection['address']} · ${switch (connection['state']) {
-                  'connecting' => '连接中', 'pending' => '等待确认',
-                  'approving' => '等待对方确认', 'connected' => '已连接',
-                  _ => '未连接',
-                }}'),
-                if (connection['fingerprint'] case final String fingerprint) ...[
-                  SelectableText(fingerprint),
-                  FilledButton(onPressed: () {
-                    try { service.approveLanConnection(plugin.id, connection['id'] as String, fingerprint); }
-                    catch (_) { /* The pending connection may have expired. */ }
-                  }, child: const Text('代码一致，连接')),
-                ],
-                TextButton(onPressed: () {
-                  if (service.enabled) service.disconnectLanConnection(plugin.id, connection['id'] as String);
-                }, child: const Text('断开')),
-              ],
-            ],
-          ));
-        },
-      )),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('关闭'))],
-    ));
-  }
+  Future<void> _importResource(InstalledPlugin plugin)=>_nativeAction(plugin,PluginNativeActionKind.importFile);
+  Future<void> _exportResource(InstalledPlugin plugin)=>_nativeAction(plugin,PluginNativeActionKind.saveFile);
+  Future<void> _manageLan(InstalledPlugin plugin)=>_nativeAction(plugin,PluginNativeActionKind.lanConnections);
 
   Future<void> _chooseInstall() async {
     final action = await showModalBottomSheet<Future<void> Function()>(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../plugins/plugin_ui_tree.dart';
+import '../plugins/plugin_native_action.dart';
 
 IconData pluginIcon(String name) => switch(name) {
   'cast'=>Icons.cast, 'devices'=>Icons.devices, 'speaker'=>Icons.speaker,
@@ -17,10 +18,12 @@ IconData pluginIcon(String name) => switch(name) {
 
 class PluginUiTreeView extends StatelessWidget {
   const PluginUiTreeView({super.key,required this.node,required this.onAction,
-    required this.onPage,this.fieldBuilder,this.imageBuilder,this.busy=false,this.color});
+    required this.onPage,this.onNativeAction,this.canNativeAction,this.fieldBuilder,this.imageBuilder,this.busy=false,this.color});
   final PluginUiNode node;
   final void Function(String,Object?) onAction;
   final void Function(String,String) onPage;
+  final void Function(PluginNativeAction)? onNativeAction;
+  final bool Function(PluginNativeAction)? canNativeAction;
   final Widget Function(String)? fieldBuilder;
   final Widget Function(PluginUiNode)? imageBuilder;
   final bool busy;
@@ -37,9 +40,11 @@ class PluginUiTreeView extends StatelessWidget {
     };
     final children=[for(final child in n.children)_render(context,child)];
     final gap=p['gap'] as double? ?? 8;
-    final disabled=busy || p['enabled']==false;
+    final disabled=busy || p['enabled']==false || (n.nativeAction!=null &&
+      (onNativeAction==null || canNativeAction?.call(n.nativeAction!)!=true));
     void tap(){
-      if(n.page!=null)onPage(n.page!,p['presentation'] as String? ?? 'sheet');
+      if(n.nativeAction!=null)onNativeAction?.call(n.nativeAction!);
+      else if(n.page!=null)onPage(n.page!,p['presentation'] as String? ?? 'sheet');
       else if(n.action!=null)onAction(n.action!,null);
     }
     switch(n.type) {

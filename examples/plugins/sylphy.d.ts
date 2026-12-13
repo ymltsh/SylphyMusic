@@ -47,6 +47,7 @@ type SylphyUiBlock =
   | {type: "keyValue"; label: string; value: string}
   | {type: "progress"; label: string; progress: number}
   | {type: "divider"};
+type SylphyNativeAction = {type:'lan.connections';id?:string}|{type:'files.pick'}|{type:'files.save';id?:string};
 type SylphyUiNode = {flex?:number;anchor?:'topStart'|'topCenter'|'topEnd'|'centerStart'|'center'|'centerEnd'|'bottomStart'|'bottomCenter'|'bottomEnd'} & (
   | {type:'row'|'wrap';children:SylphyUiNode[];gap?:number;align?:'start'|'center'|'end'}
   | {type:'column';children:SylphyUiNode[];gap?:number;align?:'start'|'center'|'end'|'stretch'}
@@ -56,7 +57,7 @@ type SylphyUiNode = {flex?:number;anchor?:'topStart'|'topCenter'|'topEnd'|'cente
   | {type:'box'|'card';children:[SylphyUiNode];padding?:number;radius?:number;width?:number;height?:number;tone?:'default'|'muted'|'accent'|'error'}
   | {type:'text';text:string;size?:number;weight?:'normal'|'medium'|'bold';tone?:'default'|'muted'|'accent'|'error';align?:'start'|'center'|'end'}
   | {type:'icon';icon:string;size?:number;tone?:'default'|'muted'|'accent'|'error'}
-  | (({type:'button';label:string;enabled?:boolean}|{type:'iconButton';label:string;icon:string;enabled?:boolean;selected?:boolean}) & ({action:string;page?:never;presentation?:never}|{page:string;action?:never;presentation?:'page'|'sheet'|'dialog'}))
+  | (({type:'button';label:string;enabled?:boolean}|{type:'iconButton';label:string;icon:string;enabled?:boolean;selected?:boolean}) & ({action:string;page?:never;presentation?:never;nativeAction?:never}|{page:string;action?:never;presentation?:'page'|'sheet'|'dialog';nativeAction?:never}|{nativeAction:SylphyNativeAction;action?:never;page?:never;presentation?:never}))
   | {type:'switch';label:string;action:string;value:boolean;enabled?:boolean}
   | {type:'slider';label:string;action:string;value:number;enabled?:boolean}
   | {type:'progress';value:number;label?:string}
@@ -163,6 +164,7 @@ interface SylphyApi {
   call(method: "lan.connections", args?: Record<string, never>): Promise<SylphyLanConnection[]>;
   call(method: "lan.send", args: {id: string; data: SylphyJson}): Promise<boolean>;
   call(method: "lan.disconnect", args: {id: string}): Promise<boolean>;
+  on(name: "lan.pairing", handler: (payload: SylphyLanConnection) => SylphyJson | void | Promise<SylphyJson | void>): void;
   on(name: "lan.connected", handler: (payload: SylphyLanConnection) => SylphyJson | void | Promise<SylphyJson | void>): void;
   on(name: "lan.message", handler: (payload: {id: string; data: SylphyJson}) => SylphyJson | void | Promise<SylphyJson | void>): void;
   on(name: "lan.disconnected", handler: (payload: {id: string; reason: string}) => SylphyJson | void | Promise<SylphyJson | void>): void;

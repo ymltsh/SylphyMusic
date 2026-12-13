@@ -1,0 +1,73 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import '../plugins/plugin_native_action.dart';
+import '../plugins/plugin_service.dart';
+
+/// One broker for plugin surfaces and management. Only trusted gesture
+/// callbacks call this function; it is never a bridge method.
+class PluginNativeActions {
+  static bool _busy=false;
+  static Future<void> run(BuildContext context,PluginService service,String pluginId,
+      Object session,PluginNativeAction action) async {
+    bool active()=>service.canNativeAction(pluginId,session,action);
+    if(_busy || !context.mounted || !active())return;
+    final name=service.installed.where((p)=>p.id==pluginId).firstOrNull?.manifest.name;
+    if(name==null)return;
+    _busy=true;
+    try{
+      switch(action.kind){
+        case PluginNativeActionKind.lanConnections:
+          await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
+            title:Text('$name · 局域网连接'),
+            content:SizedBox(width:420,child:ListenableBuilder(listenable:service,builder:(context,_){
+              final connections=active()?service.lanConnections(pluginId).where((c)=>action.id==null||c['id']==action.id).toList():const <Map<String,Object?>>[];
+              return SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+                if(connections.isEmpty)const Text('暂无连接'),
+                for(final connection in connections)...[
+                  const Divider(),
+                  Text('${connection['address']} · ${switch(connection['state']){
+                    'connecting'=>'连接中','pending'=>'等待确认','approving'=>'等待对方确认','connected'=>'已连接',_=>'未连接',
+                  }}'),
+                  if(connection['fingerprint'] case final String fingerprint)...[
+                    const Text('请核对两台设备上的完整代码。'),
+                    SelectableText(fingerprint),
+                    FilledButton(onPressed:(){
+                      if(!active())return;
+                      try{service.approveLanConnection(pluginId,connection['id'] as String,fingerprint);}catch(_){}
+                    },child:const Text('代码一致，连接')),
+                  ],
+                  TextButton(onPressed:(){if(active())service.disconnectLanConnection(pluginId,connection['id'] as String);},
+                    child:const Text('断开')),
+                ],
+              ]));
+            })),
+            actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('关闭'))],
+          ));
+        case PluginNativeActionKind.importFile:
+          final picked=await FilePicker.pickFiles(type:FileType.any);
+          if(!context.mounted || !active() || picked.length!=1 || picked.single.path==null)return;
+          final info=await service.importUserFile(pluginId,session,picked.single.path!,picked.single.name);
+          if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('已导入 ${info['name']}')));
+        case PluginNativeActionKind.saveFile:
+          final items=service.exportableResources(pluginId,session).where((r)=>action.id==null||r['id']==action.id).toList();
+          if(items.isEmpty){
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('暂无可保存的文件')));
+            return;
+          }
+          final selected=action.id!=null?items.single:await showDialog<Map<String,Object?>>(context:context,builder:(ctx)=>AlertDialog(
+            title:Text('$name · 保存文件'),
+            content:SizedBox(width:420,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+              for(final item in items)ListTile(title:Text(item['name'] as String),onTap:()=>Navigator.pop(ctx,item)),
+            ]))),
+            actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('取消'))],
+          ));
+          if(!context.mounted || !active() || selected==null)return;
+          final bytes=service.exportUserResource(pluginId,session,selected['id'] as String);
+          final saved=await FilePicker.saveFile(dialogTitle:'保存文件',fileName:selected['name'] as String,bytes:bytes);
+          if(context.mounted && saved!=null)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('文件已保存')));
+      }
+    }catch(_){
+      if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('操作失败，请重试。')));
+    }finally{_busy=false;}
+  }
+}
