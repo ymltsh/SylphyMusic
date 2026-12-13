@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'design_system/iconography.dart';
 
 import '../plugins/plugin_configuration.dart';
 import '../plugins/plugin_service.dart';
@@ -74,9 +75,9 @@ class _PluginToolsPageState extends State<PluginToolsPage> {
                     ListTile(title: Text(plugin.manifest.name)),
                     for (final page in plugin.manifest.ui.pages.entries)
                       ListTile(
-                        leading: const Icon(Icons.extension_outlined),
+                        leading: const SylphyIcon(Icons.extension_outlined),
                         title: Text(page.value),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: const SylphyIcon(Icons.chevron_right),
                         onTap: _busy ? null : () {
                           final session = widget.service.uiSession(plugin.id);
                           if (session == null) return;
@@ -94,7 +95,7 @@ class _PluginToolsPageState extends State<PluginToolsPage> {
                       ),
                     for (final command in plugin.manifest.ui.shortcuts)
                       ListTile(
-                        leading: const Icon(Icons.play_arrow),
+                        leading: const SylphyIcon(Icons.play_arrow),
                         title: Text(plugin.manifest.commands[command]!),
                         onTap: _busy ? null : () => _command(
                           plugin.id, command, plugin.manifest.commands[command]!,
@@ -168,9 +169,9 @@ class PluginNavigationMenu extends StatelessWidget {
       }
     }
     if(expanded)return Padding(padding:const EdgeInsets.only(top:16),child:Card(child:Column(children:[
-      for(final page in pages)ListTile(title:Text(page.title),subtitle:Text(page.pluginName),trailing:const Icon(Icons.chevron_right),onTap:()=>unawaited(open(page))),
+      for(final page in pages)ListTile(title:Text(page.title),subtitle:Text(page.pluginName),trailing:const SylphyIcon(Icons.chevron_right),onTap:()=>unawaited(open(page))),
     ])));
-    return PopupMenuButton<_PageContribution>(tooltip:'插件页面',icon:const Icon(Icons.extension_outlined),
+    return PopupMenuButton<_PageContribution>(tooltip:'插件页面',icon:const SylphyIcon(Icons.extension_outlined),
       itemBuilder:(_)=>[for(final page in pages)PopupMenuItem(value:page,child:Text('${page.pluginName} · ${page.title}'))],
       onSelected:(page)=>unawaited(open(page)));
   });
@@ -359,13 +360,13 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
                 );
       if(widget.embedded)return Card(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         ListTile(title:Text(widget.title),subtitle:Text(widget.pluginName),
-          trailing:IconButton(tooltip:'打开',icon:const Icon(Icons.open_in_full),onPressed:()=>unawaited(openPluginPage(context,widget.service,widget.pluginId,widget.pageId)))),
+          trailing:IconButton(tooltip:'打开',icon:const SylphyIcon(Icons.open_in_full),onPressed:()=>unawaited(openPluginPage(context,widget.service,widget.pluginId,widget.pageId)))),
         content,
       ]));
       return Scaffold(
         appBar: AppBar(title: Text(widget.title==widget.pluginName?widget.title:'${widget.pluginName} · ${widget.title}'),
           automaticallyImplyLeading:!widget.panel,
-          actions:widget.panel?[IconButton(tooltip:'关闭',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close))]:null),
+          actions:widget.panel?[IconButton(tooltip:'关闭',onPressed:()=>Navigator.pop(context),icon:const SylphyIcon(Icons.close))]:null),
         body: SafeArea(child:content),
       );
     },

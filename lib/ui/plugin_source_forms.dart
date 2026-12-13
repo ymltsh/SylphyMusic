@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'design_system/iconography.dart';
 
 import '../core/models.dart';
 import '../plugins/plugin_configuration.dart';
@@ -31,10 +32,10 @@ class PluginSourceOptions extends StatelessWidget {
           for (final option in options)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.extension_outlined),
+              leading: const SylphyIcon(Icons.extension_outlined),
               title: Text(option.label),
               subtitle: Text(option.plugin.manifest.name),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const SylphyIcon(Icons.chevron_right),
               onTap: () async {
                 final added = await Navigator.of(context).push<bool>(
                   MaterialPageRoute(
@@ -172,7 +173,7 @@ class _ProviderState extends State<PluginProviderConnectionPage> {
                         children: [
                           ListTile(
                             contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.extension_outlined),
+                            leading: const SylphyIcon(Icons.extension_outlined),
                             title: Text(widget.label),
                             subtitle: Text(widget.plugin.manifest.name),
                           ),
@@ -546,7 +547,7 @@ class _EditorState extends State<_SourceEditorCard> {
                 suffixIcon: IconButton(
                   tooltip: '保存主地址',
                   onPressed: busy || !widget.source.enabled ? null : _saveEndpoint,
-                  icon: const Icon(Icons.check),
+                  icon: const SylphyIcon(Icons.check),
                 ),
               ),
             ),
@@ -578,7 +579,7 @@ class _EditorState extends State<_SourceEditorCard> {
           children: [
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.extension_outlined),
+              leading: const SylphyIcon(Icons.extension_outlined),
               title: Text(widget.plugin.manifest.name),
             ),
             if (_error)
@@ -646,7 +647,7 @@ class _EditorState extends State<_SourceEditorCard> {
                 trailing: IconButton(
                   tooltip: '刷新连接状态',
                   onPressed: busy ? null : () => setState(() {}),
-                  icon: const Icon(Icons.refresh),
+                  icon: const SylphyIcon(Icons.refresh),
                 ),
               ),
               for (final grant in _grants)
@@ -658,7 +659,7 @@ class _EditorState extends State<_SourceEditorCard> {
                   trailing: IconButton(
                     tooltip: '撤销授权',
                     onPressed: busy ? null : () => _revoke(grant),
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const SylphyIcon(Icons.delete_outline),
                   ),
                 ),
             ],

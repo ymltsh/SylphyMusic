@@ -611,17 +611,17 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           padding: const EdgeInsets.symmetric(vertical: 8),
           children: [
             ListTile(
-              leading: const Icon(Icons.file_open_outlined),
+              leading: const SylphyIcon(Icons.file_open_outlined),
               title: const Text('安装本地插件'),
               onTap: () => Navigator.pop(ctx, _install),
             ),
             ListTile(
-              leading: const Icon(Icons.link),
+              leading: const SylphyIcon(Icons.link),
               title: const Text('从链接安装'),
               onTap: () => Navigator.pop(ctx, _remoteInstall),
             ),
             ListTile(
-              leading: const Icon(Icons.storefront_outlined),
+              leading: const SylphyIcon(Icons.storefront_outlined),
               title: const Text('打开插件仓库'),
               onTap: () => Navigator.pop(ctx, _browseCatalog),
             ),
@@ -639,6 +639,13 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     final running = service.running(plugin.id);
     final failure = service.failure(plugin.id);
     final disabled = _busy || _switchBusy;
+    // Only selection-based extensions that are actually registered and
+    // available need this prompt. Other running plugins have no such step.
+    final unselected = running && failure == null
+        ? PluginExtensionPoint.values.where((point) =>
+            service.extensionCandidates(point).any((candidate) => candidate.id == plugin.id) &&
+            service.selectedExtension(point)?.id != plugin.id).toList()
+        : const <PluginExtensionPoint>[];
     final status = failure != null
         ? '运行异常'
         : running
@@ -669,14 +676,56 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                       _act(() => service.setPluginEnabled(plugin.id, value)),
           ),
           Padding(
-            padding: const EdgeInsets.only(left: 8, right: 4, bottom: 4),
+            padding: const EdgeInsets.only(left: 12, right: 4, bottom: 4),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                if (unselected.isNotEmpty)
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton(
+                        onPressed: disabled ? null : () => _act(() async {
+                          if (unselected.length == 1) {
+                            await _selectExtension(unselected.single);
+                          } else {
+                            final point = await showDialog<PluginExtensionPoint>(
+                              context: context,
+                              builder: (dialogContext) => SimpleDialog(
+                                title: const Text('选择要使用的功能'),
+                                children: [
+                                  for (final point in unselected)
+                                    SimpleDialogOption(
+                                      onPressed: () => Navigator.pop(dialogContext, point),
+                                      child: Text(point.label),
+                                    ),
+                                ],
+                              ),
+                            );
+                            if (mounted && point != null && service.enabled) {
+                              await _selectExtension(point);
+                            }
+                          }
+                        }),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.primary,
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                        ),
+                        child: Text(
+                          PluginExtensionPoint.values.any((point) =>
+                              service.selectedExtension(point)?.id == plugin.id &&
+                              service.hasActiveExtension(point))
+                              ? '部分功能未选用'
+                              : '已开启，但未选用',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (manifest.configuration.isNotEmpty)
                   IconButton(
                     tooltip: '插件设置',
-                    icon: const Icon(Icons.settings_outlined),
+                    icon: const SylphyIcon(Icons.settings_outlined),
                     onPressed: disabled
                         ? null
                         : () => _act(() => _configure(plugin)),
@@ -724,7 +773,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                   ],
                 ),
                 TextButton.icon(
-                  icon: const Icon(Icons.delete_outline),
+                  icon: const SylphyIcon(Icons.delete_outline),
                   label: const Text('卸载'),
                   onPressed: disabled
                       ? null
@@ -798,13 +847,13 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           actions: [
             IconButton(
               tooltip: '插件仓库',
-              icon: const Icon(Icons.storefront_outlined),
+              icon: const SylphyIcon(Icons.storefront_outlined),
               onPressed: enabled && !disabled ? _browseCatalog : null,
             ),
             if (service.hasTools)
               IconButton(
                 tooltip: '插件工具',
-                icon: const Icon(Icons.extension_outlined),
+                icon: const SylphyIcon(Icons.extension_outlined),
                 onPressed: disabled
                     ? null
                     : () => Navigator.of(context).push<void>(
@@ -815,7 +864,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
               ),
             IconButton(
               tooltip: '插件设置',
-              icon: const Icon(Icons.settings_outlined),
+              icon: const SylphyIcon(Icons.settings_outlined),
               onPressed: disabled ? null : _openSettings,
             ),
           ],
@@ -824,7 +873,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
             ? FloatingActionButton(
                 tooltip: '添加插件',
                 onPressed: _chooseInstall,
-                child: const Icon(Icons.add),
+                child: const SylphyIcon(Icons.add),
               )
             : null,
         body: SafeArea(
@@ -854,7 +903,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
+                            SylphyIcon(
                               Icons.extension_outlined,
                               size: 48,
                               color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -963,7 +1012,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           : sortProgress != null
           ? _sortProgressDetails(sortProgress, prefix: selected.manifest.name)
           : Text(selected.manifest.name),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const SylphyIcon(Icons.chevron_right),
       onTap: disabled ? null : () => _act(() => _selectExtension(point)),
     );
   }

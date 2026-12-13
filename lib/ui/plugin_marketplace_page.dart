@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'design_system/iconography.dart';
 
 import '../plugins/plugin_distribution.dart';
 import '../plugins/plugin_host.dart';
@@ -89,7 +90,7 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
             ),
             for (final source in [officialMarketplaceUrl, ..._repositories])
               ListTile(
-                leading: Icon(
+                leading: SylphyIcon(
                   source == _source
                       ? Icons.radio_button_checked
                       : Icons.radio_button_unchecked,
@@ -116,7 +117,7 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
                     ? null
                     : IconButton(
                         tooltip: '移除仓库',
-                        icon: const Icon(Icons.remove_circle_outline),
+                        icon: const SylphyIcon(Icons.remove_circle_outline),
                         onPressed: () => Navigator.pop(
                           ctx,
                           (action: 'remove', source: source),
@@ -125,7 +126,7 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
               ),
             const Divider(),
             ListTile(
-              leading: const Icon(Icons.add_link),
+              leading: const SylphyIcon(Icons.add_link),
               title: const Text('添加仓库'),
               onTap: () => Navigator.pop(ctx, (action: 'add', source: null)),
             ),
@@ -315,9 +316,9 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
       }).toList();
       return Scaffold(
         appBar: AppBar(title: const Text('插件仓库'), actions: [
-          IconButton(tooltip: '投稿插件', onPressed: !service.enabled ? null : _submitPlugin, icon: const Icon(Icons.groups_outlined)),
-          IconButton(tooltip: '刷新 / 检查更新', onPressed: _busy || !service.enabled ? null : _refresh, icon: const Icon(Icons.refresh)),
-          IconButton(tooltip: '仓库管理', onPressed: _busy || !service.enabled ? null : _manageRepositories, icon: const Icon(Icons.add_link)),
+          IconButton(tooltip: '投稿插件', onPressed: !service.enabled ? null : _submitPlugin, icon: const SylphyIcon(Icons.groups_outlined)),
+          IconButton(tooltip: '刷新 / 检查更新', onPressed: _busy || !service.enabled ? null : _refresh, icon: const SylphyIcon(Icons.refresh)),
+          IconButton(tooltip: '仓库管理', onPressed: _busy || !service.enabled ? null : _manageRepositories, icon: const SylphyIcon(Icons.add_link)),
         ]),
         body: !service.enabled ? const Center(child: Text('插件系统已关闭')) : SafeArea(
           child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760),
@@ -338,13 +339,13 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
                 ),
               ]),
               if (_busy) const LinearProgressIndicator(),
-              if (_failed) ListTile(title: const Text('无法刷新仓库'), subtitle: Text(_failureMessage), trailing: IconButton(tooltip: '重试', onPressed: _busy ? null : _refresh, icon: const Icon(Icons.refresh))),
+              if (_failed) ListTile(title: const Text('无法刷新仓库'), subtitle: Text(_failureMessage), trailing: IconButton(tooltip: '重试', onPressed: _busy ? null : _refresh, icon: const SylphyIcon(Icons.refresh))),
               if (!_busy && !_failed && rows.isEmpty) const ListTile(title: Text('没有符合条件的插件')),
               for (final r in rows) Builder(builder: (context) {
                 final installed = service.installed.where((p) => p.id == r.id).firstOrNull;
                 final status = marketplaceStatus(r, installed, _source);
                 return Card(child: ListTile(
-                  leading: const Icon(Icons.extension_outlined),
+                  leading: const SylphyIcon(Icons.extension_outlined),
                   title: Text(r.name),
                   subtitle: Text('${r.version}${r.author.isEmpty ? '' : ' · ${r.author}'}\n${r.description}', maxLines: 3, overflow: TextOverflow.ellipsis),
                   trailing: Text(status),
