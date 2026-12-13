@@ -258,7 +258,7 @@ class PluginMusicApi {
   Future<List<TrackRef>> _checkedTracks(PluginCall call, Object? raw, {
     required bool playable, bool allowEmpty = false,
   }) async {
-    if (raw is! List || raw.length > 100 || (!allowEmpty && raw.isEmpty)) {
+    if (raw is! List || (!allowEmpty && raw.isEmpty)) {
       throw const PluginException('invalid_argument');
     }
     final refs = raw.map(_parseRef).toList();

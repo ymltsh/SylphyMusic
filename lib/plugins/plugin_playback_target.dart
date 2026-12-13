@@ -118,7 +118,8 @@ class PluginPlaybackTarget extends ChangeNotifier {
   Object? _session;
   PluginPlaybackState? _state;
   Track? _track;
-  int _queueEpoch=0;
+  int _queueEpoch=0,_commandSerial=0;
+  ({String id,int generation,List<Map<String,Object?>> tracks})? _commandBatch;
   final _queuePages=<int,Future<List<Track?>>>{};
   static const _pageSize=50;
   int get queueEpoch=>_queueEpoch;
@@ -182,6 +183,20 @@ class PluginPlaybackTarget extends ChangeNotifier {
       }
     };
     host.register('player.target.publishState', _publish, permission: permission);
+    host.register('player.target.commandTracks',(call,args)async{
+      _requireOwner(call);
+      final batch=_commandBatch,offset=args['offset']??0,limit=args['limit']??100;
+      if(batch==null || batch.id!=args['id'] || batch.generation!=_generation ||
+          offset is! int || offset<0 || offset>batch.tracks.length ||
+          limit is! int || limit<1 || limit>100)throw const PluginException('invalid_argument');
+      var end=math.min(offset+limit,batch.tracks.length);
+      while(true){
+        final result={'items':batch.tracks.sublist(offset,end),'total':batch.tracks.length,
+          'nextOffset':end<batch.tracks.length?end:null};
+        try{manager.codec.encode({'ok':true,'value':result});return result;}
+        catch(_){if(end<=offset+1)rethrow;end=offset+((end-offset)~/2);}
+      }
+    },permission:permission);
     host.register('player.target.unavailable', (call, args) async {
       _requireOwner(call);
       final release=args['release']??false;
@@ -351,7 +366,7 @@ class PluginPlaybackTarget extends ChangeNotifier {
     _expiry?.cancel();
     _clearProgress();
     _id = null; _label = null; _session = null;
-    _state = null; _track = null; _failure = null;_clearQueuePages();
+    _state = null; _track = null; _failure = null;_clearQueuePages();_commandBatch=null;
     _changed(); // Never resumes local audio automatically.
     _selectionEvent(previousId,previousSession,false);
   }
@@ -367,7 +382,7 @@ class PluginPlaybackTarget extends ChangeNotifier {
     _expiry?.cancel();
     _clearProgress();
     if (detach) _session = null;
-    _failure = failure; _state = null; _track = null;_clearQueuePages();
+    _failure = failure; _state = null; _track = null;_clearQueuePages();_commandBatch=null;
     _changed();
   }
   void _clearProgress() {
@@ -400,15 +415,28 @@ class PluginPlaybackTarget extends ChangeNotifier {
     final generation = _generation;
     _busy = true;
     try {
+      // Keep ordinary commands inline. If the user selects more than the
+      // actual bridge can carry, expose one temporary paged command input.
+      var wireArgs=args;
+      final tracks=args['tracks'];
+      if(tracks is List<Map<String,Object?>>){
+        try{manager.codec.encode({'kind':'provider','name':provider,'payload':{'operation':'command','action':action,'args':args}});}
+        catch(_){
+          final batchId='$_generation:${++_commandSerial}';
+          _commandBatch=(id:batchId,generation:generation,tracks:tracks);
+          wireArgs={...args}..remove('tracks');
+          wireArgs['trackBatch']={'id':batchId,'total':tracks.length};
+        }
+      }
       final result = await manager.request(id, 'provider', provider,
-        {'operation': 'command', 'action': action, 'args': args},
+        {'operation': 'command', 'action': action, 'args': wireArgs},
         executionBudget: const Duration(seconds: 10),
         stillValid: () => generation == _generation && _owns(id, session));
       if (generation != _generation || !_owns(id, session)) {
         throw const PluginException('cancelled');
       }
       if (result != true) throw const PluginException('target_command_rejected');
-    } finally { _busy = false; }
+    } finally { _commandBatch=null;_busy = false; }
   }
   List<Map<String, Object?>> _refs(List<TrackRef> refs) {
     return refs.map((ref) => <String, Object?>{'sourceId': ref.sourceId, 'id': ref.id}).toList();
@@ -446,7 +474,7 @@ class PluginPlaybackTarget extends ChangeNotifier {
   Future<void> clearQueue() => _route('clearQueue', {}, local.clearQueue);
   @override
   void dispose() {
-    _disposed = true;_clearQueuePages();
+    _disposed = true;_clearQueuePages();_commandBatch=null;
     _expiry?.cancel();
     _clearProgress();
     plugins.playbackTargetAction=null;plugins.canPlaybackTargetAction=null;

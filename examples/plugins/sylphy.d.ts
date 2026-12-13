@@ -178,6 +178,7 @@ interface SylphyApi {
   call(method: "player.target.publishState", args: SylphyTargetState): Promise<boolean>;
   call(method: "player.target.unavailable", args?: {release?:boolean}): Promise<boolean>;
   on(name:"player.target.changed",handler:(payload:{selected:boolean})=>SylphyJson|void|Promise<SylphyJson|void>):void;
+  call(method:"player.target.commandTracks",args:{id:string;offset?:number;limit?:number}):Promise<{items:SylphyTrackRef[];total:number;nextOffset:number|null}>;
   provider(name: "player.target", handler: (request: SylphyTargetRequest) => boolean | SylphyMediaDescription[] | Promise<boolean|SylphyMediaDescription[]>): void;
   call(method: "lan.discover", args?: Record<string, never>): Promise<SylphyLanDevice[]>;
   call(method: "lan.advertise", args: {name: string;requireConfirmation?:boolean}): Promise<{port: number; name: string}>;
