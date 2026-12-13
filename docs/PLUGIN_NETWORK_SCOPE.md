@@ -7,3 +7,5 @@ network.request 在建立网络连接前检查会话范围，仍禁止自动重�
 不引入复杂策略引擎、额外依赖或插件专用业务。
 
 `network.requestResource` 也使用同一 Origin 策略，但须独立 `network.download` 授权，且 null/空范围均拒绝。详见 [资源句柄](PLUGIN_RESOURCES.md)。
+
+`network.openStream` 复用 `network.download` 及相同 Origin 授权，不额外增加权限或网络策略。

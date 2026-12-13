@@ -23,6 +23,8 @@ class PluginCapabilities {
     if (resources != null) {
       host.register('network.requestResource', (call,args) => _request(call,args, resources:resources),
         permission:'network.download', timeout:const Duration(seconds:30));
+      host.register('network.openStream',(call,args)=>_request(call,args,resources:resources,stream:true),
+        permission:'network.download',timeout:const Duration(seconds:15));
     }
     host.register('storage.get', _get, permission: 'storage.readwrite');
     host.register('storage.set', _set, permission: 'storage.readwrite');
@@ -122,7 +124,7 @@ class PluginCapabilities {
     ()=>_db.clearPluginStorage(_namespace(id),_prefix(id)),
   );
 
-  Future<Object?> _request(PluginCall call, JsonObject arguments, {PluginResources? resources}) async {
+  Future<Object?> _request(PluginCall call, JsonObject arguments, {PluginResources? resources,bool stream=false}) async {
     call.checkActive();
     final rawUrl = arguments['url'];
     final method = arguments['method'] ?? 'GET';
@@ -194,6 +196,7 @@ class PluginCapabilities {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 5)
       ..autoUncompress = false;
+    var transferred=false;
     final unregister = call.onCancel(() => client.close(force: true));
     try {
       call.checkActive();
@@ -220,6 +223,14 @@ class PluginCapabilities {
         responseHeaders[name] = values.toList();
       });
       if (resources != null) {
+        if(stream){
+          final resource=resources.openStream(call.session,response,name:'response.bin',
+            mimeType:PluginResources.safeMimeType(response.headers.contentType?.mimeType),
+            totalBytes:response.contentLength<0?null:response.contentLength,
+            stop:()=>client.close(force:true));
+          transferred=true;
+          return {'status':response.statusCode,'headers':responseHeaders,'resource':resource};
+        }
         if (response.contentLength > PluginResources.resourceLimit) {
           throw const PluginException('response_too_large');
         }
@@ -254,7 +265,7 @@ class PluginCapabilities {
       throw const PluginException('network_failed');
     } finally {
       unregister();
-      client.close(force: true);
+      if(!transferred)client.close(force: true);
     }
   }
 }

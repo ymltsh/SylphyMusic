@@ -19,3 +19,7 @@ files.save 仍使用当前系统选择器的 bytes 保存接口，需要有限�
 ## HTTP
 
 network.requestResource 仍把完整响应保存在内存缓冲，受实际内存预算（当前单响应 8 MiB）与 30 秒超时约束，需要 network.download 与明确 Origin。旧 network.request 的 128 KiB 不变。真正流式网络资源应通过分块/背压实现，不通过简单提高固定缓冲大小假装支持无限响应。
+
+### 顺序读取
+
+`network.openStream` 使用与 `network.requestResource` 相同的参数、网络权限及范围，收到响应头即返回 `{status,headers,resource}`，资源 kind 为 stream；bytes 为已读字节，totalBytes 在 Content-Length 已知时提供。使用 `resource.readNext({id,limit?})`（每次最多 64 KiB）按需消费，返回 `{base64,bytes,done}`。done:true 表示 EOF 且句柄已释放；提前停止使用 resource.close。单一读取在途；不支持随机偏移、封存或导出未完成的流。每次等待最多 15 秒，超时关闭流；插件停止也关闭传输。没有整个响应的 8 MiB 上限，也没有宿主后台数据泵；总活跃句柄及单次读预算仍适用。插件自己决定解析、保存和调用节奏。完整响应 API 保持原语义。

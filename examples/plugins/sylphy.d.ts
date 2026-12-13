@@ -122,7 +122,7 @@ interface SylphyListeningReport {
   tracks:{title:string;artist:string;playCount:number;listenedMs:number;playable:boolean;ref:SylphyTrackRef|null}[];
   artists:{name:string;playCount:number;listenedMs:number}[];
 }
-interface SylphyResource {id:string;name:string;mimeType:string;kind:string;bytes:number;sealed:boolean}
+interface SylphyResource {id:string;name:string;mimeType:string;kind:string;bytes:number;sealed:boolean;totalBytes?:number}
 interface SylphyApi {
   call(method: "services.list", args:{pluginId:string}):Promise<string[]>;
   call(method: "services.request", args:{pluginId:string;service:string;payload?:SylphyJson}):Promise<{id:string}>;
@@ -136,6 +136,7 @@ interface SylphyApi {
   call(method: "resource.create", args:{name:string;mimeType?:string}):Promise<SylphyResource>;
   call(method: "resource.list", args?:Record<string,never>):Promise<SylphyResource[]>;
   call(method: "resource.read", args:{id:string;offset?:number;limit?:number}):Promise<{base64:string;bytes:number;offset:number;nextOffset:number|null}>;
+  call(method: "resource.readNext", args:{id:string;limit?:number}):Promise<{base64:string;bytes:number;done:boolean}>;
   call(method: "resource.append", args:{id:string;base64:string}):Promise<SylphyResource>;
   call(method: "resource.seal", args:{id:string}):Promise<SylphyResource>;
   call(method: "resource.close", args:{id:string}):Promise<boolean>;
@@ -233,6 +234,7 @@ interface SylphyApi {
   call(method: "storage.keys", args?: {offset?:number;limit?:number}): Promise<string[]>;
   call(method: "storage.clear", args?: Record<string, never>): Promise<boolean>;
   call(method: "network.request", args: SylphyHttpRequest): Promise<SylphyHttpResponse>;
+  call(method: "network.openStream", args: Omit<SylphyHttpRequest,'responseType'>): Promise<{status:number;headers:Record<string,string[]>;resource:SylphyResource}>;
   call(method: "network.requestResource", args: Omit<SylphyHttpRequest,'responseType'>): Promise<{status:number;headers:Record<string,string[]>;resource:SylphyResource}>;
   call(method: "sources.endpoint.list", args?: Record<string, never>): Promise<SylphyEndpointGrant[]>;
   call(method: "sources.endpoint.probe", args: {sourceId: string; url: string}): Promise<SylphyProbeResult>;

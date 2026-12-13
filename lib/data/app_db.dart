@@ -1565,7 +1565,7 @@ class AppDb {
 
   Future<List<String>> pluginStorageKeys(String prefix,{int offset=0,int? limit})async{
     final rows=await db.query('settings',columns:['key'],where:'key>=? AND key<?',
-      whereArgs:[prefix,_settingsEnd(prefix)],orderBy:'key',offset:offset,limit:limit);
+      whereArgs:[prefix,_settingsEnd(prefix)],orderBy:'key',offset:offset==0?null:offset,limit:limit);
     return [for(final row in rows)(row['key'] as String).substring(prefix.length)];
   }
 

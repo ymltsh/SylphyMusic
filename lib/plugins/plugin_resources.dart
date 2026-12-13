@@ -16,12 +16,19 @@ class _Resource {
   final String name, mimeType, kind;
   final pages = <Uint8List>[];
   RandomAccessFile? file;
+  StreamIterator<List<int>>? stream;
+  void Function()? stopStream;
+  List<int>? currentChunk;
+  int chunkOffset=0;
+  int? totalBytes;
+  bool reading=false;
   final fileLock=Lock();
   bool visible, sealed = false;
   int length = 0;
   void Function()? unregister;
   JsonObject describe() => {'id':id,'name':name,'mimeType':mimeType,
-    'kind':kind,'bytes':length,'sealed':sealed};
+    'kind':kind,'bytes':length,'sealed':sealed,
+    if(totalBytes!=null)'totalBytes':totalBytes};
 }
 
 class PluginResources {
@@ -47,6 +54,7 @@ class PluginResources {
     });
     host.register('resource.read', (call,args) async {
       final item = _owned(call.session,args['id']);
+      if(item.stream!=null)throw const PluginException('resource_sequential');
       final offset = _integer(args['offset'] ?? 0,0,item.length);
       final limit = _integer(args['limit'] ?? chunkLimit,1,chunkLimit);
       final bytes = await _readBytes(item,offset,limit,checkActive:call.checkActive);
@@ -55,6 +63,7 @@ class PluginResources {
       return {'base64':base64Encode(bytes),'bytes':bytes.length,'offset':offset,
         'nextOffset':end < item.length ? end : null};
     });
+    host.register('resource.readNext',_readNext,timeout:const Duration(seconds:15));
     host.register('resource.append', (call,args) async {
       final item = _owned(call.session,args['id']);
       if (item.sealed || item.kind != 'buffer') throw const PluginException('resource_readonly');
@@ -70,6 +79,7 @@ class PluginResources {
     });
     host.register('resource.seal', (call,args) async {
       final item = _owned(call.session,args['id']);
+      if(item.stream!=null)throw const PluginException('resource_sequential');
       item.sealed = true;
       return item.describe();
     });
@@ -196,12 +206,63 @@ class PluginResources {
     finally{await opened?.close();}
   }
 
+  /// Transfer a transport response to the same resource ownership table.
+  /// No background pump: StreamIterator pauses between chunks.
+  JsonObject openStream(PluginSession owner,Stream<List<int>> input,{
+    required String name,String? mimeType,int? totalBytes,required void Function() stop,
+  }){
+    final item=_create(owner,_name(name),_mime(mimeType),'stream',true);
+    item.stream=StreamIterator(input);
+    item.stopStream=stop;
+    item.totalBytes=totalBytes;
+    return item.describe();
+  }
+
+  Future<Object?> _readNext(PluginCall call,JsonObject args)async{
+    final item=_owned(call.session,args['id']);
+    final stream=item.stream;
+    if(stream==null)throw const PluginException('resource_not_sequential');
+    final limit=_integer(args['limit']??chunkLimit,1,chunkLimit);
+    if(item.reading)throw const PluginException('busy');
+    item.reading=true;
+    final unregister=call.onCancel(()=>_remove(item));
+    try{
+      while(item.currentChunk==null || item.chunkOffset>=item.currentChunk!.length){
+        item.currentChunk=null;item.chunkOffset=0;
+        final hasNext=await stream.moveNext();
+        call.checkActive();
+        if(!identical(_items[item.id],item))throw const PluginException('resource_unavailable');
+        if(!hasNext){
+          _remove(item);
+          return {'base64':'','bytes':0,'done':true};
+        }
+        item.currentChunk=stream.current;
+      }
+      final chunk=item.currentChunk!;
+      final count=math.min(limit,chunk.length-item.chunkOffset);
+      final bytes=chunk.sublist(item.chunkOffset,item.chunkOffset+count);
+      item.chunkOffset+=count;item.length+=count;
+      if(item.chunkOffset==chunk.length){item.currentChunk=null;item.chunkOffset=0;}
+      return {'base64':base64Encode(bytes),'bytes':count,'done':false};
+    }catch(_){_remove(item);rethrow;}
+    finally{unregister();item.reading=false;}
+  }
+
   void _remove(_Resource item) {
     if (!identical(_items[item.id],item)) return;
     _items.remove(item.id);
     item.unregister?.call();
     _allocated -= item.pages.length*chunkLimit;
     item.pages.clear();
+    final stream=item.stream;
+    if(stream!=null){
+      item.stream=null;item.currentChunk=null;
+      try{item.stopStream?.call();}catch(_){}
+      item.stopStream=null;
+      late final Future<void> closing;
+      closing=stream.cancel().then<void>((_) {},onError:(Object _,StackTrace __){}).whenComplete(()=>_closingFiles.remove(closing));
+      _closingFiles.add(closing);
+    }
     final file=item.file;
     if(file!=null){
       late final Future<void> closing;
