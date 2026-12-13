@@ -158,10 +158,10 @@ interface SylphyApi {
   call(method: "player.target.unavailable", args?: Record<string, never>): Promise<boolean>;
   provider(name: "player.target", handler: (request: SylphyTargetRequest) => boolean | Promise<boolean>): void;
   call(method: "lan.discover", args?: Record<string, never>): Promise<SylphyLanDevice[]>;
-  call(method: "lan.advertise", args: {name: string}): Promise<{port: number; name: string}>;
+  call(method: "lan.advertise", args: {name: string;requireConfirmation?:boolean}): Promise<{port: number; name: string}>;
   call(method: "lan.stopAdvertise", args?: Record<string, never>): Promise<boolean>;
-  call(method: "lan.peers", args?:Record<string,never>):Promise<{id:string;name:string}[]>;
-  call(method: "lan.connect", args: {address: string; port: number; peerId?:string; name?:string}): Promise<SylphyLanConnection>;
+  call(method: "lan.peers", args?:{offset?:number;limit?:number}):Promise<{id:string;name:string}[]>;
+  call(method: "lan.connect", args: {address: string; port: number; peerId?:string; name?:string;requireConfirmation?:boolean}): Promise<SylphyLanConnection>;
   call(method: "lan.connections", args?: Record<string, never>): Promise<SylphyLanConnection[]>;
   call(method: "lan.send", args: {id: string; data: SylphyJson}): Promise<boolean>;
   call(method: "lan.disconnect", args: {id: string}): Promise<boolean>;

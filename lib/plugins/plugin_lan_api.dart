@@ -20,7 +20,8 @@ const _maxPerPlugin = 4;
 const _codec = PluginWireCodec(maxBytes: 16 * 1024, maxDepth: 16, maxNodes: 2048);
 
 class _Listener {
-  _Listener(this.owner, this.name,this.identity);
+  _Listener(this.owner, this.name,this.identity,this.requireConfirmation);
+  final bool requireConfirmation;
   final PluginPeerIdentity identity;
   final PluginSession owner;
   final String name;
@@ -41,7 +42,7 @@ class _Connection {
   TransferSession? session;
   String? peerId,expectedPeerId,peerName;
   String localName='设备';
-  bool remembered=false;
+  bool remembered=false,requireConfirmation=false;
   Timer? deadline;
   void Function()? unregister;
   String state = 'connecting';
@@ -58,7 +59,7 @@ class _Connection {
 /// Bounded, session-owned, encrypted LAN messages. Guest code never receives
 /// the pairing fingerprint, keys, sockets, or an approval method.
 class PluginLanApi {
-  PluginLanApi(this.manager, this.changed,{PluginPeerTrust? trust}):trust=trust??PluginPeerTrust();
+  PluginLanApi(this.manager, this.changed,{required this.trust});
   final PluginPeerTrust trust;
   final _forgetting=<String>{};
   String _trustKey(String plugin,String peer)=>'$plugin:$peer';
@@ -85,7 +86,9 @@ class PluginLanApi {
         if (identical(connection.owner, call.session)) connection.describe(),
     ], permission: _permission);
     host.register('lan.peers',(call,args)async{
-      final peers=await trust.peers(call.session.id);call.checkActive();return peers;
+      final offset=args['offset']??0,limit=args['limit']??100;
+      if(offset is! int || offset<0 || limit is! int || limit<1 || limit>500)throw const PluginException('invalid_argument');
+      final peers=await trust.peers(call.session.id,offset:offset,limit:limit);call.checkActive();return peers;
     },permission:_permission);
     host.register('lan.send', _send, permission: _permission);
     host.register('lan.disconnect', (call, args) async {
@@ -155,10 +158,12 @@ class PluginLanApi {
     }
     // A single listener per app keeps discovery/port ownership simple in v1.
     if (_listener != null) throw const PluginException('lan_listener_busy');
-    final identity=await trust.identity(call.session.id);
+    final requireConfirmation=args['requireConfirmation']??false;
+    if(requireConfirmation is! bool)throw const PluginException('invalid_argument');
+    final identity=await trust.identity();
     call.checkActive();
     if(_listener!=null)throw const PluginException('lan_listener_busy');
-    final listener = _Listener(call.session, name,identity);
+    final listener = _Listener(call.session, name,identity,requireConfirmation);
     _listener = listener;
     listener.unregister = call.session.onRevoke(() => _stopListener(listener));
     final unregister = call.onCancel(() => _stopListener(listener));
@@ -204,6 +209,7 @@ class PluginLanApi {
         final connection = _reserve(listener.owner, true, socket.remoteAddress.address);
         connection.socket = socket;
         connection.localName=listener.name;
+        connection.requireConfirmation=listener.requireConfirmation;
         unawaited(_handshake(connection));
       }, onError: (Object _) => _stopListener(listener));
       call.checkActive();
@@ -248,13 +254,15 @@ class PluginLanApi {
     final name=args['name']??switch(Platform.operatingSystem){'android'=>'手机','ios'=>'手机','windows'=>'电脑','linux'=>'电脑','macos'=>'电脑',_=>'设备'};
     if(!PluginPeerIdentity.validName(name))throw const PluginException('invalid_argument');
     final expected=args['peerId'];
-    if(expected!=null && (!PluginPeerTrust.validId(expected) || !await trust.trusted(call.session.id,expected as String))){
-      throw const PluginException('peer_untrusted');
+    final requireConfirmation=args['requireConfirmation']??false;
+    if((expected!=null && !PluginPeerTrust.validId(expected)) || requireConfirmation is! bool){
+      throw const PluginException('invalid_argument');
     }
     call.checkActive();
     final connection = _reserve(call.session, false, address.address);
     connection.expectedPeerId=expected as String?;
     connection.localName=name as String;
+    connection.requireConfirmation=requireConfirmation;
     final unregister = call.onCancel(() => _close(connection, 'cancelled'));
     try {
       await requireTransferLanPermission();
@@ -287,7 +295,7 @@ class PluginLanApi {
         return;
       }
       connection.session = session;
-      final identity=await trust.identity(connection.owner.id);
+      final identity=await trust.identity();
       if(connection.closed || !connection.owner.active)return;
       final client=!connection.incoming;
       await session.send(await identity.hello(purpose,session.transcriptId,client,name:connection.localName));
@@ -302,13 +310,13 @@ class PluginLanApi {
       final remembered=await trust.trusted(connection.owner.id,peer);
       if(connection.closed || !connection.owner.active)return;
       final trusted=remembered && !_forgetting.contains(_trustKey(connection.owner.id,peer));
-      if(connection.expectedPeerId!=null && !trusted)throw const PluginException('peer_untrusted');
       connection.remembered=trusted;
-      connection.state = trusted?'approving':'pending';
+      final autoApprove=trusted && !connection.requireConfirmation;
+      connection.state = autoApprove?'approving':'pending';
       connection.deadline = Timer(const Duration(seconds: 90),
           () => _close(connection, 'pairing_timeout'));
       changed();
-      if(trusted){unawaited(_approve(connection));}
+      if(autoApprove){unawaited(_approve(connection));}
       else{
         // No fingerprint or approval data leaves trusted UI.
         unawaited(_event(connection,'lan.pairing',connection.describe()).catchError((Object _){}));

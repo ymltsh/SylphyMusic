@@ -15,7 +15,7 @@ class _Runtime implements PluginRuntime{
 }
 class _Device {
   _Device(Map<String,String> disk){
-    trust=PluginPeerTrust(read:(id)async=>disk[id],write:(id,v)async{if(v==null){disk.remove(id);}else{disk[id]=v;}});
+    trust=PluginPeerTrust.withStorage(readSeed:()async=>disk['seed'],writeSeed:(v)async{disk['seed']=v;},readPins:(id)async=>disk[id],writePins:(id,v)async{disk[id]=v;});
     api=PluginLanApi(manager,(){},trust:trust);
     api.register(manager.host);
   }

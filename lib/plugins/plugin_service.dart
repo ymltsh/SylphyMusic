@@ -19,6 +19,7 @@ import 'plugin_services.dart';
 import 'plugin_network_scope.dart';
 import 'plugin_websocket_api.dart';
 import 'plugin_lan_api.dart';
+import 'plugin_peer_trust.dart';
 import 'plugin_native_action.dart';
 import 'plugin_store.dart';
 import 'plugin_endpoints.dart';
@@ -89,7 +90,7 @@ class PluginService extends ChangeNotifier {
         stillValid: () => owner.active);
     }).register(_manager.host);
     _endpoints.register(_manager.host);
-    _lan = PluginLanApi(_manager, _notify);
+    _lan = PluginLanApi(_manager, _notify,trust:PluginPeerTrust(_db));
     _lan.register(_manager.host);
     _manager.onStateChanged = _notify;
     _manager.onFault = _runtimeFault;
@@ -1054,7 +1055,7 @@ class PluginService extends ChangeNotifier {
     // A fresh installation never inherits orphaned data from a removed ID.
     await _capabilities.clearStorage(record.id);
     await _endpoints.clear(record.id);
-    if(record.manifest.permissions.contains('lan.connect'))await _lan.trust.clear(record.id);
+    await _lan.trust.clear(record.id);
     await _store.write(record, package);
     if (!enabled) {
       await _store.remove(record);
@@ -1099,7 +1100,7 @@ class PluginService extends ChangeNotifier {
     await _manager.stop(current.id);
     _requireEnabled();
     await _save(records);
-    if(current.grantedPermissions.contains('lan.connect') && !next.grantedPermissions.contains('lan.connect'))await _clearPeerTrustAfterRevocation(current.id);
+
     _errors.remove(current.id);
     _manager.diagnostics.clear(current.id);
     final obsolete = current.previous;
@@ -1130,7 +1131,7 @@ class PluginService extends ChangeNotifier {
       networkOrigins: PluginNetworkScope.intersect(current.networkOrigins, previous.networkOrigins),
     );
     await _save([for (final item in _records) item.id == current.id ? restored : item]);
-    if(current.grantedPermissions.contains('lan.connect') && !restored.grantedPermissions.contains('lan.connect'))await _clearPeerTrustAfterRevocation(current.id);
+
     _errors.remove(current.id);
     _manager.diagnostics.clear(current.id);
     _notify();
@@ -1155,9 +1156,8 @@ class PluginService extends ChangeNotifier {
     }
   });
 
-  // Persist the revoked grant first. Failure to erase secure storage must not
-  // restore the permission; granting it again requires successful erasure.
-  Future<void> _clearPeerTrustAfterRevocation(String id)async{
+  // Uninstall removes the plugin's consent records, never the shared device key.
+  Future<void> _clearPeerConsentAfterUninstall(String id)async{
     try{await _lan.trust.clear(id);}
     catch(_){_notice='无法清除已记住的设备。';_notify();}
   }
@@ -1178,12 +1178,10 @@ class PluginService extends ChangeNotifier {
         setEquals(current.networkOrigins, origins)) return;
     await _manager.stop(current.id);
     _requireEnabled();
-    final hadLan=current.grantedPermissions.contains('lan.connect');
-    final hasLan=grants.contains('lan.connect');
-    if(!hadLan && hasLan)await _lan.trust.clear(current.id);
+
     final updated = current.withGrantedPermissions(grants, origins: origins, replaceOrigins: true);
     await _save([for (final item in _records) item.id == current.id ? updated : item]);
-    if(hadLan && !hasLan)await _clearPeerTrustAfterRevocation(current.id);
+
     if (updated.enabled && enabled) await _activate(updated);
   });
 
@@ -1212,7 +1210,7 @@ class PluginService extends ChangeNotifier {
     // A quarantined worker must not be silently replaced under the same ID.
     await _manager.stop(id);
     await _save(_records.where((item) => item.id != id).toList());
-    if(record.manifest.permissions.contains('lan.connect') || record.previous?.manifest.permissions.contains('lan.connect')==true)await _clearPeerTrustAfterRevocation(id);
+    await _clearPeerConsentAfterUninstall(id);
     _errors.remove(id);
     _manager.diagnostics.clear(id);
     try {

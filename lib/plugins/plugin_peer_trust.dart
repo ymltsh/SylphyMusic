@@ -5,6 +5,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:synchronized/synchronized.dart';
 import 'plugin_host.dart';
+import '../data/app_db.dart';
 
 class PluginPeerIdentity {
   PluginPeerIdentity(this.keyPair,this.publicKey);
@@ -40,80 +41,80 @@ class PluginPeerIdentity {
   }
 }
 
-class _TrustRecord {
-  _TrustRecord(this.seed,this.peers);
-  final List<int> seed;
-  final Map<String,String> peers;
-  String encode()=>jsonEncode({'seed':base64Encode(seed),'peers':peers});
-}
-
-/// Per-plugin identity and pins. Secure storage only, never guest storage or
-/// configuration migration. Invalid/unavailable storage fails closed.
+/// One installation identity; user consent records are ordinary local
+/// settings, scoped to the requesting plugin. No business device registry.
 class PluginPeerTrust {
-  PluginPeerTrust({Future<String?> Function(String)? read,
-    Future<void> Function(String,String?)? write})
-    : _read=read??_secureRead,_write=write??_secureWrite;
+  PluginPeerTrust(AppDb db)
+      : _readSeed=()=>_storage.read(key:_identityKey),
+        _writeSeed=(value)=>_storage.write(key:_identityKey,value:value),
+        _readPins=(plugin)=>db.setting(_pinKey(plugin)),
+        _writePins=(plugin,value)=>db.setSetting(_pinKey(plugin),value);
+  PluginPeerTrust.withStorage({
+    required Future<String?> Function() readSeed,
+    required Future<void> Function(String) writeSeed,
+    required Future<String?> Function(String) readPins,
+    required Future<void> Function(String,String) writePins,
+  }):_readSeed=readSeed,_writeSeed=writeSeed,_readPins=readPins,_writePins=writePins;
+
   static const _storage=FlutterSecureStorage();
-  static String _key(String plugin)=>'plugins.peer-trust.v1.$plugin';
-  static Future<String?> _secureRead(String plugin)=>_storage.read(key:_key(plugin));
-  static Future<void> _secureWrite(String plugin,String? value)=>value==null
-    ? _storage.delete(key:_key(plugin)):_storage.write(key:_key(plugin),value:value);
-  final Future<String?> Function(String) _read;
-  final Future<void> Function(String,String?) _write;
+  static const _identityKey='plugins.device-identity.v1';
+  static String _pinKey(String plugin)=>'plugins.peer-consent.v2.$plugin';
+  final Future<String?> Function() _readSeed;
+  final Future<void> Function(String) _writeSeed;
+  final Future<String?> Function(String) _readPins;
+  final Future<void> Function(String,String) _writePins;
   final _lock=Lock();
-  static const maxPeers=16;
+  PluginPeerIdentity? _identity;
   static bool validId(Object? id)=>id is String && RegExp(r'^[a-f0-9]{64}$').hasMatch(id);
 
-  Future<_TrustRecord> _load(String plugin,{bool create=false})async{
-    final raw=await _read(plugin);
-    if(raw==null){
-      if(!create)throw const PluginException('peer_identity_unavailable');
-      final random=Random.secure();
-      final record=_TrustRecord(List.generate(32,(_)=>random.nextInt(256)),{});
-      await _write(plugin,record.encode());
-      return record;
-    }
+  Future<Map<String,String>> _pins(String plugin) async {
+    final raw=await _readPins(plugin);
+    if(raw==null)return {};
     final value=jsonDecode(raw);
-    if(value is! Map || value['seed'] is! String || value['peers'] is! Map)throw const FormatException('Invalid peer record');
-    final seed=base64Decode(value['seed'] as String);
-    final peers=value['peers'] as Map;
-    if(seed.length!=32 || peers.length>maxPeers || peers.entries.any((e)=>!validId(e.key)||!PluginPeerIdentity.validName(e.value)))throw const FormatException('Invalid peer record');
-    return _TrustRecord(seed,Map<String,String>.from(peers));
+    if(value is! Map || value.entries.any((e)=>!validId(e.key)||!PluginPeerIdentity.validName(e.value))){
+      throw const FormatException('Invalid peer consent');
+    }
+    return Map<String,String>.from(value);
   }
-  Future<PluginPeerIdentity> identity(String plugin)=>_lock.synchronized(()async{
-    final record=await _load(plugin,create:true);
-    final pair=await Ed25519().newKeyPairFromSeed(record.seed);
+
+  Future<PluginPeerIdentity> identity() => _lock.synchronized(()async{
+    if(_identity!=null)return _identity!;
+    final raw=await _readSeed();
+    final List<int> seed;
+    if(raw==null){
+      final random=Random.secure();
+      seed=List.generate(32,(_)=>random.nextInt(256));
+      await _writeSeed(base64Encode(seed));
+    }else{
+      seed=base64Decode(raw);
+      if(seed.length!=32)throw const FormatException('Invalid device identity');
+    }
+    final pair=await Ed25519().newKeyPairFromSeed(seed);
     final key=await pair.extractPublicKey();
-    return PluginPeerIdentity(pair,key.bytes);
+    return _identity=PluginPeerIdentity(pair,key.bytes);
   });
-  Future<List<JsonObject>> peers(String plugin)=>_lock.synchronized(()async{
-    if(await _read(plugin)==null)return <JsonObject>[];
-    final record=await _load(plugin);
-    return [for(final e in record.peers.entries){'id':e.key,'name':e.value}];
+  Future<List<JsonObject>> peers(String plugin,{int offset=0,int? limit})=>_lock.synchronized(()async{
+    final entries=(await _pins(plugin)).entries.skip(offset);
+    return [for(final e in limit==null?entries:entries.take(limit)){'id':e.key,'name':e.value}];
   });
-  Future<bool> trusted(String plugin,String peer)=>_lock.synchronized(()async{
-    if(await _read(plugin)==null)return false;
-    return (await _load(plugin)).peers.containsKey(peer);
-  });
+  Future<bool> trusted(String plugin,String peer)=>_lock.synchronized(()async=>(await _pins(plugin)).containsKey(peer));
   Future<void> remember(String plugin,String peer,String name,bool Function() active)=>_lock.synchronized(()async{
-    if(!validId(peer) || !PluginPeerIdentity.validName(name) || !active())throw const PluginException('cancelled');
-    final record=await _load(plugin);
+    if(!validId(peer)||!PluginPeerIdentity.validName(name)||!active())throw const PluginException('cancelled');
+    final pins=await _pins(plugin);
     if(!active())throw const PluginException('cancelled');
-    if(!record.peers.containsKey(peer) && record.peers.length>=maxPeers)throw const PluginException('peer_limit');
-    final old=record.encode();
-    record.peers[peer]=name;
-    await _write(plugin,record.encode());
+    final old=jsonEncode(pins);
+    pins[peer]=name;
+    await _writePins(plugin,jsonEncode(pins));
     if(!active()){
-      await _write(plugin,old);
+      await _writePins(plugin,old);
       throw const PluginException('cancelled');
     }
   });
   Future<void> forget(String plugin,String peer)=>_lock.synchronized(()async{
     if(!validId(peer))throw const PluginException('invalid_argument');
-    if(await _read(plugin)==null)return;
-    final record=await _load(plugin);
-    record.peers.remove(peer);
-    await _write(plugin,record.encode());
+    final pins=await _pins(plugin);
+    pins.remove(peer);
+    await _writePins(plugin,jsonEncode(pins));
   });
-  Future<void> clear(String plugin)=>_lock.synchronized(()=>_write(plugin,null));
+  Future<void> clear(String plugin)=>_lock.synchronized(()=>_writePins(plugin,'{}'));
 }
