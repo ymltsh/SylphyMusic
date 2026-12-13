@@ -30,6 +30,8 @@ const supportedPluginPermissions = {
   'sources.provide',
   'sources.configure',
   'library.read',
+  'history.read',
+  'listening.read',
   'player.read',
   'player.components',
   'ui.contribute',

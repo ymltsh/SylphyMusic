@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../core/models.dart';
 import '../services/playback.dart';
+import '../services/listening_events.dart';
 import 'plugin_service.dart';
 
 /// Attach to existing notifiers only while at least one authorized plugin
@@ -12,6 +14,7 @@ class PluginMusicEvents {
     required this.service,
     required this.playback,
     required this.catalog,
+    this.history,
   }) {
     service.addListener(_refresh);
     _refresh();
@@ -20,6 +23,10 @@ class PluginMusicEvents {
   final PluginService service;
   final PlaybackCoordinator playback;
   final ValueListenable<int> catalog;
+  final Listenable? history;
+  StreamSubscription<ListeningBoundary>? _boundaries;
+  bool _historyAttached = false;
+  int _historyRevision = 0;
   bool _playbackAttached = false;
   bool _catalogAttached = false;
   ({TrackRef? ref, bool playing, bool buffering, bool hasError})? _last;
@@ -43,6 +50,22 @@ class PluginMusicEvents {
       _last = null;
       _lastQueue = null;
       _lastParameters = null;
+    }
+    if (service.hasSubscribers('player.boundary')) {
+      _boundaries ??= playback.listeningBoundaries.listen((boundary) {
+        service.emit('player.boundary', {'ref': _ref(boundary.track), 'kind': boundary.kind.name});
+      });
+    } else if (_boundaries != null) {
+      unawaited(_boundaries!.cancel());
+      _boundaries = null;
+    }
+    final needsHistory = history != null && service.hasSubscribers('history.changed');
+    if (needsHistory && !_historyAttached) {
+      history!.addListener(_historyChanged);
+      _historyAttached = true;
+    } else if (!needsHistory && _historyAttached) {
+      history?.removeListener(_historyChanged);
+      _historyAttached = false;
     }
     final needsCatalog = service.hasSubscribers('library.changed');
     if (needsCatalog && !_catalogAttached) {
@@ -103,6 +126,14 @@ class PluginMusicEvents {
     }
   }
 
+  void _historyChanged() {
+    service.emit('history.changed', {'revision': ++_historyRevision});
+  }
+
+  void sourcesInvalidated(int revision) {
+    if (service.hasSubscribers('sources.changed')) service.emit('sources.changed', {'revision': revision});
+  }
+
   void _catalogChanged() {
     service.emit('library.changed', {'revision': catalog.value});
   }
@@ -113,10 +144,17 @@ class PluginMusicEvents {
     if (service.hasSubscribers('playlists.invalidated')) {
       service.emit('playlists.invalidated', {'revision': revision});
     }
+    if (service.hasSubscribers('favorites.invalidated')) {
+      service.emit('favorites.invalidated', {'revision': revision});
+    }
   }
 
   void dispose() {
     service.removeListener(_refresh);
+    if (_historyAttached) history?.removeListener(_historyChanged);
+    _historyAttached = false;
+    if (_boundaries != null) unawaited(_boundaries!.cancel());
+    _boundaries = null;
     if (_playbackAttached) playback.viewState.removeListener(_playerChanged);
     if (_catalogAttached) catalog.removeListener(_catalogChanged);
     _playbackAttached = false;

@@ -98,7 +98,23 @@ interface SylphyTargetState {
 type SylphyTargetRequest = {operation: 'activate'} | {operation: 'command'; action: string; args: Record<string, SylphyJson>};
 interface SylphyWebSocketOpen { url: string; headers?: Record<string,string>; protocols?: string[] }
 type SylphyWebSocketMessage = {id:string; text:string; base64?:never} | {id:string; text?:never; base64:string};
+interface SylphyLibraryGroup {key:string; kind:'album'|'artist'; name:string; artist?:string; trackCount:number; sourceCount:number; representative:SylphyTrackRef}
+interface SylphyListeningReport {
+  period:'day'|'week'|'month'|'year'; startDay:string; endDayExclusive:string;
+  trackCount:number; playCount:number; listenedMs:number;
+  buckets:{label:string;listenedMs:number}[];
+  tracks:{title:string;artist:string;playCount:number;listenedMs:number;playable:boolean;ref:SylphyTrackRef|null}[];
+  artists:{name:string;playCount:number;listenedMs:number}[];
+}
 interface SylphyApi {
+  call(method: "library.groups", args: {kind:'album'|'artist';query?:string;sourceId?:string;offset?:number;limit?:number;descending?:boolean}): Promise<SylphyPage<SylphyLibraryGroup> & {total:number}>;
+  call(method: "history.recent", args?: {offset?:number;limit?:number}): Promise<SylphyPage<SylphyTrackRef> & {total:number}>;
+  call(method: "listening.report", args: {period:'day'|'week'|'month'|'year';day:string}): Promise<SylphyListeningReport>;
+  call(method: "favorites.listLocal", args?: {offset?:number;limit?:number}): Promise<SylphyPage<SylphyTrackRef>>;
+  call(method: "playlists.replace", args: {id:string;tracks:SylphyTrackRef[]}): Promise<boolean>;
+  call(method: "playlists.delete", args: {id:string}): Promise<boolean>;
+  on(name: "player.boundary", handler: (payload:{ref:SylphyTrackRef;kind:'completed'|'manualSkip'|'replaced'|'repeatOne'|'stopped'}) => SylphyJson | void | Promise<SylphyJson | void>): void;
+  on(name: "history.changed" | "sources.changed" | "favorites.invalidated", handler: (payload:{revision:number}) => SylphyJson | void | Promise<SylphyJson | void>): void;
   /** Coalesced refresh hint for a declared surface of this plugin. */
   call(method: "ui.invalidate", args: {kind: "page" | "component"; id: string}): Promise<boolean>;
   call(method: "network.websocket.open", args: SylphyWebSocketOpen): Promise<{id:string; protocol:string|null}>;
@@ -125,7 +141,7 @@ interface SylphyApi {
   call(method: "sources.endpoint.activate", args: {sourceId: string; url: string; ttlMs: number}): Promise<SylphyProbeResult>;
   call(method: "sources.endpoint.deactivate", args: {sourceId: string}): Promise<boolean>;
   call(method: "sources.endpoint.active", args?: Record<string, never>): Promise<{sourceId: string; url: string; remainingMs: number}[]>;
-  call(method: "library.search", args?: {query?: string; sourceId?: string; offset?: number; limit?: number; sort?: "name" | "artist" | "album" | "year" | "duration"; descending?: boolean}): Promise<SylphyPage<SylphyTrack> & {total: number}>;
+  call(method: "library.search", args?: {query?: string; sourceId?: string; group?: {kind:'album'|'artist';key:string}; offset?: number; limit?: number; sort?: "name" | "artist" | "album" | "year" | "duration"; descending?: boolean}): Promise<SylphyPage<SylphyTrack> & {total: number}>;
   call(method: "library.get", args: {ref: SylphyTrackRef}): Promise<SylphyTrack | null>;
   call(method: "library.exportRef", args: {ref: SylphyTrackRef}): Promise<SylphyPortableTrackRef | null>;
   call(method: "library.resolveRef", args: {reference: SylphyPortableTrackRef}): Promise<SylphyTrackRef | null>;

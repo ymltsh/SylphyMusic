@@ -41,6 +41,7 @@ import '../services/library_sync.dart';
 import '../services/source_connections.dart';
 import '../plugins/plugin_manager.dart';
 import '../plugins/plugin_music_api.dart';
+import '../plugins/plugin_listening_api.dart';
 import '../plugins/plugin_extension_points.dart';
 import '../plugins/plugin_media_api.dart';
 import '../plugins/plugin_music_events.dart';
@@ -340,6 +341,8 @@ class SylphyApp extends ChangeNotifier {
       }),
       playlists: () => app.playlists,
     ).register(app._pluginManager.host);
+    PluginListeningApi(recent: () => app.history.refs,
+      loadReport: app.listeningReports.load).register(app._pluginManager.host);
     PluginMediaApi(
       db: app.db,
       lyrics: () => app.lyrics,
@@ -386,6 +389,7 @@ class SylphyApp extends ChangeNotifier {
     }
     app._pluginMusicEvents = PluginMusicEvents(
       service: app.plugins, playback: app.playback, catalog: app.catalogListenable,
+      history: app.history,
     );
     // Read the opt-in switch and activate plugins independently of playback.
     unawaited(app.plugins.startup());
@@ -563,6 +567,7 @@ class SylphyApp extends ChangeNotifier {
         if (playlistsChanged) {
           _pluginMusicEvents?.playlistsInvalidated(playlistDataListenable.value);
         }
+        if (sourceChanged) _pluginMusicEvents?.sourcesInvalidated(catalogRevision);
         notifyListeners();
       }
     } finally {

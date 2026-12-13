@@ -11,6 +11,10 @@ const pluginEvents = <String, String?>{
   'lan.connected': 'lan.connect',
   'lan.message': 'lan.connect',
   'lan.disconnected': 'lan.connect',
+  'player.boundary': 'player.read',
+  'history.changed': 'history.read',
+  'sources.changed': 'sources.read',
+  'favorites.invalidated': 'favorites.read',
   'player.trackChanged': 'player.read',
   'player.stateChanged': 'player.read',
   'player.queueChanged': 'player.read',
@@ -21,6 +25,10 @@ const pluginEvents = <String, String?>{
 
 const broadcastPluginEvents = {
   'app.resumed',
+  'player.boundary',
+  'history.changed',
+  'sources.changed',
+  'favorites.invalidated',
   'player.trackChanged',
   'player.stateChanged',
   'player.queueChanged',
