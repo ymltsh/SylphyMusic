@@ -16,10 +16,12 @@ class PluginException implements Exception {
 }
 
 class PluginSession {
-  PluginSession._(this.id, Set<String> permissions)
-    : permissions = Set.unmodifiable(permissions);
+  PluginSession._(this.id, Set<String> permissions, Set<String>? origins)
+    : permissions = Set.unmodifiable(permissions),
+      networkOrigins = origins == null ? null : Set.unmodifiable(origins);
   final String id;
   final Set<String> permissions;
+  final Set<String>? networkOrigins;
   bool _active = true;
   bool get active => _active;
   final _revokeHandlers = <void Function()>{};
@@ -114,12 +116,12 @@ class PluginHost {
   }
 
   /// Only trusted host code supplies user-approved permissions.
-  PluginSession open(String id, Set<String> grantedPermissions) {
+  PluginSession open(String id, Set<String> grantedPermissions, {Set<String>? networkOrigins}) {
     if (_closed || id.isEmpty || _sessions.containsKey(id) ||
         _calls.keys.any((session) => session.id == id)) {
       throw StateError('Invalid, duplicate or draining plugin session');
     }
-    final session = PluginSession._(id, grantedPermissions);
+    final session = PluginSession._(id, grantedPermissions, networkOrigins);
     _sessions[id] = session;
     return session;
   }

@@ -6,6 +6,7 @@ import 'package:synchronized/synchronized.dart';
 
 import '../data/app_db.dart';
 import 'plugin_host.dart';
+import 'plugin_network_scope.dart';
 import 'plugin_runtime.dart';
 
 /// Host capabilities are independent of music-source authentication and routing.
@@ -121,6 +122,9 @@ class PluginCapabilities {
       throw const PluginException('invalid_argument');
     }
 
+    if (!PluginNetworkScope.allows(call.session.networkOrigins, uri)) {
+      throw const PluginException('permission_denied');
+    }
     final rawHeaders = arguments['headers'] ?? const <String, Object?>{};
     if (rawHeaders is! Map || rawHeaders.length > 32) {
       throw const PluginException('invalid_argument');

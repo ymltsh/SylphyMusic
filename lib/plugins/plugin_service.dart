@@ -12,6 +12,7 @@ import '../services/sources.dart';
 import '../services/app_updates.dart';
 import 'plugin_manager.dart';
 import 'plugin_capabilities.dart';
+import 'plugin_network_scope.dart';
 import 'plugin_lan_api.dart';
 import 'plugin_store.dart';
 import 'plugin_endpoints.dart';
@@ -75,6 +76,8 @@ class PluginService extends ChangeNotifier {
       return {
         'version': pluginApiVersion,
         'methods': _manager.host.availableMethods(call.session),
+        if (call.session.permissions.contains('network.access'))
+          'networkOrigins': call.session.networkOrigins?.toList(),
         'extensions': [
           for (final point in PluginExtensionPoint.values)
             if (call.session.permissions.contains(point.permission))
@@ -711,6 +714,7 @@ class PluginService extends ChangeNotifier {
         entry: plugin.id,
         verifiedSource: source,
         grantedPermissions: plugin.grantedPermissions,
+        networkOrigins: plugin.networkOrigins,
       );
       if (!enabled) {
         await _manager.stop(plugin.id);
@@ -895,6 +899,7 @@ class PluginService extends ChangeNotifier {
       previous: current.snapshot(),
       // A new declaration does not itself grant a capability.
       grantedPermissions: current.grantedPermissions.intersection(package.manifest.permissions),
+      networkOrigins: current.networkOrigins,
     );
     final records = [for (final item in _records) item.id == current.id ? next : item];
     _store.encode(records);
@@ -930,6 +935,7 @@ class PluginService extends ChangeNotifier {
       catalogSource: previous.catalogSource,
       values: previous.values, previous: current.snapshot(),
       grantedPermissions: current.grantedPermissions.intersection(previous.grantedPermissions),
+      networkOrigins: PluginNetworkScope.intersect(current.networkOrigins, previous.networkOrigins),
     );
     await _save([for (final item in _records) item.id == current.id ? restored : item]);
     _errors.remove(current.id);
@@ -957,7 +963,8 @@ class PluginService extends ChangeNotifier {
   });
 
   /// Trusted UI only. Revoke the old session before starting with new grants.
-  Future<void> setGrantedPermissions(InstalledPlugin expected, Set<String> grants) =>
+  Future<void> setGrantedPermissions(InstalledPlugin expected, Set<String> grants,
+      {Set<String>? networkOrigins, bool replaceNetworkOrigins = false}) =>
       _lock.synchronized(() async {
     _requireEnabled();
     final current = _records.firstWhere((item) => item.id == expected.id);
@@ -965,10 +972,13 @@ class PluginService extends ChangeNotifier {
     if (!current.manifest.permissions.containsAll(grants)) {
       throw const PluginException('permission_denied');
     }
-    if (setEquals(current.grantedPermissions, grants)) return;
+    final origins = replaceNetworkOrigins
+        ? PluginNetworkScope.parse(networkOrigins?.toList()) : current.networkOrigins;
+    if (setEquals(current.grantedPermissions, grants) &&
+        setEquals(current.networkOrigins, origins)) return;
     await _manager.stop(current.id);
     _requireEnabled();
-    final updated = current.withGrantedPermissions(grants);
+    final updated = current.withGrantedPermissions(grants, origins: origins, replaceOrigins: true);
     await _save([for (final item in _records) item.id == current.id ? updated : item]);
     if (updated.enabled && enabled) await _activate(updated);
   });

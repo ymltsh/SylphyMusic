@@ -9,6 +9,7 @@ import '../core/models.dart';
 import '../plugins/plugin_service.dart';
 import '../plugins/plugin_endpoints.dart';
 import '../plugins/plugin_store.dart';
+import '../plugins/plugin_network_scope.dart';
 import '../plugins/plugin_marketplace.dart';
 import '../plugins/plugin_extension_points.dart';
 import 'plugin_configuration_dialog.dart';
@@ -493,6 +494,10 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     final manifest = plugin.manifest;
     final failure = service.failure(plugin.id);
     final grants = {...plugin.grantedPermissions};
+    var limited = plugin.networkOrigins != null;
+    var originText = (plugin.networkOrigins?.toList() ?? const <String>[]).join('\n');
+    String? scopeError;
+    Set<String>? approvedOrigins;
     final approved = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
@@ -518,6 +523,21 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                     else { grants.remove(permission); }
                   }),
                 ),
+              if (manifest.permissions.contains('network.access')) ...[
+                const Divider(),
+                SwitchListTile(contentPadding: EdgeInsets.zero,
+                  title: const Text('限制网络访问范围'),
+                  subtitle: const Text('关闭时允许访问任意 HTTP(S) 目标，包括局域网。'),
+                  value: limited,
+                  onChanged: (value) => setDialogState(() { limited = value; scopeError = null; })),
+                if (limited) TextFormField(
+                  initialValue: originText, maxLines: 5, maxLength: 8192,
+                  decoration: InputDecoration(labelText: '允许的 Origin（每行一个）',
+                    hintText: 'https://api.example.com', errorText: scopeError,
+                    helperText: '精确协议、主机和端口；空列表禁止所有网络请求。'),
+                  onChanged: (value) { originText = value; if (scopeError != null) setDialogState(() => scopeError = null); },
+                ),
+              ],
             ],
           ),
         ),
@@ -527,14 +547,23 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
             child: const Text('取消'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: () {
+              try {
+                approvedOrigins = limited ? PluginNetworkScope.parse(originText.split('\n')
+                    .map((line) => line.trim()).where((line) => line.isNotEmpty).toList()) : null;
+                Navigator.pop(ctx, true);
+              } on FormatException catch (error) {
+                setDialogState(() => scopeError = error.message.toString());
+              }
+            },
             child: const Text('保存授权'),
           ),
         ],
       )),
     );
     if (approved == true && mounted && service.enabled) {
-      await service.setGrantedPermissions(plugin, grants);
+      await service.setGrantedPermissions(plugin, grants,
+        networkOrigins: approvedOrigins, replaceNetworkOrigins: manifest.permissions.contains('network.access'));
     }
   }
 

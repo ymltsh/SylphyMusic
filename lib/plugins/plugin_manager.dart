@@ -136,10 +136,12 @@ class PluginManager {
     required String entry,
     String? verifiedSource,
     required Set<String> grantedPermissions,
+    Set<String>? networkOrigins,
   }) => start(
     id: id,
     entry: entry,
     grantedPermissions: grantedPermissions,
+    networkOrigins: networkOrigins,
     runtime: QuickJsRuntime(verifiedSource: verifiedSource),
   );
 
@@ -150,11 +152,12 @@ class PluginManager {
     required String entry,
     required Set<String> grantedPermissions,
     required PluginRuntime runtime,
+    Set<String>? networkOrigins,
   }) async {
     if (_closed || hasQuarantined || _plugins.containsKey(id)) {
       throw const PluginException('plugin_unavailable');
     }
-    final session = host.open(id, grantedPermissions);
+    final session = host.open(id, grantedPermissions, networkOrigins: networkOrigins);
     final slot = _RunningPlugin(session, runtime);
     _plugins[id] = slot;
     if (runtime is PluginRuntimeHealth) {

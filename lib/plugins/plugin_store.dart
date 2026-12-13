@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'plugin_configuration.dart';
+import 'plugin_network_scope.dart';
 import 'plugin_ui.dart';
 import 'plugin_extension_points.dart';
 import 'plugin_player_components.dart';
@@ -218,7 +219,8 @@ class InstalledPlugin {
     this.catalogSource,
     Set<String> selectedExtensions = const {},
     Set<String>? grantedPermissions,
-  }) : values = Map.unmodifiable(values),
+    Set<String>? networkOrigins,
+  }) : networkOrigins = networkOrigins == null ? null : Set.unmodifiable(networkOrigins), values = Map.unmodifiable(values),
        grantedPermissions = Set.unmodifiable(
          (grantedPermissions ?? manifest.permissions).intersection(manifest.permissions),
        ),
@@ -232,6 +234,8 @@ class InstalledPlugin {
   final Set<String> selectedExtensions;
   /// User approvals, independent of package declarations.
   final Set<String> grantedPermissions;
+  /// Null = broad grant; empty = deny all destinations.
+  final Set<String>? networkOrigins;
   String get id => manifest.id;
 
   factory InstalledPlugin.parse(Object? raw, {bool allowPrevious = true}) {
@@ -269,6 +273,7 @@ class InstalledPlugin {
       catalogSource: source as String?,
       selectedExtensions: parseSelectedExtensions(raw['selectedExtensions'], manifest.permissions),
       grantedPermissions: grants.cast<String>().toSet(),
+      networkOrigins: PluginNetworkScope.parse(raw['networkOrigins']),
     );
   }
 
@@ -281,6 +286,7 @@ class InstalledPlugin {
     catalogSource: catalogSource,
     selectedExtensions: selectedExtensions,
     grantedPermissions: grantedPermissions,
+    networkOrigins: networkOrigins,
   );
 
   InstalledPlugin withValues(Map<String, Object?> value) => InstalledPlugin(
@@ -288,24 +294,28 @@ class InstalledPlugin {
     values: value, previous: previous, catalogSource: catalogSource,
     selectedExtensions: selectedExtensions,
     grantedPermissions: grantedPermissions,
+    networkOrigins: networkOrigins,
   );
 
   InstalledPlugin withExtensions(Set<String> value) => InstalledPlugin(
     manifest: manifest, digest: digest, enabled: enabled,
     values: values, previous: previous, catalogSource: catalogSource, selectedExtensions: value,
     grantedPermissions: grantedPermissions,
+    networkOrigins: networkOrigins,
   );
 
-  InstalledPlugin withGrantedPermissions(Set<String> value) => InstalledPlugin(
+  InstalledPlugin withGrantedPermissions(Set<String> value, {Set<String>? origins, bool replaceOrigins = false}) => InstalledPlugin(
     manifest: manifest, digest: digest, enabled: enabled,
     values: values, previous: previous, catalogSource: catalogSource,
     selectedExtensions: selectedExtensions,
     grantedPermissions: value,
+    networkOrigins: replaceOrigins ? origins : networkOrigins,
   );
 
   InstalledPlugin snapshot() => InstalledPlugin(
     manifest: manifest, digest: digest, enabled: false, values: values, catalogSource: catalogSource,
     grantedPermissions: grantedPermissions,
+    networkOrigins: networkOrigins,
   );
 
   Map<String, Object?> toJson() => {
@@ -313,6 +323,7 @@ class InstalledPlugin {
     'digest': digest,
     'enabled': enabled,
     'grantedPermissions': grantedPermissions.toList()..sort(),
+    if (networkOrigins != null) 'networkOrigins': networkOrigins!.toList()..sort(),
     'values': values,
     if (selectedExtensions.isNotEmpty) 'selectedExtensions': selectedExtensions.toList(),
     if (previous != null) 'previous': previous!.toJson(),

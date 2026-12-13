@@ -157,7 +157,7 @@ interface SylphyApi {
   provider(name: "lyrics.missing", handler: (input: SylphyLyricsContext) => string | null | Promise<string | null>): void;
   provider(name: string, handler: SylphyHandler): void;
   call(method: "log.write", args: {level: "info" | "warn" | "error"; message: string}): Promise<boolean>;
-  call(method: "api.describe", args?: Record<string, never>): Promise<{version: string; methods: string[]; events: string[]; extensions: {name: string; kind: "hook" | "provider"}[]}>;
+  call(method: "api.describe", args?: Record<string, never>): Promise<{version: string; methods: string[]; networkOrigins?: string[] | null; events: string[]; extensions: {name: string; kind: "hook" | "provider"}[]}>;
   call(method: "tasks.schedule", args: {id: string; delayMs: number; intervalMs?: number; payload?: SylphyJson}): Promise<boolean>;
   call(method: "tasks.cancel", args: {id: string}): Promise<boolean>;
   call(method: "tasks.list", args?: Record<string, never>): Promise<{id: string; delayMs: number; intervalMs: number | null; running: boolean}[]>;
