@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.1.12",
-    "build": 126,
-    "name": "风灵音乐 v1.1.12",
+    "version": "1.1.13",
+    "build": 127,
+    "name": "风灵音乐 v1.1.13",
     "date": "2026-12-13",
-    "notes": "### 曲库排序\n\n- 新增曲库名称排序插件扩展，支持歌曲、艺术家和专辑按自定义规则排序。\n- 官方插件仓库新增「中文拼音排序」，支持简体、繁体及中英文混合名称的无声调拼音排序，无需联网。\n- 安装并启用插件后，在「插件设置 → 曲库名称排序」中选择「中文拼音排序」。首次准备完成后，曲库自动刷新；停用插件或选择应用默认可恢复原有排序。\n- 拼音使用常用单字读音，部分多音字可能存在排序差异。\n\n插件系统仍默认关闭。Android 和 Windows 可在应用内检查更新。\n",
+    "notes": "### 播放页与插件\n\n- 开放播放页视觉样式扩展：插件可以提供封面、唱片、背景、进度条、播放控件和装饰样式。在播放页编辑器中自由选择、搭配。\n- 样式由宿主原生渲染，播放操作不变，停用插件时回退原有样式。\n- 曲库名称排序增加处理数量、进度及生效状态显示，兼容新版中文拼音排序增强插件的排序状态工具页。\n\n插件系统默认关闭；插件需单独安装、启用及授权。\n\n- 插件管理明确提示已开启但未选用的扩展功能，点击提示可直接选择；插件管理及相关页面的图标跟随应用外观设置。\n- 插件管理的添加按钮改为圆形，插件设置使用独立二级页面。\n- 精简音乐库显示设置说明，统一插件扩展的提供器命名。\n- 首次使用引导增加图标风格与材质选择，重新设计设置完成页，采用分段文字动效与撒花庆祝，仅保留开始使用入口。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.12%2B126/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.12%2B126/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.12%2B126/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.12%2B126/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.12%2B126/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.13%2B127/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.13%2B127/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.13%2B127/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.13%2B127/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.13%2B127/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.12%2B126"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.13%2B127"
   },
   "history": [
+    {
+      "version": "1.1.12",
+      "build": 126,
+      "name": "风灵音乐 v1.1.12",
+      "date": "2026-12-13",
+      "notes": "### 曲库排序\n\n- 新增曲库名称排序插件扩展，支持歌曲、艺术家和专辑按自定义规则排序。\n- 官方插件仓库新增「中文拼音排序」，支持简体、繁体及中英文混合名称的无声调拼音排序，无需联网。\n- 安装并启用插件后，在「插件设置 → 曲库名称排序」中选择「中文拼音排序」。首次准备完成后，曲库自动刷新；停用插件或选择应用默认可恢复原有排序。\n- 拼音使用常用单字读音，部分多音字可能存在排序差异。\n\n插件系统仍默认关闭。Android 和 Windows 可在应用内检查更新。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.12%2B126/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.12%2B126/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.12%2B126/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.12%2B126/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.12%2B126/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.12%2B126"
+    },
     {
       "version": "1.1.11",
       "build": 125,
