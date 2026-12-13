@@ -24,6 +24,7 @@ const supportedPluginPermissions = {
   'files.export',
   'network.access',
   'network.websocket',
+  'network.download',
   'lan.discover',
   'lan.connect',
   'lan.advertise',

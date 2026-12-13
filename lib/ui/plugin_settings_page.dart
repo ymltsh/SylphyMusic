@@ -121,6 +121,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'files.export' => '允许用户将插件封存的数据另存为文件',
     'network.access' => '访问网络（含局域网），可发送插件获得的数据',
     'network.websocket' => '与明确授权的 Origin 建立 WebSocket 长连接',
+    'network.download' => '从明确授权的 Origin 获取较大的网络响应（最多 8 MiB）',
     'lan.discover' => '发现局域网中运行同一插件的设备',
     'lan.connect' => '经双方确认后建立局域网双向消息连接',
     'lan.advertise' => '在局域网发布插件服务并接收配对请求',
@@ -529,11 +530,11 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                     else { grants.remove(permission); }
                   }),
                 ),
-              if (manifest.permissions.contains('network.access') || manifest.permissions.contains('network.websocket')) ...[
+              if (manifest.permissions.contains('network.access') || manifest.permissions.contains('network.websocket') || manifest.permissions.contains('network.download')) ...[
                 const Divider(),
                 SwitchListTile(contentPadding: EdgeInsets.zero,
                   title: const Text('限制网络访问范围'),
-                  subtitle: const Text('关闭时 HTTP(S) 保留广泛访问权；WebSocket 必须显式填写允许范围。'),
+                  subtitle: const Text('关闭时 HTTP(S) 保留广泛访问权；WebSocket 与大响应请求必须显式填写允许范围。'),
                   value: limited,
                   onChanged: (value) => setDialogState(() { limited = value; scopeError = null; })),
                 if (limited) TextFormField(
@@ -569,7 +570,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     );
     if (approved == true && mounted && service.enabled) {
       await service.setGrantedPermissions(plugin, grants,
-        networkOrigins: approvedOrigins, replaceNetworkOrigins: manifest.permissions.contains('network.access') || manifest.permissions.contains('network.websocket'));
+        networkOrigins: approvedOrigins, replaceNetworkOrigins: manifest.permissions.contains('network.access') || manifest.permissions.contains('network.websocket') || manifest.permissions.contains('network.download'));
     }
   }
 

@@ -5,3 +5,5 @@ network.access 继续控制 HTTP(S) 请求。插件管理 → 详情与权限可
 network.request 在建立网络连接前检查会话范围，仍禁止自动重定向。api.describe 返回 networkOrigins（null 表示广泛授权）。该范围是 URL Origin 限制，不是 IP 防火墙、DNS 固定或局域网隔离，DNS 解析可能指向私有地址；其他网络能力（例如 LAN 消息与音源代理）有自己的权限，不能将该设置视为全局网络隔离。WebSocket 使用同一 Origin 契约，单独需要 network.websocket 且必须显式设置允许的 ws/wss Origin；广泛 HTTP 授权不会自动授权 WebSocket。
 
 不引入复杂策略引擎、额外依赖或插件专用业务。
+
+`network.requestResource` 也使用同一 Origin 策略，但须独立 `network.download` 授权，且 null/空范围均拒绝。详见 [资源句柄](PLUGIN_RESOURCES.md)。

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:math' as math;
@@ -77,6 +78,10 @@ class PluginResources {
       throw const PluginException('invalid_argument');
     }
     return raw;
+  }
+
+  static String? safeMimeType(String? raw) {
+    try { return _mime(raw); } on PluginException { return null; }
   }
 
   static String _mime(Object? raw) {
@@ -171,10 +176,12 @@ class PluginResources {
     void Function()? checkActive,
   }) async {
     final item = _create(owner,_name(name),_mime(mimeType),kind,false);
+    final iterator = StreamIterator<List<int>>(input);
+    final unregister = owner.onRevoke(() { unawaited(iterator.cancel().catchError((Object _) {})); });
     try {
-      await for (final data in input) {
+      while (await iterator.moveNext()) {
         checkActive?.call();
-        _append(item,data);
+        _append(item,iterator.current);
       }
       checkActive?.call();
       if (!owner.active || !identical(_items[item.id],item)) throw const PluginException('cancelled');
@@ -182,6 +189,7 @@ class PluginResources {
       item.visible = true;
       return item.describe();
     } catch (_) { _remove(item); rethrow; }
+    finally { unregister(); await iterator.cancel(); }
   }
 
   /// Trusted explicit export only; bounded snapshot never exposes a path.

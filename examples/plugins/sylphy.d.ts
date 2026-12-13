@@ -201,6 +201,7 @@ interface SylphyApi {
   call(method: "storage.keys", args?: Record<string, never>): Promise<string[]>;
   call(method: "storage.clear", args?: Record<string, never>): Promise<boolean>;
   call(method: "network.request", args: SylphyHttpRequest): Promise<SylphyHttpResponse>;
+  call(method: "network.requestResource", args: Omit<SylphyHttpRequest,'responseType'>): Promise<{status:number;headers:Record<string,string[]>;resource:SylphyResource}>;
   call(method: "sources.endpoint.list", args?: Record<string, never>): Promise<SylphyEndpointGrant[]>;
   call(method: "sources.endpoint.probe", args: {sourceId: string; url: string}): Promise<SylphyProbeResult>;
 }

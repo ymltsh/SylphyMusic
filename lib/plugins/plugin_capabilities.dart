@@ -7,6 +7,7 @@ import 'package:synchronized/synchronized.dart';
 import '../data/app_db.dart';
 import 'plugin_host.dart';
 import 'plugin_network_scope.dart';
+import 'plugin_resources.dart';
 import 'plugin_runtime.dart';
 
 /// Host capabilities are independent of music-source authentication and routing.
@@ -22,7 +23,11 @@ class PluginCapabilities {
   );
   static const _bodyLimit = 128 * 1024;
 
-  void register(PluginHost host) {
+  void register(PluginHost host, {PluginResources? resources}) {
+    if (resources != null) {
+      host.register('network.requestResource', (call,args) => _request(call,args, resources:resources),
+        permission:'network.download', timeout:const Duration(seconds:30));
+    }
     host.register('storage.get', _get, permission: 'storage.readwrite');
     host.register('storage.set', _set, permission: 'storage.readwrite');
     host.register('storage.remove', _remove, permission: 'storage.readwrite');
@@ -108,7 +113,7 @@ class PluginCapabilities {
     () => _db.setSetting(_namespace(id), '{}'),
   );
 
-  Future<Object?> _request(PluginCall call, JsonObject arguments) async {
+  Future<Object?> _request(PluginCall call, JsonObject arguments, {PluginResources? resources}) async {
     call.checkActive();
     final rawUrl = arguments['url'];
     final method = arguments['method'] ?? 'GET';
@@ -122,7 +127,8 @@ class PluginCapabilities {
       throw const PluginException('invalid_argument');
     }
 
-    if (!PluginNetworkScope.allows(call.session.networkOrigins, uri)) {
+    if ((resources != null && call.session.networkOrigins == null) ||
+        !PluginNetworkScope.allows(call.session.networkOrigins, uri)) {
       throw const PluginException('permission_denied');
     }
     final rawHeaders = arguments['headers'] ?? const <String, Object?>{};
@@ -148,7 +154,8 @@ class PluginCapabilities {
       headers[name] = value;
     }
     final responseType = arguments['responseType'] ?? 'text';
-    if (responseType != 'text' && responseType != 'base64') {
+    if ((resources != null && arguments.containsKey('responseType')) ||
+        (responseType != 'text' && responseType != 'base64')) {
       throw const PluginException('invalid_argument');
     }
     final textBody = arguments['body'];
@@ -193,15 +200,6 @@ class PluginCapabilities {
       if (body != null) request.add(body);
       final response = await request.close();
       call.checkActive();
-      final result = BytesBuilder(copy: false);
-      await for (final chunk in response) {
-        call.checkActive();
-        if (result.length + chunk.length > _bodyLimit) {
-          throw const PluginException('response_too_large');
-        }
-        result.add(chunk);
-      }
-      call.checkActive();
       final responseHeaders = <String, List<String>>{};
       var headerSize = 0;
       response.headers.forEach((name, values) {
@@ -212,6 +210,25 @@ class PluginCapabilities {
         }
         responseHeaders[name] = values.toList();
       });
+      if (resources != null) {
+        if (response.contentLength > PluginResources.resourceLimit) {
+          throw const PluginException('response_too_large');
+        }
+        final mime = response.headers.contentType?.mimeType;
+        final resource = await resources.ingest(call.session,response,
+          name:'response.bin',mimeType:PluginResources.safeMimeType(mime),kind:'http',
+          checkActive:call.checkActive);
+        return {'status':response.statusCode,'headers':responseHeaders,'resource':resource};
+      }
+      final result = BytesBuilder(copy: false);
+      await for (final chunk in response) {
+        call.checkActive();
+        if (result.length + chunk.length > _bodyLimit) {
+          throw const PluginException('response_too_large');
+        }
+        result.add(chunk);
+      }
+      call.checkActive();
       final bytes = result.takeBytes();
       return {
         'status': response.statusCode,

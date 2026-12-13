@@ -42,7 +42,7 @@ class PluginService extends ChangeNotifier {
         _capabilities = PluginCapabilities(_db),
         _endpoints = PluginEndpoints(_db, vault) {
     resources.register(_manager.host);
-    _capabilities.register(_manager.host);
+    _capabilities.register(_manager.host, resources:resources);
     // Own declared surfaces only; invalidation grants no new data access.
     _manager.host.register('ui.invalidate', (call, args) async {
       call.checkActive();
@@ -105,7 +105,8 @@ class PluginService extends ChangeNotifier {
         'version': pluginApiVersion,
         'methods': _manager.host.availableMethods(call.session),
         if (call.session.permissions.contains('network.access') ||
-            call.session.permissions.contains('network.websocket'))
+            call.session.permissions.contains('network.websocket') ||
+            call.session.permissions.contains('network.download'))
           'networkOrigins': call.session.networkOrigins?.toList(),
         'extensions': [
           for (final point in PluginExtensionPoint.values)
