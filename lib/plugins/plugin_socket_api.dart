@@ -51,7 +51,7 @@ class _Handle {
   Completer<Datagram?>? datagram;
   Uint8List? chunk;
   int offset=0;
-  bool reading=false,writing=false,closed=false;
+  bool reading=false,writing=false,closed=false,readEnded=false,writeEnded=false;
   void Function()? unregister;
   void Function()? cancelConnect;
 }
@@ -79,6 +79,7 @@ class PluginSocketApi {
     // carry the client grant. Both are checked against the owning session.
     host.register('tcp.read',_read,timeout:_pollBudget);
     host.register('tcp.write',_write,timeout:_pollBudget);
+    host.register('tcp.shutdownWrite',_shutdownWrite,timeout:_pollBudget);
     host.register('tcp.close',(call,args)async{
       _close(_owned(call,args,'tcp'));return true;
     });
@@ -168,6 +169,7 @@ class PluginSocketApi {
   JsonObject _attach(_Handle h,Socket socket){
     h.tcp=socket;
     h.bytes=_Pull(socket);
+    unawaited(socket.done.then<void>((_) {},onError:(Object _,StackTrace __)=>_close(h)));
     return {'id':h.id,'address':socket.address.address,'port':socket.port,
       'remoteAddress':socket.remoteAddress.address,'remotePort':socket.remotePort};
   }
@@ -192,9 +194,11 @@ class PluginSocketApi {
 
   Future<Object?> _listen(PluginCall call,JsonObject args)async{
     final address=_address(args['address']??'127.0.0.1'),port=_int(args['port'],0,65535);
+    final shared=args['shared']??false;
+    if(shared is! bool)throw const PluginException('invalid_argument');
     final h=_reserve(call,'listener'),cancel=call.onCancel(()=>_close(h));
     try{
-      final server=await ServerSocket.bind(address,port);
+      final server=await ServerSocket.bind(address,port,shared:shared);
       if(h.closed || call.cancelled){await server.close();throw const PluginException('cancelled');}
       h.server=server;h.accepts=_Pull(server);
       return {'id':h.id,'address':server.address.address,'port':server.port};
@@ -209,7 +213,7 @@ class PluginSocketApi {
     final cancel=call.onCancel(()=>_close(h));
     try{
       final result=await h.accepts!.read(wait);
-      _check(call,h);
+      if(h.closed || call.cancelled){result.value?.destroy();_check(call,h);}
       if(!result.ready)return null;
       final socket=result.value;
       if(socket==null){_close(h);throw const PluginException('socket_unavailable');}
@@ -221,6 +225,7 @@ class PluginSocketApi {
 
   Future<Object?> _read(PluginCall call,JsonObject args)async{
     final h=_owned(call,args,'tcp'),wait=_wait(args),limit=_int(args['limit']??chunkLimit,1,chunkLimit);
+    if(h.readEnded)return {'base64':'','bytes':0,'done':true,'idle':false};
     if(h.reading)throw const PluginException('busy');
     h.reading=true;
     final cancel=call.onCancel(()=>_close(h));
@@ -229,7 +234,7 @@ class PluginSocketApi {
         final result=await h.bytes!.read(wait);
         _check(call,h);
         if(!result.ready)return {'base64':'','bytes':0,'done':false,'idle':true};
-        if(result.value==null){_close(h);return {'base64':'','bytes':0,'done':true,'idle':false};}
+        if(result.value==null){h.readEnded=true;return {'base64':'','bytes':0,'done':true,'idle':false};}
         h.chunk=result.value;h.offset=0;
       }
       final chunk=h.chunk!;
@@ -244,6 +249,7 @@ class PluginSocketApi {
 
   Future<Object?> _write(PluginCall call,JsonObject args)async{
     final h=_owned(call,args,'tcp'),data=_data(args,chunkLimit);
+    if(h.writeEnded)throw const PluginException('socket_write_closed');
     if(h.writing)throw const PluginException('busy');
     h.writing=true;
     final cancel=call.onCancel(()=>_close(h));
@@ -254,13 +260,26 @@ class PluginSocketApi {
     finally{cancel();h.writing=false;}
   }
 
+  Future<Object?> _shutdownWrite(PluginCall call,JsonObject args)async{
+    final h=_owned(call,args,'tcp');
+    if(h.writeEnded)return true;
+    if(h.writing)throw const PluginException('busy');
+    h.writing=true;
+    final cancel=call.onCancel(()=>_close(h));
+    try{
+      await h.tcp!.close();
+      _check(call,h);h.writeEnded=true;return true;
+    }catch(e){_close(h);_failure(call,e);}
+    finally{cancel();h.writing=false;}
+  }
+
   Future<Object?> _bind(PluginCall call,JsonObject args)async{
     final address=_address(args['address']??'127.0.0.1'),port=_int(args['port'],0,65535);
-    final broadcast=args['broadcast']??false;
-    if(broadcast is! bool)throw const PluginException('invalid_argument');
+    final broadcast=args['broadcast']??false,reuseAddress=args['reuseAddress']??false,reusePort=args['reusePort']??false;
+    if(broadcast is! bool || reuseAddress is! bool || reusePort is! bool)throw const PluginException('invalid_argument');
     final h=_reserve(call,'udp'),cancel=call.onCancel(()=>_close(h));
     try{
-      final socket=await RawDatagramSocket.bind(address,port,reuseAddress:false);
+      final socket=await RawDatagramSocket.bind(address,port,reuseAddress:reuseAddress,reusePort:reusePort);
       if(h.closed || call.cancelled){socket.close();throw const PluginException('cancelled');}
       h.udp=socket;
       socket.broadcastEnabled=broadcast;

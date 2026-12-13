@@ -151,12 +151,12 @@ interface SylphyApi {
   /** Coalesced refresh hint for a declared surface of this plugin. */
   call(method: "ui.invalidate", args: {kind: "page" | "component"; id: string}): Promise<boolean>;
   call(method: "tcp.connect", args:{host:string;port:number}):Promise<{id:string;address:string;port:number;remoteAddress:string;remotePort:number}>;
-  call(method: "tcp.listen", args:{address?:string;port:number}):Promise<{id:string;address:string;port:number}>;
+  call(method: "tcp.listen", args:{address?:string;port:number;shared?:boolean}):Promise<{id:string;address:string;port:number}>;
   call(method: "tcp.accept", args:{id:string;waitMs?:number}):Promise<{id:string;address:string;port:number;remoteAddress:string;remotePort:number}|null>;
   call(method: "tcp.read", args:{id:string;limit?:number;waitMs?:number}):Promise<{base64:string;bytes:number;done:boolean;idle:boolean}>;
   call(method: "tcp.write", args:{id:string;base64:string}):Promise<number>;
-  call(method: "tcp.close" | "tcp.stopListen", args:{id:string}):Promise<boolean>;
-  call(method: "udp.bind", args:{address?:string;port:number;broadcast?:boolean}):Promise<{id:string;address:string;port:number}>;
+  call(method: "tcp.close" | "tcp.stopListen" | "tcp.shutdownWrite", args:{id:string}):Promise<boolean>;
+  call(method: "udp.bind", args:{address?:string;port:number;broadcast?:boolean;reuseAddress?:boolean;reusePort?:boolean}):Promise<{id:string;address:string;port:number}>;
   call(method: "udp.send", args:{id:string;address:string;port:number;base64:string}):Promise<number>;
   call(method: "udp.receive", args:{id:string;waitMs?:number}):Promise<{address:string;port:number;base64:string;bytes:number}|null>;
   call(method: "udp.joinMulticast" | "udp.leaveMulticast", args:{id:string;group:string}):Promise<boolean>;
