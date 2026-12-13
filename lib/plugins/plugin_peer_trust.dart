@@ -45,10 +45,10 @@ class PluginPeerIdentity {
 /// settings, scoped to the requesting plugin. No business device registry.
 class PluginPeerTrust {
   PluginPeerTrust(AppDb db)
-      : _readSeed=()=>_storage.read(key:_identityKey),
-        _writeSeed=(value)=>_storage.write(key:_identityKey,value:value),
-        _readPins=(plugin)=>db.setting(_pinKey(plugin)),
-        _writePins=(plugin,value)=>db.setSetting(_pinKey(plugin),value);
+      : _readSeed=(()=>_storage.read(key:_identityKey)),
+        _writeSeed=((value)=>_storage.write(key:_identityKey,value:value)),
+        _readPins=((plugin)=>db.setting(_pinKey(plugin))),
+        _writePins=((plugin,value)=>db.setSetting(_pinKey(plugin),value));
   PluginPeerTrust.withStorage({
     required Future<String?> Function() readSeed,
     required Future<void> Function(String) writeSeed,
