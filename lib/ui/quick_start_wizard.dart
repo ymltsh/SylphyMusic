@@ -43,6 +43,7 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
   bool _llmBusy = false;
   bool _sourceWorking = false;
   bool _saving = false;
+  bool _appearanceBusy = false;
   late final TextEditingController _quote;
   late final TextEditingController _mirror;
   final _apiForm = GlobalKey<FormState>();
@@ -211,7 +212,7 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
                 if (_step > 1)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-                    child: _buttons(_saving || _llmBusy),
+                    child: _buttons(_saving || _llmBusy || _appearanceBusy),
                   ),
               ],
             ),
@@ -647,15 +648,66 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
     }
   }
 
+  Future<void> _setAppearance(Future<void> Function() change) async {
+    if (_saving || _appearanceBusy) return;
+    setState(() => _appearanceBusy = true);
+    try {
+      await change();
+    } catch (error) {
+      _showError(error);
+    } finally {
+      if (mounted) setState(() => _appearanceBusy = false);
+    }
+  }
+
+  Widget _appearanceChoice({
+    required String title,
+    required String subtitle,
+    required Widget leading,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    return ListTile(
+      leading: leading,
+      title: Text(title),
+      subtitle: Text(subtitle),
+      selected: selected,
+      selectedColor: colors.onSurface,
+      trailing: SylphyIcon(
+        selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+        color: selected ? colors.primary : colors.onSurfaceVariant,
+      ),
+      onTap: _saving || _appearanceBusy ? null : onTap,
+    );
+  }
+
+  Widget _appearanceGroup(String title, List<Widget> children) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
+        child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+      ),
+      SylphyAdaptiveCard(
+        materialFilled: true,
+        child: Column(children: children),
+      ),
+      const SizedBox(height: 16),
+    ],
+  );
+
   Widget _style(ThemeData theme) => ListView(
     key: const ValueKey('quick-start-style'),
     padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
     children: [
-      Text('选择界面风格', style: theme.textTheme.headlineSmall),
+      Text('个性化外观', style: theme.textTheme.headlineSmall),
       const SizedBox(height: 8),
-      Text('选择你喜欢的界面，之后也可以在设置中切换。',
+      Text('选择喜欢的界面、图标和材质，之后也可以随时调整。',
           style: theme.textTheme.bodyMedium),
       const SizedBox(height: 24),
+      Text('界面风格', style: theme.textTheme.titleMedium),
+      const SizedBox(height: 10),
       for (final style in [
         if (UiStyleAvailability.miuixAvailable) UiStyle.miuix,
         UiStyle.material3,
@@ -666,12 +718,8 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
             materialFilled: true,
             child: InkWell(
               borderRadius: BorderRadius.circular(24),
-              onTap: _saving ? null : () async {
-                try {
-                  await widget.app.appearance.setUiStyle(style);
-                  if (mounted) setState(() {});
-                } catch (error) { _showError(error); }
-              },
+              onTap: _saving || _appearanceBusy ? null : () =>
+                  _setAppearance(() => widget.app.appearance.setUiStyle(style)),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Row(
@@ -685,7 +733,7 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
                             style: theme.textTheme.titleLarge),
                         const SizedBox(height: 6),
                         Text(style == UiStyle.miuix
-                            ? '柔和分组、悬浮导航与液态玻璃'
+                            ? '柔和分组与悬浮导航'
                             : '清晰色阶与标准 Material 导航'),
                       ],
                     )),
@@ -702,6 +750,64 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
             ),
           ),
         ),
+      _appearanceGroup('图标风格', [
+        for (final family in UiIconFamily.values)
+          _appearanceChoice(
+            title: switch (family) {
+              UiIconFamily.material => 'Material',
+              UiIconFamily.cupertino => 'Cupertino',
+              UiIconFamily.pui => 'PUI',
+              UiIconFamily.miui => 'MIUI',
+            },
+            subtitle: switch (family) {
+              UiIconFamily.material => '经典 Material 图标',
+              UiIconFamily.cupertino => '类苹果风格图标',
+              UiIconFamily.pui => '双色实心图标',
+              UiIconFamily.miui => 'Miuix 矢量图标',
+            },
+            leading: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final glyph in const [
+                  Icons.home_outlined,
+                  Icons.library_music_outlined,
+                  Icons.favorite_outline,
+                ])
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 4),
+                    child: SylphyIcon(glyph, family: family, size: 19),
+                  ),
+              ],
+            ),
+            selected: widget.app.appearance.iconFamily == family,
+            onTap: () => _setAppearance(
+              () => widget.app.appearance.setIconFamily(family),
+            ),
+          ),
+      ]),
+      if (UiStyleAvailability.miuixAvailable)
+        _appearanceGroup('材质', [
+          for (final material in UiSurfaceMaterial.values)
+            _appearanceChoice(
+              title: switch (material) {
+                UiSurfaceMaterial.standard => '标准',
+                UiSurfaceMaterial.liquidGlass => 'Liquid Glass',
+                UiSurfaceMaterial.hyperGlass => 'Hyper Glass',
+                UiSurfaceMaterial.softGlass => '柔光玻璃',
+              },
+              subtitle: switch (material) {
+                UiSurfaceMaterial.standard => '清晰的实色表面',
+                UiSurfaceMaterial.liquidGlass => '液态玻璃质感',
+                UiSurfaceMaterial.hyperGlass => '轻透玻璃质感',
+                UiSurfaceMaterial.softGlass => '柔和的磨砂质感',
+              },
+              leading: _MaterialPreview(material: material),
+              selected: widget.app.appearance.surfaceMaterial == material,
+              onTap: () => _setAppearance(
+                () => widget.app.appearance.setSurfaceMaterial(material),
+              ),
+            ),
+        ]),
     ],
   );
 
@@ -714,8 +820,19 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
             onPressed: busy ? null : _finish,
-            child: Text(busy ? '正在保存…' : '开始使用'),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(busy ? '正在保存…' : '开始使用'),
+                if (!busy) ...[
+                  const SizedBox(width: 10),
+                  const SylphyIcon(Icons.arrow_forward_rounded, size: 20),
+                ],
+              ],
+            ),
           ),
+          const SizedBox(height: 8),
           TextButton(onPressed: busy ? null : () => _go(5), child: const Text('返回设置')),
         ],
       );
@@ -836,36 +953,181 @@ class _StylePreview extends StatelessWidget {
   }
 }
 
+/// A small preview of the shared route-local material renderer. Actual
+/// floating navigation may use its own captured backdrop.
+class _MaterialPreview extends StatelessWidget {
+  const _MaterialPreview({required this.material});
+  final UiSurfaceMaterial material;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: SizedBox(
+          width: 64,
+          height: 42,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [colors.primary, colors.tertiaryContainer],
+                  ),
+                ),
+              ),
+              Center(
+                child: SylphyGlassSurface(
+                  enabled: material != UiSurfaceMaterial.standard,
+                  materialOverride: material,
+                  radius: 12,
+                  child: Container(
+                    width: 48,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: material == UiSurfaceMaterial.standard
+                          ? colors.surfaceContainer : Colors.transparent,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        for (final icon in const [
+                          Icons.home_outlined, Icons.music_note_rounded,
+                        ])
+                          SylphyIcon(icon, size: 13, color: colors.onSurface),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _WelcomeCompletion extends StatelessWidget {
   const _WelcomeCompletion({super.key});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Stack(
       fit: StackFit.expand,
       children: [
         Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SylphyIcon(Icons.check_circle_rounded, size: 56,
-                    color: theme.colorScheme.primary),
-                const SizedBox(height: 28),
-                Text('设置完成！', style: theme.textTheme.headlineLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                )),
-                const SizedBox(height: 24),
-                Text('欢迎使用', style: theme.textTheme.headlineMedium),
-                Text('风灵音乐', style: theme.textTheme.displaySmall?.copyWith(
-                  color: theme.colorScheme.primary, fontWeight: FontWeight.w700,
-                )),
-                const SizedBox(height: 16),
-                Text('念念不忘，必有回响。', style: theme.textTheme.bodyLarge),
-              ],
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  ExcludeSemantics(
+                    child: SizedBox.square(
+                      dimension: 176,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(
+                                colors: [
+                                  colors.primary.withValues(alpha: .20),
+                                  colors.primary.withValues(alpha: .025),
+                                ],
+                              ),
+                            ),
+                          ),
+                          for (final size in [152.0, 132.0])
+                            Container(
+                              width: size,
+                              height: size,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: colors.primary.withValues(alpha: .16),
+                                ),
+                              ),
+                            ),
+                          Container(
+                            width: 108,
+                            height: 108,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: colors.primaryContainer,
+                            ),
+                            child: Center(
+                              child: SylphyIcon(
+                                Icons.air_rounded,
+                                size: 52,
+                                color: colors.onPrimaryContainer,
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            right: 18,
+                            bottom: 18,
+                            child: Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: colors.primary,
+                                border: Border.all(color: colors.surface, width: 4),
+                              ),
+                              child: Center(
+                                child: SylphyIcon(
+                                  Icons.check_rounded,
+                                  size: 25,
+                                  color: colors.onPrimary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    '设置完成',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: colors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    '欢迎使用风灵音乐',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      height: 1.3,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    '念念不忘，必有回响。',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      height: 1.6,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -874,9 +1136,9 @@ class _WelcomeCompletion extends StatelessWidget {
             child: RepaintBoundary(
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 2300),
+                duration: const Duration(milliseconds: 1600),
                 builder: (context, value, _) => CustomPaint(
-                  painter: _WelcomeConfetti(value),
+                  painter: _WelcomeConfetti(value, colors.primary, colors.tertiary),
                 ),
               ),
             ),
@@ -887,19 +1149,17 @@ class _WelcomeCompletion extends StatelessWidget {
 }
 
 class _WelcomeConfetti extends CustomPainter {
-  const _WelcomeConfetti(this.progress);
+  const _WelcomeConfetti(this.progress, this.primary, this.tertiary);
   final double progress;
+  final Color primary, tertiary;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (progress >= 1) return;
     final random = math.Random(2026);
-    const colors = [
-      Color(0xff5094b2), Color(0xff8a77ce), Color(0xfff4bd4b),
-      Color(0xffef799f), Color(0xff68b99b),
-    ];
+    final colors = [primary, tertiary];
     final paint = Paint();
-    for (var i = 0; i < 48; i++) {
+    for (var i = 0; i < 24; i++) {
       final angle = random.nextDouble() * math.pi * 2;
       final speed = 90 + random.nextDouble() * 230;
       final t = progress * 1.8;
@@ -923,5 +1183,6 @@ class _WelcomeConfetti extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _WelcomeConfetti oldDelegate) =>
-      progress != oldDelegate.progress;
+      progress != oldDelegate.progress || primary != oldDelegate.primary ||
+      tertiary != oldDelegate.tertiary;
 }
