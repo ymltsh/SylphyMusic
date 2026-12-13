@@ -79,6 +79,8 @@ class PluginService extends ChangeNotifier {
           for (final point in PluginExtensionPoint.values)
             if (call.session.permissions.contains(point.permission))
               {'name': point.pointName, 'kind': point.kind},
+          if (call.session.permissions.containsAll(const {'player.delegate', 'player.read', 'library.read'}))
+            {'name': 'player.target', 'kind': 'provider'},
         ],
         'events': [
           for (final entry in pluginEvents.entries)

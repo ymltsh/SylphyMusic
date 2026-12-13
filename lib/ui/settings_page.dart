@@ -141,6 +141,7 @@ class _SettingsPageState extends State<SettingsPage> {
       app,
       app.appearance,
       app.playback.viewState,
+      app.playbackTarget.viewState,
       app.playerLayouts,
       app.apiSettings,
       app.plugins,

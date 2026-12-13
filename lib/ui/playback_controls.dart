@@ -137,7 +137,7 @@ class PlayerProgress extends StatefulWidget {
 
 class _PlayerProgressState extends State<PlayerProgress> {
   double? _scrubValue;
-  String? _scrubTrackKey;
+  (int, String?)? _scrubTrackKey;
   int _seekEpoch = 0;
 
   @override
@@ -146,7 +146,7 @@ class _PlayerProgressState extends State<PlayerProgress> {
     if (oldWidget.app != widget.app ||
         oldWidget.preview != widget.preview ||
         (_scrubValue != null &&
-            _scrubTrackKey != widget.app.playbackTarget.currentRef?.key)) {
+            _scrubTrackKey != (widget.app.playbackTarget.targetEpoch, widget.app.playbackTarget.currentRef?.key))) {
       _scrubValue = null;
       _scrubTrackKey = null;
       ++_seekEpoch;
@@ -155,7 +155,7 @@ class _PlayerProgressState extends State<PlayerProgress> {
 
   void _beginSeek(double value) {
     ++_seekEpoch;
-    _scrubTrackKey = widget.app.playbackTarget.currentRef?.key;
+    _scrubTrackKey = (widget.app.playbackTarget.targetEpoch, widget.app.playbackTarget.currentRef?.key);
     setState(() => _scrubValue = value);
   }
 
@@ -163,7 +163,7 @@ class _PlayerProgressState extends State<PlayerProgress> {
     final epoch = _seekEpoch;
     final playback = widget.app.playbackTarget;
     try {
-      if (!widget.preview && _scrubTrackKey == playback.currentRef?.key) {
+      if (!widget.preview && _scrubTrackKey == (playback.targetEpoch, playback.currentRef?.key)) {
         await _act(
           context,
           () => playback.seek(Duration(milliseconds: value.round())),

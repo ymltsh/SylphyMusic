@@ -18,11 +18,13 @@ class PlaybackTargetButton extends StatelessWidget {
         tooltip: '${target.targetLabel} · ${target.status}',
         isSelected: target.remote,
         icon: Icon(target.remote ? Icons.cast_connected : Icons.cast),
-        onPressed: target.switching ? null : () => _choose(context),
+        onPressed: target.switching ? null : () => choosePlaybackTarget(context, app),
       );
     },
   );
-  Future<void> _choose(BuildContext context) async {
+}
+
+Future<void> choosePlaybackTarget(BuildContext context, SylphyApp app) async {
     final target = app.playbackTarget;
     final selected = await showDialog<String>(
       context: context, builder: (ctx) => AlertDialog(
@@ -58,4 +60,3 @@ class PlaybackTargetButton extends StatelessWidget {
       );
     }
   }
-}

@@ -85,13 +85,17 @@ class PluginPlaybackTarget extends ChangeNotifier {
   Object? _session;
   PluginPlaybackState? _state;
   Track? _track;
-  Timer? _expiry;
+  Timer? _expiry, _progressTimer;
+  final _positionClock = Stopwatch();
+  int _localCommands = 0;
   bool _switching = false, _disposed = false, _busy = false;
   int _generation = 0;
   String? _failure;
 
   bool get remote => _id != null;
   bool get switching => _switching;
+  /// Capture this in UI gestures to prevent commands crossing targets.
+  int get targetEpoch => _generation;
   bool get available => !remote || (_session != null && _state != null && _failure == null);
   String get targetLabel => remote ? (_label ?? '远程播放') : '本机';
   String get status => !remote ? '本机播放' : _failure ?? (_state == null ? '等待远程状态' : '远程播放');
@@ -100,7 +104,14 @@ class PluginPlaybackTarget extends ChangeNotifier {
   TrackRef? get currentRef => remote ? _track?.ref : local.currentRef;
   bool get playing => remote ? (_state?.playing ?? false) && available : local.playing;
   bool get buffering => remote ? (_state?.buffering ?? false) && available : local.buffering;
-  Duration get position => remote ? _state?.position ?? Duration.zero : local.position;
+  Duration get position {
+    if (!remote) return local.position;
+    final state = _state;
+    if (state == null) return Duration.zero;
+    final ms = state.position.inMilliseconds +
+        (_positionClock.elapsedMilliseconds * state.speed).round();
+    return Duration(milliseconds: ms.clamp(0, state.duration.inMilliseconds).toInt());
+  }
   Duration get duration => remote ? _state?.duration ?? Duration.zero : local.duration;
   double get speed => remote ? _state?.speed ?? 1.0 : local.speed;
   double get volume => remote ? _state?.volume ?? 100.0 : local.volume;
@@ -134,7 +145,19 @@ class PluginPlaybackTarget extends ChangeNotifier {
     final next = PluginPlaybackState.parse(args);
     Track? track;
     if (next.queue.tracks.isNotEmpty) {
-      track = await db.track(TrackRef.parse(next.queue.tracks[next.queue.index]));
+      final currentKey = next.queue.tracks[next.queue.index];
+      // Validate every reference on a queue change, refresh the current track
+      // on every publication, and never mutate the local library or engine.
+      if (!listEquals(_state?.queue.tracks, next.queue.tracks)) {
+        for (final key in next.queue.tracks.toSet()) {
+          call.checkActive();
+          final item = await db.track(TrackRef.parse(key));
+          if (item == null || item.missing) throw const PluginException('track_unavailable');
+          if (key == currentKey) track = item;
+        }
+      } else {
+        track = await db.track(TrackRef.parse(currentKey));
+      }
       if (track == null || track.missing) throw const PluginException('track_unavailable');
     }
     _requireOwner(call);
@@ -148,6 +171,13 @@ class PluginPlaybackTarget extends ChangeNotifier {
         previous.volume != next.volume || previous.speed != next.speed ||
         previous.duration != next.duration;
     _state = next; _track = track; _failure = null;
+    _clearProgress();
+    if (next.playing && !next.buffering) {
+      _positionClock.start();
+      _progressTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+        if (!_disposed && available && remote) notifyListeners();
+      });
+    }
     _armExpiry();
     if (structural) _changed(); else notifyListeners();
     return true;
@@ -160,7 +190,7 @@ class PluginPlaybackTarget extends ChangeNotifier {
   }
   /// Selection is trusted native UI only, never a guest API.
   Future<void> select(InstalledPlugin plugin) async {
-    if (_switching || _busy || remote || !candidates.contains(plugin)) {
+    if (_switching || _busy || _localCommands != 0 || remote || !candidates.contains(plugin)) {
       throw const PluginException('target_unavailable');
     }
     final session = manager.sessionIdentity(plugin.id);
@@ -184,6 +214,7 @@ class PluginPlaybackTarget extends ChangeNotifier {
     if (_switching || _busy) throw const PluginException('busy');
     _generation++;
     _expiry?.cancel();
+    _clearProgress();
     _id = null; _label = null; _session = null;
     _state = null; _track = null; _failure = null;
     _changed(); // Never resumes local audio automatically.
@@ -198,9 +229,16 @@ class PluginPlaybackTarget extends ChangeNotifier {
     if (!remote || _disposed) return;
     _generation++;
     _expiry?.cancel();
+    _clearProgress();
     if (detach) _session = null;
     _failure = failure; _state = null; _track = null;
     _changed();
+  }
+  void _clearProgress() {
+    _progressTimer?.cancel();
+    _progressTimer = null;
+    _positionClock.stop();
+    _positionClock.reset();
   }
   void _changed() {
     if (_disposed) return;
@@ -214,7 +252,11 @@ class PluginPlaybackTarget extends ChangeNotifier {
       Future<void> Function() runLocal) async {
     if (_switching || _disposed) throw const PluginException('busy');
     final id = _id;
-    if (id == null) { await runLocal(); return; }
+    if (id == null) {
+      _localCommands++;
+      try { await runLocal(); } finally { _localCommands--; }
+      return;
+    }
     final session = _session;
     if (_busy || !available || !_owns(id, session)) {
       throw const PluginException('target_unavailable');
@@ -271,6 +313,7 @@ class PluginPlaybackTarget extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _expiry?.cancel();
+    _clearProgress();
     plugins.removeListener(_refresh);
     local.viewState.removeListener(_localView);
     local.removeListener(_localChanged);

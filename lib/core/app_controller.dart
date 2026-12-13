@@ -1186,7 +1186,7 @@ class SylphyApp extends ChangeNotifier {
     final refs = (await db.playlistKeys(playlist.id))
         .map(TrackRef.parse)
         .toList();
-    await playback.enqueueAll(refs);
+    await playbackTarget.enqueueAll(refs);
     return refs.length;
   }
 
