@@ -153,7 +153,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           if (catalogSource != null)
             Text(catalogSource == officialMarketplaceUrl ? '社区插件仓库' : '第三方插件仓库'),
           if (existing != null)
-            const Text('更新后需重新启用，原有设置和授权将保留。'),
+            const Text('更新后需重新启用。保留仍声明的原有授权，新增权限默认关闭，请在详情与权限中单独授权。'),
           const SizedBox(height: 12),
           const Text('所需权限'),
           if (manifest.permissions.isEmpty) const Text('无额外权限'),
@@ -354,7 +354,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     );
     if (raw == null || !mounted || !service.enabled) return;
     final uri = parsePluginEndpoint(raw);
-    final routing = plugin.manifest.permissions.contains(
+    final routing = plugin.grantedPermissions.contains(
       endpointRoutePermission,
     );
     final approved = await _confirm(
@@ -487,9 +487,10 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
   Future<void> _showDetails(InstalledPlugin plugin) async {
     final manifest = plugin.manifest;
     final failure = service.failure(plugin.id);
-    await showDialog<void>(
+    final grants = {...plugin.grantedPermissions};
+    final approved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
         title: Text(manifest.name),
         content: SingleChildScrollView(
           child: Column(
@@ -500,20 +501,36 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
               if (failure != null) const Text('运行异常，可在诊断中查看原因。'),
               const SizedBox(height: 12),
               Text('权限', style: Theme.of(ctx).textTheme.titleSmall),
+              const Text('保存后会停止并按新授权重新启动已启用的插件。'),
               if (manifest.permissions.isEmpty) const Text('无额外权限'),
               for (final permission in manifest.permissions)
-                Text('• ${_permissionLabel(permission)}'),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(_permissionLabel(permission)),
+                  value: grants.contains(permission),
+                  onChanged: (value) => setDialogState(() {
+                    if (value == true) { grants.add(permission); }
+                    else { grants.remove(permission); }
+                  }),
+                ),
             ],
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('关闭'),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('保存授权'),
           ),
         ],
-      ),
+      )),
     );
+    if (approved == true && mounted && service.enabled) {
+      await service.setGrantedPermissions(plugin, grants);
+    }
   }
 
   Future<void> _chooseInstall() async {
@@ -607,7 +624,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                   },
                   itemBuilder: (_) => [
                     item('详情与权限', () => _showDetails(plugin)),
-                    if (manifest.permissions.contains(
+                    if (plugin.grantedPermissions.contains(
                       endpointProbePermission,
                     )) ...[
                       item('授权连接地址', () => _addEndpoint(plugin)),

@@ -649,7 +649,7 @@ class PluginService extends ChangeNotifier {
         id: plugin.id,
         entry: plugin.id,
         verifiedSource: source,
-        grantedPermissions: plugin.manifest.permissions,
+        grantedPermissions: plugin.grantedPermissions,
       );
       if (!enabled) {
         await _manager.stop(plugin.id);
@@ -667,17 +667,20 @@ class PluginService extends ChangeNotifier {
           throw const PluginException('manifest_page_missing');
         }
       }
-      for (final component in plugin.manifest.playerComponents.values) {
+      for (final component in plugin.grantedPermissions.contains('player.components')
+          ? plugin.manifest.playerComponents.values : const <PluginPlayerComponent>[]) {
         if (!_manager.hasHandler(plugin.id, 'provider', component.handler)) {
           throw const PluginException('manifest_component_missing');
         }
       }
-      for (final id in plugin.manifest.sourceProviders.keys) {
+      for (final id in plugin.grantedPermissions.contains('sources.provide')
+          ? plugin.manifest.sourceProviders.keys : const <String>[]) {
         if (!_manager.hasHandler(plugin.id, 'provider', sourceProviderHandler(id))) {
           throw const PluginException('manifest_source_provider_missing');
         }
       }
-      if (plugin.manifest.sourceEditor?.actions.isNotEmpty == true &&
+      if (plugin.grantedPermissions.contains('sources.configure') &&
+          plugin.manifest.sourceEditor?.actions.isNotEmpty == true &&
           !_manager.hasHandler(plugin.id,'provider','ui.source.action')) {
         throw const PluginException('manifest_source_action_missing');
       }
@@ -829,6 +832,8 @@ class PluginService extends ChangeNotifier {
       enabled: false,
       values: PluginConfigField.resolve(package.manifest.configuration, current.values),
       previous: current.snapshot(),
+      // A new declaration does not itself grant a capability.
+      grantedPermissions: current.grantedPermissions.intersection(package.manifest.permissions),
     );
     final records = [for (final item in _records) item.id == current.id ? next : item];
     _store.encode(records);
@@ -863,6 +868,7 @@ class PluginService extends ChangeNotifier {
       manifest: previous.manifest, digest: previous.digest, enabled: false,
       catalogSource: previous.catalogSource,
       values: previous.values, previous: current.snapshot(),
+      grantedPermissions: current.grantedPermissions.intersection(previous.grantedPermissions),
     );
     await _save([for (final item in _records) item.id == current.id ? restored : item]);
     _errors.remove(current.id);
@@ -887,6 +893,23 @@ class PluginService extends ChangeNotifier {
       unawaited(_manager.request(current.id, 'event', 'config.changed', null)
           .then<void>((_) {}, onError: (Object _, StackTrace __) {}));
     }
+  });
+
+  /// Trusted UI only. Revoke the old session before starting with new grants.
+  Future<void> setGrantedPermissions(InstalledPlugin expected, Set<String> grants) =>
+      _lock.synchronized(() async {
+    _requireEnabled();
+    final current = _records.firstWhere((item) => item.id == expected.id);
+    if (!identical(current, expected)) throw StateError('插件授权已变化');
+    if (!current.manifest.permissions.containsAll(grants)) {
+      throw const PluginException('permission_denied');
+    }
+    if (setEquals(current.grantedPermissions, grants)) return;
+    await _manager.stop(current.id);
+    _requireEnabled();
+    final updated = current.withGrantedPermissions(grants);
+    await _save([for (final item in _records) item.id == current.id ? updated : item]);
+    if (updated.enabled && enabled) await _activate(updated);
   });
 
   Future<void> setPluginEnabled(String id, bool value) =>
@@ -934,7 +957,7 @@ class PluginService extends ChangeNotifier {
     _requireEnabled();
     final plugin = _records.where((item) => item.id == id).firstOrNull;
     if (plugin == null ||
-        !plugin.manifest.permissions.contains(endpointProbePermission)) {
+        !plugin.grantedPermissions.contains(endpointProbePermission)) {
       throw StateError('插件未获得端点探测权限');
     }
   }
@@ -961,7 +984,7 @@ class PluginService extends ChangeNotifier {
   ) => _lock.synchronized(() async {
     _requireEndpointPermission(id);
     if (allowRouting && !_records.any((item) => item.id == id &&
-        item.manifest.permissions.contains(endpointRoutePermission))) {
+        item.grantedPermissions.contains(endpointRoutePermission))) {
       throw const PluginException('permission_denied');
     }
     await _endpoints.grant(id, source, endpoint, allowRouting: allowRouting,

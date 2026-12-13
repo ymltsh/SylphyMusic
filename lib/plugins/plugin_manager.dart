@@ -196,6 +196,13 @@ class PluginManager {
     if (_closed || slot == null || !slot.ready || !slot.session.active) {
       return Future<Object?>.error(const PluginException('plugin_unavailable'));
     }
+    if (kind == 'event') {
+      final permission = pluginEvents[name];
+      if (!pluginEvents.containsKey(name) ||
+          (permission != null && !slot.session.permissions.contains(permission))) {
+        return Future<Object?>.value(null);
+      }
+    }
     if (slot.registrations != null &&
         !slot.registrations!.contains(kind, name)) {
       return kind == 'event'

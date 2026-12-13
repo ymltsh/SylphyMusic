@@ -204,7 +204,11 @@ class InstalledPlugin {
     this.previous,
     this.catalogSource,
     Set<String> selectedExtensions = const {},
+    Set<String>? grantedPermissions,
   }) : values = Map.unmodifiable(values),
+       grantedPermissions = Set.unmodifiable(
+         (grantedPermissions ?? manifest.permissions).intersection(manifest.permissions),
+       ),
        selectedExtensions = Set.unmodifiable(selectedExtensions);
   final PluginManifest manifest;
   final String digest;
@@ -213,6 +217,8 @@ class InstalledPlugin {
   final InstalledPlugin? previous;
   final String? catalogSource;
   final Set<String> selectedExtensions;
+  /// User approvals, independent of package declarations.
+  final Set<String> grantedPermissions;
   String get id => manifest.id;
 
   factory InstalledPlugin.parse(Object? raw, {bool allowPrevious = true}) {
@@ -222,6 +228,12 @@ class InstalledPlugin {
       throw const FormatException('插件安装记录无效');
     }
     final manifest = PluginManifest.parse(raw['manifest']);
+    final grants = raw.containsKey('grantedPermissions')
+        ? raw['grantedPermissions'] : manifest.permissions.toList();
+    if (grants is! List || grants.length > 32 ||
+        grants.any((item) => item is! String || !manifest.permissions.contains(item))) {
+      throw const FormatException('插件授权记录无效');
+    }
     final source = raw['catalogSource'];
     if (source != null && (source is! String || source.length > 8192 || source.isEmpty)) {
       throw const FormatException('插件来源记录无效');
@@ -243,6 +255,7 @@ class InstalledPlugin {
       previous: previous,
       catalogSource: source as String?,
       selectedExtensions: parseSelectedExtensions(raw['selectedExtensions'], manifest.permissions),
+      grantedPermissions: grants.cast<String>().toSet(),
     );
   }
 
@@ -254,27 +267,39 @@ class InstalledPlugin {
     previous: previous,
     catalogSource: catalogSource,
     selectedExtensions: selectedExtensions,
+    grantedPermissions: grantedPermissions,
   );
 
   InstalledPlugin withValues(Map<String, Object?> value) => InstalledPlugin(
     manifest: manifest, digest: digest, enabled: enabled,
     values: value, previous: previous, catalogSource: catalogSource,
     selectedExtensions: selectedExtensions,
+    grantedPermissions: grantedPermissions,
   );
 
   InstalledPlugin withExtensions(Set<String> value) => InstalledPlugin(
     manifest: manifest, digest: digest, enabled: enabled,
     values: values, previous: previous, catalogSource: catalogSource, selectedExtensions: value,
+    grantedPermissions: grantedPermissions,
+  );
+
+  InstalledPlugin withGrantedPermissions(Set<String> value) => InstalledPlugin(
+    manifest: manifest, digest: digest, enabled: enabled,
+    values: values, previous: previous, catalogSource: catalogSource,
+    selectedExtensions: selectedExtensions,
+    grantedPermissions: value,
   );
 
   InstalledPlugin snapshot() => InstalledPlugin(
     manifest: manifest, digest: digest, enabled: false, values: values, catalogSource: catalogSource,
+    grantedPermissions: grantedPermissions,
   );
 
   Map<String, Object?> toJson() => {
     'manifest': manifest.toJson(),
     'digest': digest,
     'enabled': enabled,
+    'grantedPermissions': grantedPermissions.toList()..sort(),
     'values': values,
     if (selectedExtensions.isNotEmpty) 'selectedExtensions': selectedExtensions.toList(),
     if (previous != null) 'previous': previous!.toJson(),
