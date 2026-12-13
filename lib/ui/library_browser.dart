@@ -21,6 +21,7 @@ import 'playing_song_tile.dart';
 import 'library_group_page.dart';
 import 'route_player_bar.dart';
 import 'wide_card_ratio.dart';
+import 'track_actions.dart';
 
 /// Space after the final item. The floating dock is allowed to overlay rows
 /// while scrolling, but the last song must scroll completely above it.
@@ -630,6 +631,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                     ),
                     const PopupMenuItem(value: 'cache', child: Text('缓存整首歌曲')),
                     const PopupMenuItem(value: 'block', child: Text('加入黑名单')),
+                    ...pluginTrackMenuItems(widget.app),
                   ],
                 ),
         ),
@@ -705,7 +707,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                   _act(() => widget.onAction(v, track));
                 }
               },
-              itemBuilder: (_) => const [
+              itemBuilder: (_) => [
                 PopupMenuItem(value: 'multi_select', child: Text('多选')),
                 PopupMenuItem(value: 'favorite', child: Text('收藏 / 取消收藏')),
                 PopupMenuItem(value: 'playlist', child: Text('添加到歌单')),
@@ -713,6 +715,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                 PopupMenuItem(value: 'enqueue', child: Text('添加到播放队列')),
                 PopupMenuItem(value: 'cache', child: Text('缓存整首歌曲')),
                 PopupMenuItem(value: 'block', child: Text('加入黑名单')),
+                ...pluginTrackMenuItems(widget.app),
               ],
             ),
     );

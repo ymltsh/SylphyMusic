@@ -30,6 +30,7 @@ const supportedPluginPermissions = {
   'library.read',
   'player.read',
   'player.components',
+  'ui.contribute',
   'player.control',
   'playlists.read',
   'playlists.write',
@@ -108,6 +109,14 @@ class PluginManifest {
       commands[key] = _field(item.value, 80);
     }
     final providers = parseSourceProviders(raw['sourceProviders'], requested.cast<String>().toSet());
+    final ui = PluginUiContributions.parse(raw['ui'], commands);
+    if ((ui.playerActions.isNotEmpty || ui.trackActions.isNotEmpty) &&
+        !requested.contains('ui.contribute')) {
+      throw const FormatException('宿主菜单贡献需要 ui.contribute 权限');
+    }
+    if (ui.trackActions.isNotEmpty && !requested.contains('library.read')) {
+      throw const FormatException('歌曲菜单贡献需要 library.read 权限');
+    }
     return PluginManifest._(
       id: id,
       name: _field(raw['name'], 80),
@@ -115,7 +124,7 @@ class PluginManifest {
       permissions: Set.unmodifiable(requested.cast<String>()),
       commands: Map.unmodifiable(commands),
       configuration: PluginConfigField.parseList(raw['configuration']),
-      ui: PluginUiContributions.parse(raw['ui'], commands),
+      ui: ui,
       playerComponents: parsePlayerComponents(raw['playerComponents'], requested.cast<String>().toSet()),
       sourceProviders: providers,
       sourceEditor: PluginSourceEditor.parse(raw['sourceEditor'], requested.cast<String>().toSet()),

@@ -4,12 +4,24 @@ import '../core/app_controller.dart';
 import '../core/models.dart';
 import 'playlist_picker_sheet.dart';
 
+List<PopupMenuEntry<String>> pluginTrackMenuItems(SylphyApp app) => [
+  for (final action in app.plugins.contributedActions('track.context'))
+    PopupMenuItem(value: action.token, child: Text(action.label)),
+];
+
 Future<void> performTrackAction(
   BuildContext context,
   SylphyApp app,
   String action,
   Track track,
 ) async {
+  if (action.startsWith('plugin:')) {
+    await app.plugins.runContribution('track.context', action, track: track.ref);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('插件操作已执行')));
+    }
+    return;
+  }
   switch (action) {
     case 'favorite':
       await app.toggleFavorite(track);

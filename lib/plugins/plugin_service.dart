@@ -138,6 +138,51 @@ class PluginService extends ChangeNotifier {
           running(item.id) && !item.manifest.ui.isEmpty))
       : const [];
 
+  /// Namespaced native menu contributions. Only trusted UI invokes these.
+  List<({String token, String label})> contributedActions(String location) {
+    if (!enabled || (location != 'player.actions' && location != 'track.context')) return const [];
+    final actions = <({String token, String label})>[];
+    for (final record in _records) {
+      if (!running(record.id) || !record.grantedPermissions.contains('ui.contribute') ||
+          (location == 'track.context' && !record.grantedPermissions.contains('library.read'))) continue;
+      final commands = location == 'player.actions'
+          ? record.manifest.ui.playerActions : record.manifest.ui.trackActions;
+      for (final command in commands) {
+        if (!hasCommand(record.id, command)) continue;
+        actions.add((token: 'plugin:${record.id}:$command:${record.digest}',
+          label: '${record.manifest.name} · ${record.manifest.commands[command]}'));
+        if (actions.length >= 16) return actions;
+      }
+    }
+    return actions;
+  }
+
+  Future<Object?> runContribution(String location, String token, {TrackRef? track}) async {
+    _requireEnabled();
+    final parts = token.split(':');
+    if (parts.length != 4 || parts.first != 'plugin' ||
+        !contributedActions(location).any((action) => action.token == token)) {
+      throw const PluginException('command_unavailable');
+    }
+    final record = _records.firstWhere((item) => item.id == parts[1]);
+    final session = uiSession(record.id);
+    if (session == null || (location == 'track.context' && track == null)) {
+      throw const PluginException('command_unavailable');
+    }
+    final payload = <String, Object?>{
+      'location': location,
+      if (track != null && record.grantedPermissions.contains('library.read'))
+        'track': {'sourceId': track.sourceId, 'id': track.id},
+    };
+    try {
+      return await _manager.request(record.id, 'command', parts[2], payload,
+        stillValid: () => enabled && identical(uiSession(record.id), session) &&
+            contributedActions(location).any((action) => action.token == token));
+    } finally {
+      _notify();
+    }
+  }
+
   bool hasCommand(String id, String name) =>
       enabled && _manager.hasHandler(id, 'command', name);
   List<String> registeredEvents(String id) => enabled

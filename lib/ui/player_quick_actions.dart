@@ -88,7 +88,7 @@ class PlayerQuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([app.sleepTimer, app.appearance, app]),
+    listenable: Listenable.merge([app.sleepTimer, app.appearance, app, app.plugins]),
     builder: (context, _) => _layout([
       IconButton(
         tooltip: '睡眠定时',
@@ -110,6 +110,27 @@ class PlayerQuickActions extends StatelessWidget {
         )
       else
         PlayerFavorite(app: app, track: track!, color: foregroundColor),
+      if (!preview && app.plugins.contributedActions('player.actions').isNotEmpty)
+        SylphyPopupMenuButton<String>(
+          tooltip: '插件操作',
+          icon: const SylphyIcon(Icons.extension_outlined),
+          itemBuilder: (_) => [
+            for (final action in app.plugins.contributedActions('player.actions'))
+              PopupMenuItem(value: action.token, child: Text(action.label)),
+          ],
+          onSelected: (token) async {
+            try {
+              await app.plugins.runContribution('player.actions', token, track: track?.ref);
+              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('插件操作已执行')),
+              );
+            } catch (_) {
+              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('插件操作失败')),
+              );
+            }
+          },
+        ),
       if (preview)
         IconButton(
           tooltip: '更多',
@@ -171,6 +192,7 @@ class PlayerQuickActions extends StatelessWidget {
                   ),
                 ),
               ),
+            if (track != null) ...pluginTrackMenuItems(app),
             const PopupMenuItem(value: 'edit', child: Text('编辑播放页')),
           ],
         ),

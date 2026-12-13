@@ -24,32 +24,40 @@ Map<String, String> _labels(Object? raw, int limit) {
   return Map.unmodifiable(result);
 }
 
-/// Static menu declarations. Only visible in explicitly plugin-owned surfaces.
+/// Static menu declarations. Host-owned surfaces require explicit permission.
 class PluginUiContributions {
-  const PluginUiContributions._(this.pages, this.shortcuts);
+  const PluginUiContributions._(this.pages, this.shortcuts, this.playerActions, this.trackActions);
   final Map<String, String> pages;
-  final List<String> shortcuts;
+  final List<String> shortcuts, playerActions, trackActions;
   bool get isEmpty => pages.isEmpty && shortcuts.isEmpty;
 
   factory PluginUiContributions.parse(Object? raw, Map<String, String> commands) {
-    if (raw == null) return const PluginUiContributions._({}, []);
+    if (raw == null) return const PluginUiContributions._({}, [], [], []);
     if (raw is! Map) throw const FormatException('插件界面清单无效');
     final pages = _labels(raw['pages'], 8);
-    final items = raw['shortcuts'] ?? const [];
-    if (items is! List || items.length > 16) {
-      throw const FormatException('插件快捷操作无效');
-    }
-    final shortcuts = <String>{};
-    for (final item in items) {
-      final id = _name(item);
-      if (!commands.containsKey(id) || !shortcuts.add(id)) {
-        throw const FormatException('插件快捷操作未声明或重复');
+    List<String> actions(String key, int limit) {
+      final items = raw[key] ?? const [];
+      if (items is! List || items.length > limit) {
+        throw const FormatException('插件快捷操作无效');
       }
+      final result = <String>{};
+      for (final item in items) {
+        final id = _name(item);
+        if (!commands.containsKey(id) || !result.add(id)) {
+          throw const FormatException('插件快捷操作未声明或重复');
+        }
+      }
+      return List.unmodifiable(result);
     }
-    return PluginUiContributions._(pages, List.unmodifiable(shortcuts));
+    return PluginUiContributions._(pages, actions('shortcuts', 16),
+        actions('playerActions', 8), actions('trackActions', 8));
   }
 
-  Map<String, Object?> toJson() => {'pages': pages, 'shortcuts': shortcuts};
+  Map<String, Object?> toJson() => {
+    'pages': pages, 'shortcuts': shortcuts,
+    if (playerActions.isNotEmpty) 'playerActions': playerActions,
+    if (trackActions.isNotEmpty) 'trackActions': trackActions,
+  };
 }
 
 /// Read-only, bounded presentation primitives. No callbacks, URLs, or code.

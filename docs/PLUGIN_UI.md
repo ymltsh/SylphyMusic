@@ -71,3 +71,8 @@ Provider 收到 open 或 action 事件。open 的 values 是空对象；action �
 
 
 v1.0.97 新增通用 [音源界面及实例配置](PLUGIN_SOURCE_UI.md)：在原生音源编辑页提供宿主渲染的表单、操作、逐地址授权及路由状态，第三方 Provider 可从普通添加入口创建独立配置的来源。
+
+
+### 宿主菜单贡献
+
+`ui.playerActions` / `ui.trackActions` 为已声明命令 ID 的数组（每位置最多 8 个）。需要 `ui.contribute`，歌曲菜单另外需要 `library.read`。宿主播放快捷操作区的插件菜单及曲库/搜索/歌单歌曲菜单会展示带插件名称的入口。命令接收 `{location, track?}`，其中 track 仅在获得 `library.read` 且有歌曲上下文时提供；原有工具命令仍接收 null。菜单项执行时重新校验插件、版本、会话与权限。宿主每位置最多展示 16 项。

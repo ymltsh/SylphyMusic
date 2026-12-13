@@ -98,6 +98,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'sources.endpoint.probe' => '使用音乐源的登录信息检测已授权的服务器',
     'library.read' => '读取曲库和歌曲信息',
     'player.components' => '提供播放页组件',
+    'ui.contribute' => '在宿主播放页和歌曲菜单添加插件操作',
     'player.read' => '读取播放状态和播放队列',
     'player.control' => '控制播放、音量、进度和队列',
     'playlists.read' => '读取歌单和收藏',

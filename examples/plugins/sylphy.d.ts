@@ -136,6 +136,7 @@ interface SylphyApi {
   on(name: "player.queueChanged", handler: (payload: {index: number; queueLength: number; shuffle: boolean; repeat: string}) => SylphyJson | void | Promise<SylphyJson | void>): void;
   on(name: "player.parametersChanged", handler: (payload: {volume: number; speed: number}) => SylphyJson | void | Promise<SylphyJson | void>): void;
   on(name: string, handler: SylphyHandler): void;
+  /** Native menu commands receive {location, track?}; tool commands receive null. */
   command(name: string, handler: SylphyHandler): void;
   /** Optional transform hook. Registration does not guarantee a host point exists. */
   hook(name: "lyrics.display.transform", handler: (input: {value: string; context: SylphyLyricsContext}) => string | null | Promise<string | null>): void;

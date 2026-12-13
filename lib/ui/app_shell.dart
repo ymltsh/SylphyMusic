@@ -1366,6 +1366,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                             : '加入黑名单',
                       ),
                     ),
+                     ...pluginTrackMenuItems(app),
                   ],
                 ),
         );
