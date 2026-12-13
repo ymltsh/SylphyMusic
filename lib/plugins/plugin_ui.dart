@@ -8,9 +8,9 @@ String _name(Object? value) {
   return value;
 }
 
-Map<String, String> _labels(Object? raw, int limit) {
+Map<String, String> _labels(Object? raw) {
   if (raw == null) return const {};
-  if (raw is! Map || raw.length > limit) {
+  if (raw is! Map) {
     throw const FormatException('插件界面清单无效');
   }
   final result = <String, String>{};
@@ -49,10 +49,10 @@ class PluginUiContributions {
   factory PluginUiContributions.parse(Object? raw, Map<String, String> commands) {
     if (raw == null) return const PluginUiContributions._({}, [], [], [], [], []);
     if (raw is! Map) throw const FormatException('插件界面清单无效');
-    final pages = _labels(raw['pages'], 8);
-    List<String> actions(String key, int limit) {
+    final pages = _labels(raw['pages']);
+    List<String> actions(String key) {
       final items = raw[key] ?? const [];
-      if (items is! List || items.length > limit) {
+      if (items is! List) {
         throw const FormatException('插件快捷操作无效');
       }
       final result = <String>{};
@@ -64,9 +64,9 @@ class PluginUiContributions {
       }
       return List.unmodifiable(result);
     }
-    return PluginUiContributions._(pages, actions('shortcuts', 16),
-        actions('playerActions', 8), actions('trackActions', 8),
-        actions('homeActions',8),actions('playlistActions',8));
+    return PluginUiContributions._(pages, actions('shortcuts'),
+        actions('playerActions'), actions('trackActions'),
+        actions('homeActions'),actions('playlistActions'));
   }
 
   Map<String, Object?> toJson() => {
@@ -175,7 +175,7 @@ class PluginPageModel {
       text.add(line);
     }
     final fields=PluginConfigField.parseList(raw['fields']);
-    final actions=_labels(raw['actions'],12);
+    final actions=_labels(raw['actions']);
     final blocks=PluginUiBlock.parseList(raw['blocks']);
     final tree=raw['tree']==null?null:PluginUiNode.parse(raw['tree']);
     if(tree!=null){

@@ -107,14 +107,14 @@ class PluginManifest {
       throw const FormatException('插件版本无效');
     }
     final requested = raw['permissions'];
-    if (requested is! List || requested.length > 32 ||
+    if (requested is! List ||
         requested.any((item) => item is! String ||
             !supportedPluginPermissions.contains(item))) {
       throw const FormatException('插件请求了当前版本不支持的权限');
     }
     final commands = <String, String>{};
     final entries = raw['commands'] ?? const <String, Object?>{};
-    if (entries is! Map || entries.length > 16) {
+    if (entries is! Map) {
       throw const FormatException('插件命令清单无效');
     }
     for (final item in entries.entries) {
@@ -266,7 +266,7 @@ class InstalledPlugin {
     final manifest = PluginManifest.parse(raw['manifest']);
     final grants = raw.containsKey('grantedPermissions')
         ? raw['grantedPermissions'] : manifest.permissions.toList();
-    if (grants is! List || grants.length > 32 ||
+    if (grants is! List ||
         grants.any((item) => item is! String || !manifest.permissions.contains(item))) {
       throw const FormatException('插件授权记录无效');
     }

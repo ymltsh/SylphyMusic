@@ -30,13 +30,13 @@ class PluginUiNode {
   }
 
   static PluginUiNode parse(Object? raw) {
-    var nodes=0, textSize=0, images=0;
+    var nodes=0, textSize=0;
     Never invalid()=>throw const FormatException('Invalid plugin layout');
     String text(Object? v,int limit,{bool empty=false}) {
       if(v is! String || v.length>limit || (!empty && v.trim().isEmpty) ||
           v.contains(RegExp(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]'))) invalid();
       textSize+=v.length;
-      if(textSize>8192)invalid();
+      if(textSize>64*1024)invalid();
       return v;
     }
     String id(Object? v) {
@@ -53,10 +53,9 @@ class PluginUiNode {
     }
     bool flag(Object? v) {if(v is! bool)invalid();return v;}
     PluginUiNode read(Object? value,int depth) {
-      if(++nodes>64 || depth>8 || value is! Map)invalid();
+      if(++nodes>512 || depth>24 || value is! Map)invalid();
       final type=value['type'];
       if(type is! String)invalid();
-      if(type=='image' && ++images>4)invalid();
       final allowed = switch(type) {
         'row'||'column'||'wrap' => {'children','gap','align'},
         'grid' => {'children','gap','columns'},
@@ -83,7 +82,7 @@ class PluginUiNode {
         final v=value[key];
         switch(key) {
           case 'children':
-            if(v is! List || v.isEmpty || v.length>16)invalid();
+            if(v is! List || v.isEmpty)invalid();
             for(final child in v){children.add(read(child,depth+1));}
           case 'text': props[key]=text(v,2048,empty:true);
           case 'label': props[key]=text(v,100);

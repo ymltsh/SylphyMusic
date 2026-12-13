@@ -88,7 +88,7 @@ v1.0.97 新增通用 [音源界面及实例配置](PLUGIN_SOURCE_UI.md)：在原
 `ui.prompt({title,message?,fields?})` 需要 `ui.prompt` 权限，立即返回请求 id，不阻塞插件事件队列，不自动弹窗。用户在插件工具中打开请求，可确认、取消、填写或选择声明式字段。`ui.prompt.result` 为定向尽力事件，返回 `{id,status,values?}`；status 为 accepted、dismissed、cancelled、expired。`ui.prompt.cancel({id})` 只取消本会话请求。每会话最多一条、全局 16 条，5 分钟过期，停用时移除且不向已停止插件发事件。宿主始终显示插件名称；插件不能伪造系统权限确认。无字段请求可用作通知或确认。此接口不是系统通知或后台弹窗。
 
 
-`ui.homeActions` 和 `ui.playlistActions` 使用同一已声明命令 ID 列表（每位置最多 8 项），分别在首页及歌单菜单展示，需 `ui.contribute`，歌单额外需 `playlists.read`。命令上下文为 `{location:'home.actions'}` 或 `{location:'playlist.context',playlistId}`；不自动附带整份歌单数据。菜单令牌绑定当次运行实例，重启后的旧菜单无效。
+`ui.homeActions` 和 `ui.playlistActions` 使用同一已声明命令 ID 列表，分别在首页及歌单菜单展示，需 `ui.contribute`，歌单额外需 `playlists.read`。命令上下文为 `{location:'home.actions'}` 或 `{location:'playlist.context',playlistId}`；不自动附带整份歌单数据。菜单令牌绑定当次运行实例，重启后的旧菜单无效。
 
 只有交互权限而无页面/快捷操作声明的插件，也可以从插件工具处理请求。界面文案规范见 [PLUGIN_UI_COPY.md](PLUGIN_UI_COPY.md)。
 

@@ -20,7 +20,7 @@ Map<String, PluginPlayerComponent> parsePlayerComponents(
   Object? raw, Set<String> permissions,
 ) {
   if (raw == null) return const {};
-  if (raw is! Map || raw.length > 8 ||
+  if (raw is! Map ||
       (raw.isNotEmpty && !permissions.contains('player.components'))) {
     throw const FormatException('插件播放页组件声明或权限无效');
   }

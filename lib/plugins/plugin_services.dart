@@ -6,10 +6,11 @@ import 'plugin_runtime.dart';
 final _pluginId = RegExp(r'^[a-z0-9][a-z0-9_-]*(\.[a-z0-9][a-z0-9_-]*)+$');
 final _serviceId = RegExp(r'^[A-Za-z0-9_.-]{1,64}$');
 
-/// Explicit exports, with a finite allowlist of caller plugin IDs.
+/// A provider chooses public or restricted exports. The platform only checks
+/// declaration, grants, and the policy explicitly chosen by the provider.
 Map<String, Set<String>> parseServiceExports(Object? raw, Set<String> permissions) {
   if (raw == null) return const {};
-  if (raw is! Map || raw.length > 8 ||
+  if (raw is! Map ||
       (raw.isNotEmpty && !permissions.contains('services.provide'))) {
     throw const FormatException('插件服务声明无效');
   }
@@ -17,8 +18,8 @@ Map<String, Set<String>> parseServiceExports(Object? raw, Set<String> permission
   for (final entry in raw.entries) {
     final name = entry.key, callers = entry.value;
     if (name is! String || !_serviceId.hasMatch(name) ||
-        callers is! List || callers.isEmpty || callers.length > 16 ||
-        callers.any((c) => c is! String || c.length > 96 || !_pluginId.hasMatch(c)) ||
+        callers is! List || callers.isEmpty ||
+        callers.any((c) => c is! String || c.length > 96 || (c!='*' && !_pluginId.hasMatch(c))) ||
         callers.toSet().length != callers.length) {
       throw const FormatException('插件服务声明无效');
     }
@@ -31,6 +32,10 @@ class PluginServiceEndpoint {
   const PluginServiceEndpoint(this.session,this.exports);
   final PluginSession session;
   final Map<String,Set<String>> exports;
+  bool allows(String service,String caller){
+    final policy=exports[service];
+    return policy!=null && (policy.contains('*') || policy.contains(caller));
+  }
 }
 
 typedef ServiceLookup = PluginServiceEndpoint? Function(String pluginId);
@@ -50,13 +55,15 @@ class _Request {
 /// Asynchronous tickets, not nested RPC: a guest handler never waits for
 /// another guest handler while holding its own serialized dispatch queue.
 class PluginServices {
-  PluginServices(this.lookup,this.dispatch,this.reply,{this.deadline=const Duration(seconds:15)});
+  PluginServices(this.lookup,this.dispatch,this.reply,{this.deadline=const Duration(seconds:15),
+    this.maxPending=32,this.codec=const PluginWireCodec()});
   final ServiceLookup lookup;
   final ServiceDispatch dispatch;
   final ServiceReply reply;
   final Duration deadline;
   final _requests=<String,_Request>{};
-  static const _codec=PluginWireCodec(maxBytes:32*1024,maxDepth:16,maxNodes:2048);
+  final int maxPending;
+  final PluginWireCodec codec;
 
   void register(PluginHost host) {
     host.register('services.list',(call,args) async {
@@ -65,7 +72,7 @@ class PluginServices {
       final endpoint=lookup(id);
       if (endpoint==null || !endpoint.session.active || id==call.session.id) return [];
       return [for(final e in endpoint.exports.entries)
-        if(e.value.contains(call.session.id)) e.key];
+        if(endpoint.allows(e.key,call.session.id)) e.key];
     },permission:'services.call');
     host.register('services.request',(call,args) async {
       call.checkActive();
@@ -75,12 +82,11 @@ class PluginServices {
       }
       final endpoint=lookup(id);
       if(endpoint==null || !endpoint.session.active ||
-          endpoint.exports[name]?.contains(call.session.id)!=true) {
+          !endpoint.allows(name,call.session.id)) {
         throw const PluginException('service_unavailable');
       }
-      final payload=_codec.decode(_codec.encode(args['payload']));
-      if(_requests.length>=16 || _requests.values.where((r)=>identical(r.caller,call.session)).length>=2 ||
-          _requests.values.where((r)=>identical(r.target,endpoint.session)).length>=4) {
+      final payload=codec.decode(codec.encode(args['payload']));
+      if(_requests.length>=maxPending) {
         throw const PluginException('busy');
       }
       final request=_Request(call.session,endpoint.session);
@@ -116,7 +122,9 @@ class PluginServices {
       final value=await dispatch(request.target,'service.$name',
         {'caller':request.caller.id,'payload':payload},valid);
       if(valid()) {
-        final result=_codec.decode(_codec.encode(value));
+        // Charge the same wire envelope as the actual result event.
+        final result=codec.decode(codec.encode(value));
+        codec.encode({'kind':'event','name':'services.result','payload':{'id':request.id,'status':'ok','value':result}});
         _finish(request,'ok',value:result);
       } else if(request.pending) {
         _finish(request,'unavailable');

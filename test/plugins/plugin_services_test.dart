@@ -4,9 +4,14 @@ import '../../lib/plugins/plugin_host.dart';
 import '../../lib/plugins/plugin_services.dart';
 
 void main(){
-  test('exports require permission and explicit caller IDs',(){
+  test('exports require permission; provider chooses public or restricted access',(){
     expect(()=>parseServiceExports({'test':['a.b']},{}),throwsFormatException);
-    expect(()=>parseServiceExports({'test':['*']},{'services.provide'}),throwsFormatException);
+    final exports=parseServiceExports({'test':['*']},{'services.provide'});
+    expect(exports['test'],{'*'});
+    final host=PluginHost();
+    final owner=host.open('test.provider',{'services.provide'});
+    expect(PluginServiceEndpoint(owner,exports).allows('test','any.client'),isTrue);
+    host.close();
     expect(parseServiceExports({'test':['a.b']},{'services.provide'})['test'],{'a.b'});
   });
   test('tickets do not wait for provider, replies are scoped and revoked work is suppressed',()async{

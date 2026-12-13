@@ -63,7 +63,7 @@ class PluginService extends ChangeNotifier {
         if(!enabled || !caller.active)return;
         unawaited(_manager.request(caller.id,'event','services.result',result,
           stillValid:()=>enabled && caller.active).then<void>((_) {},onError:(Object _,StackTrace __) {}));
-      }).register(_manager.host);
+      },maxPending:_manager.maxQueued,codec:_manager.codec).register(_manager.host);
     resources.register(_manager.host);
     _capabilities.register(_manager.host, resources:resources);
     // Own declared surfaces only; invalidation grants no new data access.

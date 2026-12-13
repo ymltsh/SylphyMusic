@@ -11,7 +11,7 @@
       "greeting": {"label":"示例文本","refreshOnTrackChange":false}
     }
 
-每个插件最多 8 个组件声明，ID 为 1–64 字符（字母数字、点、下划线、连字符），label 为 1–80 字符。需要 player.components 独立权限；refreshOnTrackChange 默认 false，为 true 时还必须声明并获得 player.read。同步注册对应 Provider，否则插件启动失败。
+每个插件组件清单不设固定数量上限声明，ID 为 1–64 字符（字母数字、点、下划线、连字符），label 为 1–80 字符。需要 player.components 独立权限；refreshOnTrackChange 默认 false，为 true 时还必须声明并获得 player.read。同步注册对应 Provider，否则插件启动失败。
 
     sylphy.provider("player.component.greeting", ({instanceId,event}) => {
       return event === "refresh" ? "Hello again" : "Hello, Sylphy";
