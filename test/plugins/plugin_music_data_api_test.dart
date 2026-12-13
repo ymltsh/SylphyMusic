@@ -29,10 +29,11 @@ void main() {
     db = AppDb(root);
     await db.open();
     await db.putSource(SourceProfile(id:'a',name:'A',kind:SourceKind.emby,url:'https://example.invalid',username:'a'));
-    await db.putSource(SourceProfile(id:'b',name:'B',kind:SourceKind.emby,url:'https://example.invalid',username:'b',enabled:false));
+    await db.putSource(SourceProfile(id:'b',name:'B',kind:SourceKind.emby,url:'https://example.invalid',username:'b'));
     Track track(TrackRef r) => Track(ref:r,title:r.id,artist:'Artist',album:'Album',year:2020,durationMs:1000);
     await db.replaceSourceTracks('a',[track(one),track(two)]);
     await db.replaceSourceTracks('b',[track(const TrackRef('b','hidden'))]);
+    await db.putSource(SourceProfile(id:'b',name:'B',kind:SourceKind.emby,url:'https://example.invalid',username:'b',enabled:false));
     cloud = PlaylistSyncService(db,AdapterFactory(const AuthVault()));
     host = PluginHost();
     PluginMusicApi(db:db,catalog:LibraryCatalog(db),playback:_UnusedPlayback(),
