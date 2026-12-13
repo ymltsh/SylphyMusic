@@ -22,7 +22,6 @@ import 'cache_tasks.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 import 'design_system/miuix_adaptive.dart';
 import 'design_system/iconography.dart';
-import 'design_system/glass_surface.dart';
 import 'design_system/ui_style_availability.dart';
 import 'desktop_settings_page.dart';
 import 'device_transfer_page.dart';
@@ -150,39 +149,28 @@ class _SettingsPageState extends State<SettingsPage> {
       final destination = widget._destination;
       final miuix = SylphyMiuixStyle.enabled(context);
       final background = miuix ? miuixSettingsBackground(context) : null;
-      final frostedHeader = miuix &&
-          app.appearance.miuixLiquidGlass &&
-          destination != _Destination.icon &&
-          !MediaQuery.highContrastOf(context);
-      final topInset = frostedHeader
+      // Use the same transparent gradient as the main tabs. The launcher
+      // picker owns its layout, so keep it below the toolbar instead.
+      final overlayHeader = destination != _Destination.icon;
+      final topInset = overlayHeader
           ? MediaQuery.paddingOf(context).top + kToolbarHeight
           : 0.0;
       return Scaffold(
         backgroundColor: background,
-        extendBodyBehindAppBar: frostedHeader,
-        appBar: miuix
-            ? AppBar(
-                toolbarHeight: kToolbarHeight,
-                forceMaterialTransparency: frostedHeader,
-                backgroundColor: frostedHeader ? Colors.transparent : background,
-                surfaceTintColor: Colors.transparent,
-                scrolledUnderElevation: 0,
-                flexibleSpace: frostedHeader
-                    ? SylphyGlassSurface(
-                        enabled: true,
-                        panel: true,
-                        radius: 0,
-                        color: background,
-                        child: const SizedBox.expand(),
-                      )
-                    : null,
-                leading: settingsBackButton(context),
-                title: Text(destination?.title ?? '设置'),
-              )
-            : sylphyGradientAppBar(
-                leading: settingsBackButton(context),
-                title: Text(destination?.title ?? '设置'),
-              ),
+        extendBodyBehindAppBar: overlayHeader,
+        appBar: AppBar(
+          toolbarHeight: kToolbarHeight,
+          forceMaterialTransparency: true,
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          flexibleSpace: SylphyGradientHeader(
+            solidBackground: app.appearance.solidBackground,
+            surfaceOverride: background,
+          ),
+          leading: settingsBackButton(context),
+          title: Text(destination?.title ?? '设置'),
+        ),
         body: SafeArea(
           top: false,
           child: Align(

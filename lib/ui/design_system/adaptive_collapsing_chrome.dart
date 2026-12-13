@@ -24,9 +24,14 @@ bool? sylphyToolbarFoldDecision({
 
 /// Tints the status bar and fades into the content below the toolbar.
 class SylphyGradientHeader extends StatelessWidget {
-  const SylphyGradientHeader({super.key, this.solidBackground = false});
+  const SylphyGradientHeader({
+    super.key,
+    this.solidBackground = false,
+    this.surfaceOverride,
+  });
 
   final bool solidBackground;
+  final Color? surfaceOverride;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +39,7 @@ class SylphyGradientHeader extends StatelessWidget {
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final miuix = SylphyMiuixStyle.enabled(context);
-    final surface = scheme.surface;
+    final surface = surfaceOverride ?? scheme.surface;
     // Keep the header anchored to the active page surface in both styles.
     final tint = Color.alphaBlend(
       scheme.primary.withValues(alpha: miuix ? (dark ? .12 : .06) : .025),

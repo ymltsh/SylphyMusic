@@ -4,6 +4,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'design_system/material_popup_menu.dart';
 import 'design_system/iconography.dart';
+import 'design_system/glass_surface.dart';
+import '../core/appearance.dart';
 
 import '../core/models.dart';
 import '../plugins/plugin_service.dart';
@@ -787,12 +789,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           ],
         ),
         floatingActionButton: enabled && !disabled
-            ? FloatingActionButton(
-                tooltip: '添加插件',
-                shape: const CircleBorder(),
-                onPressed: _chooseInstall,
-                child: const SylphyIcon(Icons.add),
-              )
+            ? _PluginAddFab(onPressed: _chooseInstall)
             : null,
         body: SafeArea(
           child: Center(
@@ -1086,6 +1083,42 @@ class _PluginPreferencesPageState extends State<_PluginPreferencesPage> {
           : Text(selected.manifest.name),
       trailing: const SylphyIcon(Icons.chevron_right),
       onTap: disabled ? null : () => _selectExtension(point),
+    );
+  }
+}
+
+/// Keep the FAB's single circular silhouette regardless of icon family.
+/// Glass uses the shared route-local renderer, not a new backdrop capture.
+class _PluginAddFab extends StatelessWidget {
+  const _PluginAddFab({required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final glass = SylphyIconScope.materialOf(context) !=
+        UiSurfaceMaterial.standard && !MediaQuery.highContrastOf(context);
+    final icon = SylphyIconScope.of(context) == UiIconFamily.pui
+        ? Icon(Icons.add_rounded, size: 28, color: colors.onPrimaryContainer)
+        : SylphyIcon(Icons.add_rounded, size: 28, color: colors.onPrimaryContainer);
+    return FloatingActionButton(
+      tooltip: '添加插件',
+      shape: const CircleBorder(),
+      backgroundColor: glass ? Colors.transparent : colors.primaryContainer,
+      foregroundColor: colors.onPrimaryContainer,
+      elevation: glass ? 0 : 2,
+      focusElevation: glass ? 0 : 3,
+      hoverElevation: glass ? 0 : 3,
+      highlightElevation: glass ? 0 : 1,
+      onPressed: onPressed,
+      child: glass
+          ? SylphyGlassSurface(
+              enabled: true,
+              radius: 28,
+              color: colors.primaryContainer,
+              child: SizedBox.expand(child: Center(child: icon)),
+            )
+          : icon,
     );
   }
 }

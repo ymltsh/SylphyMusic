@@ -88,8 +88,8 @@ final _roles = <IconData, String>{
   CupertinoIcons.repeat_1: 'Repeate One',
   CupertinoIcons.ellipsis: 'More',
   CupertinoIcons.ellipsis_vertical: 'More 2',
-  CupertinoIcons.chevron_right: 'Arrow Right 3',
-  CupertinoIcons.chevron_left: 'Arrow Left 3',
+  CupertinoIcons.chevron_right: 'Sylphy Chevron Right',
+  CupertinoIcons.chevron_left: 'Sylphy Chevron Left',
   CupertinoIcons.chevron_down: 'Arrow Down 1',
   CupertinoIcons.chevron_up: 'Arrow Up 1',
   CupertinoIcons.back: 'Arrow Left',
@@ -282,7 +282,6 @@ class PuiGlyphPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final parts = _cache.putIfAbsent(name, _builders[name]!);
     final scale = size.shortestSide / 24;
     canvas.save();
     canvas.translate((size.width - 24 * scale) / 2, (size.height - 24 * scale) / 2);
@@ -292,6 +291,26 @@ class PuiGlyphPainter extends CustomPainter {
       canvas.scale(-1, 1);
     }
     final paint = Paint()..isAntiAlias = true;
+    // Navigation indicators use a simple open, rounded chevron instead of
+    // the source pack's filled triangular arrow. Other PUI artwork is unchanged.
+    if (name == 'Sylphy Chevron Right' || name == 'Sylphy Chevron Left') {
+      if (name == 'Sylphy Chevron Left') {
+        canvas.translate(24, 0);
+        canvas.scale(-1, 1);
+      }
+      canvas.drawPath(
+        Path()..moveTo(9, 6)..lineTo(15, 12)..lineTo(9, 18),
+        paint
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+      canvas.restore();
+      return;
+    }
+    final parts = _cache.putIfAbsent(name, _builders[name]!);
     for (final (alpha, path) in parts) {
       paint.color = color.withValues(alpha: color.a * alpha);
       canvas.drawPath(path, paint);
