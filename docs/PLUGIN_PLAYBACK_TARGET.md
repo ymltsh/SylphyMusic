@@ -9,3 +9,7 @@ PluginPlaybackTarget 独立于实际 PlaybackCoordinator，保留本地音频引
 远程进度由宿主根据最近状态和单调时钟轻量外推（缓冲/暂停不前进，500ms 仅刷新进度监听，不产生插件消息）；状态变化重新校准。切换目标时阻止新的本机前台命令，滑动手势绑定目标代次，避免旧手势误操作新目标。
 
 双端示例对不变队列复用有界引用映射缓存，曲库变化时失效，实际接收端写操作重新校验。`node --test tool/plugins/remote_control_test.mjs` 使用模拟两端宿主验证消息转换、控制端无本地播放调用、接收端歌曲映射及断线失效；不代替真实局域网或音频测试。
+
+## 目标选择和状态寿命
+
+`player.delegate` 即可注册目标，读取本地曲库或播放器另行授权。插件 UI 可声明 NativeAction `{type:'player.target.select'}` 选择自身目标，`{type:'player.target.local'}` 释放自身目标；仅真实手势触发。选中或退出通过 `player.target.changed` 定向事件 `{selected}` 通知。`publishState.validForMs` 可选，未设置不强制心跳；`unavailable({release:true})` 允许插件决定主动退出，默认保留不可用目标以便恢复。停用或撤销时回到本机但不自动恢复本机播放。仍不接管系统媒体会话。

@@ -15,6 +15,7 @@ const pluginEvents = <String, String?>{
   'socket.ready': null,
   'socket.closed': null,
   'player.seeked': 'player.read',
+  'player.target.changed': 'player.delegate',
   'lan.pairing': 'lan.connect',
   'lan.connected': 'lan.connect',
   'lan.message': 'lan.connect',

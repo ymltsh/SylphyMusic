@@ -65,6 +65,10 @@ class PluginNativeActions {
             })),
             actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('关闭'))],
           )));
+        case PluginNativeActionKind.selectPlaybackTarget:
+          await service.runPlaybackTargetAction(pluginId,session,local:false);
+        case PluginNativeActionKind.releasePlaybackTarget:
+          await service.runPlaybackTargetAction(pluginId,session,local:true);
         case PluginNativeActionKind.importFile:
           final picked=await FilePicker.pickFiles(type:FileType.any);
           if(!context.mounted || !active() || picked.length!=1 || picked.single.path==null)return;
@@ -84,17 +88,30 @@ class PluginNativeActions {
             actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('取消'))],
           ));
           if(!context.mounted || !active() || selected==null)return;
-          final String? saved;
           if(Platform.isWindows || Platform.isLinux || Platform.isMacOS){
-            saved=await FilePicker.saveFile(dialogTitle:'保存文件',fileName:selected['name'] as String);
-            if(!context.mounted || !active() || saved==null)return;
-            await service.saveUserResourceTo(pluginId,session,selected['id'] as String,saved);
+            // file_picker 13 returns a Uri and requires bytes for saveFile.
+            // Reuse its existing directory chooser for a chunked file sink.
+            final folder=await FilePicker.getDirectoryPath();
+            if(!context.mounted || !active() || folder==null)return;
+            final filename=selected['name'] as String;
+            final destination=File('$folder${Platform.pathSeparator}$filename');
+            final exists=await FileSystemEntity.type(destination.path,followLinks:false)!=FileSystemEntityType.notFound;
+            if(!context.mounted || !active())return;
+            final accepted=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+              title:Text(exists?'替换文件？':'保存文件？'),
+              content:Text(filename),
+              actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),
+                FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(exists?'替换':'保存'))],
+            ));
+            if(!context.mounted || !active() || accepted!=true)return;
+            await service.saveUserResourceTo(pluginId,session,selected['id'] as String,destination.path);
           }else{
             final bytes=await service.exportUserResource(pluginId,session,selected['id'] as String);
             if(!context.mounted || !active())return;
-            saved=await FilePicker.saveFile(dialogTitle:'保存文件',fileName:selected['name'] as String,bytes:bytes);
+            final saved=await FilePicker.saveFile(dialogTitle:'保存文件',fileName:selected['name'] as String,bytes:bytes);
+            if(saved==null)return;
           }
-          if(context.mounted && saved!=null)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('文件已保存')));
+          if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('文件已保存')));
       }
     }catch(_){
       if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('操作失败，请重试。')));

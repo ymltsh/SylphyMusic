@@ -142,7 +142,7 @@ class PluginService extends ChangeNotifier {
           for (final point in PluginExtensionPoint.values)
             if (call.session.permissions.contains(point.permission))
               {'name': point.pointName, 'kind': point.kind},
-          if (call.session.permissions.containsAll(const {'player.delegate', 'player.read', 'library.read'}))
+          if (call.session.permissions.contains('player.delegate'))
             {'name': 'player.target', 'kind': 'provider'},
         ],
         'events': [
@@ -166,9 +166,24 @@ class PluginService extends ChangeNotifier {
   final PluginEndpoints _endpoints;
   late final PluginLanApi _lan;
 
+  Future<void> Function(String,Object,bool)? playbackTargetAction;
+  bool Function(String,Object,bool)? canPlaybackTargetAction;
+
+  Future<void> runPlaybackTargetAction(String id,Object identity,{required bool local})async{
+    _fileSession(id,identity,'player.delegate');
+    final action=playbackTargetAction;
+    if(action==null)throw const PluginException('target_unavailable');
+    await action(id,identity,local);
+  }
+
   bool canNativeAction(String id,Object identity,PluginNativeAction action) {
     final session=_manager.activeSession(id,identity);
-    return enabled && session!=null && session.permissions.contains(action.kind.permission);
+    if(!enabled || session==null || !session.permissions.contains(action.kind.permission))return false;
+    return switch(action.kind){
+      PluginNativeActionKind.selectPlaybackTarget=>canPlaybackTargetAction?.call(id,identity,false)==true,
+      PluginNativeActionKind.releasePlaybackTarget=>canPlaybackTargetAction?.call(id,identity,true)==true,
+      _=>true,
+    };
   }
 
   PluginSession _fileSession(String id, Object identity, String permission) {

@@ -118,15 +118,27 @@ class PluginPlaybackTarget extends ChangeNotifier {
   String? get error => remote ? _failure : local.error;
 
   List<InstalledPlugin> get candidates => plugins.installed.where((p) =>
-      plugins.running(p.id) && p.grantedPermissions.containsAll(
-        const {permission, 'player.read', 'library.read'}) &&
+      plugins.running(p.id) && p.grantedPermissions.contains(permission) &&
       manager.hasHandler(p.id, 'provider', provider)).toList();
 
   void register(PluginHost host) {
+    plugins.canPlaybackTargetAction=(id,session,local)=>_owns(id,session) &&
+      (local?(_id==id && identical(_session,session)):(!_switching && !_busy && _localCommands==0 && _id!=id));
+    plugins.playbackTargetAction=(id,session,local)async{
+      if(!_owns(id,session))throw const PluginException('target_unavailable');
+      if(local){
+        if(_id!=id || !identical(_session,session))throw const PluginException('permission_denied');
+        selectLocal();
+      }else{
+        await select(candidates.firstWhere((p)=>p.id==id));
+      }
+    };
     host.register('player.target.publishState', _publish, permission: permission);
     host.register('player.target.unavailable', (call, args) async {
       _requireOwner(call);
-      _invalidate('远程连接不可用', detach: false);
+      final release=args['release']??false;
+      if(release is! bool)throw const PluginException('invalid_argument');
+      if(release){_resetLocal();}else{_invalidate('播放目标不可用', detach: false);}
       return true;
     }, permission: permission);
   }
@@ -142,6 +154,8 @@ class PluginPlaybackTarget extends ChangeNotifier {
   Future<Object?> _publish(PluginCall call, JsonObject args) async {
     _requireOwner(call);
     final generation = _generation;
+    final validity=args['validForMs'];
+    if(validity!=null && (validity is! int || validity<=0 || validity>9007199254740991))throw const PluginException('invalid_argument');
     final next = PluginPlaybackState.parse(args);
     Track? track;
     if (next.queue.tracks.isNotEmpty) {
@@ -178,19 +192,25 @@ class PluginPlaybackTarget extends ChangeNotifier {
         if (!_disposed && available && remote) notifyListeners();
       });
     }
-    _armExpiry();
+    _armExpiry(args['validForMs']);
     if (structural) _changed(); else notifyListeners();
     return true;
   }
-  void _armExpiry() {
+  void _armExpiry(Object? validity) {
     _expiry?.cancel();
-    _expiry = Timer(const Duration(seconds: 20), () {
-      _invalidate('远程状态超时', detach: false);
-    });
+    _expiry=null;
+    if(validity is int){
+      _expiry=Timer(Duration(milliseconds:validity),()=>_invalidate('播放目标状态已过期',detach:false));
+    }
+  }
+  void _selectionEvent(String? id,Object? session,bool selected){
+    if(id==null || !_owns(id,session) || !manager.hasHandler(id,'event','player.target.changed'))return;
+    unawaited(manager.request(id,'event','player.target.changed',{'selected':selected},
+      stillValid:()=>_owns(id,session)).then<void>((_) {},onError:(Object _,StackTrace __){}));
   }
   /// Selection is trusted native UI only, never a guest API.
   Future<void> select(InstalledPlugin plugin) async {
-    if (_switching || _busy || _localCommands != 0 || remote || !candidates.contains(plugin)) {
+    if (_switching || _busy || _localCommands != 0 || _id==plugin.id || !candidates.contains(plugin)) {
       throw const PluginException('target_unavailable');
     }
     final session = manager.sessionIdentity(plugin.id);
@@ -202,27 +222,36 @@ class PluginPlaybackTarget extends ChangeNotifier {
       if (ready != true || !_owns(plugin.id, session)) {
         throw const PluginException('target_unavailable');
       }
-      await local.pause();
+      if(!remote)await local.pause();
       if (!_owns(plugin.id, session)) throw const PluginException('cancelled');
+      final previousId=_id,previousSession=_session;
       _generation++;
+      _expiry?.cancel();_clearProgress();
+      _state=null;_track=null;
       _id = plugin.id; _label = plugin.manifest.name; _session = session;
       _failure = null;
-      _armExpiry();
+      _selectionEvent(previousId,previousSession,false);
+      _selectionEvent(_id,_session,true);
     } finally { _switching = false; _changed(); }
   }
   void selectLocal() {
     if (_switching || _busy) throw const PluginException('busy');
+    _resetLocal();
+  }
+  void _resetLocal(){
+    final previousId=_id,previousSession=_session;
     _generation++;
     _expiry?.cancel();
     _clearProgress();
     _id = null; _label = null; _session = null;
     _state = null; _track = null; _failure = null;
     _changed(); // Never resumes local audio automatically.
+    _selectionEvent(previousId,previousSession,false);
   }
   void _refresh() {
     final id = _id;
     if (id != null && _session != null && !_owns(id, _session)) {
-      _invalidate('远程插件已停用或授权已撤销', detach: true);
+      _resetLocal();
     }
   }
   void _invalidate(String failure, {required bool detach}) {
@@ -314,6 +343,7 @@ class PluginPlaybackTarget extends ChangeNotifier {
     _disposed = true;
     _expiry?.cancel();
     _clearProgress();
+    plugins.playbackTargetAction=null;plugins.canPlaybackTargetAction=null;
     plugins.removeListener(_refresh);
     local.viewState.removeListener(_localView);
     local.removeListener(_localChanged);
