@@ -83,4 +83,55 @@ function sortKey(name) {
   return key;
 }
 
-sylphy.provider('library.sortKey', ({names}) => names.map(sortKey));
+// Local counters are a compatibility fallback, not the host's committed progress.
+let generated = 0;
+let batches = 0;
+let lastBatch = 0;
+
+sylphy.provider('library.sortKey', ({names}) => {
+  const keys = names.map(sortKey);
+  generated += keys.length;
+  batches += 1;
+  lastBatch = keys.length;
+  return keys;
+});
+
+sylphy.provider('ui.page.status', async () => {
+  const blocks = [];
+  const describe = await sylphy.call('api.describe', {});
+  if (describe.methods.includes('library.sort.status')) {
+    const state = await sylphy.call('library.sort.status', {});
+    const labels = {
+      idle: '等待处理',
+      preparing: state.total === null ? '正在统计名称' : '正在处理',
+      ready: '已生效',
+      failed: '处理失败，暂用默认排序'
+    };
+    const value = !state.selected ? '未选择此排序规则'
+      : !state.active ? '当前不可用，使用默认排序' : labels[state.status];
+    blocks.push({type:'status', label:'排序状态', value,
+      tone: state.active && state.status === 'ready' ? 'success'
+        : state.active && state.status === 'failed' ? 'error' : 'neutral'});
+    if (state.active && state.total !== null) {
+      blocks.push({type:'keyValue', label:'已处理名称', value:state.completed + ' / ' + state.total});
+      if (state.status === 'preparing') {
+        blocks.push({type:'progress', label:'处理进度',
+          progress:state.total === 0 ? 1 : Math.min(1, state.completed / state.total)});
+      }
+    }
+    if (!state.selected) {
+      blocks.push({type:'notice', value:'请在插件设置的「曲库名称排序」中选择本插件。'});
+    }
+  } else {
+    blocks.push({type:'status', label:'排序请求',
+      value:batches ? '本次运行已收到排序请求' : '本次运行尚未收到排序请求'});
+    blocks.push({type:'notice', value:'当前客户端未开放全库处理进度接口。请在插件设置确认已选择本插件及生效状态；缓存命中时可能没有新的排序请求。'});
+  }
+  blocks.push(
+    {type:'keyValue', label:'本次运行已生成排序键', value:String(generated)},
+    {type:'keyValue', label:'处理批次', value:String(batches)},
+    {type:'keyValue', label:'最近一批名称', value:String(lastBatch)},
+    {type:'keyValue', label:'排序方式', value:'离线全拼 · 简繁体 · 中英文混排'}
+  );
+  return {blocks, actions:{refresh:'刷新状态'}};
+});

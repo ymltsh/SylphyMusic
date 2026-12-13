@@ -239,6 +239,8 @@ interface SylphyApi {
   provider(name: "artwork.missing", handler:(input:SylphyLyricsContext & {kind:"cover"|"artist"})=>string|null|Promise<string|null>):void;
   provider(name: "lyrics.missing", handler: (input: SylphyLyricsContext) => string | null | Promise<string | null>): void;
   provider(name: string, handler: SylphyHandler): void;
+  /** Own sort provider status; discover support using api.describe. */
+  call(method: "library.sort.status", args?: Record<string, never>): Promise<{selected:boolean;active:boolean;status:"idle"|"preparing"|"ready"|"failed";completed:number;total:number|null}>;
   call(method: "log.write", args: {level: "info" | "warn" | "error"; message: string}): Promise<boolean>;
   call(method: "api.describe", args?: Record<string, never>): Promise<{version: string; methods: string[]; networkOrigins?: string[] | null; events: string[]; extensions: {name: string; kind: "hook" | "provider"}[]}>;
   call(method: "tasks.schedule", args: {id: string; delayMs: number; intervalMs?: number; payload?: SylphyJson}): Promise<boolean>;
