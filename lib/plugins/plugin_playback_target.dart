@@ -182,6 +182,11 @@ class PluginPlaybackTarget extends ChangeNotifier {
         await select(candidates.firstWhere((p)=>p.id==id));
       }
     };
+    host.register('player.target.status',(call,args)async{
+      call.checkActive();
+      final selected=_id==call.session.id&&_owns(call.session.id,_session);
+      return {'selected':selected,'available':selected&&available};
+    },permission:permission);
     host.register('player.target.publishState', _publish, permission: permission);
     host.register('player.target.commandTracks',(call,args)async{
       _requireOwner(call);
@@ -305,13 +310,18 @@ class PluginPlaybackTarget extends ChangeNotifier {
           rows.add(await _localTrack(TrackRef.parse(key)));
         }
       }else{
-        final raw=await manager.request(id,'provider',provider,
-          {'operation':'queue','offset':offset,'limit':limit,'revision':state.queueRevision},
-          stillValid:valid);
-        if(!valid()||raw is! List||raw.length>limit)return const [];
-        for(final item in raw){
+        while(rows.length<limit){
           if(!valid())return const [];
-          rows.add(await _resolveMedia(PluginMediaDescription.parse(item),allowLibrary:allowLibrary,namespace:namespace));
+          final remaining=limit-rows.length;
+          final raw=await manager.request(id,'provider',provider,
+            {'operation':'queue','offset':offset+rows.length,'limit':remaining,'revision':state.queueRevision},
+            stillValid:valid);
+          if(!valid()||raw is! List||raw.length>remaining)return const [];
+          if(raw.isEmpty)break;
+          for(final item in raw){
+            if(!valid())return const [];
+            rows.add(await _resolveMedia(PluginMediaDescription.parse(item),allowLibrary:allowLibrary,namespace:namespace));
+          }
         }
       }
       return valid()?rows:const [];
@@ -357,7 +367,9 @@ class PluginPlaybackTarget extends ChangeNotifier {
     } finally { _switching = false; _changed(); }
   }
   void selectLocal() {
-    if (_switching || _busy) throw const PluginException('busy');
+    // A user can leave during an in-flight external command. Its completion
+    // is rejected by the generation check; external side effects cannot be undone.
+    if (_switching) throw const PluginException('busy');
     _resetLocal();
   }
   void _resetLocal(){
@@ -469,8 +481,10 @@ class PluginPlaybackTarget extends ChangeNotifier {
   Future<void> enqueue(TrackRef ref, {bool next = false}) =>
     _route('enqueue', remote ? {'tracks': _refs([ref]), 'next': next} : {},
       () => local.enqueue(ref, next: next));
-  Future<void> jumpTo(int index) => _route('jumpTo', {'index': index}, () => local.jumpTo(index));
-  Future<void> removeAt(int index) => _route('removeAt', {'index': index}, () => local.removeAt(index));
+  Map<String,Object?> _queueIndexArgs(int index)=>{'index':index,
+    if(remote&&_state?.queueRevision!=null)'revision':_state!.queueRevision};
+  Future<void> jumpTo(int index) => _route('jumpTo', _queueIndexArgs(index), () => local.jumpTo(index));
+  Future<void> removeAt(int index) => _route('removeAt', _queueIndexArgs(index), () => local.removeAt(index));
   Future<void> clearQueue() => _route('clearQueue', {}, local.clearQueue);
   @override
   void dispose() {

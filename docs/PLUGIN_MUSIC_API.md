@@ -22,13 +22,13 @@
 - player.setQueue({tracks,start?,autoplay?})：替换队列；start 默认 0，autoplay 默认 false，必须显式请求立即播放。
 - player.enqueue({tracks})：追加队列，沿用原生空队列行为。
 
-tracks 每次 1–100 个完整 TrackRef；校验索引、来源及可用性，不移除重复项。播放类队列写入拒绝已知停用、缺失或黑名单歌曲；原生业务仍负责最终播放时的可用性检查。返回 true 表示宿主调用完成，不保证服务器响应、音频已经输出或状态不再变化。与原生用户操作并行时仍以既有播放器的命令及代次机制为准。
+tracks 每次一个或多个完整 TrackRef（遵循 Bridge 和执行预算）；校验索引、来源及可用性，不移除重复项。播放类队列写入拒绝已知停用、缺失或黑名单歌曲；原生业务仍负责最终播放时的可用性检查。返回 true 表示宿主调用完成，不保证服务器响应、音频已经输出或状态不再变化。与原生用户操作并行时仍以既有播放器的命令及代次机制为准。
 
 ## playlists.read / playlists.write
 
 - playlists.list({offset?,limit?})：现有应用歌单顺序，包括本地、云端及收藏；{items,total,offset,nextOffset}。
 - playlists.entries({id,offset?,limit?})：SQL 分页返回 {items,offset,nextOffset}，每条为 {entryId,ref}，entryId 独立于曲目 ID；支持重复歌曲和缺失引用。
-- playlists.create({name,tracks?})：需 playlists.write；创建本地歌单，初始 0–100 首已知曲目，返回 {id,name,kind,sourceId,status}。复用 PlaylistSyncService.newLocal 原子保存，不写云端、不触发收藏同步。
+- playlists.create({name,tracks?})：需 playlists.write；创建本地歌单，初始任意可在 Bridge 内提交的已知曲目（可空），返回 {id,name,kind,sourceId,status}。复用 PlaylistSyncService.newLocal 原子保存，不写云端、不触发收藏同步。
 
 当前不提供现有歌单整表替换、云歌单或云收藏写入；本地歌单编辑和本地收藏使用下面的独立授权，不扩张原有 playlists.write 权限。
 
@@ -46,7 +46,7 @@ SDK 类型：[sylphy.d.ts](../examples/plugins/sylphy.d.ts)。只读示例：[mu
 ## 本地歌单编辑（playlists.edit）
 
 - playlists.rename({id,name})：重命名本地歌单，复用现有领域服务，返回 true 表示调用完成。
-- playlists.append({id,tracks})：追加 1–100 首已索引歌曲；SQLite 事务内检查本地歌单类型、读取末尾 position、插入新条目，保留既有 entryId 与重复歌曲。返回新增 entryId 数组，顺序与输入一致。
+- playlists.append({id,tracks})：追加一个或多个已索引歌曲；SQLite 事务内检查本地歌单类型、读取末尾 position、插入新条目，保留既有 entryId 与重复歌曲。返回新增 entryId 数组，顺序与输入一致。
 - playlists.removeEntry({id,entryId})：按条目 ID 移除单一条目，不按曲目 ID 删除所有重复歌曲；复用现有移除服务，不存在的条目视为无操作。返回 true 表示调用完成。
 
 以上仅接受本地普通歌单，拒绝云歌单与收藏。插件写操作串行；仍不能保证与原生界面已有的整表替换操作形成跨调用事务，不自动重试。
@@ -78,7 +78,7 @@ SDK 类型：[sylphy.d.ts](../examples/plugins/sylphy.d.ts)。只读示例：[mu
 
 - `library.groups({kind:'album'|'artist',query?,sourceId?,offset?,limit?,descending?})`：按现有曲库规则分组，返回稳定于当前曲库契约的分组 key、名称、曲目/音源数量及代表曲目引用；`library.search` 可传 `group:{kind,key}` 查询组内歌曲（`library.read`）。分组 key 为不透明本地标识，不作为跨设备永久 ID。
 - `favorites.listLocal({offset?,limit?})`：本地收藏引用分页（`favorites.read`）。
-- `playlists.replace({id,tracks})`：显式替换本地歌单全部曲目，最多 100 首，可空；`playlists.delete({id})`：删除本地歌单。替换沿用 `playlists.edit`，删除需要新增的独立 `playlists.delete` 授权，不操作云端歌单或收藏容器；写入事务内部重新校验歌单类型。替换复用原有歌单业务，不承诺对重复歌曲保留每一条独立 entry ID 的顺序。
+- `playlists.replace({id,tracks})`：显式替换本地歌单全部曲目，可空，遵循 Bridge 容量；`playlists.delete({id})`：删除本地歌单。替换沿用 `playlists.edit`，删除需要新增的独立 `playlists.delete` 授权，不操作云端歌单或收藏容器；写入事务内部重新校验歌单类型。替换复用原有歌单业务，不承诺对重复歌曲保留每一条独立 entry ID 的顺序。
 - `history.recent`（`history.read`）：最近不同歌曲引用，按最近播放顺序分页，包含可能已经失效的引用；不是完整播放日志，无时间戳。
 - `listening.report({period,day})`（`listening.read`）：复用宿主按日/周/月/年收听报告，day 为本地日期 YYYY-MM-DD，返回含首不含尾日期范围、累计时长、有效播放次数、分桶和有限排行。只查询已记录统计，不生成新记录，不绕过既有记录设置。历史与统计均须独立授权。
 - `player.boundary`（`player.read`）：实际本机播放边界，含 ref 和 completed/manualSkip/replaced/repeatOne/stopped；不是收听时长或精确计数事件。`history.changed`、`sources.changed`、`favorites.invalidated` 分别由对应读取权限保护，均为 best-effort 失效通知，消费者重新读取 API；收藏通知可能由一般歌单刷新触发。

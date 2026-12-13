@@ -25,3 +25,5 @@ validForMs 为可选正整数毫秒；省略/null 不设状态有效期。状态
 {operation:'command',action,args} 返回 true 表示接受命令，实际状态由插件发布。旧小列表命令仍为 args.tracks:TrackRef[]。较大的用户选曲在超过实际 Bridge 消息预算时改传 args.trackBatch={id,total}；同一命令处理期间通过 player.target.commandTracks({id,offset?,limit?}) 分页读取 {items,total,nextOffset}，null 表示结束。每次最多 100（必要时按 Bridge 缩小），无全队列数量限制。批次只在当前选中会话与当前命令期间有效，不持久化。宿主不把一个整体替换队列擅自拆成多个播放操作。插件不支持大批次可返回 false。原有 player.* 仍是本机播放器，传入的曲库队列只受通用 Bridge 与实际执行预算，未引入新的持久任务。
 
 原生 UI 已接入播放器、迷你播放器、进度、队列、曲库、歌单、批量操作及应用快捷键。宿主不会擅自发送消息、选择远端设备、解析协议、控制外部播放或重连。旧遥控示例及模拟测试仅为历史夹具，未更新为新契约的投送插件，不代表设备验收。
+
+`player.target.status()` 查询调用插件自身是否被选中及是否已有可用状态，作为定向事件的补充。队列 Provider 可以少于请求 limit 返回，由宿主继续读取剩余可见项；空数组表示当前无法再提供。分页队列的 jumpTo/removeAt 命令附带当前 revision，供插件判断是否仍匹配自己的队列。用户可在外部命令尚未完成时退出，旧命令的完成不会重新接管本机，已发送的外部命令不可追回。

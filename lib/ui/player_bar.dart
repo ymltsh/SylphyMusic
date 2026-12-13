@@ -625,6 +625,11 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
                   itemCount: player.queueLength,
                   itemBuilder: (context, index) {
                     final isCurrent = index == snapshot.index;
+                    final targetEpoch=player.targetEpoch,queueEpoch=player.queueEpoch;
+                    Future<void> act(Future<void> Function() command)async{
+                      if(player.targetEpoch!=targetEpoch||(player.remote&&player.queueEpoch!=queueEpoch))return;
+                      await command();
+                    }
                     Widget tile(BuildContext context,Track? track)=>ListTile(
                         selected: isCurrent,
                         selectedTileColor: scheme.primary.withValues(
@@ -678,11 +683,11 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        onTap: () => _act(() => player.jumpTo(index)),
+                        onTap: () => _act(() => act(() => player.jumpTo(index))),
                         trailing: IconButton(
                           tooltip: '移出队列',
                           icon: const SylphyIcon(Icons.close),
-                          onPressed: () => _act(() => player.removeAt(index)),
+                          onPressed: () => _act(() => act(() => player.removeAt(index))),
                         ),
                       );
                     if(player.remote){
