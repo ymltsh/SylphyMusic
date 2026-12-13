@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 
 import 'plugin_configuration.dart';
 import 'plugin_network_scope.dart';
+import 'plugin_services.dart';
 import 'plugin_ui.dart';
 import 'plugin_extension_points.dart';
 import 'plugin_player_components.dart';
@@ -39,6 +40,8 @@ const supportedPluginPermissions = {
   'player.components',
   'ui.contribute',
   'ui.prompt',
+  'services.call',
+  'services.provide',
   'player.control',
   'player.delegate',
   'playlists.read',
@@ -76,10 +79,12 @@ class PluginManifest {
     required this.sourceProviders,
     required this.sourceEditor,
     required this.sourceConfiguration,
+    required this.serviceExports,
   });
 
   final String id, name, version;
   final Set<String> permissions;
+  final Map<String,Set<String>> serviceExports;
   final Map<String, String> commands;
   final List<PluginConfigField> configuration;
   final PluginUiContributions ui;
@@ -142,6 +147,7 @@ class PluginManifest {
       sourceProviders: providers,
       sourceEditor: PluginSourceEditor.parse(raw['sourceEditor'], requested.cast<String>().toSet()),
       sourceConfiguration: parseSourceConfiguration(raw['sourceConfiguration'], providers),
+      serviceExports: parseServiceExports(raw['services'],requested.cast<String>().toSet()),
     );
   }
 
@@ -152,6 +158,7 @@ class PluginManifest {
     'apiVersion': pluginApiVersion,
     'permissions': permissions.toList(),
     'commands': commands,
+    if(serviceExports.isNotEmpty) 'services': {for(final e in serviceExports.entries)e.key:e.value.toList()},
     if (!ui.isEmpty) 'ui': ui.toJson(),
     if (sourceProviders.isNotEmpty) 'sourceProviders': sourceProviders,
     if (sourceEditor != null) 'sourceEditor': sourceEditor!.toJson(),

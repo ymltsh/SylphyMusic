@@ -15,6 +15,7 @@ import 'plugin_manager.dart';
 import 'plugin_capabilities.dart';
 import 'plugin_resources.dart';
 import 'plugin_prompts.dart';
+import 'plugin_services.dart';
 import 'plugin_network_scope.dart';
 import 'plugin_websocket_api.dart';
 import 'plugin_lan_api.dart';
@@ -48,6 +49,19 @@ class PluginService extends ChangeNotifier {
         stillValid:()=>enabled && owner.active).then<void>((_) {},onError:(Object _,StackTrace __) {}));
     });
     prompts.register(_manager.host);
+    PluginServices((id) {
+      if(!enabled)return null;
+      final owner=_manager.readySession(id);
+      final record=_records.where((r)=>r.id==id).firstOrNull;
+      if(owner==null || record==null || !owner.permissions.contains('services.provide'))return null;
+      return PluginServiceEndpoint(owner,record.manifest.serviceExports);
+    },(target,name,payload,valid)=>_manager.request(target.id,'provider',name,payload,
+      executionBudget:const Duration(seconds:5),stillValid:valid),
+      (caller,result) {
+        if(!enabled || !caller.active)return;
+        unawaited(_manager.request(caller.id,'event','services.result',result,
+          stillValid:()=>enabled && caller.active).then<void>((_) {},onError:(Object _,StackTrace __) {}));
+      }).register(_manager.host);
     resources.register(_manager.host);
     _capabilities.register(_manager.host, resources:resources);
     // Own declared surfaces only; invalidation grants no new data access.
@@ -811,6 +825,13 @@ class PluginService extends ChangeNotifier {
       for (final name in plugin.manifest.commands.keys) {
         if (!_manager.hasHandler(plugin.id, 'command', name)) {
           throw StateError('manifest_command_missing');
+        }
+      }
+      if(plugin.grantedPermissions.contains('services.provide')) {
+        for(final name in plugin.manifest.serviceExports.keys) {
+          if(!_manager.hasHandler(plugin.id,'provider','service.$name')) {
+            throw const PluginException('manifest_service_missing');
+          }
         }
       }
       for (final page in plugin.manifest.ui.pages.keys) {

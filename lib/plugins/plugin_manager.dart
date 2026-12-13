@@ -82,6 +82,11 @@ class PluginManager {
         ? slot.session : null;
   }
 
+  PluginSession? readySession(String id) {
+    final slot=_plugins[id];
+    return slot!=null && slot.eventsReady && slot.session.active ? slot.session : null;
+  }
+
   PluginRegistrations? registrations(String id) {
     final slot = _plugins[id];
     return slot != null && slot.ready && slot.session.active

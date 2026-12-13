@@ -108,6 +108,11 @@ interface SylphyListeningReport {
 }
 interface SylphyResource {id:string;name:string;mimeType:string;kind:string;bytes:number;sealed:boolean}
 interface SylphyApi {
+  call(method: "services.list", args:{pluginId:string}):Promise<string[]>;
+  call(method: "services.request", args:{pluginId:string;service:string;payload?:SylphyJson}):Promise<{id:string}>;
+  call(method: "services.cancel", args:{id:string}):Promise<boolean>;
+  provider(name: `service.${string}`, handler:(input:{caller:string;payload:SylphyJson})=>SylphyJson|Promise<SylphyJson>):void;
+  on(name: "services.result", handler:(result:{id:string;status:'ok'|'failed'|'unavailable'|'timeout'|'cancelled';value?:SylphyJson})=>SylphyJson|void|Promise<SylphyJson|void>):void;
   call(method: "ui.prompt", args:{title:string;message?:string;fields?:SylphyConfigField[]}):Promise<{id:string}>;
   call(method: "ui.prompt.cancel", args:{id:string}):Promise<boolean>;
   on(name: "ui.prompt.result", handler:(result:{id:string;status:'accepted'|'dismissed'|'cancelled'|'expired';values?:Record<string,SylphyJson>})=>SylphyJson|void|Promise<SylphyJson|void>):void;

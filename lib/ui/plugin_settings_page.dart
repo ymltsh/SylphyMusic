@@ -103,6 +103,8 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'player.components' => '在播放页显示内容',
     'ui.contribute' => '在应用菜单添加操作',
     'ui.prompt' => '请求你确认操作或填写信息',
+    'services.call' => '使用其他插件提供的功能',
+    'services.provide' => '允许指定插件使用此插件的功能',
     'player.read' => '读取播放状态和播放队列',
     'player.control' => '控制播放、音量、进度和队列',
     'player.delegate' => '作为可选的播放设备控制音乐',
