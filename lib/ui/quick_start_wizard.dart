@@ -832,8 +832,6 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
               ],
             ),
           ),
-          const SizedBox(height: 8),
-          TextButton(onPressed: busy ? null : () => _go(5), child: const Text('返回设置')),
         ],
       );
     }
@@ -1013,8 +1011,62 @@ class _MaterialPreview extends StatelessWidget {
   }
 }
 
-class _WelcomeCompletion extends StatelessWidget {
+/// A single native timeline stages the typography and the celebration.
+class _WelcomeCompletion extends StatefulWidget {
   const _WelcomeCompletion({super.key});
+
+  @override
+  State<_WelcomeCompletion> createState() => _WelcomeCompletionState();
+}
+
+class _WelcomeCompletionState extends State<_WelcomeCompletion>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _timeline = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3400),
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _started = true;
+      _timeline.value = 1;
+    } else if (!_started) {
+      _started = true;
+      _timeline.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _timeline.dispose();
+    super.dispose();
+  }
+
+  Widget _reveal(
+    Widget child,
+    double start,
+    double end, {
+    double distance = 20,
+    double initialScale = 1,
+  }) => AnimatedBuilder(
+    animation: _timeline,
+    child: child,
+    builder: (context, child) {
+      final t = Interval(start, end, curve: Curves.easeOutCubic)
+          .transform(_timeline.value);
+      final scale = initialScale + (1 - initialScale) * t;
+      return Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, distance * (1 - t)),
+          child: Transform.scale(scale: scale, child: child),
+        ),
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -1027,104 +1079,79 @@ class _WelcomeCompletion extends StatelessWidget {
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: const BoxConstraints(maxWidth: 500),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  ExcludeSemantics(
-                    child: SizedBox.square(
-                      dimension: 176,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Container(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: RadialGradient(
-                                colors: [
-                                  colors.primary.withValues(alpha: .20),
-                                  colors.primary.withValues(alpha: .025),
-                                ],
-                              ),
-                            ),
+                  _reveal(
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SylphyIcon(Icons.check_circle_rounded,
+                            size: 20, color: colors.primary),
+                        const SizedBox(width: 8),
+                        Text(
+                          '设置完成',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: colors.primary,
+                            fontWeight: FontWeight.w600,
                           ),
-                          for (final size in [152.0, 132.0])
-                            Container(
-                              width: size,
-                              height: size,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: colors.primary.withValues(alpha: .16),
-                                ),
-                              ),
-                            ),
-                          Container(
-                            width: 108,
-                            height: 108,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: colors.primaryContainer,
-                            ),
-                            child: Center(
-                              child: SylphyIcon(
-                                Icons.air_rounded,
-                                size: 52,
-                                color: colors.onPrimaryContainer,
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            right: 18,
-                            bottom: 18,
-                            child: Container(
-                              width: 46,
-                              height: 46,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: colors.primary,
-                                border: Border.all(color: colors.surface, width: 4),
-                              ),
-                              child: Center(
-                                child: SylphyIcon(
-                                  Icons.check_rounded,
-                                  size: 25,
-                                  color: colors.onPrimary,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
+                      ],
+                    ),
+                    0, .15, distance: 12,
+                  ),
+                  const SizedBox(height: 32),
+                  _reveal(
+                    Text(
+                      '欢迎使用',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: colors.onSurface,
                       ),
                     ),
+                    .08, .28,
+                  ),
+                  const SizedBox(height: 10),
+                  _reveal(
+                    Text(
+                      '风灵音乐',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.displayMedium?.copyWith(
+                        color: colors.primary,
+                        fontWeight: FontWeight.w800,
+                        height: 1.18,
+                        letterSpacing: 3,
+                      ),
+                    ),
+                    .18, .43, distance: 30, initialScale: .86,
                   ),
                   const SizedBox(height: 24),
-                  Text(
-                    '设置完成',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: colors.primary,
-                      fontWeight: FontWeight.w600,
+                  _reveal(
+                    Container(
+                      width: 40,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: colors.primary.withValues(alpha: .65),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
                     ),
+                    .34, .48, distance: 0, initialScale: .4,
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    '欢迎使用风灵音乐',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      height: 1.3,
+                  const SizedBox(height: 20),
+                  _reveal(
+                    Text(
+                      '念念不忘，必有回响。',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        height: 1.6,
+                        letterSpacing: 1,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    '念念不忘，必有回响。',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: colors.onSurfaceVariant,
-                      height: 1.6,
-                    ),
+                    .36, .57, distance: 12,
                   ),
                 ],
               ),
@@ -1134,11 +1161,9 @@ class _WelcomeCompletion extends StatelessWidget {
         if (!MediaQuery.disableAnimationsOf(context))
           IgnorePointer(
             child: RepaintBoundary(
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 1600),
-                builder: (context, value, _) => CustomPaint(
-                  painter: _WelcomeConfetti(value, colors.primary, colors.tertiary),
+              child: CustomPaint(
+                painter: _WelcomeConfetti(
+                  _timeline, colors.primary, colors.tertiary,
                 ),
               ),
             ),
@@ -1148,34 +1173,59 @@ class _WelcomeCompletion extends StatelessWidget {
   }
 }
 
+/// Two staggered side bursts, with gravity and fading. Coordinates scale
+/// with the actual viewport; only the particle overlay repaints each frame.
 class _WelcomeConfetti extends CustomPainter {
-  const _WelcomeConfetti(this.progress, this.primary, this.tertiary);
-  final double progress;
+  _WelcomeConfetti(this.timeline, this.primary, this.tertiary)
+      : super(repaint: timeline);
+
+  final Animation<double> timeline;
   final Color primary, tertiary;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (progress >= 1) return;
+    final progress = timeline.value;
+    if (progress < .40 || progress >= 1 ||
+        size.width <= 0 || size.height <= 0) return;
     final random = math.Random(2026);
-    final colors = [primary, tertiary];
+    final colors = [
+      primary, tertiary,
+      const Color(0xffefb85a),
+      const Color(0xffdd83ac),
+      const Color(0xff7bbca4),
+    ];
     final paint = Paint();
-    for (var i = 0; i < 24; i++) {
-      final angle = random.nextDouble() * math.pi * 2;
-      final speed = 90 + random.nextDouble() * 230;
-      final t = progress * 1.8;
-      final x = size.width / 2 + math.cos(angle) * speed * t;
-      final y = size.height * .40 + math.sin(angle) * speed * t + 95 * t * t;
-      final fade = ((1 - progress) * 4).clamp(0.0, 1.0).toDouble();
-      paint.color = colors[i % colors.length].withValues(alpha: fade);
+    final unit = math.min(size.width, size.height).clamp(200.0, 700.0).toDouble();
+    for (var i = 0; i < 72; i++) {
+      final left = i.isEven;
+      final delay = random.nextDouble() * .12 + (left ? 0 : .04);
+      final lifetime = (progress - .40 - delay) / (.60 - delay);
+      final vx = (.22 + random.nextDouble() * .78) * unit;
+      final vy = (.65 + random.nextDouble() * .85) * unit;
+      final spin = (random.nextDouble() * 8 + 3) * (left ? 1 : -1);
+      final initialAngle = random.nextDouble() * math.pi * 2;
+      final particleSize = 3 + random.nextDouble() * 4;
+      if (lifetime < 0 || lifetime >= 1) continue;
+      final t = lifetime * 1.5;
+      final x = (left ? size.width * .06 : size.width * .94) +
+          (left ? vx : -vx) * t;
+      final y = size.height * .72 - vy * t + unit * .62 * t * t;
+      final fade = ((1 - lifetime) * 3.5).clamp(0.0, 1.0).toDouble();
+      paint.color = colors[i % colors.length].withValues(alpha: fade * .92);
       canvas.save();
       canvas.translate(x, y);
-      canvas.rotate(angle + t * (i.isEven ? 3 : -3));
+      canvas.rotate(initialAngle + spin * t);
       if (i % 5 == 0) {
-        canvas.drawCircle(Offset.zero, 3, paint);
+        canvas.drawCircle(Offset.zero, particleSize * .5, paint);
       } else {
-        canvas.drawRRect(RRect.fromRectAndRadius(
-          const Rect.fromLTWH(-3, -5, 6, 10), const Radius.circular(1),
-        ), paint);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: Offset.zero,
+                width: particleSize, height: particleSize * 1.65),
+            const Radius.circular(1),
+          ),
+          paint,
+        );
       }
       canvas.restore();
     }
@@ -1183,6 +1233,6 @@ class _WelcomeConfetti extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _WelcomeConfetti oldDelegate) =>
-      progress != oldDelegate.progress || primary != oldDelegate.primary ||
+      timeline != oldDelegate.timeline || primary != oldDelegate.primary ||
       tertiary != oldDelegate.tertiary;
 }
