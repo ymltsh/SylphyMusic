@@ -7,6 +7,7 @@ import '../core/app_controller.dart';
 import '../core/models.dart';
 import '../core/player_layout.dart';
 import 'player_layout/plugin_component_widget.dart';
+import 'plugin_player_shortcuts.dart';
 import 'player_favorite.dart';
 import 'player_action_row.dart';
 import 'track_actions.dart';
@@ -116,7 +117,7 @@ class PlayerQuickActions extends StatelessWidget {
       else
         PlayerFavorite(app: app, track: track!, color: foregroundColor),
       if(!preview)
-        for(final shortcut in app.plugins.playerShortcuts.take(2))
+        for(final shortcut in app.plugins.pinnedPlayerShortcuts)
           PluginComponentWidget(key:ValueKey(('shortcut',shortcut.pluginId,shortcut.componentId)),
             service:app.plugins,track:track?.ref,preview:false,color:foregroundColor,shortcut:true,
             element:PlayerElement(id:'shortcut:${shortcut.pluginId}:${shortcut.componentId}',type:PlayerPart.plugin,
@@ -153,6 +154,8 @@ class PlayerQuickActions extends StatelessWidget {
           onSelected: (value) async {
             if (value == 'edit') {
               onOpenEditor?.call();
+            } else if(value=='pluginShortcuts') {
+              await editPluginPlayerShortcuts(context,app.plugins);
             } else if (value == 'desktopLyrics') {
               await _toggleDesktopLyrics(context);
             } else if (value == 'quality') {
@@ -201,6 +204,8 @@ class PlayerQuickActions extends StatelessWidget {
                 ),
               ),
             if (track != null) ...pluginTrackMenuItems(app),
+            if(app.plugins.playerShortcuts.isNotEmpty || app.plugins.playerShortcutOrder!=null && app.plugins.enabled)
+              const PopupMenuItem(value:'pluginShortcuts',child:Text('播放页快捷操作')),
             const PopupMenuItem(value: 'edit', child: Text('编辑播放页')),
           ],
         ),

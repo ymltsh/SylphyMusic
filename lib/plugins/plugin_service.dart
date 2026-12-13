@@ -554,6 +554,39 @@ class PluginService extends ChangeNotifier {
         ? component : null;
   }
 
+  static const _shortcutKey='plugins.player.shortcuts.v1';
+  List<String>? _shortcutOrder;
+  List<String>? get playerShortcutOrder=>_shortcutOrder==null?null:List.unmodifiable(_shortcutOrder!);
+  static String shortcutId(String pluginId,String componentId)=>'$pluginId:$componentId';
+
+  Future<void> _loadPlayerShortcuts() async {
+    try {
+      final raw=await _db.setting(_shortcutKey);
+      final value=raw==null||raw.isEmpty?null:jsonDecode(raw);
+      _shortcutOrder=value is List && value.length<=4 && value.every((id)=>id is String && id.length<=161)
+        ? List.unmodifiable(value.cast<String>().toSet()):null;
+    }catch(_){_shortcutOrder=null;}
+  }
+
+  Future<void> setPlayerShortcutOrder(List<String>? order) => _lock.synchronized(() async {
+    _requireEnabled();
+    if(order!=null && (order.length>4 || order.toSet().length!=order.length ||
+        order.any((id)=>!playerShortcuts.any((s)=>shortcutId(s.pluginId,s.componentId)==id)))){
+      throw const PluginException('invalid_argument');
+    }
+    await _db.setSetting(_shortcutKey,jsonEncode(order));
+    _shortcutOrder=order==null?null:List.unmodifiable(order);
+    _notify();
+  });
+
+  List<({String pluginId,String componentId,String label,String icon})> get pinnedPlayerShortcuts {
+    final available=playerShortcuts;
+    final order=_shortcutOrder;
+    if(order==null)return available.take(2).toList();
+    final byId={for(final s in available)shortcutId(s.pluginId,s.componentId):s};
+    return [for(final id in order)if(byId[id]!=null)byId[id]!];
+  }
+
   List<({String pluginId,String componentId,String label,String icon})> get playerShortcuts {
     final result=<({String pluginId,String componentId,String label,String icon})>[];
     for(final record in playerComponentPlugins){
@@ -561,7 +594,6 @@ class PluginService extends ChangeNotifier {
       for(final c in record.manifest.playerComponents.values){
         if(c.quickIcon==null || playerComponent(record.id,c.id)==null)continue;
         result.add((pluginId:record.id,componentId:c.id,label:c.label,icon:c.quickIcon!));
-        if(result.length>=8)return result;
       }
     }
     return result;
@@ -596,7 +628,14 @@ class PluginService extends ChangeNotifier {
       ).timeout(const Duration(seconds: 4));
       if (!valid()) return null;
       if(result==null)return null;
-      try{return PluginComponentModel.parse(result,shortcut:shortcut);}
+      try{
+        final model=PluginComponentModel.parse(result,shortcut:shortcut);
+        final record=_records.firstWhere((r)=>r.id==pluginId);
+        if(model.layout?.tree?.descendants.any((n)=>n.page!=null && !record.manifest.ui.pages.containsKey(n.page))==true){
+          throw const FormatException('Unknown page');
+        }
+        return model;
+      }
       on FormatException{_manager.diagnostics.add(pluginId,'warn','component_result_rejected');return null;}
     } catch (_) {
       return null;
@@ -695,6 +734,8 @@ class PluginService extends ChangeNotifier {
         final records = _store.decode(await _db.setting(_registryKey));
         if (_closed) return;
         _records = records;
+        await _loadPlayerShortcuts();
+        if(_closed)return;
         _enabled = true;
       });
     } catch (_) {
@@ -754,6 +795,8 @@ class PluginService extends ChangeNotifier {
       await _db.setSetting(_globalKey, 'true');
       if (_closed) return;
       _records = records;
+      await _loadPlayerShortcuts();
+      if(_closed)return;
       _notice = null;
       _enabled = true;
       _notify();
@@ -1220,33 +1263,21 @@ class PluginService extends ChangeNotifier {
     } else if (previous != null || values.isNotEmpty || value!=null) {
       throw const PluginException('invalid_ui_action');
     }
-    PluginPageModel? model;
+    var expired=false;
+    bool valid()=>!expired && enabled && identical(uiSession(pluginId),session) &&
+        (isCurrent?.call()??true);
     try {
-      await invokeProvider(
-        pluginId: pluginId,
-        name: 'ui.page.' + pageId,
-        payload: {
-          'event': action == null ? 'open' : 'action',
-          if (action != null) 'action': action,
-          if (value != null) 'value': value,
-          'values': values,
-        },
-        accepts: (result) {
-          try {
-            model = PluginPageModel.parse(result);
-            return true;
-          } catch (_) {
-            return false;
-          }
-        },
-      );
-      if (!identical(uiSession(pluginId), session) || isCurrent?.call()==false) {
-        throw const PluginException('cancelled');
+      final result=await _manager.request(pluginId,'provider','ui.page.$pageId',{
+        'event':action==null?'open':'action',
+        if(action!=null)'action':action,if(value!=null)'value':value,'values':values,
+      },stillValid:valid,executionBudget:const Duration(seconds:5)).timeout(const Duration(seconds:10));
+      if(!valid())throw const PluginException('cancelled');
+      final model=PluginPageModel.parse(result);
+      if(model.tree?.descendants.any((n)=>n.page!=null && !record.manifest.ui.pages.containsKey(n.page))==true){
+        throw const PluginException('invalid_ui_action');
       }
-      return model!;
-    } finally {
-      _notify();
-    }
+      return model;
+    } finally {expired=true;_notify();}
   }
 
   Future<Object?> runCommand(String id, String command) async {

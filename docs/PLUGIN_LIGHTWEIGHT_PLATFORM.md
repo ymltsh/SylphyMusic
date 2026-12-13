@@ -41,3 +41,5 @@ API（主动调用）、Event（观察变化）、Hook（干预明确流程）�
 所有新增能力仍需通过相应 CI、契约测试与必要的宿主集成验证。
 
 SDK 事件、扩展点名称及权限说明的静态清单检查已接入 CI（contract_inventory_test.mjs）；这不替代类型检查或运行时契约测试。
+
+播放页 UI 扩展复用现有 V5 自由画布和快捷操作区：共享布局树、可交互组件、可选择排序的独立快捷图标及用户点击打开的面板/弹窗/页面，详见 [UI 树](PLUGIN_UI_TREE.md) 和 [播放页组件](PLUGIN_PLAYER_COMPONENTS.md)。

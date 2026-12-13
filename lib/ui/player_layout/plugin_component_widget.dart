@@ -144,10 +144,14 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
         icon:Icon(pluginIcon(component.quickIcon??'extension')));
     }
     final tree=_model?.layout?.tree;
+    final session=e.pluginId==null?null:widget.service.uiSession(e.pluginId!);
+    final model=_model;
+    bool validAction()=>mounted && _visible && !_busy && !widget.preview &&
+        identical(_model,model) && session!=null && identical(widget.service.uiSession(e.pluginId!),session);
     if(!widget.preview && component!=null && tree!=null){
       final rendered=PluginUiTreeView(node:tree,busy:_busy||!_visible,color:widget.color,
-        onAction:(id,value)=>unawaited(_load('action',action:id,value:value)),
-        onPage:(id,presentation)=>unawaited(openPluginPage(context,widget.service,e.pluginId!,id,presentation:presentation)));
+        onAction:(id,value){if(validAction())unawaited(_load('action',action:id,value:value));},
+        onPage:(id,presentation){if(validAction())unawaited(openPluginPage(context,widget.service,e.pluginId!,id,presentation:presentation));});
       return ClipRRect(borderRadius:BorderRadius.circular(e.radius),child:widget.shortcut
         ? Center(child:rendered) : SingleChildScrollView(child:rendered));
     }

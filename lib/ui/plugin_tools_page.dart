@@ -113,7 +113,7 @@ Future<void> openPluginPage(BuildContext context,PluginService service,String pl
   final session=service.uiSession(pluginId);
   final title=record?.manifest.ui.pages[pageId];
   if(record==null || session==null || title==null)return;
-  final page=_PluginDynamicPage(service:service,pluginId:pluginId,pluginName:record.manifest.name,pageId:pageId,title:title,session:session);
+  final page=_PluginDynamicPage(service:service,pluginId:pluginId,pluginName:record.manifest.name,pageId:pageId,title:title,session:session,panel:presentation!='page');
   if(presentation=='sheet'){
     await showModalBottomSheet<void>(context:context,isScrollControlled:true,showDragHandle:true,
       builder:(context)=>FractionallySizedBox(heightFactor:.8,child:page));
@@ -126,7 +126,9 @@ class _PluginDynamicPage extends StatefulWidget {
   const _PluginDynamicPage({
     required this.service, required this.pluginId, required this.pluginName,
     required this.pageId, required this.title, required this.session,
+    this.panel=false,
   });
+  final bool panel;
   final PluginService service;
   final String pluginId, pluginName, pageId, title;
   final Object session;
@@ -190,6 +192,7 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
   Future<void> _load([String? action,Object? value]) async {
     if (_busy || !_active) return;
     if (action != null) {
+      if(!_visible)return;
       if (!(_form.currentState?.validate() ?? false)) return;
       _form.currentState!.save();
     }
@@ -199,7 +202,7 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
         pluginId: widget.pluginId, pageId: widget.pageId,
         session: widget.session, previous: action == null ? null : _model,
         action: action, value:value, values: action == null ? const {} : Map.of(_values),
-        isCurrent:()=>mounted && _active,
+        isCurrent:()=>mounted && _active && (action==null || _visible),
       );
       if (!mounted || !_active) return;
       setState(() {
@@ -224,7 +227,9 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
     builder: (context, _) {
       final model = _model;
       return Scaffold(
-        appBar: AppBar(title: Text(widget.pluginName + ' · ' + widget.title)),
+        appBar: AppBar(title: Text(widget.title),
+          automaticallyImplyLeading:!widget.panel,
+          actions:widget.panel?[IconButton(tooltip:'关闭',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close))]:null),
         body: SafeArea(
           child: !_active
               ? const Center(child: Text('插件已停用'))
