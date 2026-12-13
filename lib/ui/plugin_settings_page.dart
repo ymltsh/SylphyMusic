@@ -655,7 +655,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
               manifest.name,
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            subtitle: Text('${manifest.version} · $status'),
+            subtitle: _pluginSubtitle(plugin, '${manifest.version} · $status'),
             value: plugin.enabled,
             onChanged: disabled
                 ? null
@@ -884,12 +884,57 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     },
   );
 
+  String _sortProgressLabel(PluginLibrarySortProgress progress) {
+    final total = progress.total;
+    final count = total == null ? '' : ' · ${progress.completed}/$total 项名称';
+    return switch (progress.status) {
+      PluginLibrarySortStatus.preparing => total == null
+          ? '正在统计名称，暂用默认排序'
+          : '正在处理$count，暂用默认排序',
+      PluginLibrarySortStatus.ready => '已生效$count',
+      PluginLibrarySortStatus.failed => '处理失败$count，点击重新选择',
+      PluginLibrarySortStatus.idle => '暂未生效',
+    };
+  }
+
+  Widget _sortProgressDetails(
+    PluginLibrarySortProgress progress, {
+    String? prefix,
+    bool showBar = true,
+  }) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (prefix != null) Text(prefix),
+      Text(_sortProgressLabel(progress)),
+      if (showBar && progress.status == PluginLibrarySortStatus.preparing)
+        Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 4),
+          child: LinearProgressIndicator(value: progress.fraction),
+        ),
+    ],
+  );
+
+  Widget _pluginSubtitle(InstalledPlugin plugin, String base) {
+    const point = PluginExtensionPoint.librarySortKey;
+    if (service.selectedExtension(point)?.id != plugin.id ||
+        !service.hasActiveExtension(point)) {
+      return Text(base);
+    }
+    return ValueListenableBuilder<PluginLibrarySortProgress>(
+      valueListenable: service.librarySortStatus,
+      builder: (_, progress, _) => _sortProgressDetails(
+        progress, prefix: base,
+      ),
+    );
+  }
+
   Widget _extensionTile(PluginExtensionPoint point, {required bool disabled}) {
     if (point == PluginExtensionPoint.librarySortKey) {
-      return ValueListenableBuilder<PluginLibrarySortStatus>(
+      return ValueListenableBuilder<PluginLibrarySortProgress>(
         valueListenable: service.librarySortStatus,
-        builder: (_, status, _) => _extensionTileContent(
-          point, disabled: disabled, sortStatus: status,
+        builder: (_, progress, _) => _extensionTileContent(
+          point, disabled: disabled, sortProgress: progress,
         ),
       );
     }
@@ -899,25 +944,19 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
   Widget _extensionTileContent(
     PluginExtensionPoint point, {
     required bool disabled,
-    PluginLibrarySortStatus? sortStatus,
+    PluginLibrarySortProgress? sortProgress,
   }) {
     final selected = service.selectedExtension(point);
     final unavailable = selected != null && !service.hasActiveExtension(point);
     return ListTile(
       title: Text(point.label),
-      subtitle: Text(
-        selected == null
-            ? '应用默认'
-            : unavailable
-            ? '${selected.manifest.name}（不可用，使用默认）'
-            : switch (sortStatus) {
-                PluginLibrarySortStatus.preparing =>
-                  '${selected.manifest.name}（正在准备，暂用默认排序）',
-                PluginLibrarySortStatus.failed =>
-                  '${selected.manifest.name}（准备失败，点击重新选择）',
-                _ => selected.manifest.name,
-              },
-      ),
+      subtitle: selected == null
+          ? const Text('应用默认')
+          : unavailable
+          ? Text('${selected.manifest.name}（不可用，使用默认）')
+          : sortProgress != null
+          ? _sortProgressDetails(sortProgress, prefix: selected.manifest.name)
+          : Text(selected.manifest.name),
       trailing: const Icon(Icons.chevron_right),
       onTap: disabled ? null : () => _act(() => _selectExtension(point)),
     );
