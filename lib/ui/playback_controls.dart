@@ -68,7 +68,8 @@ class PlayerControls extends StatelessWidget {
                   IconButton(
                     tooltip: '上一首',
                     onPressed: action(p.previous),
-                    icon: controlIcon(Icons.skip_previous_rounded, Icons.skip_previous_outlined, Icons.skip_previous_sharp),
+                    icon: iconFamily == null ? const SylphyIcon(Icons.skip_previous)
+                      : controlIcon(Icons.skip_previous_rounded, Icons.skip_previous_outlined, Icons.skip_previous_sharp),
                   ),
                 ),
                 PlayerActionItem(playWidth,playHeight,IconButton.filled(
@@ -86,7 +87,9 @@ class PlayerControls extends StatelessWidget {
                     disabledBackgroundColor: transparent
                         ? Colors.transparent
                         : null,
-                    foregroundColor: transparent
+                    foregroundColor: iconFamily != null && foregroundColor != null
+                        ? foregroundColor
+                        : transparent
                         ? foregroundColor ?? Theme.of(context).colorScheme.onSurface
                         : color == null
                         ? Theme.of(context).colorScheme.onPrimary
@@ -104,7 +107,8 @@ class PlayerControls extends StatelessWidget {
                   IconButton(
                     tooltip: '下一首',
                     onPressed: action(p.next),
-                    icon: controlIcon(Icons.skip_next_rounded, Icons.skip_next_outlined, Icons.skip_next_sharp),
+                    icon: iconFamily == null ? const SylphyIcon(Icons.skip_next)
+                      : controlIcon(Icons.skip_next_rounded, Icons.skip_next_outlined, Icons.skip_next_sharp),
                   ),
                 ),
                 PlayerActionItem(40,48,

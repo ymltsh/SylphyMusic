@@ -192,7 +192,7 @@ class PlayerWidgetRegistry {
       PlayerPart.decoration => PlayerStyleTarget.decoration,
       _ => null,
     };
-    final style = target == null ? null : data.app.plugins.playerStyle(element.visualStyle, target);
+    final style = target == null ? null : data.app.plugins.playerStyle(element.visualStyle, target)?.resolve(element.visualValues);
     final child = style == null ? builders[element.type]!(context, element, data)
         : _styled(context, element, data, style);
     final isVinylCover =
@@ -389,7 +389,7 @@ class PlayerLayoutBackground extends StatelessWidget {
     return ListenableBuilder(
       listenable: data.app.plugins,
       builder: (context, _) {
-        final style = data.app.plugins.playerStyle(layout.backgroundVisualStyle, PlayerStyleTarget.background);
+        final style = data.app.plugins.playerStyle(layout.backgroundVisualStyle, PlayerStyleTarget.background)?.resolve(layout.backgroundVisualValues);
         if (style == null) return native();
         return Stack(fit:StackFit.expand,children:[
           ColoredBox(color:Theme.of(context).colorScheme.surface),

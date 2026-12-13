@@ -268,14 +268,14 @@ export interface SylphyVisualLayer {
   kind: "rect" | "ellipse" | "ring" | "artwork";
   x?:number; y?:number; width?:number; height?:number;
   colors?:SylphyVisualColor[]; opacity?:number; radius?:number;
-  stroke?:number; angle?:number; radial?:boolean; circular?:boolean;
+  stroke?:number; angle?:number; rotation?:number; radial?:boolean; circular?:boolean;
   motion?:"none"|"rotate"|"pulse"; period?:number;
 }
-export type SylphyPlayerStyle =
+export type SylphyPlayerStyle = {editable?:Record<string,string>} & (
   | {label:string;target:"cover"|"background"|"decoration";layers:SylphyVisualLayer[]}
   | {label:string;target:"progress";options?:{
     track?:"classic"|"wave"|"segmented"|"one"|"hyper";activeColor?:SylphyVisualColor;
     inactiveColor?:SylphyVisualColor;thumbColor?:SylphyVisualColor;thickness?:number;
     thumbRadius?:number;amplitude?:number;wavelength?:number;segmentLength?:number;segmentGap?:number}}
   | {label:string;target:"controls";options?:{fill?:SylphyVisualColor;foreground?:SylphyVisualColor;
-    radius?:number;iconScale?:number;icons?:"rounded"|"outlined"|"sharp"}};
+    radius?:number;iconScale?:number;icons?:"rounded"|"outlined"|"sharp"}});

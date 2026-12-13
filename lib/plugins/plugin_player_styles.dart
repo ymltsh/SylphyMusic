@@ -8,17 +8,18 @@ class PluginVisualLayer {
     required this.height, required this.colors, required this.opacity,
     required this.radius, required this.stroke, required this.angle,
     required this.motion, required this.period, required this.radial,
+    required this.rotation,
     required this.circular,
   });
   final String kind, motion;
-  final double x, y, width, height, opacity, radius, stroke, angle, period;
+  final double x, y, width, height, opacity, radius, stroke, angle, period, rotation;
   final List<Object> colors;
   final bool radial, circular;
 
   factory PluginVisualLayer.parse(Object? raw) {
     final m = _object(raw);
     _keys(m, {'kind','x','y','width','height','colors','opacity','radius',
-      'stroke','angle','motion','period','radial','circular'});
+      'stroke','angle','motion','period','radial','circular','rotation'});
     final kind = _choice(m['kind'], {'rect','ellipse','ring','artwork'}, 'rect');
     final x = _number(m['x'], 0, 1, 0);
     final y = _number(m['y'], 0, 1, 0);
@@ -38,6 +39,7 @@ class PluginVisualLayer {
       radius: _number(m['radius'], 0, .5, 0),
       stroke: _number(m['stroke'], .001, .5, .01),
       angle: _number(m['angle'], -360, 360, 0),
+      rotation: _number(m['rotation'], -360, 360, 0),
       motion: _choice(m['motion'], {'none','rotate','pulse'}, 'none'),
       period: _number(m['period'], 1, 120, 20),
       radial: _bool(m['radial'], false),
@@ -48,20 +50,39 @@ class PluginVisualLayer {
   Map<String, Object?> toJson() => {
     'kind': kind, 'x': x, 'y': y, 'width': width, 'height': height,
     'colors': colors, 'opacity': opacity, 'radius': radius, 'stroke': stroke,
-    'angle': angle, 'motion': motion, 'period': period, 'radial': radial,
+    'angle': angle, 'rotation': rotation, 'motion': motion, 'period': period, 'radial': radial,
     'circular': circular,
   };
 }
 
+class PluginStyleParameter {
+  const PluginStyleParameter(this.path,this.label,this.value,{this.min,this.max});
+  final String path,label;
+  final Object value;
+  final double? min,max;
+  bool get isColor => min == null;
+}
+const _layerRanges = <String,(double,double)>{
+  'opacity':(0,1),'radius':(0,.5),'stroke':(.001,.5),
+  'angle':(-360,360),'rotation':(-360,360),'period':(1,120),
+};
+const _optionRanges = <String,(double,double)>{
+  'thickness':(1,12),'thumbRadius':(0,12),'amplitude':(0,8),
+  'wavelength':(12,64),'segmentLength':(2,48),'segmentGap':(1,24),
+  'radius':(0,64),'iconScale':(.3,.8),
+};
+const _optionColors = {'activeColor','inactiveColor','thumbColor','fill','foreground'};
+
 class PluginPlayerStyle {
   const PluginPlayerStyle({
     required this.id, required this.label, required this.target,
-    required this.layers, required this.options,
+    required this.layers, required this.options, required this.editable,
   });
   final String id, label;
   final PlayerStyleTarget target;
   final List<PluginVisualLayer> layers;
   final Map<String, Object> options;
+  final Map<String,String> editable;
   String? text(String key) => options[key] as String?;
   double? number(String key) => options[key] as double?;
   Object? color(String key) => options[key];
@@ -70,11 +91,12 @@ class PluginPlayerStyle {
     'label': label, 'target': target.name,
     if (layers.isNotEmpty) 'layers': layers.map((l) => l.toJson()).toList(),
     if (options.isNotEmpty) 'options': options,
+    if (editable.isNotEmpty) 'editable': editable,
   };
 
   factory PluginPlayerStyle.parse(String id, Object? raw) {
     final m = _object(raw);
-    _keys(m, {'label','target','layers','options'});
+    _keys(m, {'label','target','layers','options','editable'});
     final label = m['label'];
     if (label is! String || label.trim().isEmpty || label.length > 80) {
       throw const FormatException('样式名称无效');
@@ -134,8 +156,89 @@ class PluginPlayerStyle {
       case PlayerStyleTarget.decoration:
         _keys(input, const {});
     }
-    return PluginPlayerStyle(id:id,label:label,target:target,
-      layers:List.unmodifiable(layers),options:Map.unmodifiable(options));
+    final editable = <String,String>{};
+    for (final entry in _object(m['editable'] ?? const <String,Object?>{}).entries) {
+      final label = entry.value;
+      if (label is! String || label.trim().isEmpty || label.length > 80) {
+        throw const FormatException('样式参数名称无效');
+      }
+      editable[entry.key] = label;
+    }
+    final result = PluginPlayerStyle(id:id,label:label,target:target,
+      layers:List.unmodifiable(layers),options:Map.unmodifiable(options),
+      editable:Map.unmodifiable(editable));
+    for (final entry in editable.entries) {
+      if (result._parameter(entry.key, entry.value) == null) {
+        throw const FormatException('样式参数绑定无效');
+      }
+    }
+    return result;
+  }
+
+  PluginStyleParameter? _parameter(String path,String label) {
+    final parts = path.split('.');
+    if (parts.length == 2 && parts[0] == 'options') {
+      final value = options[parts[1]];
+      if (value == null) return null;
+      final range = _optionRanges[parts[1]];
+      if (range != null) return PluginStyleParameter(path,label,value,min:range.$1,max:range.$2);
+      if (_optionColors.contains(parts[1])) return PluginStyleParameter(path,label,value);
+    }
+    if ((parts.length == 3 || parts.length == 4) && parts[0] == 'layers') {
+      final index = int.tryParse(parts[1]);
+      if (index == null || index < 0 || index >= layers.length) return null;
+      final layer = layers[index];
+      if (parts.length == 3) {
+        final range = _layerRanges[parts[2]], value = layer.toJson()[parts[2]];
+        if (range != null && value is num) {
+          return PluginStyleParameter(path,label,value,min:range.$1,max:range.$2);
+        }
+      } else if (parts[2] == 'colors') {
+        final i = int.tryParse(parts[3]);
+        if (i != null && i >= 0 && i < layer.colors.length) {
+          return PluginStyleParameter(path,label,layer.colors[i]);
+        }
+      }
+    }
+    return null;
+  }
+  List<PluginStyleParameter> get parameters => [
+    for (final entry in editable.entries) _parameter(entry.key,entry.value)!,
+  ];
+
+  PluginPlayerStyle resolve(Map<String,Object> values) {
+    if (values.isEmpty || editable.isEmpty) return this;
+    final json = toJson();
+    final layerJson = layers.map((l) => l.toJson()).toList();
+    for (final layer in layerJson) {
+      layer['colors'] = List<Object>.of(layer['colors'] as List<Object>);
+    }
+    final optionJson = Map<String,Object>.of(options);
+    for (final parameter in parameters) {
+      final value = values[parameter.path];
+      if (value == null) continue;
+      Object checked;
+      try {
+        checked = parameter.isColor ? _color(value)
+            : _number(value,parameter.min!,parameter.max!,parameter.min!);
+      } on FormatException {
+        continue; // A plugin update may invalidate an old override.
+      }
+      final parts = parameter.path.split('.');
+      if (parts[0] == 'options') {
+        optionJson[parts[1]] = checked;
+      } else {
+        final layer = layerJson[int.parse(parts[1])];
+        if (parts.length == 4) {
+          (layer['colors'] as List<Object>)[int.parse(parts[3])] = checked;
+        } else {
+          layer[parts[2]] = checked;
+        }
+      }
+    }
+    json['layers'] = layerJson;
+    json['options'] = optionJson;
+    return PluginPlayerStyle.parse(id,json);
   }
 }
 

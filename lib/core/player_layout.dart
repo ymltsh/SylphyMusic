@@ -81,6 +81,7 @@ class PlayerElement {
     this.visualStyle,
     this.visualStrength = 1,
     this.visualSpeed = 1,
+    this.visualValues = const {},
   });
   final String id;
   final PlayerPart type;
@@ -108,6 +109,7 @@ class PlayerElement {
   final CoverFadeDirection coverFadeDirection;
   final String? visualStyle;
   final double visualStrength, visualSpeed;
+  final Map<String,Object> visualValues;
 
   PlayerElement copyWith({
     Rect? frame,
@@ -143,6 +145,7 @@ class PlayerElement {
     bool clearVisualStyle = false,
     double? visualStrength,
     double? visualSpeed,
+    Map<String,Object>? visualValues,
   }) => PlayerElement(
     id: id,
     type: type,
@@ -180,6 +183,7 @@ class PlayerElement {
     visualStyle: clearVisualStyle ? null : visualStyle ?? this.visualStyle,
     visualStrength: visualStrength ?? this.visualStrength,
     visualSpeed: visualSpeed ?? this.visualSpeed,
+    visualValues: clearVisualStyle ? const {} : visualValues ?? this.visualValues,
   );
 
   bool get square => type == PlayerPart.cover && coverStyle != PlayerCoverStyle.immersive;
@@ -224,6 +228,7 @@ class PlayerElement {
     'locked': locked, 'hidden': hidden,
     if (visualStyle != null) 'visualStyle': {
       'ref': visualStyle, 'strength': visualStrength, 'speed': visualSpeed,
+      if (visualValues.isNotEmpty) 'values': visualValues,
     },
     'style': {
       for (final property in playerProperties(type)) property.key: property.read(this),
@@ -284,6 +289,7 @@ class PlayerElement {
         visualStyle: _visualRef(v['ref']),
         visualStrength: _number(v['strength'] ?? 1, 0, 1),
         visualSpeed: _number(v['speed'] ?? 1, .25, 4),
+        visualValues: _visualValues(v['values']),
       );
     }
     return element;
@@ -299,6 +305,7 @@ class PlayerLayout {
     this.backgroundOpacity = .65,
     this.backgroundVisualStyle,
     this.backgroundVisualSpeed = 1,
+    this.backgroundVisualValues = const {},
   }) : elements = List.unmodifiable(elements);
   final String id, name;
   final List<PlayerElement> elements;
@@ -306,6 +313,7 @@ class PlayerLayout {
   final PlayerBackground background;
   final String? backgroundVisualStyle;
   final double backgroundVisualSpeed;
+  final Map<String,Object> backgroundVisualValues;
 
   /// Breaking layout format: former templates must be recreated by the user.
   static const version = 5;
@@ -321,6 +329,7 @@ class PlayerLayout {
     String? backgroundVisualStyle,
     bool clearBackgroundVisualStyle = false,
     double? backgroundVisualSpeed,
+    Map<String,Object>? backgroundVisualValues,
   }) => PlayerLayout(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -329,6 +338,7 @@ class PlayerLayout {
     backgroundOpacity: backgroundOpacity ?? this.backgroundOpacity,
     backgroundVisualStyle: clearBackgroundVisualStyle ? null : backgroundVisualStyle ?? this.backgroundVisualStyle,
     backgroundVisualSpeed: backgroundVisualSpeed ?? this.backgroundVisualSpeed,
+    backgroundVisualValues: clearBackgroundVisualStyle ? const {} : backgroundVisualValues ?? this.backgroundVisualValues,
   );
 
   Map<String, Object?> toJson() => {
@@ -339,6 +349,7 @@ class PlayerLayout {
     'backgroundOpacity': backgroundOpacity,
     if (backgroundVisualStyle != null) 'backgroundVisualStyle': {
       'ref': backgroundVisualStyle, 'speed': backgroundVisualSpeed,
+      if (backgroundVisualValues.isNotEmpty) 'values': backgroundVisualValues,
     },
     'elements': elements.map((e) => e.toJson()).toList(),
   };
@@ -377,6 +388,7 @@ class PlayerLayout {
       backgroundOpacity: _number(json['backgroundOpacity'] ?? .65, .1, 1),
       backgroundVisualStyle: visual == null ? null : _visualRef(visual['ref']),
       backgroundVisualSpeed: visual == null ? 1 : _number(visual['speed'] ?? 1, .25, 4),
+      backgroundVisualValues: _visualValues(visual?['values']),
     );
   }
 
@@ -537,4 +549,18 @@ String _visualRef(Object? raw) {
     throw const FormatException('插件样式标识无效');
   }
   return raw;
+}
+
+Map<String,Object> _visualValues(Object? raw) {
+  if (raw == null) return const {};
+  final map = _map(raw), values = <String,Object>{};
+  for (final entry in map.entries) {
+    final value = entry.value;
+    if (entry.key.length > 80 || !RegExp(r'^[A-Za-z0-9.]+$').hasMatch(entry.key) ||
+        !(value is num && value.isFinite || value is String && value.length <= 32)) {
+      throw const FormatException('插件样式参数无效');
+    }
+    values[entry.key] = value as Object;
+  }
+  return Map.unmodifiable(values);
 }

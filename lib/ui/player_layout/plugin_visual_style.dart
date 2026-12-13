@@ -92,6 +92,7 @@ class PluginVisualLayers extends StatelessWidget {
     // artwork remains visible even when decorative strength is zero.
     final alpha = l.kind == 'artwork' ? l.opacity : l.opacity * strength;
     child = Opacity(opacity: alpha.clamp(0.0,1.0).toDouble(), child: child);
+    if (l.rotation != 0) child = Transform.rotate(angle:l.rotation * math.pi / 180,child:child);
     final period = Duration(milliseconds: (l.period * 1000 / speed).round());
     if (l.motion == 'rotate') {
       child = RotatingCover(enabled: animate, playing: playing, period: period, child: child);
