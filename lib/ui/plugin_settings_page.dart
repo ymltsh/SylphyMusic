@@ -31,30 +31,6 @@ class PluginSettingsPage extends StatefulWidget {
 class _PluginSettingsPageState extends State<PluginSettingsPage> {
   PluginService get service => widget.service;
   bool _busy = false;
-  bool _switchBusy = false;
-
-  Future<void> _toggleGlobal(bool value) async {
-    if (_switchBusy) return;
-    setState(() => _switchBusy = true);
-    try {
-      if (value &&
-          !await _confirm(
-            '启用插件系统',
-            const Text('开启后，已启用的插件将运行。请只使用信任的插件。'),
-            '启用',
-          ))
-        return;
-      if (!mounted) return;
-      await service.setGlobalEnabled(value);
-    } catch (_) {
-      if (mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('无法保存插件开关，请检查设置。')));
-    } finally {
-      if (mounted) setState(() => _switchBusy = false);
-    }
-  }
-
   Future<void> _act(Future<void> Function() action) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -258,36 +234,8 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     );
   }
 
-  Future<void> _selectExtension(PluginExtensionPoint point) async {
-    final candidates = service.extensionCandidates(point);
-    final selected = service.selectedExtension(point);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: Text(point.label),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(dialogContext, ''),
-            child: const Text('应用默认'),
-          ),
-          for (final item in candidates)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(dialogContext, item.id),
-              child: Text(
-                item.manifest.name +
-                    (identical(item, selected) ? ' · 当前选择' : ''),
-              ),
-            ),
-          if (candidates.isEmpty)
-            const Padding(padding: EdgeInsets.all(16), child: Text('没有可选插件。')),
-        ],
-      ),
-    );
-    if (result == null || !mounted || !service.enabled) return;
-    final candidate = candidates.where((item) => item.id == result).firstOrNull;
-    if (result.isNotEmpty && candidate == null) return;
-    await service.selectExtension(point, candidate);
-  }
+  Future<void> _selectExtension(PluginExtensionPoint point) =>
+      _choosePluginExtension(context, service, point);
 
   Future<void> _addProviderSource(
     InstalledPlugin plugin,
@@ -629,7 +577,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
         ),
       ),
     );
-    if (action != null && mounted && service.enabled && !_switchBusy) {
+    if (action != null && mounted && service.enabled && !_busy) {
       await _act(action);
     }
   }
@@ -638,7 +586,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     final manifest = plugin.manifest;
     final running = service.running(plugin.id);
     final failure = service.failure(plugin.id);
-    final disabled = _busy || _switchBusy;
+    final disabled = _busy;
     // Only selection-based extensions that are actually registered and
     // available need this prompt. Other running plugins have no such step.
     final unselected = running && failure == null
@@ -735,7 +683,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                   icon: const SylphyIcon(Icons.more_horiz_rounded),
                   enabled: !disabled,
                   onSelected: (action) {
-                    if (mounted && service.enabled && !_switchBusy)
+                    if (mounted && service.enabled && !_busy)
                       _act(action);
                   },
                   itemBuilder: (_) => [
@@ -797,49 +745,18 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     );
   }
 
-  Future<void> _openSettings() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      builder: (_) => SafeArea(
-        top: false,
-        child: ListenableBuilder(
-          listenable: service,
-          builder: (context, _) {
-            final enabled = service.enabled;
-            return ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Text(
-                    '插件设置',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-                SwitchListTile(
-                  title: const Text('启用插件系统'),
-                  value: enabled,
-                  onChanged: service.ready ? _toggleGlobal : null,
-                ),
-                if (enabled)
-                  for (final point in PluginExtensionPoint.values)
-                    _extensionTile(point, disabled: !service.ready),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
+  Future<void> _openSettings() => Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => _PluginPreferencesPage(service: service),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: service,
     builder: (context, _) {
       final enabled = service.enabled;
-      final disabled = _busy || _switchBusy;
+      final disabled = _busy;
       final installed = service.installed;
       return Scaffold(
         appBar: AppBar(
@@ -872,6 +789,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
         floatingActionButton: enabled && !disabled
             ? FloatingActionButton(
                 tooltip: '添加插件',
+                shape: const CircleBorder(),
                 onPressed: _chooseInstall,
                 child: const SylphyIcon(Icons.add),
               )
@@ -939,37 +857,6 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     },
   );
 
-  String _sortProgressLabel(PluginLibrarySortProgress progress) {
-    final total = progress.total;
-    final count = total == null ? '' : ' · ${progress.completed}/$total 项名称';
-    return switch (progress.status) {
-      PluginLibrarySortStatus.preparing => total == null
-          ? '正在统计名称，暂用默认排序'
-          : '正在处理$count，暂用默认排序',
-      PluginLibrarySortStatus.ready => '已生效$count',
-      PluginLibrarySortStatus.failed => '处理失败$count，点击重新选择',
-      PluginLibrarySortStatus.idle => '暂未生效',
-    };
-  }
-
-  Widget _sortProgressDetails(
-    PluginLibrarySortProgress progress, {
-    String? prefix,
-    bool showBar = true,
-  }) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      if (prefix != null) Text(prefix),
-      Text(_sortProgressLabel(progress)),
-      if (showBar && progress.status == PluginLibrarySortStatus.preparing)
-        Padding(
-          padding: const EdgeInsets.only(top: 6, bottom: 4),
-          child: LinearProgressIndicator(value: progress.fraction),
-        ),
-    ],
-  );
-
   Widget _pluginSubtitle(InstalledPlugin plugin, String base) {
     const point = PluginExtensionPoint.librarySortKey;
     if (service.selectedExtension(point)?.id != plugin.id ||
@@ -983,6 +870,191 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
       ),
     );
   }
+
+}
+
+String _sortProgressLabel(PluginLibrarySortProgress progress) {
+  final total = progress.total;
+  final count = total == null ? '' : ' · ${progress.completed}/$total 项名称';
+  return switch (progress.status) {
+    PluginLibrarySortStatus.preparing => total == null
+        ? '正在统计名称，暂用默认排序'
+        : '正在处理$count，暂用默认排序',
+    PluginLibrarySortStatus.ready => '已生效$count',
+    PluginLibrarySortStatus.failed => '处理失败$count，点击重新选择',
+    PluginLibrarySortStatus.idle => '暂未生效',
+  };
+}
+
+Widget _sortProgressDetails(
+  PluginLibrarySortProgress progress, {
+  String? prefix,
+  bool showBar = true,
+}) => Column(
+  mainAxisSize: MainAxisSize.min,
+  crossAxisAlignment: CrossAxisAlignment.start,
+  children: [
+    if (prefix != null) Text(prefix),
+    Text(_sortProgressLabel(progress)),
+    if (showBar && progress.status == PluginLibrarySortStatus.preparing)
+      Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 4),
+        child: LinearProgressIndicator(value: progress.fraction),
+      ),
+  ],
+);
+
+
+Future<void> _choosePluginExtension(
+  BuildContext context, PluginService service, PluginExtensionPoint point,
+) async {
+    final candidates = service.extensionCandidates(point);
+    final selected = service.selectedExtension(point);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(point.label),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, ''),
+            child: const Text('应用默认'),
+          ),
+          for (final item in candidates)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, item.id),
+              child: Text(
+                item.manifest.name +
+                    (identical(item, selected) ? ' · 当前选择' : ''),
+              ),
+            ),
+          if (candidates.isEmpty)
+            const Padding(padding: EdgeInsets.all(16), child: Text('没有可选插件。')),
+        ],
+      ),
+    );
+    if (result == null || !context.mounted || !service.enabled) return;
+    final candidate = service.extensionCandidates(point)
+        .where((item) => item.id == result).firstOrNull;
+    if (result.isNotEmpty && candidate == null) return;
+    await service.selectExtension(point, candidate);
+  }
+
+
+
+/// Plugin system preferences own their route and busy state independently
+/// from the installed-plugin list.
+class _PluginPreferencesPage extends StatefulWidget {
+  const _PluginPreferencesPage({required this.service});
+  final PluginService service;
+
+  @override
+  State<_PluginPreferencesPage> createState() => _PluginPreferencesPageState();
+}
+
+class _PluginPreferencesPageState extends State<_PluginPreferencesPage> {
+  PluginService get service => widget.service;
+  bool _busy = false;
+
+  Future<bool> _confirmEnable() async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('启用插件系统'),
+          content: const Text('开启后，已启用的插件将运行。请只使用信任的插件。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('启用'),
+            ),
+          ],
+        ),
+      ) ?? false;
+
+  Future<void> _toggleGlobal(bool value) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      if (value &&
+          !await _confirmEnable())
+        return;
+      if (!mounted) return;
+      await service.setGlobalEnabled(value);
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('无法保存插件开关，请检查设置。')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _selectExtension(PluginExtensionPoint point) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await _choosePluginExtension(context, service, point);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('操作失败，请重试。')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: service,
+    builder: (context, _) {
+      final enabled = service.enabled;
+      final disabled = _busy || !service.ready;
+      return Scaffold(
+        appBar: AppBar(title: const Text('插件设置')),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  if (service.notice case final notice?)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(notice),
+                    ),
+                  if (disabled) const LinearProgressIndicator(),
+                  Card(
+                    child: SwitchListTile(
+                      title: const Text('启用插件系统'),
+                      value: enabled,
+                      onChanged: disabled ? null : _toggleGlobal,
+                    ),
+                  ),
+                  if (enabled) ...[
+                    const SizedBox(height: 12),
+                    Card(
+                      child: Column(
+                        children: [
+                          for (final point in PluginExtensionPoint.values)
+                            _extensionTile(point, disabled: disabled),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 
   Widget _extensionTile(PluginExtensionPoint point, {required bool disabled}) {
     if (point == PluginExtensionPoint.librarySortKey) {
@@ -1013,7 +1085,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           ? _sortProgressDetails(sortProgress, prefix: selected.manifest.name)
           : Text(selected.manifest.name),
       trailing: const SylphyIcon(Icons.chevron_right),
-      onTap: disabled ? null : () => _act(() => _selectExtension(point)),
+      onTap: disabled ? null : () => _selectExtension(point),
     );
   }
 }
