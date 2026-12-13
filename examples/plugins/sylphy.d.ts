@@ -104,8 +104,8 @@ type SylphySourceResponse = {identity: string} & (
   {url: string | null; headers?: Record<string, string>} |
   {text: string | null} | {items?: never; url?: never; text?: never}
 );
-interface SylphyLanDevice { address: string; port: number; name: string }
-interface SylphyLanConnection { id: string; address: string; incoming: boolean; state: 'connecting' | 'pending' | 'approving' | 'connected' }
+interface SylphyLanDevice { address: string; port: number; name: string; peerId: string }
+interface SylphyLanConnection { id: string; address: string; incoming: boolean; peerId?:string; remembered?:boolean; state: 'connecting' | 'pending' | 'approving' | 'connected' }
 interface SylphyTargetState {
   tracks: SylphyTrackRef[]; index: number; positionMs: number; durationMs: number;
   playing: boolean; buffering: boolean; volume: number; speed: number;
@@ -160,7 +160,8 @@ interface SylphyApi {
   call(method: "lan.discover", args?: Record<string, never>): Promise<SylphyLanDevice[]>;
   call(method: "lan.advertise", args: {name: string}): Promise<{port: number; name: string}>;
   call(method: "lan.stopAdvertise", args?: Record<string, never>): Promise<boolean>;
-  call(method: "lan.connect", args: {address: string; port: number}): Promise<SylphyLanConnection>;
+  call(method: "lan.peers", args?:Record<string,never>):Promise<{id:string;name:string}[]>;
+  call(method: "lan.connect", args: {address: string; port: number; peerId?:string}): Promise<SylphyLanConnection>;
   call(method: "lan.connections", args?: Record<string, never>): Promise<SylphyLanConnection[]>;
   call(method: "lan.send", args: {id: string; data: SylphyJson}): Promise<boolean>;
   call(method: "lan.disconnect", args: {id: string}): Promise<boolean>;

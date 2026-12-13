@@ -9,17 +9,19 @@ import '../services/device_transfer_transport.dart';
 import 'plugin_host.dart';
 import 'plugin_manager.dart';
 import 'plugin_runtime.dart';
+import 'plugin_peer_trust.dart';
 
 // Separate discovery and handshake namespaces from configuration migration.
 const _discoveryPort = 43873;
-const _discoveryProtocol = 'sylphy.plugin.lan.v1';
+const _discoveryProtocol = 'sylphy.plugin.lan.v2';
 const _permission = 'lan.connect';
 const _maxConnections = 8;
 const _maxPerPlugin = 4;
 const _codec = PluginWireCodec(maxBytes: 16 * 1024, maxDepth: 16, maxNodes: 2048);
 
 class _Listener {
-  _Listener(this.owner, this.name);
+  _Listener(this.owner, this.name,this.identity);
+  final PluginPeerIdentity identity;
   final PluginSession owner;
   final String name;
   ServerSocket? server;
@@ -37,6 +39,8 @@ class _Connection {
   final writes = Lock();
   Socket? socket;
   TransferSession? session;
+  String? peerId,expectedPeerId;
+  bool remembered=false;
   Timer? deadline;
   void Function()? unregister;
   String state = 'connecting';
@@ -44,6 +48,7 @@ class _Connection {
 
   Map<String, Object?> describe({bool trustedUi = false}) => {
     'id': id, 'address': address, 'incoming': incoming, 'state': state,
+    if(peerId!=null)'peerId':peerId,if(peerId!=null)'remembered':remembered,
     if (trustedUi && state == 'pending') 'fingerprint': session!.code,
   };
 }
@@ -51,7 +56,10 @@ class _Connection {
 /// Bounded, session-owned, encrypted LAN messages. Guest code never receives
 /// the pairing fingerprint, keys, sockets, or an approval method.
 class PluginLanApi {
-  PluginLanApi(this.manager, this.changed);
+  PluginLanApi(this.manager, this.changed,{PluginPeerTrust? trust}):trust=trust??PluginPeerTrust();
+  final PluginPeerTrust trust;
+  final _forgetting=<String>{};
+  String _trustKey(String plugin,String peer)=>'$plugin:$peer';
   final PluginManager manager;
   final void Function() changed;
   final _connections = <String, _Connection>{};
@@ -74,6 +82,9 @@ class PluginLanApi {
       for (final connection in _connections.values)
         if (identical(connection.owner, call.session)) connection.describe(),
     ], permission: _permission);
+    host.register('lan.peers',(call,args)async{
+      final peers=await trust.peers(call.session.id);call.checkActive();return peers;
+    },permission:_permission);
     host.register('lan.send', _send, permission: _permission);
     host.register('lan.disconnect', (call, args) async {
       final connection = _owned(call, args);
@@ -89,7 +100,7 @@ class PluginLanApi {
     }
   }
 
-  String _purpose(PluginSession owner) => 'SylphyMusic-plugin-lan-v1:${owner.id}';
+  String _purpose(PluginSession owner) => 'SylphyMusic-plugin-lan-v2:${owner.id}';
 
   Future<Object?> _discover(PluginCall call, JsonObject args) async {
     await requireTransferLanPermission();
@@ -111,12 +122,12 @@ class PluginLanApi {
             final raw = jsonDecode(utf8.decode(item.data));
             if (raw is! Map || raw['protocol'] != _discoveryProtocol ||
                 raw['plugin'] != call.session.id || raw['nonce'] != nonce) continue;
-            final port = raw['port'], name = raw['name'];
+            final port = raw['port'], name = raw['name'],peer=raw['peerId'];
             if (port is! int || port < 1 || port > 65535 ||
-                name is! String || name.isEmpty || name.length > 48) continue;
+                name is! String || name.isEmpty || name.length > 48 || !PluginPeerTrust.validId(peer)) continue;
             if (found.length >= 32) continue;
             found['${item.address.address}:$port'] = {
-              'address': item.address.address, 'port': port, 'name': name,
+              'address': item.address.address, 'port': port, 'name': name,'peerId':peer,
             };
           } catch (_) { /* Ignore malformed datagrams. */ }
         }
@@ -142,7 +153,10 @@ class PluginLanApi {
     }
     // A single listener per app keeps discovery/port ownership simple in v1.
     if (_listener != null) throw const PluginException('lan_listener_busy');
-    final listener = _Listener(call.session, name);
+    final identity=await trust.identity(call.session.id);
+    call.checkActive();
+    if(_listener!=null)throw const PluginException('lan_listener_busy');
+    final listener = _Listener(call.session, name,identity);
     _listener = listener;
     listener.unregister = call.session.onRevoke(() => _stopListener(listener));
     final unregister = call.onCancel(() => _stopListener(listener));
@@ -174,7 +188,7 @@ class PluginLanApi {
                 (raw['nonce'] as String).length != 36) continue;
             udp.send(utf8.encode(jsonEncode({
               'protocol': _discoveryProtocol, 'plugin': listener.owner.id,
-              'nonce': raw['nonce'], 'name': name, 'port': server.port,
+              'nonce': raw['nonce'], 'name': name, 'port': server.port,'peerId':listener.identity.id,
             })), item.address, item.port);
           } catch (_) { /* Ignore malformed broadcasts and transient I/O. */ }
         }
@@ -228,7 +242,13 @@ class PluginLanApi {
     final address = raw is String && raw.length <= 15 ? InternetAddress.tryParse(raw) : null;
     if (address == null || !isLanAddress(address) || port is! int ||
         port < 1 || port > 65535) throw const PluginException('invalid_argument');
+    final expected=args['peerId'];
+    if(expected!=null && (!PluginPeerTrust.validId(expected) || !await trust.trusted(call.session.id,expected as String))){
+      throw const PluginException('peer_untrusted');
+    }
+    call.checkActive();
     final connection = _reserve(call.session, false, address.address);
+    connection.expectedPeerId=expected as String?;
     final unregister = call.onCancel(() => _close(connection, 'cancelled'));
     try {
       await requireTransferLanPermission();
@@ -261,12 +281,30 @@ class PluginLanApi {
         return;
       }
       connection.session = session;
-      connection.state = 'pending';
+      final identity=await trust.identity(connection.owner.id);
+      if(connection.closed || !connection.owner.active)return;
+      final client=!connection.incoming;
+      await session.send(await identity.hello(purpose,session.code,client));
+      final peer=await PluginPeerIdentity.verify(await session.receive(maxBytes:4096).timeout(const Duration(seconds:15)),purpose,session.code,!client);
+      if(connection.closed || !connection.owner.active)return;
+      if(peer==identity.id || (connection.expectedPeerId!=null && connection.expectedPeerId!=peer)){
+        throw const PluginException('peer_identity_invalid');
+      }
+      connection.peerId=peer;
+      final remembered=await trust.trusted(connection.owner.id,peer);
+      if(connection.closed || !connection.owner.active)return;
+      final trusted=remembered && !_forgetting.contains(_trustKey(connection.owner.id,peer));
+      if(connection.expectedPeerId!=null && !trusted)throw const PluginException('peer_untrusted');
+      connection.remembered=trusted;
+      connection.state = trusted?'approving':'pending';
       connection.deadline = Timer(const Duration(seconds: 90),
           () => _close(connection, 'pairing_timeout'));
       changed();
-      // No fingerprint or approval data leaves trusted UI.
-      unawaited(_event(connection,'lan.pairing',connection.describe()).catchError((Object _){}));
+      if(trusted){unawaited(_approve(connection));}
+      else{
+        // No fingerprint or approval data leaves trusted UI.
+        unawaited(_event(connection,'lan.pairing',connection.describe()).catchError((Object _){}));
+      }
     } catch (_) {
       _close(connection, 'handshake_failed');
     }
@@ -278,7 +316,7 @@ class PluginLanApi {
       if (c.owner.id == pluginId && c.owner.active) c.describe(trustedUi: true),
   ];
 
-  void approve(String pluginId, String id, String fingerprint) {
+  void approve(String pluginId, String id, String fingerprint,{bool remember=false}) {
     final c = _connections[id];
     if (c == null || c.owner.id != pluginId || !c.owner.active ||
         c.state != 'pending' || c.session?.code != fingerprint) {
@@ -286,7 +324,7 @@ class PluginLanApi {
     }
     c.state = 'approving';
     changed();
-    unawaited(_approve(c));
+    unawaited(_approve(c,remember:remember));
   }
 
   void disconnect(String pluginId, String id) {
@@ -294,10 +332,17 @@ class PluginLanApi {
     if (c != null && c.owner.id == pluginId) _close(c, 'local');
   }
 
-  Future<void> _approve(_Connection connection) async {
+  Future<void> _approve(_Connection connection,{bool remember=false}) async {
     try {
       await connection.session!.approve();
       if (connection.closed || !connection.owner.active) return;
+      if(remember && connection.peerId!=null){
+        // Only save after both parties have approved the authenticated session.
+        await trust.remember(connection.owner.id,connection.peerId!,connection.address,
+          ()=>!connection.closed && connection.owner.active && !_forgetting.contains(_trustKey(connection.owner.id,connection.peerId!)));
+        if(connection.closed || !connection.owner.active)return;
+        connection.remembered=true;
+      }
       connection.deadline?.cancel();
       connection.state = 'connected';
       changed();
@@ -317,6 +362,18 @@ class PluginLanApi {
     } catch (_) {
       _close(connection, 'connection_failed');
     }
+  }
+
+  Future<void> forget(PluginSession owner,String peer)async{
+    if(!owner.active || !owner.permissions.contains(_permission) || !PluginPeerTrust.validId(peer))throw const PluginException('permission_denied');
+    final key=_trustKey(owner.id,peer);
+    if(!_forgetting.add(key))throw const PluginException('busy');
+    try{
+      for(final c in _connections.values.toList()){
+        if(c.owner.id==owner.id && (c.peerId==peer || c.expectedPeerId==peer))_close(c,'forgotten');
+      }
+      await trust.forget(owner.id,peer);
+    }finally{_forgetting.remove(key);changed();}
   }
 
   Future<void> _event(_Connection c, String name, Object? payload) async {

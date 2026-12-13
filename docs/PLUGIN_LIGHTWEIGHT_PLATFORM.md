@@ -43,3 +43,5 @@ API（主动调用）、Event（观察变化）、Hook（干预明确流程）�
 SDK 事件、扩展点名称及权限说明的静态清单检查已接入 CI（contract_inventory_test.mjs）；这不替代类型检查或运行时契约测试。
 
 播放页 UI 扩展复用现有 V5 自由画布和快捷操作区：共享布局树、可交互组件、可选择排序的独立快捷图标及用户点击打开的面板/弹窗/页面，详见 [UI 树](PLUGIN_UI_TREE.md) 和 [播放页组件](PLUGIN_PLAYER_COMPONENTS.md)。
+
+局域网 v2 增加宿主管理的每插件长期设备身份与可撤销信任记录；UI Tree 的 NativeAction 复用原生连接、文件选择和保存面板，均由用户点击触发。详见 [LAN](PLUGIN_LAN.md) 和 [UI Tree](PLUGIN_UI_TREE.md)。

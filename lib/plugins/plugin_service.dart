@@ -207,9 +207,15 @@ class PluginService extends ChangeNotifier {
       resources.export(_fileSession(id, identity, 'files.export'), resourceId);
 
   List<Map<String, Object?>> lanConnections(String id) => enabled ? _lan.connections(id) : const [];
-  void approveLanConnection(String id, String connectionId, String fingerprint) {
+  Future<List<JsonObject>> lanPeers(String id,Object identity)async{
+    _fileSession(id,identity,'lan.connect');
+    final peers=await _lan.trust.peers(id);
+    _fileSession(id,identity,'lan.connect');return peers;
+  }
+  Future<void> forgetLanPeer(String id,Object identity,String peer)=>_lan.forget(_fileSession(id,identity,'lan.connect'),peer);
+  void approveLanConnection(String id, String connectionId, String fingerprint,{bool remember=false}) {
     _requireEnabled();
-    _lan.approve(id, connectionId, fingerprint);
+    _lan.approve(id, connectionId, fingerprint,remember:remember);
   }
   void disconnectLanConnection(String id, String connectionId) {
     _requireEnabled();
@@ -1048,6 +1054,7 @@ class PluginService extends ChangeNotifier {
     // A fresh installation never inherits orphaned data from a removed ID.
     await _capabilities.clearStorage(record.id);
     await _endpoints.clear(record.id);
+    if(record.manifest.permissions.contains('lan.connect'))await _lan.trust.clear(record.id);
     await _store.write(record, package);
     if (!enabled) {
       await _store.remove(record);
@@ -1091,6 +1098,7 @@ class PluginService extends ChangeNotifier {
     _requireEnabled();
     await _manager.stop(current.id);
     _requireEnabled();
+    if(current.grantedPermissions.contains('lan.connect') && !next.grantedPermissions.contains('lan.connect'))await _lan.trust.clear(current.id);
     await _save(records);
     _errors.remove(current.id);
     _manager.diagnostics.clear(current.id);
@@ -1121,6 +1129,7 @@ class PluginService extends ChangeNotifier {
       grantedPermissions: current.grantedPermissions.intersection(previous.grantedPermissions),
       networkOrigins: PluginNetworkScope.intersect(current.networkOrigins, previous.networkOrigins),
     );
+    if(current.grantedPermissions.contains('lan.connect') && !restored.grantedPermissions.contains('lan.connect'))await _lan.trust.clear(current.id);
     await _save([for (final item in _records) item.id == current.id ? restored : item]);
     _errors.remove(current.id);
     _manager.diagnostics.clear(current.id);
@@ -1162,6 +1171,7 @@ class PluginService extends ChangeNotifier {
         setEquals(current.networkOrigins, origins)) return;
     await _manager.stop(current.id);
     _requireEnabled();
+    if(current.grantedPermissions.contains('lan.connect')!=grants.contains('lan.connect'))await _lan.trust.clear(current.id);
     final updated = current.withGrantedPermissions(grants, origins: origins, replaceOrigins: true);
     await _save([for (final item in _records) item.id == current.id ? updated : item]);
     if (updated.enabled && enabled) await _activate(updated);
@@ -1191,6 +1201,7 @@ class PluginService extends ChangeNotifier {
     final record = _records.firstWhere((item) => item.id == id);
     // A quarantined worker must not be silently replaced under the same ID.
     await _manager.stop(id);
+    if(record.manifest.permissions.contains('lan.connect') || record.previous?.manifest.permissions.contains('lan.connect')==true)await _lan.trust.clear(id);
     await _save(_records.where((item) => item.id != id).toList());
     _errors.remove(id);
     _manager.diagnostics.clear(id);
