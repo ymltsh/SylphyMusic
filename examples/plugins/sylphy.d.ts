@@ -90,7 +90,16 @@ type SylphySourceResponse = {identity: string} & (
 );
 interface SylphyLanDevice { address: string; port: number; name: string }
 interface SylphyLanConnection { id: string; address: string; incoming: boolean; state: 'connecting' | 'pending' | 'approving' | 'connected' }
+interface SylphyTargetState {
+  tracks: SylphyTrackRef[]; index: number; positionMs: number; durationMs: number;
+  playing: boolean; buffering: boolean; volume: number; speed: number;
+  mode: 'listLoop' | 'singleLoop' | 'shuffle';
+}
+type SylphyTargetRequest = {operation: 'activate'} | {operation: 'command'; action: string; args: Record<string, SylphyJson>};
 interface SylphyApi {
+  call(method: "player.target.publishState", args: SylphyTargetState): Promise<boolean>;
+  call(method: "player.target.unavailable", args?: Record<string, never>): Promise<boolean>;
+  provider(name: "player.target", handler: (request: SylphyTargetRequest) => boolean | Promise<boolean>): void;
   call(method: "lan.discover", args?: Record<string, never>): Promise<SylphyLanDevice[]>;
   call(method: "lan.advertise", args: {name: string}): Promise<{port: number; name: string}>;
   call(method: "lan.stopAdvertise", args?: Record<string, never>): Promise<boolean>;

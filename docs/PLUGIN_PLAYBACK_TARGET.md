@@ -1,0 +1,7 @@
+# 前台播放目标（实验性）
+
+PluginPlaybackTarget 独立于实际 PlaybackCoordinator，保留本地音频引擎、媒体会话、听歌统计和系统睡眠定时。
+
+插件声明 player.delegate、player.read、library.read，注册 provider('player.target', handler)。原生 UI 选择时调用 {operation:'activate'}，必须返回 true；宿主暂停本机并绑定当次会话。插件发布 player.target.publishState：本机歌曲引用列表（最多 100）、index、positionMs、durationMs、playing、buffering、volume、speed、mode。只有选中会话可以发布。20 秒超时、权限撤销或主动 unavailable 停止路由；不会自动恢复本机。
+
+命令 {operation:'command',action,args} 返回 true 表示接受命令，实际完成以远端状态为准。原有 player.* 插件调用仍指向本机。前台 UI 接入、双端示例及真机测试仍需完成；不宣称系统媒体按键或完整投送接管。

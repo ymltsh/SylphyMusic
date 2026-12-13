@@ -20,6 +20,7 @@ import '../services/cloud_sync.dart';
 import '../services/diagnostic_logs.dart';
 import '../services/media_proxy.dart';
 import '../services/playback.dart';
+import '../plugins/plugin_playback_target.dart';
 import '../services/android_media3_playback.dart';
 import '../services/playlist_json.dart';
 import '../services/playback_sleep_timer.dart';
@@ -96,6 +97,7 @@ class SylphyApp extends ChangeNotifier {
   final DiagnosticLogs diagnostics;
   final MediaProxy proxy;
   final PlaybackCoordinator playback;
+  late final playbackTarget = PluginPlaybackTarget(playback, db, _pluginManager, plugins);
   late final sleepTimer = PlaybackSleepTimer(onStop: playback.pause);
   AppLifecycleListener? _sleepLifecycle;
   final PlaylistSyncService cloud;
@@ -326,6 +328,7 @@ class SylphyApp extends ChangeNotifier {
         int.tryParse(await db.setting('auto_sync_minutes') ?? '') ?? 360;
     app.autoSyncNotice = await db.setting('auto_sync_notice') == 'true';
     await app.reload();
+    app.playbackTarget.register(app._pluginManager.host);
     PluginMusicApi(
       db: app.db,
       catalog: app.catalog,
@@ -1586,6 +1589,7 @@ class SylphyApp extends ChangeNotifier {
     _pluginMusicEvents = null;
     _interruptForegroundSync();
     final cloudStopped = cloud.shutdown();
+    playbackTarget.dispose();
     await plugins.shutdown().catchError((Object _) {});
     final metadataStopped = metadataEnricher.shutdown();
     _sleepLifecycle?.dispose();
