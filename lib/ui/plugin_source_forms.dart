@@ -162,7 +162,7 @@ class _ProviderState extends State<PluginProviderConnectionPage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 620),
               child: !_active || _error
-                  ? const Center(child: Text('音源提供者不可用，请返回。'))
+                  ? const Center(child: Text('音源提供器不可用，请返回。'))
                   : values == null
                   ? const Center(child: CircularProgressIndicator())
                   : Form(

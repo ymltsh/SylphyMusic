@@ -207,7 +207,7 @@ class _SourceCard extends StatelessWidget {
     final detail = source.kind == SourceKind.local
         ? '本地音乐'
         : source.kind == SourceKind.plugin
-            ? '插件音源 · ' + (providerAvailable ? '提供者可用' : '提供者未启用')
+            ? '插件音源 · ' + (providerAvailable ? '提供器可用' : '提供器未启用')
             : '${source.url}${source.url.startsWith('http:') ? ' · 未加密连接' : ''}$scanScope';
     return SylphyAdaptiveCard(
       materialFilled: true,

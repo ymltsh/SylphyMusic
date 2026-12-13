@@ -803,10 +803,6 @@ class _SettingsPageState extends State<SettingsPage> {
 
   List<Widget> _libraryCards() => [
     _group('音乐库显示', [
-      const Padding(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-        child: Text('至少保留一项；隐藏分类不删除音乐。'),
-      ),
       for (var category = 0; category < 4; category++)
         SwitchListTile(
           title: Text(Appearance.libraryCategoryNames[category]),

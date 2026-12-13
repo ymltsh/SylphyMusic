@@ -21,12 +21,12 @@ class PluginLibrarySortProgress {
 }
 
 enum PluginExtensionPoint {
-  lyricsProvider('lyrics.missing', 'provider', 'lyrics.provide', '缺失歌词提供者'),
+  lyricsProvider('lyrics.missing', 'provider', 'lyrics.provide', '缺失歌词提供器'),
   lyricsTransform('lyrics.display.transform', 'hook', 'lyrics.transform', '歌词展示处理'),
   recommendationOrder('recommendations.order','hook','recommendations.order','推荐排序'),
   recommendationCandidates('recommendations.candidates','provider','recommendations.provide','推荐候选'),
   searchResults('search.results','provider','search.provide','歌曲搜索'),
-  artworkProvider('artwork.missing','provider','artwork.provide','缺失封面提供者'),
+  artworkProvider('artwork.missing','provider','artwork.provide','缺失封面提供器'),
   librarySortKey('library.sortKey', 'provider', 'library.sort', '曲库名称排序');
 
   const PluginExtensionPoint(this.pointName, this.kind, this.permission, this.label);
