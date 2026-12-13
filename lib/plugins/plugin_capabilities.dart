@@ -171,9 +171,12 @@ class PluginCapabilities {
     }
     final textBody = arguments['body'];
     final encodedBody = arguments['bodyBase64'];
-    if (textBody != null && encodedBody != null) {
+    final resourceBody=arguments['bodyResourceId'];
+    if ([textBody,encodedBody,resourceBody].where((v)=>v!=null).length>1 ||
+        (resourceBody!=null && (resources==null || resourceBody is! String))) {
       throw const PluginException('invalid_argument');
     }
+    final sealedBody=resourceBody==null?null:resources!.readSealed(call.session,resourceBody as String,checkActive:call.checkActive);
     Uint8List? body;
     if (textBody != null) {
       if (textBody is! String || textBody.length > _bodyLimit) {
@@ -208,8 +211,10 @@ class PluginCapabilities {
       for (final entry in headers.entries) {
         request.headers.set(entry.key, entry.value);
       }
-      request.contentLength = body?.length ?? 0;
-      if (body != null) request.add(body);
+      request.contentLength = sealedBody?.length ?? body?.length ?? 0;
+      if(sealedBody!=null)await request.addStream(sealedBody.bytes);
+      else if (body != null) request.add(body);
+      call.checkActive();
       final response = await request.close();
       call.checkActive();
       final responseHeaders = <String, List<String>>{};

@@ -25,7 +25,7 @@ class _Resource {
   final fileLock=Lock();
   bool visible, sealed = false;
   int length = 0;
-  void Function()? unregister;
+  void Function()? unregister,onFileClosed;
   JsonObject describe() => {'id':id,'name':name,'mimeType':mimeType,
     'kind':kind,'bytes':length,'sealed':sealed,
     if(totalBytes!=null)'totalBytes':totalBytes};
@@ -189,17 +189,17 @@ class PluginResources {
     });
   }
 
-  /// Trusted file chooser result only. Read-only descriptor, no guest path,
-  /// no whole-file allocation. The selected file may change externally.
-  Future<JsonObject> openUserFile(PluginSession owner,File source,{required String name,void Function()? checkActive})async{
-    final item=_create(owner,_name(name),_mime(null),'file',false);
+  /// Trusted file producer (system picker or verified media cache). No guest
+  /// path, no whole-file allocation. Optional lease release follows close.
+  Future<JsonObject> openUserFile(PluginSession owner,File source,{required String name,String? mimeType,String kind='file',void Function()? checkActive,void Function()? onFileClosed})async{
+    final item=_create(owner,_name(name),_mime(mimeType),kind,false);
     RandomAccessFile? opened;
     try{
       opened=await source.open(mode:FileMode.read);
       final length=await opened.length();
       checkActive?.call();
       if(!identical(_items[item.id],item)||!owner.active)throw const PluginException('cancelled');
-      item.file=opened;opened=null;
+      item.file=opened;opened=null;item.onFileClosed=onFileClosed;
       item.length=length;item.sealed=true;item.visible=true;
       return item.describe();
     }catch(_){_remove(item);rethrow;}
@@ -269,6 +269,7 @@ class PluginResources {
       closing=item.fileLock.synchronized(()async{
         try{await file.close();}catch(_){}
         item.file=null;
+        try{item.onFileClosed?.call();}finally{item.onFileClosed=null;}
       }).whenComplete(()=>_closingFiles.remove(closing));
       _closingFiles.add(closing);
     }
@@ -309,6 +310,50 @@ class PluginResources {
     if (!item.sealed) throw const PluginException('resource_not_sealed');
     if(item.length>maxBytes)throw const PluginException('resource_limit');
     return _readBytes(item,0,item.length);
+  }
+
+  /// Sealed resources can be consumed by trusted sinks without a whole-file
+  /// allocation. The guest never receives a destination path or file object.
+  ({int length,Stream<List<int>> bytes}) readSealed(PluginSession owner,String id,{required void Function() checkActive}){
+    final item=_owned(owner,id);
+    if(!item.sealed || item.stream!=null)throw const PluginException('resource_not_sealed');
+    final length=item.length;
+    Stream<List<int>> chunks()async*{
+      for(var offset=0;offset<length;){
+        checkActive();
+        if(!identical(_items[id],item)||!owner.active)throw const PluginException('resource_unavailable');
+        final bytes=await _readBytes(item,offset,chunkLimit,checkActive:checkActive);
+        if(bytes.isEmpty)throw const PluginException('resource_changed');
+        offset+=bytes.length;
+        yield bytes;
+      }
+      checkActive();
+      if(!identical(_items[id],item)||!owner.active)throw const PluginException('resource_unavailable');
+    }
+    return (length:length,bytes:chunks());
+  }
+
+  Future<void> copyTo(PluginSession owner,String id,File destination,{required void Function() checkActive})async{
+    final source=readSealed(owner,id,checkActive:checkActive);
+    final temporary=File('${destination.parent.path}${Platform.pathSeparator}.sylphy-${const Uuid().v4()}.part');
+    RandomAccessFile? output;
+    try{
+      final writer=await temporary.open(mode:FileMode.write);
+      output=writer;
+      await for(final chunk in source.bytes){
+        checkActive();
+        await writer.writeFrom(chunk);
+      }
+      await writer.flush();
+      await writer.close();output=null;
+      checkActive();
+      // Same-directory staging avoids truncating a selected input file or
+      // replacing the previous destination before all bytes are written.
+      await temporary.rename(destination.path);
+    }finally{
+      await output?.close();
+      if(await temporary.exists())await temporary.delete();
+    }
   }
 
   /// Drain descriptor disposal before the application shuts down.

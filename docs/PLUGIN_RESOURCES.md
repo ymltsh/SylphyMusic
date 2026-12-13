@@ -14,7 +14,7 @@ ResourceHandle 是会话内的宿主管理二进制资源引用，不是文件�
 
 files.pick 原生操作或插件管理的导入入口通过系统选择器选择文件。宿主只读打开文件描述符，返回 files.imported 和 resource.list 中的句柄。resource.read 按需读取，因此不受内存缓冲的 8 MiB 文件大小限制，不复制整个文件，不向插件暴露路径。bytes 是打开时的长度；sealed 表示插件只读，不保证外部程序不能修改原文件。文件缩短造成读取不足时返回 resource_changed，应用关闭释放描述符。插件自行决定如何处理内容。
 
-files.save 仍使用当前系统选择器的 bytes 保存接口，需要有限的整块内存副本（当前最多 8 MiB）。这不是业务文件大小政策；更大资源的流式导出待补充平台实现。选择器返回后复核会话和授权；已提交系统保存无法追回。
+files.save 在桌面使用系统选择器返回的路径，宿主逐块写入同目录临时文件，成功后替换目标。无需整文件内存副本，支持任意可读封存资源；Android 现有选择器仍需要 bytes（当前最多 8 MiB）。复核会话与授权；不会暴露路径给插件，已提交保存无法追回。
 
 ## HTTP
 
@@ -23,3 +23,9 @@ network.requestResource 仍把完整响应保存在内存缓冲，受实际内�
 ### 顺序读取
 
 `network.openStream` 使用与 `network.requestResource` 相同的参数、网络权限及范围，收到响应头即返回 `{status,headers,resource}`，资源 kind 为 stream；bytes 为已读字节，totalBytes 在 Content-Length 已知时提供。使用 `resource.readNext({id,limit?})`（每次最多 64 KiB）按需消费，返回 `{base64,bytes,done}`。done:true 表示 EOF 且句柄已释放；提前停止使用 resource.close。单一读取在途；不支持随机偏移、封存或导出未完成的流。每次等待最多 15 秒，超时关闭流；插件停止也关闭传输。没有整个响应的 8 MiB 上限，也没有宿主后台数据泵；总活跃句柄及单次读预算仍适用。插件自己决定解析、保存和调用节奏。完整响应 API 保持原语义。
+
+## 资源作为数据源
+
+`media.openCached({ref})` 需独立 `media.read`，返回已验证完整音频缓存的只读 ResourceHandle 或 null；沿用原生缓存校验、文件租约，句柄释放后归还租约。不下载、暴露凭据或返回媒体 URL；已打开的本地文件读取与其他资源遵循会话生命周期。在线媒体以及未缓存的本地歌曲读取不在该接口范围。
+
+`network.openStream` 与 `network.requestResource` 可指定 `bodyResourceId`（与 body/bodyBase64 互斥），按块发送本会话已封存的可随机读取资源，自动设置 Content-Length。权限、目标范围、总调用期限和取消行为不变；大文件上传可能受现有总时限影响，不宣称无限上传。使用完成后由插件关闭输入句柄。

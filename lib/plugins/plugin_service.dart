@@ -211,6 +211,11 @@ class PluginService extends ChangeNotifier {
     _fileSession(id,identity,'files.export');return bytes;
   }
 
+  Future<void> saveUserResourceTo(String id,Object identity,String resourceId,String path)async{
+    final session=_fileSession(id,identity,'files.export');
+    await resources.copyTo(session,resourceId,File(path),checkActive:(){_fileSession(id,identity,'files.export');});
+  }
+
   List<Map<String, Object?>> lanConnections(String id) => enabled ? _lan.connections(id) : const [];
   Future<List<JsonObject>> lanPeers(String id,Object identity)async{
     _fileSession(id,identity,'lan.connect');

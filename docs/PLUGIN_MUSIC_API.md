@@ -82,3 +82,5 @@ SDK 类型：[sylphy.d.ts](../examples/plugins/sylphy.d.ts)。只读示例：[mu
 - `history.recent`（`history.read`）：最近不同歌曲引用，按最近播放顺序分页，包含可能已经失效的引用；不是完整播放日志，无时间戳。
 - `listening.report({period,day})`（`listening.read`）：复用宿主按日/周/月/年收听报告，day 为本地日期 YYYY-MM-DD，返回含首不含尾日期范围、累计时长、有效播放次数、分桶和有限排行。只查询已记录统计，不生成新记录，不绕过既有记录设置。历史与统计均须独立授权。
 - `player.boundary`（`player.read`）：实际本机播放边界，含 ref 和 completed/manualSkip/replaced/repeatOne/stopped；不是收听时长或精确计数事件。`history.changed`、`sources.changed`、`favorites.invalidated` 分别由对应读取权限保护，均为 best-effort 失效通知，消费者重新读取 API；收藏通知可能由一般歌单刷新触发。
+
+新增 `lyrics.set({ref,text})`（lyrics.write）保存手动歌词；`media.openCached({ref})`（media.read）读取已验证完整音频缓存，返回只读资源句柄或 null；详见 [资源](PLUGIN_RESOURCES.md)。

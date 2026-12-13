@@ -62,6 +62,7 @@ const supportedPluginPermissions = {
   'lyrics.provide',
   'lyrics.transform',
   'artwork.read',
+  'media.read',
   'tasks.schedule',
 };
 

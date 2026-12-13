@@ -213,6 +213,7 @@ interface SylphyApi {
   call(method: "playlists.removeEntry", args: {id: string; entryId: string}): Promise<boolean>;
   call(method: "favorites.containsLocal", args: {ref: SylphyTrackRef}): Promise<boolean>;
   call(method: "favorites.setLocal", args: {ref: SylphyTrackRef; selected: boolean}): Promise<boolean>;
+  call(method: "media.openCached",args:{ref:SylphyTrackRef}):Promise<SylphyResource|null>;
   call(method: "lyrics.set", args:{ref:SylphyTrackRef;text:string}):Promise<boolean>;
   call(method: "lyrics.get", args: {ref: SylphyTrackRef}): Promise<{text: string; timed: boolean} | null>;
   call(method: "artwork.cached", args: {ref: SylphyTrackRef}): Promise<{base64: string; bytes: number; mimeType: string} | null>;
@@ -253,8 +254,8 @@ interface SylphyApi {
   call(method: "storage.keys", args?: {offset?:number;limit?:number}): Promise<string[]>;
   call(method: "storage.clear", args?: Record<string, never>): Promise<boolean>;
   call(method: "network.request", args: SylphyHttpRequest): Promise<SylphyHttpResponse>;
-  call(method: "network.openStream", args: Omit<SylphyHttpRequest,'responseType'>): Promise<{status:number;headers:Record<string,string[]>;resource:SylphyResource}>;
-  call(method: "network.requestResource", args: Omit<SylphyHttpRequest,'responseType'>): Promise<{status:number;headers:Record<string,string[]>;resource:SylphyResource}>;
+  call(method: "network.openStream", args: (Omit<SylphyHttpRequest,'responseType'> & {bodyResourceId?:string})): Promise<{status:number;headers:Record<string,string[]>;resource:SylphyResource}>;
+  call(method: "network.requestResource", args: (Omit<SylphyHttpRequest,'responseType'> & {bodyResourceId?:string})): Promise<{status:number;headers:Record<string,string[]>;resource:SylphyResource}>;
   call(method: "sources.endpoint.list", args?: Record<string, never>): Promise<SylphyEndpointGrant[]>;
   call(method: "sources.endpoint.probe", args: {sourceId: string; url: string}): Promise<SylphyProbeResult>;
 }

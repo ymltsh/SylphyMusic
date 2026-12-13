@@ -14,4 +14,4 @@
 
 封面 Provider 在原生资源未提供图像时、在线兜底之前调用；使用现有媒体资产验证与普通缓存生命周期（已有缓存优先；停用插件不删除已经缓存的图片）。Base64 受 Bridge 和现有图片校验约束。原生封面来源异常沿用既有错误处理。插件不能写任意文件或伪造来源凭据。
 
-lyrics.set 复用原生手动歌词持久化，独立授权；不混同歌词展示 Hook。See PLUGIN_LYRICS_EXTENSIONS.md.
+lyrics.set 复用原生手动歌词持久化，独立授权；不混同歌词展示 Hook。参见 [歌词扩展](PLUGIN_LYRICS_EXTENSIONS.md)。

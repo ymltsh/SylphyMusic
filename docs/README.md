@@ -86,3 +86,5 @@
 - [音源界面及实例配置](PLUGIN_SOURCE_UI.md)
 
 [基础网络传输（TCP/UDP）](PLUGIN_TRANSPORT.md)：独立原语与可选 LAN 配对协议。
+
+[通用业务扩展](PLUGIN_BUSINESS_EXTENSIONS.md)：推荐候选、搜索结果、缺失封面、手动歌词。

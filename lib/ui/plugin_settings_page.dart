@@ -110,6 +110,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'recommendations.provide' => '提供推荐候选歌曲',
     'search.provide' => '提供歌曲搜索结果',
     'artwork.provide' => '补充缺失的封面',
+    'media.read' => '读取已缓存的歌曲音频',
     'lyrics.write' => '保存和替换手动歌词',
     'recommendations.order' => '读取推荐歌曲和专辑并调整顺序',
     'player.read' => '读取播放状态和播放队列',

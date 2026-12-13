@@ -48,6 +48,7 @@ import '../plugins/plugin_media_api.dart';
 import '../plugins/plugin_music_events.dart';
 import '../plugins/plugin_service.dart';
 import 'models.dart';
+import 'recommendation_models.dart';
 import 'penpal_song_reference.dart';
 import 'appearance.dart';
 import 'desktop_preferences.dart';
@@ -351,6 +352,7 @@ class SylphyApp extends ChangeNotifier {
       db: app.db,
       lyrics: () => app.lyrics,
       artwork: () => app.artwork,
+      cache:app.cache,resources:app.plugins.resources,
     ).register(app._pluginManager.host);
     app._pluginManager.host.register(
       'sources.list',

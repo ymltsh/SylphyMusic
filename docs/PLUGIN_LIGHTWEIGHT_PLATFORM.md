@@ -55,3 +55,5 @@ SDK 事件、扩展点名称及权限说明的静态清单检查已接入 CI（c
 新增用户选择的 `recommendations.candidates`（每日歌曲候选引用）、`search.results`（搜索页独立歌曲结果）、`artwork.missing`（原生封面缺失时提供图像）以及 `lyrics.set` 和 `app.backgrounded`。参见 [业务扩展](PLUGIN_BUSINESS_EXTENSIONS.md)。
 
 首页与导航复用声明式页面（ui.homePages/navigationPages）；基础 Socket 提供可选单次就绪通知与关闭事件，播放器补充 seeked 事件。无新增运行时或 UI 框架。
+
+已补充缓存音频资源读取、桌面分块保存、HTTP 封存资源请求体；Android 大文件保存和在线媒体读取仍有边界。详见 [资源](PLUGIN_RESOURCES.md)。

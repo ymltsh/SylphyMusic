@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../plugins/plugin_native_action.dart';
@@ -83,9 +84,16 @@ class PluginNativeActions {
             actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('取消'))],
           ));
           if(!context.mounted || !active() || selected==null)return;
-          final bytes=await service.exportUserResource(pluginId,session,selected['id'] as String);
-          if(!context.mounted || !active())return;
-          final saved=await FilePicker.saveFile(dialogTitle:'保存文件',fileName:selected['name'] as String,bytes:bytes);
+          final String? saved;
+          if(Platform.isWindows || Platform.isLinux || Platform.isMacOS){
+            saved=await FilePicker.saveFile(dialogTitle:'保存文件',fileName:selected['name'] as String);
+            if(!context.mounted || !active() || saved==null)return;
+            await service.saveUserResourceTo(pluginId,session,selected['id'] as String,saved);
+          }else{
+            final bytes=await service.exportUserResource(pluginId,session,selected['id'] as String);
+            if(!context.mounted || !active())return;
+            saved=await FilePicker.saveFile(dialogTitle:'保存文件',fileName:selected['name'] as String,bytes:bytes);
+          }
           if(context.mounted && saved!=null)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('文件已保存')));
       }
     }catch(_){
