@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.1.13",
-    "build": 127,
-    "name": "风灵音乐 v1.1.13",
+    "version": "1.1.14",
+    "build": 128,
+    "name": "风灵音乐 v1.1.14",
     "date": "2026-12-13",
-    "notes": "### 播放页与插件\n\n- 开放播放页视觉样式扩展：插件可以提供封面、唱片、背景、进度条、播放控件和装饰样式。在播放页编辑器中自由选择、搭配。\n- 样式由宿主原生渲染，播放操作不变，停用插件时回退原有样式。\n- 曲库名称排序增加处理数量、进度及生效状态显示，兼容新版中文拼音排序增强插件的排序状态工具页。\n\n插件系统默认关闭；插件需单独安装、启用及授权。\n\n- 插件管理明确提示已开启但未选用的扩展功能，点击提示可直接选择；插件管理及相关页面的图标跟随应用外观设置。\n- 插件管理的添加按钮改为圆形，插件设置使用独立二级页面。\n- 精简音乐库显示设置说明，统一插件扩展的提供器命名。\n- 首次使用引导增加图标风格与材质选择，重新设计设置完成页，采用分段文字动效与撒花庆祝，仅保留开始使用入口。\n",
+    "notes": "### 播放页与插件（包含 1.1.13 更新）\n\n- 开放播放页视觉样式扩展：插件可提供封面、唱片、背景、进度条、播放控件和装饰样式，在播放页编辑器自由选择搭配；由宿主原生渲染，停用插件时回退原有样式。\n- 曲库名称排序显示处理数量、进度及生效状态，兼容新版中文拼音排序增强插件的排序状态工具页。\n- 插件管理提示已开启但未选用的扩展功能，点击可直接选择；相关页面的图标跟随应用外观设置。\n- 插件设置改为独立二级页面；添加按钮为圆形，适配主题材质，去除 PUI 加号的内层方形底。\n\n### 外观与首次使用\n\n- PUI 列表导航箭头改为常见的圆润开放式箭头。\n- 设置首页及分类子页采用主页同款渐变透明顶部区域。\n- 精简音乐库显示说明，统一插件扩展的提供器命名。\n- 首次使用引导增加图标风格与材质选择；完成页采用分段文字动效与撒花庆祝，仅保留开始使用入口。\n\n插件系统默认关闭；插件需单独安装、启用及授权。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.13%2B127/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.13%2B127/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.13%2B127/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.13%2B127/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.13%2B127/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.14%2B128/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.14%2B128/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.14%2B128/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.14%2B128/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.14%2B128/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.13%2B127"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.14%2B128"
   },
   "history": [
+    {
+      "version": "1.1.13",
+      "build": 127,
+      "name": "风灵音乐 v1.1.13",
+      "date": "2026-12-13",
+      "notes": "### 播放页与插件\n\n- 开放播放页视觉样式扩展：插件可以提供封面、唱片、背景、进度条、播放控件和装饰样式。在播放页编辑器中自由选择、搭配。\n- 样式由宿主原生渲染，播放操作不变，停用插件时回退原有样式。\n- 曲库名称排序增加处理数量、进度及生效状态显示，兼容新版中文拼音排序增强插件的排序状态工具页。\n\n插件系统默认关闭；插件需单独安装、启用及授权。\n\n- 插件管理明确提示已开启但未选用的扩展功能，点击提示可直接选择；插件管理及相关页面的图标跟随应用外观设置。\n- 插件管理的添加按钮改为圆形，插件设置使用独立二级页面。\n- 精简音乐库显示设置说明，统一插件扩展的提供器命名。\n- 首次使用引导增加图标风格与材质选择，重新设计设置完成页，采用分段文字动效与撒花庆祝，仅保留开始使用入口。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.13%2B127/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.13%2B127/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.13%2B127/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.13%2B127/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.13%2B127/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.13%2B127"
+    },
     {
       "version": "1.1.12",
       "build": 126,
