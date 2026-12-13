@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import '../../lib/plugins/plugin_host.dart';
 import '../../lib/plugins/plugin_resources.dart';
@@ -43,6 +44,23 @@ void main() {
       expect(base64Decode(part['base64'] as String),[42]);
       host.revoke(owner);await resources.drain();expect(resources.list(owner),isEmpty);
     }finally{host.close();await resources.drain();await dir.delete(recursive:true);}
+  });
+  test('sequential resource splits chunks and revocation closes the producer',()async{
+    final host=PluginHost(),resources=PluginResources();resources.register(host);
+    final owner=host.open('test.stream',{});
+    final input=StreamController<List<int>>();
+    var stopped=false;
+    try{
+      final item=resources.openStream(owner,input.stream,name:'stream.bin',stop:(){stopped=true;});
+      input.add([1,2,3,4]);
+      final first=await host.invoke(owner,'resource.readNext',{'id':item['id'],'limit':2}) as Map;
+      expect(base64Decode(first['base64'] as String),[1,2]);
+      final second=await host.invoke(owner,'resource.readNext',{'id':item['id'],'limit':2}) as Map;
+      expect(base64Decode(second['base64'] as String),[3,4]);
+      await expectLater(host.invoke(owner,'resource.seal',{'id':item['id']}),throwsA(isA<PluginException>()));
+      host.revoke(owner);await resources.drain();
+      expect(stopped,isTrue);expect(resources.list(owner),isEmpty);
+    }finally{host.close();await resources.drain();await input.close();}
   });
   test('ingestion is atomic and quotas are released on close', () async {
     final host=PluginHost(), resources=PluginResources();

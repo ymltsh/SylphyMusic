@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import '../../lib/data/app_db.dart';
 import '../../lib/plugins/plugin_capabilities.dart';
@@ -9,7 +10,18 @@ import '../../lib/plugins/plugin_resources.dart';
 void main() {
   test('large HTTP responses use bounded resources and separate origin grants', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4,0);
+    final release=Completer<void>();
     server.listen((req) async {
+      if(req.uri.path=='/stream'){
+        req.response.bufferOutput=false;
+        req.response.headers.contentType=ContentType.binary;
+        req.response.add([1,2,3]);
+        await req.response.flush();
+        await release.future;
+        req.response.add([4,5]);
+        await req.response.close();
+        return;
+      }
       if (req.uri.path == '/large') {
         req.response.contentLength=PluginResources.resourceLimit+1;
         await req.response.close().catchError((Object _) {});
@@ -40,8 +52,24 @@ void main() {
       expect((await host.invoke(a,'resource.read',{'id':item['id']}) as Map)['bytes'],65536);
       await expectLater(host.invoke(a,'network.requestResource',{'url':'$url/large'}),throwsA(isA<PluginException>()));
       expect(resources.list(a),hasLength(1));
+      final streamResult=await host.invoke(a,'network.openStream',{'url':'$url/stream'}) as Map;
+      final streamId=(streamResult['resource'] as Map)['id'];
+      expect(release.isCompleted,isFalse);
+      await expectLater(host.invoke(b,'resource.readNext',{'id':streamId}),throwsA(isA<PluginException>()));
+      final part=await host.invoke(a,'resource.readNext',{'id':streamId,'limit':1}) as Map;
+      expect(part['bytes'],1);
+      expect(part['done'],false);
+      release.complete();
+      var remaining=0;
+      while(true){
+        final next=await host.invoke(a,'resource.readNext',{'id':streamId}) as Map;
+        if(next['done']==true)break;
+        remaining+=next['bytes'] as int;
+      }
+      expect(remaining,4);
+      expect(resources.list(a),hasLength(1));
       host.revoke(a);
       expect(resources.list(a),isEmpty);
-    } finally {host.close();await server.close(force:true);await root.delete(recursive:true);}
+    } finally {if(!release.isCompleted)release.complete();host.close();await resources.drain();await server.close(force:true);await root.delete(recursive:true);}
   });
 }
