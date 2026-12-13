@@ -78,7 +78,7 @@ SDK 类型：[sylphy.d.ts](../examples/plugins/sylphy.d.ts)。只读示例：[mu
 
 - `library.groups({kind:'album'|'artist',query?,sourceId?,offset?,limit?,descending?})`：按现有曲库规则分组，返回稳定于当前曲库契约的分组 key、名称、曲目/音源数量及代表曲目引用；`library.search` 可传 `group:{kind,key}` 查询组内歌曲（`library.read`）。分组 key 为不透明本地标识，不作为跨设备永久 ID。
 - `favorites.listLocal({offset?,limit?})`：本地收藏引用分页（`favorites.read`）。
-- `playlists.replace({id,tracks})`：显式替换本地歌单全部曲目，最多 100 首，可空；`playlists.delete({id})`：删除本地歌单。两者沿用 `playlists.edit`，不操作云端歌单或收藏容器。替换复用原有歌单业务，不承诺对重复歌曲保留每一条独立 entry ID 的顺序。
+- `playlists.replace({id,tracks})`：显式替换本地歌单全部曲目，最多 100 首，可空；`playlists.delete({id})`：删除本地歌单。替换沿用 `playlists.edit`，删除需要新增的独立 `playlists.delete` 授权，不操作云端歌单或收藏容器；写入事务内部重新校验歌单类型。替换复用原有歌单业务，不承诺对重复歌曲保留每一条独立 entry ID 的顺序。
 - `history.recent`（`history.read`）：最近不同歌曲引用，按最近播放顺序分页，包含可能已经失效的引用；不是完整播放日志，无时间戳。
 - `listening.report({period,day})`（`listening.read`）：复用宿主按日/周/月/年收听报告，day 为本地日期 YYYY-MM-DD，返回含首不含尾日期范围、累计时长、有效播放次数、分桶和有限排行。只查询已记录统计，不生成新记录，不绕过既有记录设置。历史与统计均须独立授权。
 - `player.boundary`（`player.read`）：实际本机播放边界，含 ref 和 completed/manualSkip/replaced/repeatOne/stopped；不是收听时长或精确计数事件。`history.changed`、`sources.changed`、`favorites.invalidated` 分别由对应读取权限保护，均为 best-effort 失效通知，消费者重新读取 API；收藏通知可能由一般歌单刷新触发。

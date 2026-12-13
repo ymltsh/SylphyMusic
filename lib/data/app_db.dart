@@ -1306,6 +1306,31 @@ class AppDb {
           where: 'playlist_id=? AND track_key=?',
           whereArgs: ['favorites', ref.key], limit: 1)).isNotEmpty;
 
+  /// Plugin-facing local-only mutations enforce the kind inside the same
+  /// transaction as the write. Never convert or remove a cloud/favorites list.
+  Future<bool> replaceLocalPlaylistEntries(String id, List<String> keys, {void Function()? checkActive}) =>
+      db.transaction((tx) async {
+        final rows = await tx.query('playlists', columns: ['kind'],
+          where: 'id=?', whereArgs: [id], limit: 1);
+        if (rows.isEmpty || rows.single['kind'] != PlaylistKind.local.name) return false;
+        checkActive?.call();
+        await _replacePlaylistKeys(tx, id, keys);
+        return true;
+      });
+
+  Future<bool> deleteLocalPlaylist(String id, {void Function()? checkActive}) =>
+      db.transaction((tx) async {
+        if (id == 'favorites') return false;
+        final rows = await tx.query('playlists', columns: ['kind'],
+          where: 'id=?', whereArgs: [id], limit: 1);
+        if (rows.isEmpty || rows.single['kind'] != PlaylistKind.local.name) return false;
+        checkActive?.call();
+        await tx.delete('sync_intents', where: 'playlist_id=?', whereArgs: [id]);
+        await tx.delete('playlist_items', where: 'playlist_id=?', whereArgs: [id]);
+        await tx.delete('playlists', where: 'id=?', whereArgs: [id]);
+        return true;
+      });
+
   Future<void> replacePlaylistKeys(String id, List<String> keys) async {
     await db.transaction((tx) => _replacePlaylistKeys(tx, id, keys));
   }

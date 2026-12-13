@@ -40,6 +40,7 @@ const supportedPluginPermissions = {
   'playlists.read',
   'playlists.write',
   'playlists.edit',
+  'playlists.delete',
   'favorites.read',
   'favorites.write',
   'lyrics.read',

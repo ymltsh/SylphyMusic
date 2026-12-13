@@ -113,13 +113,13 @@ class PluginMusicApi {
       await playback.enqueueNextAll(refs);
       return true;
     });
-    void edit(String name, PluginHandler handler) {
+    void edit(String name, PluginHandler handler, {String permission = 'playlists.edit'}) {
       host.register(name, (call, args) => _writes.synchronized(() async {
         call.checkActive();
         final result = await handler(call, args);
         call.checkActive();
         return result;
-      }), permission: 'playlists.edit', timeout: const Duration(seconds: 20));
+      }), permission: permission, timeout: const Duration(seconds: 20));
     }
     edit('playlists.rename', (call, args) async {
       final id = _string(args['id'], 256);
@@ -141,18 +141,21 @@ class PluginMusicApi {
     edit('playlists.replace', (call, args) async {
       final id = _string(args['id'], 256);
       final refs = await _checkedTracks(call, args['tracks'], playable: false, allowEmpty: true);
-      await _localPlaylist(call, id);
-      await cloud.editLocal(id, refs.map((ref) => ref.key).toList());
+      if (!await db.replaceLocalPlaylistEntries(id, refs.map((ref) => ref.key).toList(),
+          checkActive: call.checkActive)) {
+        throw const PluginException('local_playlist_required');
+      }
       await reload();
       return true;
     });
     edit('playlists.delete', (call, args) async {
       final id = _string(args['id'], 256);
-      await _localPlaylist(call, id);
-      await cloud.deleteLocal(id);
+      if (!await db.deleteLocalPlaylist(id, checkActive: call.checkActive)) {
+        throw const PluginException('local_playlist_required');
+      }
       await reload();
       return true;
-    });
+    }, permission: 'playlists.delete');
     edit('playlists.removeEntry', (call, args) async {
       final id = _string(args['id'], 256);
       final entryId = _string(args['entryId'], 256);
