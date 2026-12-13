@@ -12,6 +12,7 @@ import 'plugin_services.dart';
 import 'plugin_ui.dart';
 import 'plugin_extension_points.dart';
 import 'plugin_player_components.dart';
+import 'plugin_player_styles.dart';
 import 'plugin_source_adapter.dart';
 import 'plugin_source_ui.dart';
 
@@ -39,6 +40,7 @@ const supportedPluginPermissions = {
   'listening.read',
   'player.read',
   'player.components',
+  'player.styles',
   'ui.contribute',
   'ui.prompt',
   'services.call',
@@ -85,6 +87,7 @@ class PluginManifest {
     required this.configuration,
     required this.ui,
     required this.playerComponents,
+    required this.playerStyles,
     required this.playerTargetPicker,
     required this.sourceProviders,
     required this.sourceEditor,
@@ -99,6 +102,7 @@ class PluginManifest {
   final List<PluginConfigField> configuration;
   final PluginUiContributions ui;
   final Map<String, PluginPlayerComponent> playerComponents;
+  final Map<String, PluginPlayerStyle> playerStyles;
   final bool playerTargetPicker;
   final Map<String, String> sourceProviders;
   final PluginSourceEditor? sourceEditor;
@@ -164,6 +168,7 @@ class PluginManifest {
       ui: ui,
       playerTargetPicker: playerTargetPicker,
       playerComponents: parsePlayerComponents(raw['playerComponents'], requested.cast<String>().toSet()),
+      playerStyles: parsePlayerStyles(raw['playerStyles'], requested.cast<String>().toSet()),
       sourceProviders: providers,
       sourceEditor: PluginSourceEditor.parse(raw['sourceEditor'], requested.cast<String>().toSet()),
       sourceConfiguration: parseSourceConfiguration(raw['sourceConfiguration'], providers),
@@ -189,6 +194,9 @@ class PluginManifest {
     if (!playerTargetPicker) 'playerTargetPicker': false,
     if (playerComponents.isNotEmpty) 'playerComponents': {
       for (final item in playerComponents.entries) item.key: item.value.toJson(),
+    },
+    if (playerStyles.isNotEmpty) 'playerStyles': {
+      for (final item in playerStyles.entries) item.key: item.value.toJson(),
     },
     if (configuration.isNotEmpty)
       'configuration': configuration.map((field) => field.toJson()).toList(),

@@ -259,3 +259,23 @@ interface SylphyApi {
   call(method: "sources.endpoint.probe", args: {sourceId: string; url: string}): Promise<SylphyProbeResult>;
 }
 declare const sylphy: SylphyApi;
+
+
+/** Static manifest visual style contributions (host 1.1.13+127 and later). */
+export type SylphyVisualColor = number | "primary" | "secondary" | "surface" |
+  "onSurface" | "primaryContainer" | "secondaryContainer" | "onPrimary" | "transparent";
+export interface SylphyVisualLayer {
+  kind: "rect" | "ellipse" | "ring" | "artwork";
+  x?:number; y?:number; width?:number; height?:number;
+  colors?:SylphyVisualColor[]; opacity?:number; radius?:number;
+  stroke?:number; angle?:number; radial?:boolean; circular?:boolean;
+  motion?:"none"|"rotate"|"pulse"; period?:number;
+}
+export type SylphyPlayerStyle =
+  | {label:string;target:"cover"|"background"|"decoration";layers:SylphyVisualLayer[]}
+  | {label:string;target:"progress";options?:{
+    track?:"classic"|"wave"|"segmented"|"one"|"hyper";activeColor?:SylphyVisualColor;
+    inactiveColor?:SylphyVisualColor;thumbColor?:SylphyVisualColor;thickness?:number;
+    thumbRadius?:number;amplitude?:number;wavelength?:number;segmentLength?:number;segmentGap?:number}}
+  | {label:string;target:"controls";options?:{fill?:SylphyVisualColor;foreground?:SylphyVisualColor;
+    radius?:number;iconScale?:number;icons?:"rounded"|"outlined"|"sharp"}};

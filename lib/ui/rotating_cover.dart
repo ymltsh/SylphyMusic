@@ -7,9 +7,11 @@ class RotatingCover extends StatefulWidget {
     required this.enabled,
     required this.playing,
     required this.child,
+    this.period = const Duration(seconds: 20),
   });
   final bool enabled, playing;
   final Widget child;
+  final Duration period;
   @override
   State<RotatingCover> createState() => _RotatingCoverState();
 }
@@ -18,7 +20,7 @@ class _RotatingCoverState extends State<RotatingCover>
     with SingleTickerProviderStateMixin {
   late final motion = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 20),
+    duration: widget.period,
     animationBehavior: AnimationBehavior.preserve,
   );
   void _sync() {
@@ -42,6 +44,10 @@ class _RotatingCoverState extends State<RotatingCover>
   @override
   void didUpdateWidget(RotatingCover oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.period != widget.period) {
+      motion.stop();
+      motion.duration = widget.period;
+    }
     _sync();
   }
 

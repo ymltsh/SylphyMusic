@@ -12,11 +12,14 @@ class PlayerProgressTrackShape extends RoundedRectSliderTrackShape {
     required this.waveLength,
     this.phase = 0,
     this.motion = false,
+    this.segmentLength = 8,
+    this.segmentGap = 6,
   });
 
   final PlayerProgressStyle style;
   final double amplitude, waveLength, phase;
   final bool motion;
+  final double segmentLength, segmentGap;
 
   @override
   void paint(
@@ -84,9 +87,9 @@ class PlayerProgressTrackShape extends RoundedRectSliderTrackShape {
       }
       path.lineTo(rect.right, rect.center.dy);
     } else {
-      for (double x = rect.left; x < rect.right; x += 14) {
+      for (double x = rect.left; x < rect.right; x += segmentLength + segmentGap) {
         path.moveTo(x, rect.center.dy);
-        path.lineTo(math.min(x + 8, rect.right), rect.center.dy);
+        path.lineTo(math.min(x + segmentLength, rect.right), rect.center.dy);
       }
     }
     canvas.drawPath(path, paint..color = inactive);

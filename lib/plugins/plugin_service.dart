@@ -32,6 +32,7 @@ import 'plugin_marketplace.dart';
 import 'plugin_event_contract.dart';
 import 'plugin_extension_points.dart';
 import 'plugin_player_components.dart';
+import 'plugin_player_styles.dart';
 import 'plugin_source_adapter.dart';
 import 'plugin_source_ui.dart';
 
@@ -261,6 +262,29 @@ class PluginService extends ChangeNotifier {
   String? get notice => _notice;
   List<InstalledPlugin> get installed => List.unmodifiable(_records);
   bool running(String id) => enabled && _manager.isRunning(id);
+
+  /// Manifest-only styles use the existing installed registry and permission
+  /// lifecycle, without starting a provider or exposing a new runtime API.
+  Map<String, String> playerStyleChoices(PlayerStyleTarget target) => {
+    for (final record in _records)
+      if (record.enabled && running(record.id) &&
+          record.grantedPermissions.contains('player.styles'))
+        for (final style in record.manifest.playerStyles.values)
+          if (style.target == target)
+            '${record.id}/${style.id}': '${style.label} · ${record.manifest.name}',
+  };
+
+  PluginPlayerStyle? playerStyle(String? ref, PlayerStyleTarget target) {
+    if (!enabled || ref == null) return null;
+    final separator = ref.indexOf('/');
+    if (separator < 1) return null;
+    final id = ref.substring(0, separator);
+    final record = _records.where((r) => r.id == id).firstOrNull;
+    if (record == null || !record.enabled || !running(id) ||
+        !record.grantedPermissions.contains('player.styles')) return null;
+    final style = record.manifest.playerStyles[ref.substring(separator + 1)];
+    return style?.target == target ? style : null;
+  }
   String? failure(String id) => _manager.isQuarantined(id)
       ? '插件未正常结束，请重启应用。'
       : _records.any((p) => p.id == id && p.manifest.requiresRetiredCapabilities)

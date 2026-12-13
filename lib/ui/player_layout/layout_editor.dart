@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/app_controller.dart';
 import '../../core/models.dart';
 import '../../core/player_layout.dart';
+import '../../plugins/plugin_player_styles.dart';
 import '../system_bars.dart';
 import 'layout_editing.dart';
 import 'layout_renderer.dart';
@@ -603,6 +604,24 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
     ),
   );
 
+  Widget _visualChoices(PlayerStyleTarget target, String? selected, ValueChanged<String?> update) {
+    final choices = widget.app.plugins.playerStyleChoices(target);
+    if (choices.isEmpty && selected == null) return const SizedBox.shrink();
+    return _choices({
+      '': '原生样式',
+      ...choices,
+      if (selected != null && !choices.containsKey(selected)) selected: '插件样式不可用',
+    }, selected ?? '', (value) => update(value == '' ? null : value as String));
+  }
+
+  PlayerStyleTarget? _visualTarget(PlayerPart type) => switch (type) {
+    PlayerPart.cover => PlayerStyleTarget.cover,
+    PlayerPart.progress => PlayerStyleTarget.progress,
+    PlayerPart.controls => PlayerStyleTarget.controls,
+    PlayerPart.decoration => PlayerStyleTarget.decoration,
+    _ => null,
+  };
+
   Widget _choices(Map<Object, String> choices, Object? current, ValueChanged<Object> update) =>
       Wrap(
         spacing: 8, runSpacing: 8,
@@ -801,6 +820,16 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                   TextButton(onPressed: () => draft.update(PlayerElement.create(id:e.id,type:e.type,frame:e.frame,wideFrame:e.wideFrame,pluginId:e.pluginId,componentId:e.componentId).copyWith(hidden:e.hidden)), child: const Text('重置样式')),
                 ]),
                   ]),
+                  if (_visualTarget(e.type) case final target?)
+                    if (e.visualStyle != null || widget.app.plugins.playerStyleChoices(target).isNotEmpty)
+                      _sectionCard('插件样式', [
+                        _visualChoices(target, e.visualStyle, (ref) => draft.update(
+                          e.copyWith(visualStyle: ref, clearVisualStyle: ref == null))),
+                        if (e.visualStyle != null && (target == PlayerStyleTarget.cover || target == PlayerStyleTarget.decoration)) ...[
+                          _slider('效果浓度', e.visualStrength, 0, 1, (v) => draft.update(e.copyWith(visualStrength: v))),
+                          _slider('动画速度', e.visualSpeed, .25, 4, (v) => draft.update(e.copyWith(visualSpeed: v))),
+                        ],
+                      ]),
                   for (final group in PlayerPropertyGroup.values)
                     if (playerProperties(e.type).any(
                       (p) => p.group == group && p.visible(e),
@@ -830,7 +859,11 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
               draft.value.copyWith(background: value as PlayerBackground),
             ),
           ),
-          if (draft.value.background != PlayerBackground.solid)
+          _visualChoices(PlayerStyleTarget.background, draft.value.backgroundVisualStyle, (ref) => draft.change(
+            draft.value.copyWith(backgroundVisualStyle: ref, clearBackgroundVisualStyle: ref == null))),
+          if (draft.value.backgroundVisualStyle != null)
+            _slider('动画速度', draft.value.backgroundVisualSpeed, .25, 4, (v) => draft.change(draft.value.copyWith(backgroundVisualSpeed: v))),
+          if (draft.value.background != PlayerBackground.solid || draft.value.backgroundVisualStyle != null)
             _slider(
               '浓度',
               draft.value.backgroundOpacity,
@@ -995,7 +1028,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: Listenable.merge([draft, widget.app.appearance, widget.app.plugins.playerComponentRevision]),
+    animation: Listenable.merge([draft, widget.app.appearance, widget.app.plugins.playerComponentRevision, widget.app.plugins]),
     builder: (context, _) => Theme(
       data: widget.theme,
       child: Builder(
