@@ -189,6 +189,7 @@ interface SylphyApi {
   /** Native menu commands receive {location, track?, playlistId?}; tool commands receive null. */
   command(name: string, handler: SylphyHandler): void;
   /** Optional transform hook. Registration does not guarantee a host point exists. */
+  hook(name: "recommendations.order", handler:(input:{kind:'tracks'|'albums';items:SylphyLyricsContext[]})=>number[]|null|Promise<number[]|null>):void;
   hook(name: "lyrics.display.transform", handler: (input: {value: string; context: SylphyLyricsContext}) => string | null | Promise<string | null>): void;
   hook(name: string, handler: SylphyHandler): void;
   /** Provider contracts are defined by the host extension point. */

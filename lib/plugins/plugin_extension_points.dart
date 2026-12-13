@@ -4,7 +4,8 @@ import 'dart:convert';
 /// Selection belongs to the user, not a guest or its manifest.
 enum PluginExtensionPoint {
   lyricsProvider('lyrics.missing', 'provider', 'lyrics.provide', '缺失歌词提供者'),
-  lyricsTransform('lyrics.display.transform', 'hook', 'lyrics.transform', '歌词展示处理');
+  lyricsTransform('lyrics.display.transform', 'hook', 'lyrics.transform', '歌词展示处理'),
+  recommendationOrder('recommendations.order','hook','recommendations.order','推荐排序');
 
   const PluginExtensionPoint(this.pointName, this.kind, this.permission, this.label);
   final String pointName, kind, permission, label;
@@ -12,8 +13,12 @@ enum PluginExtensionPoint {
       ? const Duration(seconds: 8)
       : const Duration(milliseconds: 750);
 
-  bool accepts(Object? value) => value is String &&
-      value.trim().isNotEmpty && utf8.encode(value).length <= 96 * 1024;
+  bool accepts(Object? value) => switch(this) {
+    recommendationOrder => value is List && value.length <= 100 &&
+        value.every((v)=>v is int && v >= 0 && v < 100) &&
+        value.toSet().length == value.length,
+    _ => value is String && value.trim().isNotEmpty && utf8.encode(value).length <= 96 * 1024,
+  };
 }
 
 Set<String> parseSelectedExtensions(Object? raw, Set<String> permissions) {

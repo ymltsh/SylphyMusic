@@ -165,6 +165,7 @@ class SylphyApp extends ChangeNotifier {
     rpRuntime: rpRuntime,
     journal: rpJournal,
     mailbox: penpalMailbox,
+    orderResults: _orderRecommendations,
     llm: LlmRecommendationClient(
       apiSettings,
       vault,
@@ -1206,6 +1207,27 @@ class SylphyApp extends ChangeNotifier {
         .toList();
     await jobs.schedule(playlist.name, refs);
     notifyListeners();
+  }
+
+  Future<Object?> _orderRecommendations(String kind,List<Track> tracks) async {
+    const point=PluginExtensionPoint.recommendationOrder;
+    if(_disposed || !plugins.hasActiveExtension(point))return null;
+    final revision=plugins.extensionRevision.value;
+    bool current()=>!_disposed && plugins.enabled && plugins.extensionRevision.value==revision;
+    Future<bool> visible() async {
+      for(final id in tracks.map((t)=>t.ref.sourceId).toSet()) {
+        final source=await db.source(id);
+        if(!current() || source==null || !source.enabled)return false;
+      }
+      return current();
+    }
+    if(!await visible())return null;
+    final result=await plugins.invokeSelectedExtension(point,{
+      'kind':kind,
+      'items':[for(final t in tracks){'ref':{'sourceId':t.ref.sourceId,'id':t.ref.id},
+        'title':t.title,'artist':t.artist,'album':t.album,'durationMs':t.durationMs}],
+    });
+    return await visible()?result:null;
   }
 
   Future<String?> loadLyrics(Track track, {bool forceRefresh = false}) =>

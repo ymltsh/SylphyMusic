@@ -32,9 +32,22 @@ class RecommendationService {
     this.rpRuntime,
     this.journal,
     this.mailbox,
+    this.orderResults,
   }) : llm = llm,
        _trends = PublicMusicTrends(db);
+  /// Optional ordering only; the original candidates and reasons stay intact.
+  final Future<Object?> Function(String kind, List<Track> tracks)? orderResults;
   final DiagnosticLogs? diagnostics;
+
+  Future<List<T>> _order<T>(String kind,List<T> items,Track Function(T) track) async {
+    final hook=orderResults;
+    if(_closed || hook==null || items.length<2 || items.length>100)return items;
+    try {
+      final result=await hook(kind,List.unmodifiable(items.map(track)));
+      if(_closed)return items;
+      return applyRecommendationOrder(items,result);
+    } catch (_) {return items;}
+  }
   void _record(String event, String type, {int? count, String? reason}) {
     diagnostics?.record(
       'recommendation',
@@ -316,6 +329,10 @@ class RecommendationService {
         llmSucceeded: letterFromLlm,
       );
     }
+    finalTracks = await _order('tracks',finalTracks,(item)=>item.track);
+    if (_closed) {
+      return DailyMix(day,generation,finalTracks,introduction:introduction,title:title,llmSucceeded:letterFromLlm);
+    }
     // A role switch during generation cannot silently archive a letter
     // under the newly selected character.
     if (memory != null && activeCardId != memory!.personaKey) {
@@ -534,6 +551,8 @@ class RecommendationService {
       );
     }
     if (_closed) return finalAlbums;
+    finalAlbums = await _order('albums',finalAlbums,(item)=>item.representative);
+    if (_closed) return finalAlbums;
     await repository.saveAlbums(
       day,
       generation,
@@ -643,4 +662,13 @@ class RecommendationService {
     await _albumsInFlight?.catchError((Object _) => <RecommendedAlbum>[]);
     dailyStage.dispose();
   }
+}
+
+/// Only exact permutations of the supplied candidates are accepted. Insertion,
+/// deletion, duplication and out-of-range indexes leave the native list intact.
+List<T> applyRecommendationOrder<T>(List<T> items,Object? result) {
+  if(result is! List || result.length!=items.length ||
+      result.any((i)=>i is! int || i<0 || i>=items.length) ||
+      result.toSet().length!=items.length)return items;
+  return [for(final index in result.cast<int>())items[index]];
 }

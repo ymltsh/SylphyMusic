@@ -42,6 +42,7 @@ const supportedPluginPermissions = {
   'ui.prompt',
   'services.call',
   'services.provide',
+  'recommendations.order',
   'player.control',
   'player.delegate',
   'playlists.read',
