@@ -291,15 +291,16 @@ class TransferSession {
   int _sendSequence = 0;
   int _readSequence = 0;
 
-  static Future<TransferSession> connect(Socket socket) =>
-      _handshake(socket, client: true);
+  static Future<TransferSession> connect(Socket socket, {String? purpose}) =>
+      _handshake(socket, client: true, purpose: purpose);
 
-  static Future<TransferSession> accept(Socket socket) =>
-      _handshake(socket, client: false);
+  static Future<TransferSession> accept(Socket socket, {String? purpose}) =>
+      _handshake(socket, client: false, purpose: purpose);
 
   static Future<TransferSession> _handshake(
     Socket socket, {
     required bool client,
+    String? purpose,
   }) async {
     final frames = _Frames(socket);
     try {
@@ -310,6 +311,7 @@ class TransferSession {
       final nonce = List<int>.generate(32, (_) => random.nextInt(256));
       final hello = <String, dynamic>{
         'v': _protocol,
+        if (purpose != null) 'purpose': purpose,
         'public': base64Encode(public.bytes),
         'nonce': base64Encode(nonce),
       };
@@ -321,7 +323,7 @@ class TransferSession {
         other = await frames.readJson().timeout(const Duration(seconds: 15));
         await frames.writeJson(hello);
       }
-      if (other['v'] != _protocol) {
+      if (other['v'] != _protocol || other['purpose'] != purpose) {
         throw const FormatException('两台设备的迁移协议不兼容');
       }
       final remotePublic = base64Decode(other['public'] as String);
@@ -330,6 +332,7 @@ class TransferSession {
         throw const FormatException('无效的设备握手信息');
       }
       final transcript = <int>[
+        if (purpose != null) ...utf8.encode('$purpose\u0000'),
         ...(client ? public.bytes : remotePublic),
         ...(client ? remotePublic : public.bytes),
         ...(client ? nonce : remoteNonce),
@@ -350,9 +353,13 @@ class TransferSession {
       final key = await Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
         secretKey: shared,
         nonce: checksum,
-        info: utf8.encode('SylphyMusic-device-migration-v1'),
+        info: utf8.encode(purpose ?? 'SylphyMusic-device-migration-v1'),
       );
-      return TransferSession._(frames, key, digits.toString().padLeft(6, '0'));
+      // Plugin sessions use a longer fingerprint, compared by both users.
+      // Preserve the existing migration handshake and six-digit UI unchanged.
+      final code = purpose == null ? digits.toString().padLeft(6, '0') :
+          checksum.take(16).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+      return TransferSession._(frames, key, code);
     } catch (_) {
       await frames.close();
       rethrow;

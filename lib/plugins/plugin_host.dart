@@ -22,6 +22,17 @@ class PluginSession {
   final Set<String> permissions;
   bool _active = true;
   bool get active => _active;
+  final _revokeHandlers = <void Function()>{};
+
+  /// Host-only ownership hook for resources that outlive a single API call.
+  void Function() onRevoke(void Function() handler) {
+    if (!_active) {
+      handler();
+      return () {};
+    }
+    _revokeHandlers.add(handler);
+    return () { _revokeHandlers.remove(handler); };
+  }
 }
 
 class PluginCall {
@@ -117,6 +128,11 @@ class PluginHost {
     if (!identical(_sessions[session.id], session)) return;
     session._active = false;
     _sessions.remove(session.id);
+    final handlers = session._revokeHandlers.toList();
+    session._revokeHandlers.clear();
+    for (final handler in handlers) {
+      try { handler(); } catch (_) {}
+    }
     for (final call in _calls[session] ?? const <PluginCall>{}) {
       call._cancel();
     }

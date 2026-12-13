@@ -1,0 +1,374 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:synchronized/synchronized.dart';
+import 'package:uuid/uuid.dart';
+
+import '../services/device_transfer_transport.dart';
+import 'plugin_host.dart';
+import 'plugin_manager.dart';
+import 'plugin_runtime.dart';
+
+// Separate discovery and handshake namespaces from configuration migration.
+const _discoveryPort = 43873;
+const _discoveryProtocol = 'sylphy.plugin.lan.v1';
+const _permission = 'lan.connect';
+const _maxConnections = 8;
+const _maxPerPlugin = 4;
+const _codec = PluginWireCodec(maxBytes: 16 * 1024, maxDepth: 16, maxNodes: 2048);
+
+class _Listener {
+  _Listener(this.owner, this.name);
+  final PluginSession owner;
+  final String name;
+  ServerSocket? server;
+  RawDatagramSocket? udp;
+  void Function()? unregister;
+  bool closed = false;
+}
+
+class _Connection {
+  _Connection(this.owner, this.incoming, this.address);
+  final PluginSession owner;
+  final bool incoming;
+  final String address;
+  final String id = const Uuid().v4();
+  final writes = Lock();
+  Socket? socket;
+  TransferSession? session;
+  Timer? deadline;
+  void Function()? unregister;
+  String state = 'connecting';
+  bool closed = false;
+
+  Map<String, Object?> describe({bool trustedUi = false}) => {
+    'id': id, 'address': address, 'incoming': incoming, 'state': state,
+    if (trustedUi && state == 'pending') 'fingerprint': session!.code,
+  };
+}
+
+/// Bounded, session-owned, encrypted LAN messages. Guest code never receives
+/// the pairing fingerprint, keys, sockets, or an approval method.
+class PluginLanApi {
+  PluginLanApi(this.manager, this.changed);
+  final PluginManager manager;
+  final void Function() changed;
+  final _connections = <String, _Connection>{};
+  _Listener? _listener;
+
+  void register(PluginHost host) {
+    host.register('lan.discover', _discover, permission: 'lan.discover',
+        timeout: const Duration(seconds: 15));
+    host.register('lan.advertise', _advertise, permission: 'lan.advertise',
+        timeout: const Duration(seconds: 15));
+    host.register('lan.stopAdvertise', (call, args) async {
+      final listener = _listener;
+      if (listener == null || !identical(listener.owner, call.session)) return false;
+      _stopListener(listener);
+      return true;
+    }, permission: 'lan.advertise');
+    host.register('lan.connect', _connect, permission: _permission,
+        timeout: const Duration(seconds: 15));
+    host.register('lan.connections', (call, args) async => [
+      for (final connection in _connections.values)
+        if (identical(connection.owner, call.session)) connection.describe(),
+    ], permission: _permission);
+    host.register('lan.send', _send, permission: _permission);
+    host.register('lan.disconnect', (call, args) async {
+      final connection = _owned(call, args);
+      _close(connection, 'local');
+      return true;
+    }, permission: _permission);
+  }
+
+  void _check(PluginCall call) {
+    call.checkActive();
+    if (!call.session.permissions.contains(_permission)) {
+      throw const PluginException('permission_denied');
+    }
+  }
+
+  String _purpose(PluginSession owner) => 'SylphyMusic-plugin-lan-v1:${owner.id}';
+
+  Future<Object?> _discover(PluginCall call, JsonObject args) async {
+    await requireTransferLanPermission();
+    call.checkActive();
+    final socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+    final found = <String, Map<String, Object?>>{};
+    final nonce = const Uuid().v4();
+    final unregister = call.onCancel(socket.close);
+    try {
+      call.checkActive();
+      socket.broadcastEnabled = true;
+      socket.listen((event) {
+        if (event != RawSocketEvent.read) return;
+        Datagram? packet;
+        while ((packet = socket.receive()) != null) {
+          final item = packet!;
+          if (!isLanAddress(item.address) || item.data.length > 2048) continue;
+          try {
+            final raw = jsonDecode(utf8.decode(item.data));
+            if (raw is! Map || raw['protocol'] != _discoveryProtocol ||
+                raw['plugin'] != call.session.id || raw['nonce'] != nonce) continue;
+            final port = raw['port'], name = raw['name'];
+            if (port is! int || port < 1 || port > 65535 ||
+                name is! String || name.isEmpty || name.length > 48) continue;
+            if (found.length >= 32) continue;
+            found['${item.address.address}:$port'] = {
+              'address': item.address.address, 'port': port, 'name': name,
+            };
+          } catch (_) { /* Ignore malformed datagrams. */ }
+        }
+      });
+      socket.send(utf8.encode(jsonEncode({
+        'protocol': _discoveryProtocol, 'plugin': call.session.id, 'nonce': nonce,
+      })), InternetAddress('255.255.255.255'), _discoveryPort);
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      call.checkActive();
+      return found.values.toList();
+    } finally {
+      unregister();
+      socket.close();
+    }
+  }
+
+  Future<Object?> _advertise(PluginCall call, JsonObject args) async {
+    _check(call);
+    final name = args['name'];
+    if (name is! String || name.trim().isEmpty || name.length > 48 ||
+        name.contains(RegExp(r'[\x00-\x1f\x7f]'))) {
+      throw const PluginException('invalid_argument');
+    }
+    // A single listener per app keeps discovery/port ownership simple in v1.
+    if (_listener != null) throw const PluginException('lan_listener_busy');
+    final listener = _Listener(call.session, name);
+    _listener = listener;
+    listener.unregister = call.session.onRevoke(() => _stopListener(listener));
+    final unregister = call.onCancel(() => _stopListener(listener));
+    try {
+      await requireTransferLanPermission();
+      call.checkActive();
+      final server = await ServerSocket.bind(InternetAddress.anyIPv4, 0);
+      if (listener.closed || call.cancelled) {
+        await server.close();
+        throw const PluginException('cancelled');
+      }
+      listener.server = server;
+      final udp = await RawDatagramSocket.bind(InternetAddress.anyIPv4, _discoveryPort);
+      if (listener.closed || call.cancelled) {
+        udp.close();
+        throw const PluginException('cancelled');
+      }
+      listener.udp = udp;
+      udp.listen((event) {
+        if (event != RawSocketEvent.read || listener.closed) return;
+        Datagram? packet;
+        while ((packet = udp.receive()) != null) {
+          final item = packet!;
+          if (!isLanAddress(item.address) || item.data.length > 2048) continue;
+          try {
+            final raw = jsonDecode(utf8.decode(item.data));
+            if (raw is! Map || raw['protocol'] != _discoveryProtocol ||
+                raw['plugin'] != listener.owner.id || raw['nonce'] is! String ||
+                (raw['nonce'] as String).length != 36) continue;
+            udp.send(utf8.encode(jsonEncode({
+              'protocol': _discoveryProtocol, 'plugin': listener.owner.id,
+              'nonce': raw['nonce'], 'name': name, 'port': server.port,
+            })), item.address, item.port);
+          } catch (_) { /* Ignore malformed broadcasts and transient I/O. */ }
+        }
+      }, onError: (Object _) => _stopListener(listener));
+      server.listen((socket) {
+        if (listener.closed || !listener.owner.active ||
+            !isLanAddress(socket.remoteAddress) || !_hasCapacity(listener.owner)) {
+          socket.destroy();
+          return;
+        }
+        final connection = _reserve(listener.owner, true, socket.remoteAddress.address);
+        connection.socket = socket;
+        unawaited(_handshake(connection));
+      }, onError: (Object _) => _stopListener(listener));
+      call.checkActive();
+      changed();
+      return {'port': server.port, 'name': name};
+    } catch (_) {
+      _stopListener(listener);
+      rethrow;
+    } finally {
+      unregister();
+    }
+  }
+
+  void _stopListener(_Listener listener) {
+    if (listener.closed) return;
+    listener.closed = true;
+    if (identical(_listener, listener)) _listener = null;
+    listener.unregister?.call();
+    listener.udp?.close();
+    final server = listener.server;
+    if (server != null) unawaited(server.close().then<void>((_) {}, onError: (Object _, StackTrace __) {}));
+    changed();
+  }
+
+  bool _hasCapacity(PluginSession owner) => _connections.length < _maxConnections &&
+      _connections.values.where((c) => identical(c.owner, owner)).length < _maxPerPlugin;
+
+  _Connection _reserve(PluginSession owner, bool incoming, String address) {
+    if (!_hasCapacity(owner)) throw const PluginException('lan_connection_limit');
+    final connection = _Connection(owner, incoming, address);
+    _connections[connection.id] = connection;
+    connection.unregister = owner.onRevoke(() => _close(connection, 'revoked'));
+    return connection;
+  }
+
+  Future<Object?> _connect(PluginCall call, JsonObject args) async {
+    _check(call);
+    final raw = args['address'], port = args['port'];
+    final address = raw is String && raw.length <= 15 ? InternetAddress.tryParse(raw) : null;
+    if (address == null || !isLanAddress(address) || port is! int ||
+        port < 1 || port > 65535) throw const PluginException('invalid_argument');
+    final connection = _reserve(call.session, false, address.address);
+    final unregister = call.onCancel(() => _close(connection, 'cancelled'));
+    try {
+      await requireTransferLanPermission();
+      call.checkActive();
+      final socket = await Socket.connect(address, port, timeout: const Duration(seconds: 5));
+      if (connection.closed || call.cancelled) {
+        socket.destroy();
+        throw const PluginException('cancelled');
+      }
+      connection.socket = socket;
+      unawaited(_handshake(connection));
+      return connection.describe();
+    } catch (_) {
+      _close(connection, 'connect_failed');
+      rethrow;
+    } finally {
+      unregister();
+    }
+  }
+
+  Future<void> _handshake(_Connection connection) async {
+    try {
+      final socket = connection.socket!;
+      final purpose = _purpose(connection.owner);
+      final session = await (connection.incoming
+          ? TransferSession.accept(socket, purpose: purpose)
+          : TransferSession.connect(socket, purpose: purpose));
+      if (connection.closed || !connection.owner.active) {
+        await session.close();
+        return;
+      }
+      connection.session = session;
+      connection.state = 'pending';
+      connection.deadline = Timer(const Duration(seconds: 90),
+          () => _close(connection, 'pairing_timeout'));
+      changed();
+    } catch (_) {
+      _close(connection, 'handshake_failed');
+    }
+  }
+
+  /// Only the native management UI calls these methods. No guest bridge.
+  List<Map<String, Object?>> connections(String pluginId) => [
+    for (final c in _connections.values)
+      if (c.owner.id == pluginId && c.owner.active) c.describe(trustedUi: true),
+  ];
+
+  void approve(String pluginId, String id, String fingerprint) {
+    final c = _connections[id];
+    if (c == null || c.owner.id != pluginId || !c.owner.active ||
+        c.state != 'pending' || c.session?.code != fingerprint) {
+      throw const PluginException('lan_connection_unavailable');
+    }
+    c.state = 'approving';
+    changed();
+    unawaited(_approve(c));
+  }
+
+  void disconnect(String pluginId, String id) {
+    final c = _connections[id];
+    if (c != null && c.owner.id == pluginId) _close(c, 'local');
+  }
+
+  Future<void> _approve(_Connection connection) async {
+    try {
+      await connection.session!.approve();
+      if (connection.closed || !connection.owner.active) return;
+      connection.deadline?.cancel();
+      connection.state = 'connected';
+      changed();
+      await _event(connection, 'lan.connected', connection.describe());
+      while (!connection.closed && connection.owner.active) {
+        final message = await connection.session!.receive(maxBytes: 20 * 1024);
+        if (connection.closed || !connection.owner.active) return;
+        if (message['type'] != 'message' || !message.containsKey('data')) {
+          throw const PluginException('invalid_argument');
+        }
+        _codec.encode(message['data']);
+        // Await delivery to bound guest queue usage and apply TCP backpressure.
+        await _event(connection, 'lan.message', {
+          'id': connection.id, 'data': message['data'],
+        });
+      }
+    } catch (_) {
+      _close(connection, 'connection_failed');
+    }
+  }
+
+  Future<void> _event(_Connection c, String name, Object? payload) async {
+    if (c.owner.active && !c.closed) {
+      await manager.request(c.owner.id, 'event', name, payload,
+          stillValid: () => c.owner.active && !c.closed);
+    }
+  }
+
+  _Connection _owned(PluginCall call, JsonObject args) {
+    _check(call);
+    final c = _connections[args['id']];
+    if (c == null || !identical(c.owner, call.session) || c.closed) {
+      throw const PluginException('lan_connection_unavailable');
+    }
+    return c;
+  }
+
+  Future<Object?> _send(PluginCall call, JsonObject args) async {
+    final c = _owned(call, args);
+    if (c.state != 'connected') throw const PluginException('lan_not_connected');
+    if (!args.containsKey('data')) throw const PluginException('invalid_argument');
+    _codec.encode(args['data']);
+    final unregister = call.onCancel(() => _close(c, 'cancelled'));
+    try {
+      await c.writes.synchronized(() async {
+        call.checkActive();
+        if (c.closed) throw const PluginException('lan_connection_unavailable');
+        await c.session!.send({'type': 'message', 'data': args['data']});
+      });
+      call.checkActive();
+      return true;
+    } catch (_) {
+      _close(c, 'send_failed');
+      rethrow;
+    } finally {
+      unregister();
+    }
+  }
+
+  void _close(_Connection c, String reason) {
+    if (c.closed) return;
+    c.closed = true;
+    _connections.remove(c.id);
+    c.deadline?.cancel();
+    c.unregister?.call();
+    c.socket?.destroy();
+    final session = c.session;
+    if (session != null) unawaited(session.close().catchError((Object _) {}));
+    changed();
+    if (c.owner.active) {
+      unawaited(manager.request(c.owner.id, 'event', 'lan.disconnected', {
+        'id': c.id, 'reason': reason,
+      }, stillValid: () => c.owner.active).then<void>((_) {}, onError: (Object _, StackTrace __) {}));
+    }
+  }
+}

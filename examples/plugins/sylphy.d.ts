@@ -88,7 +88,19 @@ type SylphySourceResponse = {identity: string} & (
   {url: string | null; headers?: Record<string, string>} |
   {text: string | null} | {items?: never; url?: never; text?: never}
 );
+interface SylphyLanDevice { address: string; port: number; name: string }
+interface SylphyLanConnection { id: string; address: string; incoming: boolean; state: 'connecting' | 'pending' | 'approving' | 'connected' }
 interface SylphyApi {
+  call(method: "lan.discover", args?: Record<string, never>): Promise<SylphyLanDevice[]>;
+  call(method: "lan.advertise", args: {name: string}): Promise<{port: number; name: string}>;
+  call(method: "lan.stopAdvertise", args?: Record<string, never>): Promise<boolean>;
+  call(method: "lan.connect", args: {address: string; port: number}): Promise<SylphyLanConnection>;
+  call(method: "lan.connections", args?: Record<string, never>): Promise<SylphyLanConnection[]>;
+  call(method: "lan.send", args: {id: string; data: SylphyJson}): Promise<boolean>;
+  call(method: "lan.disconnect", args: {id: string}): Promise<boolean>;
+  on(name: "lan.connected", handler: (payload: SylphyLanConnection) => SylphyJson | void | Promise<SylphyJson | void>): void;
+  on(name: "lan.message", handler: (payload: {id: string; data: SylphyJson}) => SylphyJson | void | Promise<SylphyJson | void>): void;
+  on(name: "lan.disconnected", handler: (payload: {id: string; reason: string}) => SylphyJson | void | Promise<SylphyJson | void>): void;
   call(method: "sources.config.get", args: {sourceId: string}): Promise<SylphySourceConfig | null>;
   on(name: "sources.config.changed", handler: (payload: {sourceId: string}) => SylphyJson | void | Promise<SylphyJson | void>): void;
   provider(name: "ui.source.action", handler: (input: {sourceId: string; action: string; values: SylphySourceConfig}) => string | null | Promise<string | null>): void;

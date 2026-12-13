@@ -12,6 +12,7 @@ import '../services/sources.dart';
 import '../services/app_updates.dart';
 import 'plugin_manager.dart';
 import 'plugin_capabilities.dart';
+import 'plugin_lan_api.dart';
 import 'plugin_store.dart';
 import 'plugin_endpoints.dart';
 import 'plugin_diagnostics.dart';
@@ -37,6 +38,8 @@ class PluginService extends ChangeNotifier {
         _endpoints = PluginEndpoints(_db, vault) {
     _capabilities.register(_manager.host);
     _endpoints.register(_manager.host);
+    _lan = PluginLanApi(_manager, _notify);
+    _lan.register(_manager.host);
     _manager.onStateChanged = _notify;
     _manager.onFault = _runtimeFault;
     _manager.host.register('log.write', (call, arguments) async {
@@ -94,6 +97,17 @@ class PluginService extends ChangeNotifier {
   final PluginManager _manager;
   final PluginCapabilities _capabilities;
   final PluginEndpoints _endpoints;
+  late final PluginLanApi _lan;
+
+  List<Map<String, Object?>> lanConnections(String id) => enabled ? _lan.connections(id) : const [];
+  void approveLanConnection(String id, String connectionId, String fingerprint) {
+    _requireEnabled();
+    _lan.approve(id, connectionId, fingerprint);
+  }
+  void disconnectLanConnection(String id, String connectionId) {
+    _requireEnabled();
+    _lan.disconnect(id, connectionId);
+  }
   final _lock = Lock();
   final _distribution = PluginDistribution();
   final _errors = <String, String>{};

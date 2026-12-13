@@ -112,6 +112,9 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'tasks.schedule' => '应用运行时定时执行任务',
     'storage.readwrite' => '保存和读取插件自己的数据',
     'network.access' => '访问网络（含局域网），可发送插件获得的数据',
+    'lan.discover' => '发现局域网中运行同一插件的设备',
+    'lan.connect' => '经双方确认后建立局域网双向消息连接',
+    'lan.advertise' => '在局域网发布插件服务并接收配对请求',
     _ => id,
   };
 
@@ -533,6 +536,41 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     }
   }
 
+  Future<void> _manageLan(InstalledPlugin plugin) async {
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: Text('${plugin.manifest.name} · 局域网连接'),
+      content: SizedBox(width: 420, child: ListenableBuilder(
+        listenable: service,
+        builder: (context, _) {
+          final connections = service.lanConnections(plugin.id);
+          return SingleChildScrollView(child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('仅在两台设备的完整配对指纹一致时确认连接。'),
+              if (connections.isEmpty) const Text('暂无连接或配对请求'),
+              for (final connection in connections) ...[
+                const Divider(),
+                Text('${connection['address']} · ${connection['state']}'),
+                if (connection['fingerprint'] case final String fingerprint) ...[
+                  SelectableText(fingerprint),
+                  FilledButton(onPressed: () {
+                    try { service.approveLanConnection(plugin.id, connection['id'] as String, fingerprint); }
+                    catch (_) { /* The pending connection may have expired. */ }
+                  }, child: const Text('完整指纹一致，确认连接')),
+                ],
+                TextButton(onPressed: () {
+                  if (service.enabled) service.disconnectLanConnection(plugin.id, connection['id'] as String);
+                }, child: const Text('断开')),
+              ],
+            ],
+          ));
+        },
+      )),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('关闭'))],
+    ));
+  }
+
   Future<void> _chooseInstall() async {
     final action = await showModalBottomSheet<Future<void> Function()>(
       context: context,
@@ -624,6 +662,8 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                   },
                   itemBuilder: (_) => [
                     item('详情与权限', () => _showDetails(plugin)),
+                    if (running && plugin.grantedPermissions.contains('lan.connect'))
+                      item('局域网连接', () => _manageLan(plugin)),
                     if (plugin.grantedPermissions.contains(
                       endpointProbePermission,
                     )) ...[
