@@ -114,8 +114,15 @@ class Track {
     this.addedAtMs,
     this.remote = const {},
     this.missing = false,
+    this.displayOnly = false,
+    this.displayArtworkResource,
+    this.displayLyrics,
   });
   final TrackRef ref;
+  // UI projection only, never a persistent library identity.
+  final bool displayOnly;
+  final String? displayArtworkResource,displayLyrics;
+  TrackRef? get libraryRef => displayOnly ? null : ref;
   final String title, artist, album, albumArtist, coverId;
   final int durationMs, year, disc, number;
 

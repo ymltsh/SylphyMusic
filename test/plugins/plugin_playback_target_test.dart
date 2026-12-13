@@ -15,10 +15,10 @@ void main() {
     expect(projected.position.inMilliseconds, 500);
     expect(projected.playing, isTrue);
   });
-  test('rejects malformed, out of range and oversized remote states', () {
+  test('rejects malformed and out of range remote states', () {
     for (final change in [
       {'index':1}, {'positionMs':1001}, {'volume':double.nan},
-      {'mode':'arbitrary'}, {'tracks':[]}, {'tracks':List.filled(101, {'sourceId':'s','id':'t'})},
+      {'mode':'arbitrary'}, {'tracks':[]},
     ]) {
       expect(() => PluginPlaybackState.parse({...state(), ...change}), throwsA(isA<PluginException>()));
     }

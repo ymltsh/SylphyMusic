@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import '../core/models.dart';
 import '../data/app_db.dart';
@@ -8,11 +9,45 @@ import 'plugin_manager.dart';
 import 'plugin_service.dart';
 import 'plugin_store.dart';
 
+/// Provider-defined media, not a registered library source.
+class PluginMediaDescription {
+  const PluginMediaDescription(this.id,this.title,this.artist,this.album,
+      this.durationMs,this.ref,this.artworkResource,this.lyrics);
+  final String id,title,artist,album;
+  final int durationMs;
+  final TrackRef? ref;
+  final String? artworkResource,lyrics;
+  static TrackRef parseRef(Object? raw){
+    if(raw is! Map || raw['sourceId'] is! String || raw['id'] is! String)throw const PluginException('invalid_argument');
+    final source=raw['sourceId'] as String,id=raw['id'] as String;
+    if(source.isEmpty || id.isEmpty || source.length>256 || id.length>16384)throw const PluginException('invalid_argument');
+    return TrackRef(source,id);
+  }
+  factory PluginMediaDescription.parse(Object? raw,{int durationMs=0}){
+    if(raw is! Map)throw const PluginException('invalid_argument');
+    String? string(String key,{bool required=false}){
+      final value=raw[key];
+      if(value==null&&!required)return null;
+      if(value is! String || (required&&value.isEmpty))throw const PluginException('invalid_argument');
+      return value;
+    }
+    final duration=raw['durationMs']??durationMs;
+    final artwork=string('artworkResource');
+    if(duration is! int || duration<0 || duration>9007199254740991 ||
+        (artwork!=null&&!RegExp(r'^[a-fA-F0-9-]{36}$').hasMatch(artwork)))throw const PluginException('invalid_argument');
+    return PluginMediaDescription(string('id',required:true)!,string('title')??'',string('artist')??'',
+      string('album')??'',duration,raw['ref']==null?null:parseRef(raw['ref']),artwork,string('lyrics'));
+  }
+}
+
 /// Remote projection, deliberately separate from the actual local engine.
 class PluginPlaybackState {
   const PluginPlaybackState(this.queue, this.position, this.duration,
-      this.playing, this.buffering, this.volume, this.speed);
+      this.playing, this.buffering, this.volume, this.speed,{required this.queueLength,this.queueRevision,this.media});
   final QueueSnapshot queue;
+  final int queueLength;
+  final String? queueRevision;
+  final PluginMediaDescription? media;
   final Duration position, duration;
   final bool playing, buffering;
   final double volume, speed;
@@ -34,25 +69,22 @@ class PluginPlaybackState {
       if (n is! bool) throw const PluginException('invalid_argument');
       return n;
     }
-    final raw = value['tracks'];
-    if (raw is! List || raw.length > 100) throw const PluginException('invalid_argument');
-    final refs = <TrackRef>[];
-    for (final item in raw) {
-      if (item is! Map || item['sourceId'] is! String || item['id'] is! String) {
-        throw const PluginException('invalid_argument');
-      }
-      final sourceId = item['sourceId'] as String, id = item['id'] as String;
-      if (sourceId.isEmpty || sourceId.length > 256 || id.isEmpty || id.length > 16384) {
-        throw const PluginException('invalid_argument');
-      }
-      refs.add(TrackRef(sourceId, id));
-    }
-    final index = integer('index', 0, refs.isEmpty ? 0 : refs.length - 1);
-    final duration = integer('durationMs', 0, 2147483647);
-    final position = integer('positionMs', 0, duration);
-    final playing = flag('playing'), buffering = flag('buffering');
+    final raw=value['tracks'];
+    if(raw!=null&&raw is! List)throw const PluginException('invalid_argument');
+    final refs=raw is List?raw.map(PluginMediaDescription.parseRef).toList():<TrackRef>[];
+    final total=value['queueLength']??refs.length;
+    final revision=value['queueRevision'];
+    if(total is! int || total<0 || total>9007199254740991 ||
+       (raw!=null&&total!=refs.length) ||
+       (raw==null&&total>0&&(revision is! String||revision.isEmpty)) ||
+       (revision!=null&&revision is! String))throw const PluginException('invalid_argument');
+    final index=integer('index',0,total==0?0:total-1);
+    final duration=integer('durationMs',0,9007199254740991);
+    final position=integer('positionMs',0,duration);
+    final playing=flag('playing'),buffering=flag('buffering');
+    final media=value['media']==null?null:PluginMediaDescription.parse(value['media'],durationMs:duration);
     final mode = PlaybackMode.values.where((m) => m.name == value['mode']).firstOrNull;
-    if (mode == null || (refs.isEmpty && (playing || buffering || duration != 0))) {
+    if (mode == null || (media==null && refs.isEmpty && (playing || buffering || duration != 0))) {
       throw const PluginException('invalid_argument');
     }
     return PluginPlaybackState(
@@ -61,7 +93,8 @@ class PluginPlaybackState {
         repeat: mode == PlaybackMode.singleLoop ? RepeatKind.one : RepeatKind.all,
         shuffle: mode == PlaybackMode.shuffle),
       Duration(milliseconds: position), Duration(milliseconds: duration),
-      playing, buffering, number('volume', 0, 100), number('speed', 0.5, 2));
+      playing, buffering, number('volume', 0, 100), number('speed', 0.5, 2),
+      queueLength:total,queueRevision:raw==null?revision as String?:null,media:media);
   }
 }
 
@@ -85,6 +118,20 @@ class PluginPlaybackTarget extends ChangeNotifier {
   Object? _session;
   PluginPlaybackState? _state;
   Track? _track;
+  int _queueEpoch=0;
+  final _queuePages=<int,Future<List<Track?>>>{};
+  static const _pageSize=50;
+  int get queueEpoch=>_queueEpoch;
+  int get queueLength=>remote?(_state?.queueLength??0):local.snapshot.tracks.length;
+  bool get hasMediaOrQueue=>queueLength>0 || current!=null;
+  String get _displayNamespace=>'plugin-display:$_id:$_generation';
+  TrackRef? get currentLibraryRef=>current?.libraryRef;
+  ({String pluginId,Object session,String resource})? displayArtwork(Track track){
+    final id=_id,session=_session,resource=track.displayArtworkResource;
+    if(id==null||session==null||resource==null||!track.displayOnly||track.ref.sourceId!=_displayNamespace||!_owns(id,session))return null;
+    return (pluginId:id,session:session,resource:resource);
+  }
+  void _clearQueuePages(){_queueEpoch++;_queuePages.clear();}
   Timer? _expiry, _progressTimer;
   final _positionClock = Stopwatch();
   int _localCommands = 0;
@@ -158,29 +205,28 @@ class PluginPlaybackTarget extends ChangeNotifier {
     if(validity!=null && (validity is! int || validity<=0 || validity>9007199254740991))throw const PluginException('invalid_argument');
     final next = PluginPlaybackState.parse(args);
     Track? track;
-    if (next.queue.tracks.isNotEmpty) {
-      final currentKey = next.queue.tracks[next.queue.index];
-      // Validate every reference on a queue change, refresh the current track
-      // on every publication, and never mutate the local library or engine.
-      if (!listEquals(_state?.queue.tracks, next.queue.tracks)) {
-        for (final key in next.queue.tracks.toSet()) {
-          call.checkActive();
-          final item = await db.track(TrackRef.parse(key));
-          if (item == null || item.missing) throw const PluginException('track_unavailable');
-          if (key == currentKey) track = item;
-        }
-      } else {
-        track = await db.track(TrackRef.parse(currentKey));
-      }
-      if (track == null || track.missing) throw const PluginException('track_unavailable');
+    final allowLibrary=call.session.permissions.contains('library.read');
+    if(next.media!=null){
+      track=await _resolveMedia(next.media!,allowLibrary:allowLibrary,namespace:_displayNamespace);
+    }else if(next.queue.tracks.isNotEmpty){
+      if(!allowLibrary)throw const PluginException('permission_denied');
+      track=await _localTrack(TrackRef.parse(next.queue.tracks[next.queue.index]));
+      if(track==null)throw const PluginException('track_unavailable');
     }
     _requireOwner(call);
     if (generation != _generation) throw const PluginException('cancelled');
     final previous = _state;
+    final queueChanged=previous==null||previous.queueLength!=next.queueLength||
+      previous.queueRevision!=next.queueRevision||!listEquals(previous.queue.tracks,next.queue.tracks);
+    if(queueChanged)_clearQueuePages();
+    final trackChanged=_track?.ref!=track?.ref||_track?.title!=track?.title||
+      _track?.artist!=track?.artist||_track?.album!=track?.album||
+      _track?.displayArtworkResource!=track?.displayArtworkResource||_track?.displayLyrics!=track?.displayLyrics||
+      _track?.artworkVersion!=track?.artworkVersion;
     final structural = previous == null || _failure != null ||
         previous.queue.index != next.queue.index ||
         previous.queue.playbackMode != next.queue.playbackMode ||
-        !listEquals(previous.queue.tracks, next.queue.tracks) ||
+        queueChanged || trackChanged ||
         previous.playing != next.playing || previous.buffering != next.buffering ||
         previous.volume != next.volume || previous.speed != next.speed ||
         previous.duration != next.duration;
@@ -196,6 +242,66 @@ class PluginPlaybackTarget extends ChangeNotifier {
     if (structural) _changed(); else notifyListeners();
     return true;
   }
+  Future<Track?> _localTrack(TrackRef ref)async{
+    final track=await db.track(ref);
+    if(track==null||track.missing||(await db.source(ref.sourceId))?.enabled!=true)return null;
+    return track;
+  }
+  Future<Track> _resolveMedia(PluginMediaDescription media,{required bool allowLibrary,required String namespace})async{
+    if(allowLibrary&&media.ref!=null){
+      final track=await _localTrack(media.ref!);
+      if(track!=null)return track;
+    }
+    return Track(ref:TrackRef(namespace,media.id),title:media.title,artist:media.artist,album:media.album,
+      durationMs:media.durationMs,coverId:media.artworkResource??'',displayOnly:true,
+      displayArtworkResource:media.artworkResource,displayLyrics:media.lyrics);
+  }
+
+  /// Read visible queue pages, not the complete external queue.
+  Future<Track?> queueEntry(int index)async{
+    if(index<0||index>=queueLength)return null;
+    final state=_state;
+    if(!remote)return _localTrack(TrackRef.parse(local.snapshot.tracks[index]));
+    if(state==null)return null;
+    if(index==state.queue.index&&_track!=null)return _track;
+    final epoch=_queueEpoch;
+    final offset=index~/_pageSize*_pageSize;
+    var page=_queuePages.remove(offset);
+    page??=_loadQueuePage(state,offset,epoch);
+    _queuePages[offset]=page;
+    while(_queuePages.length>4)_queuePages.remove(_queuePages.keys.first);
+    final rows=await page;
+    final i=index-offset;
+    return epoch==_queueEpoch&&i<rows.length?rows[i]:null;
+  }
+  Future<List<Track?>> _loadQueuePage(PluginPlaybackState state,int offset,int epoch)async{
+    final id=_id,session=_session,generation=_generation,namespace=_displayNamespace;
+    if(id==null||session==null)return const [];
+    bool valid()=>epoch==_queueEpoch&&generation==_generation&&_owns(id,session);
+    final limit=math.min(_pageSize,state.queueLength-offset);
+    final allowLibrary=candidates.any((p)=>p.id==id&&p.grantedPermissions.contains('library.read'));
+    try{
+      final rows=<Track?>[];
+      if(state.queueRevision==null){
+        if(!allowLibrary)return const [];
+        for(final key in state.queue.tracks.skip(offset).take(limit)){
+          if(!valid())return const [];
+          rows.add(await _localTrack(TrackRef.parse(key)));
+        }
+      }else{
+        final raw=await manager.request(id,'provider',provider,
+          {'operation':'queue','offset':offset,'limit':limit,'revision':state.queueRevision},
+          stillValid:valid);
+        if(!valid()||raw is! List||raw.length>limit)return const [];
+        for(final item in raw){
+          if(!valid())return const [];
+          rows.add(await _resolveMedia(PluginMediaDescription.parse(item),allowLibrary:allowLibrary,namespace:namespace));
+        }
+      }
+      return valid()?rows:const [];
+    }catch(_){return const [];}
+  }
+
   void _armExpiry(Object? validity) {
     _expiry?.cancel();
     _expiry=null;
@@ -227,7 +333,7 @@ class PluginPlaybackTarget extends ChangeNotifier {
       final previousId=_id,previousSession=_session;
       _generation++;
       _expiry?.cancel();_clearProgress();
-      _state=null;_track=null;
+      _state=null;_track=null;_clearQueuePages();
       _id = plugin.id; _label = plugin.manifest.name; _session = session;
       _failure = null;
       _selectionEvent(previousId,previousSession,false);
@@ -244,7 +350,7 @@ class PluginPlaybackTarget extends ChangeNotifier {
     _expiry?.cancel();
     _clearProgress();
     _id = null; _label = null; _session = null;
-    _state = null; _track = null; _failure = null;
+    _state = null; _track = null; _failure = null;_clearQueuePages();
     _changed(); // Never resumes local audio automatically.
     _selectionEvent(previousId,previousSession,false);
   }
@@ -260,7 +366,7 @@ class PluginPlaybackTarget extends ChangeNotifier {
     _expiry?.cancel();
     _clearProgress();
     if (detach) _session = null;
-    _failure = failure; _state = null; _track = null;
+    _failure = failure; _state = null; _track = null;_clearQueuePages();
     _changed();
   }
   void _clearProgress() {
@@ -304,7 +410,6 @@ class PluginPlaybackTarget extends ChangeNotifier {
     } finally { _busy = false; }
   }
   List<Map<String, Object?>> _refs(List<TrackRef> refs) {
-    if (remote && refs.length > 100) throw const PluginException('invalid_argument');
     return refs.map((ref) => <String, Object?>{'sourceId': ref.sourceId, 'id': ref.id}).toList();
   }
   Future<void> play() => _route('play', {}, local.play);
@@ -340,7 +445,7 @@ class PluginPlaybackTarget extends ChangeNotifier {
   Future<void> clearQueue() => _route('clearQueue', {}, local.clearQueue);
   @override
   void dispose() {
-    _disposed = true;
+    _disposed = true;_clearQueuePages();
     _expiry?.cancel();
     _clearProgress();
     plugins.playbackTargetAction=null;plugins.canPlaybackTargetAction=null;

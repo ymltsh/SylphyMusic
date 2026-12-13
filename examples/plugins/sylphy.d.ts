@@ -106,13 +106,17 @@ type SylphySourceResponse = {identity: string} & (
 );
 interface SylphyLanDevice { address: string; port: number; name: string; peerId: string }
 interface SylphyLanConnection { id: string; address: string; incoming: boolean; peerId?:string; remembered?:boolean; name?:string; state: 'connecting' | 'pending' | 'approving' | 'connected' }
-interface SylphyTargetState {
-  tracks: SylphyTrackRef[]; index: number; positionMs: number; durationMs: number;
+interface SylphyMediaDescription {
+  id:string;title?:string;artist?:string;album?:string;durationMs?:number;
+  ref?:SylphyTrackRef;artworkResource?:string;lyrics?:string;
+}
+type SylphyTargetState = {
+  index: number; positionMs: number; durationMs: number;
   playing: boolean; buffering: boolean; volume: number; speed: number;
   mode: 'listLoop' | 'singleLoop' | 'shuffle';
-  validForMs?:number|null;
-}
-type SylphyTargetRequest = {operation: 'activate'} | {operation: 'command'; action: string; args: Record<string, SylphyJson>};
+  validForMs?:number|null;media?:SylphyMediaDescription;
+} & ({tracks:SylphyTrackRef[];queueLength?:number;queueRevision?:never}|{tracks?:never;queueLength:number;queueRevision?:string});
+type SylphyTargetRequest = {operation: 'activate'} | {operation: 'command'; action: string; args: Record<string, SylphyJson>} | {operation:'queue';offset:number;limit:number;revision:string};
 interface SylphyWebSocketOpen { url: string; headers?: Record<string,string>; protocols?: string[] }
 type SylphyWebSocketMessage = {id:string; text:string; base64?:never} | {id:string; text?:never; base64:string};
 interface SylphyLibraryGroup {key:string; kind:'album'|'artist'; name:string; artist?:string; trackCount:number; sourceCount:number; representative:SylphyTrackRef}
@@ -174,7 +178,7 @@ interface SylphyApi {
   call(method: "player.target.publishState", args: SylphyTargetState): Promise<boolean>;
   call(method: "player.target.unavailable", args?: {release?:boolean}): Promise<boolean>;
   on(name:"player.target.changed",handler:(payload:{selected:boolean})=>SylphyJson|void|Promise<SylphyJson|void>):void;
-  provider(name: "player.target", handler: (request: SylphyTargetRequest) => boolean | Promise<boolean>): void;
+  provider(name: "player.target", handler: (request: SylphyTargetRequest) => boolean | SylphyMediaDescription[] | Promise<boolean|SylphyMediaDescription[]>): void;
   call(method: "lan.discover", args?: Record<string, never>): Promise<SylphyLanDevice[]>;
   call(method: "lan.advertise", args: {name: string;requireConfirmation?:boolean}): Promise<{port: number; name: string}>;
   call(method: "lan.stopAdvertise", args?: Record<string, never>): Promise<boolean>;
