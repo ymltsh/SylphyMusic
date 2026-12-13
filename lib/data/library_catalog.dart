@@ -244,7 +244,11 @@ class LibraryCatalog {
   String _order(CatalogQuery query) {
     if (query.view == 0 && query.sort == 'added') {
       final direction = query.descending ? 'DESC' : 'ASC';
-      return '(t.added_at_ms IS NULL),t.added_at_ms $direction,t.source_id,t.id';
+      // Keep the default descending order aligned with the existing index.
+      // Reverse ties too, so equal or missing timestamps respond to the toggle.
+      final tieDirection = query.descending ? 'ASC' : 'DESC';
+      return '(t.added_at_ms IS NULL),t.added_at_ms $direction,'
+          't.source_id $tieDirection,t.id $tieDirection';
     }
     final grouped = query.view != 0;
     final expression = switch (query.sort) {
