@@ -142,7 +142,7 @@ class _LyricsPageState extends State<LyricsPage> {
   @override
   void initState() {
     super.initState();
-    final track = widget.app.playback.current ?? widget.track;
+    final track = widget.app.playbackTarget.current ?? widget.track;
     _track = track;
     _useOpeningTheme =
         track.ref == widget.track.ref &&
@@ -152,7 +152,7 @@ class _LyricsPageState extends State<LyricsPage> {
             track.resourceVersion == widget.track.resourceVersion
         ? widget.lyrics ?? widget.app.loadDisplayLyrics(track)
         : widget.app.loadDisplayLyrics(track);
-    widget.app.playback.viewState.addListener(_trackChanged);
+    widget.app.playbackTarget.viewState.addListener(_trackChanged);
     widget.app.assets.addListener(_assetChanged);
     widget.app.plugins.extensionRevision.addListener(_extensionChanged);
   }
@@ -192,7 +192,7 @@ class _LyricsPageState extends State<LyricsPage> {
   }
 
   void _trackChanged() {
-    final current = widget.app.playback.current;
+    final current = widget.app.playbackTarget.current;
     final previous = _track;
     if (!mounted || identical(current, previous)) return;
     final changedSong = current?.ref != previous?.ref;
@@ -228,8 +228,8 @@ class _LyricsPageState extends State<LyricsPage> {
         () =>
             mounted &&
             _paletteKey == key &&
-            widget.app.playback.currentRef == track.ref &&
-            widget.app.playback.current?.artworkVersion ==
+            widget.app.playbackTarget.currentRef == track.ref &&
+            widget.app.playbackTarget.current?.artworkVersion ==
                 track.artworkVersion &&
             widget.app.artwork.revision(track) == key.$3,
       );
@@ -251,7 +251,7 @@ class _LyricsPageState extends State<LyricsPage> {
   @override
   void dispose() {
     _resetTranslation();
-    widget.app.playback.viewState.removeListener(_trackChanged);
+    widget.app.playbackTarget.viewState.removeListener(_trackChanged);
     widget.app.assets.removeListener(_assetChanged);
     widget.app.plugins.extensionRevision.removeListener(_extensionChanged);
     super.dispose();
@@ -260,7 +260,7 @@ class _LyricsPageState extends State<LyricsPage> {
   Future<void> _seek(TrackRef ref, Duration position) async {
     if (_track?.ref != ref) return;
     try {
-      await widget.app.playback.seek(position);
+      await widget.app.playbackTarget.seek(position);
     } catch (_) {
       if (mounted && _track?.ref == ref) {
         ScaffoldMessenger.of(context)
@@ -328,7 +328,7 @@ class _LyricsPageState extends State<LyricsPage> {
             final displayed = _showTranslation && _translatedSource == text
                 ? _translatedText ?? text : text;
             final appearance = widget.app.appearance;
-            final playback = widget.app.playback;
+            final playback = widget.app.playbackTarget;
             final highlightColor = switch (appearance.lyricPageColorMode) {
               LyricColorMode.album => Theme.of(context).colorScheme.primary,
               LyricColorMode.system =>
@@ -544,7 +544,7 @@ class _LyricsPageState extends State<LyricsPage> {
           data: theme,
           child: AnimatedBuilder(
             animation: Listenable.merge([
-              widget.app.playback.viewState,
+              widget.app.playbackTarget.viewState,
               widget.app.appearance,
               widget.app.playerLayouts,
             ]),

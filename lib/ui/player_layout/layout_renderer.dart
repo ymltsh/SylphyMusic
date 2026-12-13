@@ -62,7 +62,7 @@ class PlayerWidgetRegistry {
             fadeDirection: element.coverFadeDirection,
             radius: element.radius,
             rotate: element.coverRotation,
-            playing: data.app.playback.playing,
+            playing: data.app.playbackTarget.playing,
             preview: data.preview,
           ),
         );
@@ -242,11 +242,11 @@ class PlayerWidgetRegistry {
                 );
               }
               return ListenableBuilder(
-                listenable: data.app.playback,
+                listenable: data.app.playbackTarget,
                 builder: (context, _) => LyricsPreview(
                   key: ValueKey('lyrics-preview/${e.id}'),
                   text: text,
-                  position: data.app.playback.position,
+                  position: data.app.playbackTarget.position,
                   fontSize: e.fontSize,
                   lineHeight: e.lyricLineHeight,
                   fontWeight: e.lyricFontWeight,

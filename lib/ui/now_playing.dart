@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'playback_target_button.dart';
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
@@ -79,7 +80,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   }
 
   void _assetChanged() {
-    final track = widget.app.playback.current,
+    final track = widget.app.playbackTarget.current,
         change = widget.app.assets.lastChange;
     if (track == null) return;
     if (change != null &&
@@ -115,8 +116,8 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         () =>
             mounted &&
             _paletteKey == key &&
-            widget.app.playback.currentRef == track.ref &&
-            widget.app.playback.current?.artworkVersion ==
+            widget.app.playbackTarget.currentRef == track.ref &&
+            widget.app.playbackTarget.current?.artworkVersion ==
                 track.artworkVersion &&
             widget.app.artwork.revision(track) == revision,
       );
@@ -159,7 +160,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     } finally {
       _openingLyrics = false;
     }
-    if (mounted && widget.app.playback.currentRef == track.ref) {
+    if (mounted && widget.app.playbackTarget.currentRef == track.ref) {
       setState(() {
         lyrics = widget.app.loadDisplayLyrics(track);
       });
@@ -253,15 +254,17 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: Listenable.merge([
-      widget.app.playback.viewState,
+      widget.app.playbackTarget.viewState,
       widget.app.appearance,
       widget.app.playerLayouts,
     ]),
     builder: (context, _) {
-      final track = widget.app.playback.current;
+      final track = widget.app.playbackTarget.current;
       if (track == null) {
-        return const Scaffold(
-          body: SafeArea(child: Center(child: Text('队列为空'))),
+        return Scaffold(
+          appBar: AppBar(actions: [PlaybackTargetButton(app: widget.app)]),
+          body: SafeArea(child: Center(child: Text(widget.app.playbackTarget.remote
+            ? widget.app.playbackTarget.status : '队列为空'))),
         );
       }
       final nextLyricsKey =

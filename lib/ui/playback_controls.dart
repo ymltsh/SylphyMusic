@@ -42,7 +42,7 @@ class PlayerControls extends StatelessWidget {
   final double? spacing;
   @override
   Widget build(BuildContext context) {
-    final p = app.playback;
+    final p = app.playbackTarget;
     final enabled = preview || p.snapshot.tracks.isNotEmpty;
     final transparent = color != null && Color(color!).a == 0;
     VoidCallback? action(Future<void> Function() task) => !enabled
@@ -146,7 +146,7 @@ class _PlayerProgressState extends State<PlayerProgress> {
     if (oldWidget.app != widget.app ||
         oldWidget.preview != widget.preview ||
         (_scrubValue != null &&
-            _scrubTrackKey != widget.app.playback.currentRef?.key)) {
+            _scrubTrackKey != widget.app.playbackTarget.currentRef?.key)) {
       _scrubValue = null;
       _scrubTrackKey = null;
       ++_seekEpoch;
@@ -155,13 +155,13 @@ class _PlayerProgressState extends State<PlayerProgress> {
 
   void _beginSeek(double value) {
     ++_seekEpoch;
-    _scrubTrackKey = widget.app.playback.currentRef?.key;
+    _scrubTrackKey = widget.app.playbackTarget.currentRef?.key;
     setState(() => _scrubValue = value);
   }
 
   Future<void> _finishSeek(double value) async {
     final epoch = _seekEpoch;
-    final playback = widget.app.playback;
+    final playback = widget.app.playbackTarget;
     try {
       if (!widget.preview && _scrubTrackKey == playback.currentRef?.key) {
         await _act(
@@ -181,12 +181,12 @@ class _PlayerProgressState extends State<PlayerProgress> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.app.playback,
+    listenable: widget.app.playbackTarget,
     builder: (context, _) => _buildProgress(context),
   );
 
   Widget _buildProgress(BuildContext context) {
-    final p = widget.app.playback;
+    final p = widget.app.playbackTarget;
     final preview = widget.preview;
     final color = widget.color;
     final hasDuration = p.duration > Duration.zero;

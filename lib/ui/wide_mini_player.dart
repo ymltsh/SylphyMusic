@@ -10,6 +10,7 @@ import 'lyrics_page.dart';
 import 'player_cover.dart';
 import 'playback_mode_button.dart';
 import 'player_favorite.dart';
+import 'playback_target_button.dart';
 
 class WideMiniPlayer extends StatelessWidget {
   const WideMiniPlayer({
@@ -41,13 +42,13 @@ class WideMiniPlayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
-      app.playback.viewState,
+      app.playbackTarget.viewState,
       app.appearance,
       app.desktopPreferences,
     ]),
     builder: (context, _) => LayoutBuilder(
       builder: (context, bounds) {
-        final player = app.playback;
+        final player = app.playbackTarget;
         final track = player.current;
         final enabled = player.snapshot.tracks.isNotEmpty;
         final colors = Theme.of(context).colorScheme;
@@ -213,7 +214,7 @@ class WideMiniPlayer extends StatelessWidget {
                     onTap: track == null ? null : onOpen,
                     onLongPress: onCollapse,
                     child: Text(
-                      track?.title ?? '选择一首音乐',
+                      track?.title ?? (player.remote ? player.status : '选择一首音乐'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -348,6 +349,7 @@ class WideMiniPlayer extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             SizedBox(width: 48, child: speedMenu()),
+            PlaybackTargetButton(app: app),
             queue(),
             if (app.desktopPreferences.showVolume) ...[
               const SizedBox(width: 4),
@@ -450,12 +452,12 @@ class _InlineProgressState extends State<_InlineProgress> {
   String? _track;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.app.playback,
+    listenable: widget.app.playbackTarget,
     builder: (context, _) => _buildProgress(context),
   );
 
   Widget _buildProgress(BuildContext context) {
-    final player = widget.app.playback;
+    final player = widget.app.playbackTarget;
     if (_track != player.currentRef?.key) {
       _draft = null;
       _track = player.currentRef?.key;
@@ -532,7 +534,7 @@ class _InlineVolumeState extends State<_InlineVolume> {
       while (_pending != null) {
         final next = _pending!;
         _pending = null;
-        await widget.app.playback.setVolume(next);
+        await widget.app.playbackTarget.setVolume(next);
       }
     } catch (_) {
       if (mounted)
@@ -552,7 +554,7 @@ class _InlineVolumeState extends State<_InlineVolume> {
 
   @override
   Widget build(BuildContext context) {
-    final volume = (_draft ?? widget.app.playback.volume).clamp(0.0, 100.0);
+    final volume = (_draft ?? widget.app.playbackTarget.volume).clamp(0.0, 100.0);
     return Row(
       children: [
         IconButton(
@@ -563,7 +565,7 @@ class _InlineVolumeState extends State<_InlineVolume> {
                   _delay?.cancel();
                   _pending = null;
                   try {
-                    await widget.app.playback.toggleMute();
+                    await widget.app.playbackTarget.toggleMute();
                   } catch (_) {
                     if (context.mounted)
                       ScaffoldMessenger.of(

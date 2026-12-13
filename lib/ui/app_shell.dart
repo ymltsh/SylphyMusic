@@ -175,7 +175,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     app.addListener(_update);
-    app.playback.viewState.addListener(_update);
+    app.playbackTarget.viewState.addListener(_update);
     final preferences = app.appearance.libraryViewPreferences;
     libraryView = app.appearance.libraryCategories.contains(preferences.view)
         ? preferences.view
@@ -207,7 +207,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     app.removeListener(_update);
-    app.playback.viewState.removeListener(_update);
+    app.playbackTarget.viewState.removeListener(_update);
     app.appearance.removeListener(_appearanceChanged);
     _libraryToolbarActions.dispose();
     _librarySelection.dispose();
@@ -274,7 +274,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           animation: Listenable.merge([
             app,
             app.appearance,
-            if (showPlayer) app.playback.viewState,
+            if (showPlayer) app.playbackTarget.viewState,
           ]),
           builder: (context, _) => Scaffold(
             appBar: sylphyGradientAppBar(title: Text(title)),
@@ -334,8 +334,8 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: app.desktopPreferences,
       builder: (context, _) => PlaybackNotice(
-        playback: app.playback.viewState,
-        readError: () => app.playback.error,
+        playback: app.playbackTarget.viewState,
+        readError: () => app.playbackTarget.error,
         child: _buildContent(context),
       ),
     );
@@ -1006,7 +1006,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
             bottomPadding: libraryView == 3
                 ? (_usesDockedPlayer(context) ||
                           playerCollapsed ||
-                          app.playback.current == null
+                          app.playbackTarget.current == null
                       ? 12
                       : 96)
                 : null,
@@ -1287,7 +1287,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
               tooltip: '播放全部',
               icon: const SylphyIcon(Icons.play_circle),
               onPressed: () => _act(
-                () => app.playback.setQueue(tracks.map((t) => t.ref).toList()),
+                () => app.playbackTarget.setQueue(tracks.map((t) => t.ref).toList()),
               ),
             ),
             title: Text('${tracks.length}'),
@@ -1311,7 +1311,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           onTap: selecting
               ? () => batchSelection!.toggle(entryKey)
               : () => _act(
-                  () => app.playback.setQueue(
+                  () => app.playbackTarget.setQueue(
                     tracks.map((t) => t.ref).toList(),
                     start: i - (showPlayAll ? 1 : 0),
                   ),
@@ -2007,7 +2007,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   );
 
   Widget _collapsedPlayerFab({MiuixBackdrop? backdrop}) {
-    final player = app.playback, track = player.current;
+    final player = app.playbackTarget, track = player.current;
     final button = FloatingActionButton(
       key: const ValueKey('collapsed-player-fab'),
       heroTag: 'collapsed-player-fab',

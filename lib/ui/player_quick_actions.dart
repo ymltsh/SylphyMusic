@@ -8,6 +8,7 @@ import '../core/models.dart';
 import 'player_favorite.dart';
 import 'player_action_row.dart';
 import 'track_actions.dart';
+import 'playback_target_button.dart';
 
 class PlayerQuickActions extends StatelessWidget {
   const PlayerQuickActions({
@@ -88,8 +89,10 @@ class PlayerQuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([app.sleepTimer, app.appearance, app, app.plugins]),
+    listenable: Listenable.merge([app.sleepTimer, app.appearance, app, app.plugins, app.playbackTarget.viewState]),
     builder: (context, _) => _layout([
+      if (!preview && (app.playbackTarget.remote || app.playbackTarget.candidates.isNotEmpty))
+        PlaybackTargetButton(app: app),
       IconButton(
         tooltip: '睡眠定时',
         isSelected: !preview && app.sleepTimer.active,

@@ -20,6 +20,7 @@ import 'now_playing.dart';
 import 'playing_song_tile.dart';
 import 'playback_mode_button.dart';
 import 'playback_controls.dart';
+import 'playback_target_button.dart';
 import 'track_lookup.dart';
 
 String formatTime(Duration time) =>
@@ -83,7 +84,7 @@ class PlayerBar extends StatelessWidget {
       !MediaQuery.highContrastOf(context);
 
   Widget _floatingBar(BuildContext context, Widget bar) {
-    final track = app.playback.current;
+    final track = app.playbackTarget.current;
     final scheme = Theme.of(context).colorScheme;
     final miuix = SylphyMiuixStyle.enabled(context);
     final shape = SylphyMiuixStyle.cardShape(
@@ -127,7 +128,7 @@ class PlayerBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final player = app.playback, track = app.playback.current;
+    final player = app.playbackTarget, track = app.playbackTarget.current;
     final scheme = Theme.of(context).colorScheme;
     final enabled = player.snapshot.tracks.isNotEmpty;
     final size = MediaQuery.sizeOf(context);
@@ -184,7 +185,7 @@ class PlayerBar extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            track?.title ?? '选择一首音乐开始播放',
+                            track?.title ?? (player.remote ? player.status : '选择一首音乐开始播放'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.w600),
@@ -204,6 +205,7 @@ class PlayerBar extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          PlaybackTargetButton(app: app),
                           PlaybackModeButton(playback: player),
                           IconButton.filled(
                             tooltip: player.playing ? '暂停' : '播放',
@@ -250,6 +252,7 @@ class PlayerBar extends StatelessWidget {
     final controls = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        PlaybackTargetButton(app: app),
         PlaybackModeButton(playback: player),
         IconButton(
           tooltip: '上一首',
@@ -319,7 +322,7 @@ class PlayerBar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    track?.title ?? '选择一首音乐开始播放',
+                    track?.title ?? (player.remote ? player.status : '选择一首音乐开始播放'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w600),
@@ -554,7 +557,7 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
 
   void _scrollToCurrent({bool animate = true}) {
     if (!_scrollController.hasClients) return;
-    final snapshot = widget.app.playback.snapshot;
+    final snapshot = widget.app.playbackTarget.snapshot;
     if (snapshot.tracks.isEmpty) return;
 
     final position = _scrollController.position;
@@ -578,9 +581,9 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
   Widget build(BuildContext context) => SafeArea(
     top: false,
     child: AnimatedBuilder(
-      animation: widget.app.playback.viewState,
+      animation: widget.app.playbackTarget.viewState,
       builder: (context, _) {
-        final player = widget.app.playback;
+        final player = widget.app.playbackTarget;
         final snapshot = player.snapshot;
         final scheme = Theme.of(context).colorScheme;
         return Column(
