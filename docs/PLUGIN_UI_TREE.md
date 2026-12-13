@@ -10,6 +10,6 @@
 
 ## 原生操作
 
-button/iconButton 可用 nativeAction 替代 action/page。支持 `{type:'lan.connections',id?}`（局域网连接/配对）、`{type:'files.pick'}`（选择文件）、`{type:'files.save',id?}`（保存自身封存资源）。仅真实点击当前有效模型触发；没有 guest 调用入口。复用原生管理界面和既有 lan.connect/files.import/files.export 权限，宿主核对会话、资源归属、有效配对代码。插件不能代替用户批准。操作只打开一个原生交互，文件导入仍通过 files.imported 通知，局域网新增 lan.pairing 事件（不含代码）。
+button/iconButton 可用 nativeAction 替代 action/page。支持 `{type:'files.pick'}`（选择文件）、`{type:'files.save',id?}`（保存自身封存资源）及原生播放目标操作。仅真实点击当前有效模型触发；没有 guest 调用入口。宿主核对会话、权限与资源归属，文件导入通过 files.imported 通知。设备发现、配对和连接页面由插件使用布局树自行实现。
 
 NativeAction 另支持 `player.target.select`、`player.target.local`（player.delegate），由真实手势选择/释放当前插件的播放目标；不能选择其他插件，不要求经过额外的插件管理页面。

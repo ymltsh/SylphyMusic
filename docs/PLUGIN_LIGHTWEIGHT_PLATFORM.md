@@ -18,7 +18,7 @@ API（主动调用）、Event（观察变化）、Hook（干预明确流程）�
 
 | 维度 | 已接入或已有基础 | 后续平台任务 |
 | --- | --- | --- |
-| 通信 | HTTP、[Origin 资源授权](PLUGIN_NETWORK_SCOPE.md)、安全局域网 JSON 消息通道、[WebSocket 客户端](PLUGIN_WEBSOCKET.md) | 完整响应资源与按需顺序读取 HTTP 流已接入；进一步复用资源句柄，不增业务协议 |
+| 通信 | HTTP、[Origin 资源授权](PLUGIN_NETWORK_SCOPE.md)、[TCP/UDP 基础传输](PLUGIN_TRANSPORT.md)、[WebSocket 客户端](PLUGIN_WEBSOCKET.md) | 完整响应资源与按需顺序读取 HTTP 流已接入；进一步复用资源句柄，不增业务协议 |
 | 数据与资源 | 曲库/专辑/艺术家、歌单读写、收藏分页、独立授权的收听历史与统计、可移植歌曲引用 | 分块 ResourceHandle 与用户明确选择的文件交换（见 [资源句柄](PLUGIN_RESOURCES.md)）；按需扩展私有存储与更多资源生产者 |
 | 业务扩展 | API、歌词 Hook/Provider、音源 Provider、[推荐排序 Hook](PLUGIN_RECOMMENDATION_HOOK.md)、实验性前台播放目标、[插件间服务](PLUGIN_SERVICES.md) | 梳理关键业务边界；为确有公共价值的流程补充类型化 Hook/Provider，避免为具体功能设置专用接口 |
 | 界面与交互 | 声明式 UI、命令、播放器/歌曲/歌单菜单及首页操作贡献、会话级 UI 失效通知、用户主动处理的交互请求 | 必要的菜单和页面贡献点、上下文契约 |
@@ -36,7 +36,7 @@ API（主动调用）、Event（观察变化）、Hook（干预明确流程）�
 
 ## 已有实验实现的范围
 
-- 独立授权、可移植歌曲引用、播放控制与状态事件、原生菜单贡献及[局域网消息通道](PLUGIN_LAN.md)已进入开发分支。
+- 独立授权、可移植歌曲引用、播放控制与状态事件、原生菜单贡献及基础网络传输已进入开发分支。
 - [前台播放目标](PLUGIN_PLAYBACK_TARGET.md)是实验性公共 Provider，需独立评审其通用价值、命令/状态隔离及对本地播放器的改造成本。系统级媒体接管不因某个投送示例而自动列为平台任务。
 - 双端遥控示例和模拟协议测试仅为已有契约验证材料，不属于平台产品交付范围，不再为该示例追加专用功能。保留现有代码供评审，不代表必须随平台发布。
 
@@ -46,11 +46,11 @@ SDK 事件、扩展点名称及权限说明的静态清单检查已接入 CI（c
 
 播放页 UI 扩展复用现有 V5 自由画布和快捷操作区：共享布局树、可交互组件、可选择排序的独立快捷图标及用户点击打开的面板/弹窗/页面，详见 [UI 树](PLUGIN_UI_TREE.md) 和 [播放页组件](PLUGIN_PLAYER_COMPONENTS.md)。
 
-局域网 v2 使用应用级长期设备身份与独立的用户连接授权（无设备数量上限）；UI Tree 的 NativeAction 复用原生连接、文件选择和保存面板，均由用户点击触发。详见 [LAN](PLUGIN_LAN.md) 和 [UI Tree](PLUGIN_UI_TREE.md)。
+UI Tree 的 NativeAction 仅保留原生文件、播放目标等必须由宿主处理的交互。旧局域网接口迁移见 [迁移说明](PLUGIN_LAN.md)。
 
-减法审计后，局域网多个插件共享发现端口，私有存储按键使用现有 SQLite 表、迁移旧整体 JSON；用户选择文件和 HTTP 流按需分块消费。保留必要的活跃资源预算，具体见 [设计哲学](PLUGIN_DESIGN_PRINCIPLES.md)。
+减法审计后，私有存储按键使用现有 SQLite 表、迁移旧整体 JSON；用户选择文件和 HTTP 流按需分块消费。保留必要的活跃资源预算，具体见 [设计哲学](PLUGIN_DESIGN_PRINCIPLES.md)。
 
-通信分为 [基础 TCP/UDP 传输](PLUGIN_TRANSPORT.md) 与可选协议/发现/配对便捷层；插件可自行决定端口和协议，不必使用宿主 LAN 协议。
+通信统一使用 [基础 TCP/UDP 传输](PLUGIN_TRANSPORT.md) 与已有标准协议；不再维护专用 LAN 配对协议。
 
 新增用户选择的 `recommendations.candidates`（每日歌曲候选引用）、`search.results`（搜索页独立歌曲结果）、`artwork.missing`（原生封面缺失时提供图像）以及 `lyrics.set` 和 `app.backgrounded`。参见 [业务扩展](PLUGIN_BUSINESS_EXTENSIONS.md)。
 
