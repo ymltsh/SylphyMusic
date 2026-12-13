@@ -22,6 +22,17 @@
       "category": "音源增强",
       "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/c0da1e437e769c24a05b95ca340a4cd84dd27aa5/plugin-marketplace/plugins/endpoint-switch-0.4.3.sylphyplugin",
       "sha256": "2d19512890635b5f2faa1bbdae3bb051a3a8888460e227514705b61b85e4b26e"
+    },
+    {
+      "id": "org.sylphy.cast",
+      "name": "局域网播放投送",
+      "version": "0.2.0",
+      "apiVersion": "0.1.0",
+      "description": "固定投送/接收模式、后台监听、可选六位验证码、同源曲库映射与播放队列同步。投送按钮由用户在播放页编辑器手动添加；使用接收端音乐源，不传输音频。需要 SylphyMusic 1.1.10+124 或兼容版本。实验版本，待真机验证。",
+      "author": "SylphyCast",
+      "category": "播放增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/5cc6113f1208d937051a1cf6b88b8346b2630dca/plugin-marketplace/plugins/sylphy-cast-0.2.0.sylphyplugin",
+      "sha256": "660e83b89e9406215af372fc37f2d05d9357fe783d8fafb6dbddc9414207f3ed"
     }
   ]
 }
