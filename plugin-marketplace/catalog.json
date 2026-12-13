@@ -44,6 +44,17 @@
       "category": "曲库增强",
       "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/71128abf15bdeea195c32fd240aacbeedadde203/plugin-marketplace/plugins/pinyin-sort-0.1.2.sylphyplugin",
       "sha256": "c9a2e00296b5edb1d99e8c4e9964d5b28c3e4cad68b71210d7e76e41be8d2d21"
+    },
+    {
+      "id": "org.sylphy.record_themes",
+      "name": "唱片主题精选",
+      "version": "0.1.0",
+      "apiVersion": "0.1.0",
+      "description": "官方唱片主题插件，包含经典黑胶、悬浮唱臂、发光黑胶及主题柔光背景。安装启用后，在播放页编辑器中选择专辑封面的插件样式，可调整颜色、旋转周期和光晕。兼容 SylphyMusic 1.1.13+127 或更新版本。",
+      "author": "SylphyMusic",
+      "category": "播放增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/986588eee25805453b1fb136850cf5d880707887/plugin-marketplace/plugins/record-themes-0.1.0.sylphyplugin",
+      "sha256": "34f32f3d8764f73d579d2d9659c36dbc7013dea770f1f2114b267bae58eea556"
     }
   ]
 }
