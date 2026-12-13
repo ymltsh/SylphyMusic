@@ -39,7 +39,8 @@ class _Connection {
   final writes = Lock();
   Socket? socket;
   TransferSession? session;
-  String? peerId,expectedPeerId;
+  String? peerId,expectedPeerId,peerName;
+  String localName='设备';
   bool remembered=false;
   Timer? deadline;
   void Function()? unregister;
@@ -49,6 +50,7 @@ class _Connection {
   Map<String, Object?> describe({bool trustedUi = false}) => {
     'id': id, 'address': address, 'incoming': incoming, 'state': state,
     if(peerId!=null)'peerId':peerId,if(peerId!=null)'remembered':remembered,
+    if(peerName!=null)'name':peerName,
     if (trustedUi && state == 'pending') 'fingerprint': session!.code,
   };
 }
@@ -201,6 +203,7 @@ class PluginLanApi {
         }
         final connection = _reserve(listener.owner, true, socket.remoteAddress.address);
         connection.socket = socket;
+        connection.localName=listener.name;
         unawaited(_handshake(connection));
       }, onError: (Object _) => _stopListener(listener));
       call.checkActive();
@@ -242,6 +245,8 @@ class PluginLanApi {
     final address = raw is String && raw.length <= 15 ? InternetAddress.tryParse(raw) : null;
     if (address == null || !isLanAddress(address) || port is! int ||
         port < 1 || port > 65535) throw const PluginException('invalid_argument');
+    final name=args['name']??switch(Platform.operatingSystem){'android'=>'手机','ios'=>'手机','windows'=>'电脑','linux'=>'电脑','macos'=>'电脑',_=>'设备'};
+    if(!PluginPeerIdentity.validName(name))throw const PluginException('invalid_argument');
     final expected=args['peerId'];
     if(expected!=null && (!PluginPeerTrust.validId(expected) || !await trust.trusted(call.session.id,expected as String))){
       throw const PluginException('peer_untrusted');
@@ -249,6 +254,7 @@ class PluginLanApi {
     call.checkActive();
     final connection = _reserve(call.session, false, address.address);
     connection.expectedPeerId=expected as String?;
+    connection.localName=name as String;
     final unregister = call.onCancel(() => _close(connection, 'cancelled'));
     try {
       await requireTransferLanPermission();
@@ -284,13 +290,15 @@ class PluginLanApi {
       final identity=await trust.identity(connection.owner.id);
       if(connection.closed || !connection.owner.active)return;
       final client=!connection.incoming;
-      await session.send(await identity.hello(purpose,session.code,client));
-      final peer=await PluginPeerIdentity.verify(await session.receive(maxBytes:4096).timeout(const Duration(seconds:15)),purpose,session.code,!client);
+      await session.send(await identity.hello(purpose,session.code,client,name:connection.localName));
+      final hello=await session.receive(maxBytes:4096).timeout(const Duration(seconds:15));
+      final peer=await PluginPeerIdentity.verify(hello,purpose,session.code,!client);
       if(connection.closed || !connection.owner.active)return;
       if(peer==identity.id || (connection.expectedPeerId!=null && connection.expectedPeerId!=peer)){
         throw const PluginException('peer_identity_invalid');
       }
       connection.peerId=peer;
+      connection.peerName=hello['name'] as String;
       final remembered=await trust.trusted(connection.owner.id,peer);
       if(connection.closed || !connection.owner.active)return;
       final trusted=remembered && !_forgetting.contains(_trustKey(connection.owner.id,peer));
@@ -338,7 +346,7 @@ class PluginLanApi {
       if (connection.closed || !connection.owner.active) return;
       if(remember && connection.peerId!=null){
         // Only save after both parties have approved the authenticated session.
-        await trust.remember(connection.owner.id,connection.peerId!,connection.address,
+        await trust.remember(connection.owner.id,connection.peerId!,connection.peerName??connection.address,
           ()=>!connection.closed && connection.owner.active && !_forgetting.contains(_trustKey(connection.owner.id,connection.peerId!)));
         if(connection.closed || !connection.owner.active)return;
         connection.remembered=true;

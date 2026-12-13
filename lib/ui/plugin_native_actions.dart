@@ -26,10 +26,11 @@ class PluginNativeActions {
                 if(connections.isEmpty)const Text('暂无连接'),
                 for(final connection in connections)...[
                   const Divider(),
-                  Text('${connection['address']} · ${switch(connection['state']){
+                  Text('${connection['name']??connection['address']} · ${switch(connection['state']){
                     'connecting'=>'连接中','pending'=>'等待确认','approving'=>'等待对方确认','connected'=>'已连接',_=>'未连接',
                   }}'),
                   if(connection['fingerprint'] case final String fingerprint)...[
+                    Text(connection['address'] as String),
                     const Text('请核对两台设备上的完整代码。'),
                     SelectableText(fingerprint),
                     CheckboxListTile(contentPadding:EdgeInsets.zero,title:const Text('记住此设备'),
@@ -43,12 +44,13 @@ class PluginNativeActions {
                     child:const Text('断开')),
                 ],
                 if(active() && action.id==null)FutureBuilder<List<Map<String,Object?>>>(future:service.lanPeers(pluginId,session),builder:(context,snapshot){
+                  if(snapshot.hasError)return const Text('无法读取已记住的设备。');
                   final peers=snapshot.data??const <Map<String,Object?>>[];
                   if(peers.isEmpty)return const SizedBox.shrink();
                   return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                     const Divider(),const Text('已记住的设备'),
                     for(final peer in peers)ListTile(contentPadding:EdgeInsets.zero,title:Text(peer['name'] as String),
-                      subtitle:Text((peer['id'] as String).substring(0,12)),
+
                       trailing:TextButton(onPressed:()async{
                         final yes=await showDialog<bool>(context:ctx,builder:(c)=>AlertDialog(title:const Text('忘记此设备？'),
                           actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('取消')),TextButton(onPressed:()=>Navigator.pop(c,true),child:const Text('忘记'))]));

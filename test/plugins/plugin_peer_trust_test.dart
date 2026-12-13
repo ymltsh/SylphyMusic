@@ -10,6 +10,7 @@ void main(){
     expect((await store().identity('a.test')).id,a.id);
     final hello=await a.hello('purpose','fresh',true);
     expect(await PluginPeerIdentity.verify(Map<String,dynamic>.from(hello),'purpose','fresh',true),a.id);
+    await expectLater(PluginPeerIdentity.verify(Map<String,dynamic>.from({...hello,'name':'other'}),'purpose','fresh',true),throwsA(isA<Exception>()));
     for(final proof in [('purpose','other',true),('purpose','fresh',false),('other','fresh',true)]){
       await expectLater(PluginPeerIdentity.verify(Map<String,dynamic>.from(hello),proof.$1,proof.$2,proof.$3),throwsA(isA<Exception>()));
     }

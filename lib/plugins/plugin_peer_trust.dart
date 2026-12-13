@@ -13,21 +13,25 @@ class PluginPeerIdentity {
   String get id=>fingerprint(publicKey);
   static String fingerprint(List<int> key)=>digest.sha256.convert(key).toString();
 
-  static List<int> proof(String purpose,String transcript,bool client)=>
-      utf8.encode(jsonEncode(['sylphy-peer-proof-v1',purpose,transcript,client?'client':'server']));
+  static bool validName(Object? name)=>name is String && name.trim().isNotEmpty && name.length<=48 &&
+      !name.contains(RegExp(r'[\x00-\x1f\x7f]'));
+  static List<int> proof(String purpose,String transcript,bool client,String name)=>
+      utf8.encode(jsonEncode(['sylphy-peer-proof-v1',purpose,transcript,client?'client':'server',name]));
 
-  Future<JsonObject> hello(String purpose,String transcript,bool client)async{
-    final signed=await Ed25519().sign(proof(purpose,transcript,client),keyPair:keyPair);
-    return {'type':'identity','publicKey':base64Encode(publicKey),'signature':base64Encode(signed.bytes)};
+  Future<JsonObject> hello(String purpose,String transcript,bool client,{String name='设备'})async{
+    if(!validName(name))throw const PluginException('invalid_argument');
+    final signed=await Ed25519().sign(proof(purpose,transcript,client,name),keyPair:keyPair);
+    return {'type':'identity','name':name,'publicKey':base64Encode(publicKey),'signature':base64Encode(signed.bytes)};
   }
 
   static Future<String> verify(Map<String,dynamic> hello,String purpose,String transcript,bool client)async{
     try{
-      if(hello['type']!='identity')throw const FormatException();
+      final name=hello['name'];
+      if(hello['type']!='identity' || !validName(name))throw const FormatException();
       final key=base64Decode(hello['publicKey'] as String);
       final sig=base64Decode(hello['signature'] as String);
       if(key.length!=32 || sig.length!=64 ||
-          !await Ed25519().verify(proof(purpose,transcript,client),
+          !await Ed25519().verify(proof(purpose,transcript,client,name as String),
             signature:Signature(sig,publicKey:SimplePublicKey(key,type:KeyPairType.ed25519)))){
         throw const FormatException();
       }
@@ -73,7 +77,7 @@ class PluginPeerTrust {
     if(value is! Map || value['seed'] is! String || value['peers'] is! Map)throw const FormatException('Invalid peer record');
     final seed=base64Decode(value['seed'] as String);
     final peers=value['peers'] as Map;
-    if(seed.length!=32 || peers.length>maxPeers || peers.entries.any((e)=>!validId(e.key)||e.value is! String||(e.value as String).length>48))throw const FormatException('Invalid peer record');
+    if(seed.length!=32 || peers.length>maxPeers || peers.entries.any((e)=>!validId(e.key)||!PluginPeerIdentity.validName(e.value)))throw const FormatException('Invalid peer record');
     return _TrustRecord(seed,Map<String,String>.from(peers));
   }
   Future<PluginPeerIdentity> identity(String plugin)=>_lock.synchronized(()async{
@@ -92,7 +96,7 @@ class PluginPeerTrust {
     return (await _load(plugin)).peers.containsKey(peer);
   });
   Future<void> remember(String plugin,String peer,String name,bool Function() active)=>_lock.synchronized(()async{
-    if(!validId(peer) || name.isEmpty || name.length>48 || !active())throw const PluginException('cancelled');
+    if(!validId(peer) || !PluginPeerIdentity.validName(name) || !active())throw const PluginException('cancelled');
     final record=await _load(plugin);
     if(!active())throw const PluginException('cancelled');
     if(!record.peers.containsKey(peer) && record.peers.length>=maxPeers)throw const PluginException('peer_limit');

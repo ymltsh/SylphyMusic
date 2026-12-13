@@ -5,8 +5,8 @@
 - lan.discover：lan.discover 权限。约 900ms 的 IPv4 广播扫描，返回 address、port、name、peerId。发现信息未认证，peerId 只是连接候选提示。
 - lan.advertise({name})：lan.advertise + lan.connect 权限。独立 UDP 43873，动态 TCP 端口；v1 每应用一个监听器。
 - lan.stopAdvertise：停止接收新连接，既有连接不受影响。
-- lan.connect({address,port,peerId?})：lan.connect 权限，仅支持 LAN IPv4 地址，返回连接 ID，握手异步完成。传入 peerId 时必须已记住且实际握手身份匹配，否则断开，不降级为陌生设备连接。
-- lan.peers：列出本插件已记住的设备 ID 和名称（初版使用首次连接地址作为名称）；仅 lan.connect 权限。
+- lan.connect({address,port,peerId?,name?})：lan.connect 权限，仅支持 LAN IPv4 地址，返回连接 ID，握手异步完成。传入 peerId 时必须已记住且实际握手身份匹配，否则断开，不降级为陌生设备连接。
+- lan.peers：列出本插件已记住的设备 ID 和名称（对端声明的名称，仅供显示，不作为身份验证依据）；仅 lan.connect 权限。
 - lan.connections：查询本会话连接状态。
 - lan.send({id,data}) / lan.disconnect({id})：lan.connect 权限。只允许自己的连接；send 需要已配对。
 - lan.connected / lan.message / lan.disconnected：定向事件，不向其他插件广播。
@@ -24,3 +24,5 @@
 ## 前台播放目标（0.2.0 示例）
 
 配对后等待状态同步，在 A 播放设置或播放栏选择示例插件作为前台目标。A 本机暂停；原生前台播放控制通过插件转发。B 队列必须完整映射且最多 100 首。超时/断开不会自动恢复本机，请显式切回。系统媒体按键仍控制本机，详见 [前台播放目标](PLUGIN_PLAYBACK_TARGET.md)。
+
+连接端可提供 name 作为自己的显示名称，接收端使用 advertise 的 name；名称参与会话身份签名但不证明现实世界身份。设备发现的 peerId 不可信，连接时校验实际签名与已保存指纹。未提供 peerId 的连接只在对端真实身份已被记住时自动确认。
