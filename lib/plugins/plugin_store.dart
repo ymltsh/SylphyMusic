@@ -57,7 +57,6 @@ const supportedPluginPermissions = {
   'artwork.read',
   'tasks.schedule',
 };
-const _maxPlugins = 32;
 
 String _field(Object? value, int max) {
   if (value is! String || value.trim().isEmpty || value.length > max ||
@@ -365,7 +364,7 @@ class PluginStore {
       throw const FormatException('插件安装记录过大');
     }
     final raw = jsonDecode(value);
-    if (raw is! List || raw.length > _maxPlugins) {
+    if (raw is! List) {
       throw const FormatException('插件安装记录无效');
     }
     final records = raw.map(InstalledPlugin.parse).toList();
@@ -376,9 +375,6 @@ class PluginStore {
   }
 
   String encode(List<InstalledPlugin> records) {
-    if (records.length > _maxPlugins) {
-      throw const FormatException('已达到当前插件数量上限');
-    }
     final result = jsonEncode(records.map((item) => item.toJson()).toList());
     if (result.length > 256 * 1024) {
       throw const FormatException('插件安装记录过大');

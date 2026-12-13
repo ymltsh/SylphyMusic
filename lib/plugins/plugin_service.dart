@@ -269,7 +269,6 @@ class PluginService extends ChangeNotifier {
         if (!hasCommand(record.id, command)) continue;
         actions.add((token: 'plugin:${record.id}:$command:${_menuSessionId(identity)}',
           label: '${record.manifest.name} · ${record.manifest.commands[command]}'));
-        if (actions.length >= 16) return actions;
       }
     }
     return actions;

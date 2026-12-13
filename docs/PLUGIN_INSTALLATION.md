@@ -10,7 +10,7 @@
 
 ## 本地包
 
-当前采用单文件 UTF-8 JSON（.sylphyplugin）而非 ZIP；以后再扩展多文件包、签名及分发协议。包上限 2 MiB，脚本上限 1 MiB，安装数量初始上限 32。只接受 API 0.1.0 与当前宿主支持的权限。示例：[source-info.sylphyplugin](../examples/plugins/source-info.sylphyplugin)。
+当前采用单文件 UTF-8 JSON（.sylphyplugin）而非 ZIP；以后再扩展多文件包、签名及分发协议。包上限 2 MiB，脚本上限 1 MiB，安装记录受现有 256 Ki 字符序列化预算约束，不设独立安装数量上限；同时运行实例当前预算 32。只接受 API 0.1.0 与当前宿主支持的权限。示例：[source-info.sylphyplugin](../examples/plugins/source-info.sylphyplugin)。
 
 ```json
 {

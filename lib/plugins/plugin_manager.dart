@@ -41,8 +41,9 @@ class PluginManager {
     this.startBudget = const Duration(seconds: 5),
     this.dispatchBudget = const Duration(seconds: 30),
     this.maxQueued = 32,
+    this.maxRunning = 32,
   }) : host = host ?? PluginHost() {
-    if (maxQueued < 1 || startBudget <= Duration.zero ||
+    if (maxQueued < 1 || maxRunning < 1 || startBudget <= Duration.zero ||
         dispatchBudget <= Duration.zero) {
       throw ArgumentError('Invalid plugin budgets');
     }
@@ -52,7 +53,7 @@ class PluginManager {
   final PluginHost host;
   final PluginWireCodec codec;
   final Duration startBudget, dispatchBudget;
-  final int maxQueued;
+  final int maxQueued, maxRunning;
   final _plugins = <String, _RunningPlugin>{};
   final diagnostics = PluginDiagnostics();
   void Function()? onStateChanged;
@@ -169,6 +170,9 @@ class PluginManager {
     if (_closed || hasQuarantined || _plugins.containsKey(id)) {
       throw const PluginException('plugin_unavailable');
     }
+    // Installed packages do not consume runtime slots. This is the previous
+    // active-instance ceiling, not an installation or business restriction.
+    if (_plugins.length >= maxRunning) throw const PluginException('runtime_capacity');
     final session = host.open(id, grantedPermissions, networkOrigins: networkOrigins);
     final slot = _RunningPlugin(session, runtime);
     _plugins[id] = slot;
