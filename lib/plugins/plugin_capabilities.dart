@@ -16,11 +16,7 @@ class PluginCapabilities {
   PluginCapabilities(this._db);
   final AppDb _db;
   final _storageLock = Lock();
-  static const _storageCodec = PluginWireCodec(
-    maxBytes: 256 * 1024,
-    maxDepth: 24,
-    maxNodes: 10000,
-  );
+  static const _storageCodec = PluginWireCodec();
   static const _bodyLimit = 128 * 1024;
 
   void register(PluginHost host, {PluginResources? resources}) {
@@ -42,6 +38,7 @@ class PluginCapabilities {
   }
 
   String _namespace(String id) => 'plugins.data.v1.$id';
+  String _prefix(String id)=>'plugins.data.v2.$id/';
 
   String _key(JsonObject arguments) {
     final key = arguments['key'];
@@ -52,65 +49,77 @@ class PluginCapabilities {
     return key;
   }
 
-  Future<JsonObject> _load(PluginCall call) async {
+  Future<void> _migrate(PluginCall call)async{
     call.checkActive();
-    final raw = await _db.setting(_namespace(call.session.id));
+    final id=call.session.id;
+    final raw=await _db.setting(_namespace(id));
     call.checkActive();
-    if (raw == null) return {};
-    final decoded = _storageCodec.decode(raw);
-    if (decoded is! Map) throw const PluginException('invalid_storage');
-    return Map<String, Object?>.from(decoded);
-  }
-
-  Future<void> _save(PluginCall call, JsonObject values) async {
-    final encoded = _storageCodec.encode(values);
-    call.checkActive();
-    // One SQLite setting is replaced atomically. Work already submitted to
-    // SQLite can finish after cancellation; stop drains it before uninstall.
-    await _db.setSetting(_namespace(call.session.id), encoded);
+    if(raw==null)return;
+    final decoded=_storageCodec.decode(raw);
+    if(decoded is! Map)throw const PluginException('invalid_storage');
+    final values=<String,String>{
+      for(final entry in decoded.entries)
+        _key({'key':entry.key}):_storageCodec.encode(entry.value),
+    };
+    await _db.migratePluginStorage(_namespace(id),_prefix(id),values,checkActive:call.checkActive);
     call.checkActive();
   }
 
   Future<Object?> _get(PluginCall call, JsonObject arguments) =>
       _storageLock.synchronized(() async {
-        final values = await _load(call);
-        return values[_key(arguments)];
+        final key=_key(arguments);
+        await _migrate(call);
+        final raw=await _db.setting(_prefix(call.session.id)+key);
+        call.checkActive();
+        return raw==null?null:_storageCodec.decode(raw);
       });
 
   Future<Object?> _set(PluginCall call, JsonObject arguments) =>
       _storageLock.synchronized(() async {
-        final key = _key(arguments);
-        if (!arguments.containsKey('value')) {
-          throw const PluginException('invalid_argument');
-        }
-        final values = await _load(call);
-        values[key] = arguments['value'];
-        await _save(call, values);
+        final key=_key(arguments);
+        if(!arguments.containsKey('value'))throw const PluginException('invalid_argument');
+        final encoded=_storageCodec.encode(arguments['value']);
+        await _migrate(call);
+        call.checkActive();
+        await _db.setSetting(_prefix(call.session.id)+key,encoded);
+        call.checkActive();
         return true;
       });
 
   Future<Object?> _remove(PluginCall call, JsonObject arguments) =>
       _storageLock.synchronized(() async {
-        final values = await _load(call);
-        values.remove(_key(arguments));
-        await _save(call, values);
+        final key=_key(arguments);
+        await _migrate(call);
+        call.checkActive();
+        await _db.removeSetting(_prefix(call.session.id)+key);
+        call.checkActive();
         return true;
       });
 
   Future<Object?> _keys(PluginCall call, JsonObject arguments) =>
       _storageLock.synchronized(() async {
-        return (await _load(call)).keys.toList()..sort();
+        final offset=arguments['offset']??0,limit=arguments['limit'];
+        if(offset is! int || offset<0 || (limit!=null && (limit is! int || limit<1 || limit>1000))){
+          throw const PluginException('invalid_argument');
+        }
+        await _migrate(call);
+        final keys=await _db.pluginStorageKeys(_prefix(call.session.id),offset:offset,limit:(limit as int?)??(offset==0?null:1000));
+        call.checkActive();
+        _storageCodec.encode(keys);
+        return keys;
       });
 
   Future<Object?> _clear(PluginCall call, JsonObject arguments) =>
       _storageLock.synchronized(() async {
-        await _save(call, {});
+        call.checkActive();
+        await _db.clearPluginStorage(_namespace(call.session.id),_prefix(call.session.id),checkActive:call.checkActive);
+        call.checkActive();
         return true;
       });
 
   /// Trusted uninstall path, after the runtime and its calls have drained.
-  Future<void> clearStorage(String id) => _storageLock.synchronized(
-    () => _db.setSetting(_namespace(id), '{}'),
+  Future<void> clearStorage(String id)=>_storageLock.synchronized(
+    ()=>_db.clearPluginStorage(_namespace(id),_prefix(id)),
   );
 
   Future<Object?> _request(PluginCall call, JsonObject arguments, {PluginResources? resources}) async {

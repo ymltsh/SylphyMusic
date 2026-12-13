@@ -230,7 +230,7 @@ interface SylphyApi {
   call(method: "storage.get", args: {key: string}): Promise<SylphyJson>;
   call(method: "storage.set", args: {key: string; value: SylphyJson}): Promise<boolean>;
   call(method: "storage.remove", args: {key: string}): Promise<boolean>;
-  call(method: "storage.keys", args?: Record<string, never>): Promise<string[]>;
+  call(method: "storage.keys", args?: {offset?:number;limit?:number}): Promise<string[]>;
   call(method: "storage.clear", args?: Record<string, never>): Promise<boolean>;
   call(method: "network.request", args: SylphyHttpRequest): Promise<SylphyHttpResponse>;
   call(method: "network.requestResource", args: Omit<SylphyHttpRequest,'responseType'>): Promise<{status:number;headers:Record<string,string[]>;resource:SylphyResource}>;

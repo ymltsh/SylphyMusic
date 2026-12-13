@@ -4,14 +4,14 @@
 
 ## 私有 JSON 存储
 
-manifest.permissions 申请 storage.readwrite。所有键自动按宿主会话 ID 命名空间隔离，插件不能提供其它插件 ID。通过现有 SQLite settings 表的一条独立 JSON 记录原子替换，无迁移；每插件 256 KiB（UTF-8 JSON）、最大深度 24、节点 10000，键长 1–128 个字符。不是加密密钥库，不适合保存秘密凭据。全局关闭或单独停用保留配置；正常卸载会清空，重新安装也不会继承孤立旧数据。已经提交给 SQLite 的操作可能在撤销后完成，停用等待实际宿主操作结束。
+manifest.permissions 申请 storage.readwrite。所有键自动按宿主会话 ID 命名空间隔离，插件不能提供其它插件 ID。复用现有 SQLite settings 表，每键一条独立记录，按键读写，不再整体加载或重写插件数据。旧单条 JSON 记录首次访问时事务迁移，迁移后旧格式不再写入。取消每插件 256 KiB 总量限制；单次值仍遵循 JSON Bridge 大小/复杂度预算，键长 1–128 个字符。不是加密密钥库，不适合保存秘密凭据。全局关闭或单独停用保留配置；正常卸载会清空，重新安装也不会继承孤立旧数据。已经提交给 SQLite 的操作可能在撤销后完成，停用等待实际宿主操作结束。
 
 | 方法 | 参数 | 返回 |
 |---|---|---|
 | storage.get | {key} | JSON 值或 null |
 | storage.set | {key,value} | true |
 | storage.remove | {key} | true |
-| storage.keys | {} | 排序后的键名数组 |
+| storage.keys | {offset?,limit?} | 排序后的键名数组，limit 单页最多 1000；无参数兼容原有全量查询（超出 Bridge 预算时应分页） |
 | storage.clear | {} | true |
 
 ## HTTP
