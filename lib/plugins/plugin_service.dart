@@ -1185,7 +1185,9 @@ class PluginService extends ChangeNotifier {
     required Object session,
     PluginPageModel? previous,
     String? action,
+    Object? value,
     Map<String, Object?> values = const {},
+    bool Function()? isCurrent,
   }) async {
     _requireEnabled();
     final record = _records.firstWhere((item) => item.id == pluginId);
@@ -1194,11 +1196,11 @@ class PluginService extends ChangeNotifier {
       throw const PluginException('page_unavailable');
     }
     if (action != null) {
-      if (previous == null || !previous.actions.containsKey(action)) {
+      if (previous == null || !previous.acceptsAction(action,value)) {
         throw const PluginException('invalid_ui_action');
       }
       values = PluginConfigField.resolve(previous.fields, values, strict: true);
-    } else if (previous != null || values.isNotEmpty) {
+    } else if (previous != null || values.isNotEmpty || value!=null) {
       throw const PluginException('invalid_ui_action');
     }
     PluginPageModel? model;
@@ -1209,6 +1211,7 @@ class PluginService extends ChangeNotifier {
         payload: {
           'event': action == null ? 'open' : 'action',
           if (action != null) 'action': action,
+          if (value != null) 'value': value,
           'values': values,
         },
         accepts: (result) {
@@ -1220,7 +1223,7 @@ class PluginService extends ChangeNotifier {
           }
         },
       );
-      if (!identical(uiSession(pluginId), session)) {
+      if (!identical(uiSession(pluginId), session) || isCurrent?.call()==false) {
         throw const PluginException('cancelled');
       }
       return model!;

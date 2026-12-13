@@ -8,6 +8,7 @@ import '../plugins/plugin_service.dart';
 import '../plugins/plugin_ui.dart';
 import 'plugin_ui_components.dart';
 import 'plugin_prompt_list.dart';
+import 'plugin_ui_tree_view.dart';
 
 class PluginToolsPage extends StatefulWidget {
   const PluginToolsPage({super.key, required this.service});
@@ -107,6 +108,20 @@ class _PluginToolsPageState extends State<PluginToolsPage> {
   );
 }
 
+Future<void> openPluginPage(BuildContext context,PluginService service,String pluginId,String pageId,{String presentation='page'}) async {
+  final record=service.uiPlugins.where((p)=>p.id==pluginId).firstOrNull;
+  final session=service.uiSession(pluginId);
+  final title=record?.manifest.ui.pages[pageId];
+  if(record==null || session==null || title==null)return;
+  final page=_PluginDynamicPage(service:service,pluginId:pluginId,pluginName:record.manifest.name,pageId:pageId,title:title,session:session);
+  if(presentation=='sheet'){
+    await showModalBottomSheet<void>(context:context,isScrollControlled:true,showDragHandle:true,
+      builder:(context)=>FractionallySizedBox(heightFactor:.8,child:page));
+  } else if(presentation=='dialog'){
+    await showDialog<void>(context:context,builder:(context)=>Dialog(child:SizedBox(width:560,height:480,child:page)));
+  } else {await Navigator.of(context).push<void>(MaterialPageRoute(builder:(_)=>page));}
+}
+
 class _PluginDynamicPage extends StatefulWidget {
   const _PluginDynamicPage({
     required this.service, required this.pluginId, required this.pluginName,
@@ -172,7 +187,7 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
     super.dispose();
   }
 
-  Future<void> _load([String? action]) async {
+  Future<void> _load([String? action,Object? value]) async {
     if (_busy || !_active) return;
     if (action != null) {
       if (!(_form.currentState?.validate() ?? false)) return;
@@ -183,7 +198,8 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
       final model = await widget.service.loadPage(
         pluginId: widget.pluginId, pageId: widget.pageId,
         session: widget.session, previous: action == null ? null : _model,
-        action: action, values: action == null ? const {} : Map.of(_values),
+        action: action, value:value, values: action == null ? const {} : Map.of(_values),
+        isCurrent:()=>mounted && _active,
       );
       if (!mounted || !_active) return;
       setState(() {
@@ -211,7 +227,7 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
         appBar: AppBar(title: Text(widget.pluginName + ' · ' + widget.title)),
         body: SafeArea(
           child: !_active
-              ? const Center(child: Text('插件已停用或会话已结束，请返回。'))
+              ? const Center(child: Text('插件已停用'))
               : Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 760),
@@ -229,10 +245,10 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
                               if (mounted && discard == true) await _load();
                             }, child: const Text('刷新'))),
                         if (_error) ...[
-                          const Text('插件页面加载或操作失败。'),
+                          const Text('加载失败，请重试。'),
                           TextButton(
                             onPressed: _busy ? null : () => _load(),
-                            child: const Text('重新打开页面'),
+                            child: const Text('重试'),
                           ),
                         ],
                         if (model != null)
@@ -241,6 +257,11 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
+                                if(model.tree!=null) PluginUiTreeView(node:model.tree!,busy:_busy||_error,
+                                  onAction:(id,value)=>unawaited(_load(id,value)),
+                                  onPage:(id,presentation)=>unawaited(openPluginPage(context,widget.service,widget.pluginId,id,presentation:presentation)),
+                                  fieldBuilder:(id)=>PluginSettingFields(fields:model.fields.where((f)=>f.key==id).toList(),values:_values,busy:_busy||_error,changed:()=>setState(()=>_dirty=true))),
+                                if(model.tree==null)...[
                                 for (final text in model.text)
                                   Padding(
                                     padding: const EdgeInsets.symmetric(vertical: 8),
@@ -265,6 +286,7 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
                                       child: Text(action.value),
                                     ),
                                   ),
+                                ],
                               ],
                             ),
                           ),

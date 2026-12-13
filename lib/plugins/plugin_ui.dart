@@ -1,4 +1,5 @@
 import 'plugin_configuration.dart';
+import 'plugin_ui_tree.dart';
 
 String _name(Object? value) {
   if (value is! String || !RegExp(r'^[A-Za-z0-9_.-]{1,96}$').hasMatch(value)) {
@@ -143,7 +144,15 @@ class PluginUiBlock {
 /// Bounded dynamic page model returned by a provider. No executable widgets,
 /// native objects or implicit actions. The host owns all rendering.
 class PluginPageModel {
-  const PluginPageModel._(this.text, this.fields, this.actions, this.blocks);
+  const PluginPageModel._(this.text, this.fields, this.actions, this.blocks, this.tree);
+  final PluginUiNode? tree;
+
+  bool acceptsAction(String id,Object? value) {
+    if(!actions.containsKey(id))return false;
+    if(tree==null)return value==null;
+    final node=tree!.descendants.where((n)=>n.action==id).firstOrNull;
+    return node!=null && node.props['enabled']!=false && node.acceptsValue(value);
+  }
   final List<String> text;
   final List<PluginUiBlock> blocks;
   final List<PluginConfigField> fields;
@@ -165,11 +174,20 @@ class PluginPageModel {
       if (size > 16384) throw const FormatException('插件页面文本过长');
       text.add(line);
     }
-    return PluginPageModel._(
-      List.unmodifiable(text),
-      PluginConfigField.parseList(raw['fields']),
-      _labels(raw['actions'], 12),
-      PluginUiBlock.parseList(raw['blocks']),
-    );
+    final fields=PluginConfigField.parseList(raw['fields']);
+    final actions=_labels(raw['actions'],12);
+    final blocks=PluginUiBlock.parseList(raw['blocks']);
+    final tree=raw['tree']==null?null:PluginUiNode.parse(raw['tree']);
+    if(tree!=null){
+      if(text.isNotEmpty || blocks.isNotEmpty)throw const FormatException('Layout and legacy blocks cannot be mixed');
+      final usedFields=<String>{},usedActions=<String>{};
+      for(final node in tree.descendants){
+        final field=node.field,action=node.action;
+        if(field!=null && (!fields.any((f)=>f.key==field)||!usedFields.add(field)))throw const FormatException('Invalid layout field');
+        if(action!=null && (!actions.containsKey(action)||!usedActions.add(action)))throw const FormatException('Invalid layout action');
+      }
+      if(usedFields.length!=fields.length || usedActions.length!=actions.length)throw const FormatException('Unused layout declaration');
+    }
+    return PluginPageModel._(List.unmodifiable(text),fields,actions,blocks,tree);
   }
 }

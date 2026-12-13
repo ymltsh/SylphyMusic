@@ -91,3 +91,5 @@ v1.0.97 新增通用 [音源界面及实例配置](PLUGIN_SOURCE_UI.md)：在原
 `ui.homeActions` 和 `ui.playlistActions` 使用同一已声明命令 ID 列表（每位置最多 8 项），分别在首页及歌单菜单展示，需 `ui.contribute`，歌单额外需 `playlists.read`。命令上下文为 `{location:'home.actions'}` 或 `{location:'playlist.context',playlistId}`；不自动附带整份歌单数据。菜单令牌绑定当次运行实例，重启后的旧菜单无效。
 
 只有交互权限而无页面/快捷操作声明的插件，也可以从插件工具处理请求。界面文案规范见 [PLUGIN_UI_COPY.md](PLUGIN_UI_COPY.md)。
+
+新增可嵌套的 [声明式布局树](PLUGIN_UI_TREE.md)，兼容旧页面协议。
