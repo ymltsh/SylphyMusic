@@ -26,13 +26,13 @@
     {
       "id": "org.sylphy.cast",
       "name": "局域网播放投送",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "apiVersion": "0.1.0",
-      "description": "固定投送/接收模式、后台监听、可选六位验证码、同源曲库映射与播放队列同步。投送按钮由用户在播放页编辑器手动添加；使用接收端音乐源，不传输音频。需要 SylphyMusic 1.1.10+124 或兼容版本。实验版本，待真机验证。",
+      "description": "修复自动发现：重复广播与组播辅助、接收端主动公告、监听自动恢复，明确网络权限错误。移除手动地址及历史地址连接入口，设备仅通过自动发现选择。需要 SylphyMusic 1.1.10+124 或兼容版本，待真机验证。",
       "author": "SylphyCast",
       "category": "播放增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/5cc6113f1208d937051a1cf6b88b8346b2630dca/plugin-marketplace/plugins/sylphy-cast-0.2.0.sylphyplugin",
-      "sha256": "660e83b89e9406215af372fc37f2d05d9357fe783d8fafb6dbddc9414207f3ed"
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/c60e9a1141d8aa3883799c1657266dd8f9372dea/plugin-marketplace/plugins/sylphy-cast-0.2.1.sylphyplugin",
+      "sha256": "a73a20db8bd588321d61247ced76198cfdfdd3ecaa6a09002ce0473d7aebd951"
     }
   ]
 }
