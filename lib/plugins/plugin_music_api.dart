@@ -291,65 +291,7 @@ class PluginMusicApi {
       throw const PluginException('invalid_argument');
     }
     final key = _string(raw['sourceKey'], 64);
-    if (!RegExp(r'^[a-f0-9]{64}
-    call.checkActive();
-    final snapshot = playback.snapshot;
-    final current = playback.current;
-    return {
-      'current': current == null ? null : _track(current),
-      'playing': playback.playing, 'buffering': playback.buffering,
-      'positionMs': playback.position.inMilliseconds,
-      'durationMs': playback.duration.inMilliseconds,
-      'volume': playback.volume, 'speed': playback.speed,
-      'index': snapshot.index, 'queueLength': snapshot.tracks.length,
-      'shuffle': snapshot.shuffle, 'repeat': snapshot.repeat.name,
-      'hasError': playback.error != null,
-    };
-  }
-
-  Future<Object?> _queue(PluginCall call, JsonObject args) async {
-    call.checkActive();
-    final page = _page(args);
-    final tracks = playback.snapshot.tracks;
-    final items = tracks.skip(page.offset).take(page.limit)
-        .map((key) => _ref(TrackRef.parse(key))).toList();
-    final end = page.offset + items.length;
-    return {
-      'items': items, 'total': tracks.length, 'offset': page.offset,
-      'nextOffset': end < tracks.length && items.isNotEmpty ? end : null,
-    };
-  }
-
-  Future<Object?> _playlists(PluginCall call, JsonObject args) async {
-    call.checkActive();
-    final page = _page(args);
-    final list = playlists();
-    final items = list.skip(page.offset).take(page.limit).map(_playlist).toList();
-    final end = page.offset + items.length;
-    return {
-      'items': items, 'total': list.length, 'offset': page.offset,
-      'nextOffset': end < list.length && items.isNotEmpty ? end : null,
-    };
-  }
-
-  Future<Object?> _entries(PluginCall call, JsonObject args) async {
-    final page = _page(args);
-    final id = _string(args['id'], 256);
-    if (await db.playlist(id) == null) throw const PluginException('playlist_unavailable');
-    call.checkActive();
-    final entries = await db.playlistEntries(id, offset: page.offset, limit: page.limit + 1);
-    call.checkActive();
-    return {
-      'items': [
-        for (final entry in entries.take(page.limit))
-          {'entryId': entry.id, 'ref': _ref(TrackRef.parse(entry.key))},
-      ],
-      'offset': page.offset,
-      'nextOffset': entries.length > page.limit ? page.offset + page.limit : null,
-    };
-  }
-}
-).hasMatch(key)) {
+    if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(key)) {
       throw const PluginException('invalid_argument');
     }
     final id = _string(raw['trackId'], 16384);

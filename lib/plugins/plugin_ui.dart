@@ -29,7 +29,8 @@ class PluginUiContributions {
   const PluginUiContributions._(this.pages, this.shortcuts, this.playerActions, this.trackActions);
   final Map<String, String> pages;
   final List<String> shortcuts, playerActions, trackActions;
-  bool get isEmpty => pages.isEmpty && shortcuts.isEmpty;
+  bool get isEmpty => pages.isEmpty && shortcuts.isEmpty &&
+      playerActions.isEmpty && trackActions.isEmpty;
 
   factory PluginUiContributions.parse(Object? raw, Map<String, String> commands) {
     if (raw == null) return const PluginUiContributions._({}, [], [], []);
