@@ -50,3 +50,5 @@ manifest.permissions 申请 tasks.schedule，入口注册 task.fired。通过宿
 
 
 运行时致命退出（包括空闲状态）主动撤销会话，取消所属定时器与排队任务；不等待下一次任务发现运行时故障。详见 [故障与停用契约](PLUGIN_RELIABILITY.md)。
+
+`app.backgrounded` 无额外权限，在应用首次进入 hidden/paused 时投递 null，每次退到后台只发一次；应用恢复仍发 app.resumed。不是系统后台服务。

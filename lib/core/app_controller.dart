@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -166,6 +167,7 @@ class SylphyApp extends ChangeNotifier {
     journal: rpJournal,
     mailbox: penpalMailbox,
     orderResults: _orderRecommendations,
+    provideCandidates: _provideRecommendationCandidates,
     llm: LlmRecommendationClient(
       apiSettings,
       vault,
@@ -216,6 +218,7 @@ class SylphyApp extends ChangeNotifier {
     root,
     assets: assets,
     tags: webDavTags,
+    provideMissing: _provideArtwork,
   );
   late final lyrics = LyricsStore(
     db,
@@ -308,8 +311,8 @@ class SylphyApp extends ChangeNotifier {
         app.plugins.emit('app.resumed');
         unawaited(app.sleepTimer.checkDue());
       },
-      onPause: () => app._appForeground = false,
-      onHide: () => app._appForeground = false,
+      onPause: app._pluginBackgrounded,
+      onHide: app._pluginBackgrounded,
     );
     await app.appearance.initialize();
     await app.desktopPreferences.initialize();
@@ -1207,6 +1210,62 @@ class SylphyApp extends ChangeNotifier {
         .toList();
     await jobs.schedule(playlist.name, refs);
     notifyListeners();
+  }
+
+  void _pluginBackgrounded() {
+    if (!_appForeground) return;
+    _appForeground = false;
+    plugins.emit('app.backgrounded');
+  }
+
+  Future<List<TrackCandidate>?> _provideRecommendationCandidates(bool personal,int limit) async {
+    const point=PluginExtensionPoint.recommendationCandidates;
+    if(_disposed || !plugins.hasActiveExtension(point))return null;
+    final revision=plugins.extensionRevision.value;
+    final raw=await plugins.invokeSelectedExtension(point,{'kind':'tracks','limit':limit});
+    if(raw is! List || raw.length>limit || _disposed || plugins.extensionRevision.value!=revision)return null;
+    final refs=<TrackRef>{for(final item in raw)TrackRef(item['sourceId'] as String,item['id'] as String)};
+    final result=await recommendationRepository.candidatesForRefs(refs.toList(),personal:personal);
+    return !_disposed && plugins.extensionRevision.value==revision?result:null;
+  }
+
+  /// Explicitly selected search provider, independently paged; the original
+  /// catalog search and its queue stay intact.
+  Future<({List<Track> tracks,bool more})?> pluginSearch(String query,String? sourceId,int offset)async{
+    const point=PluginExtensionPoint.searchResults;
+    if(_disposed || !plugins.hasActiveExtension(point))return null;
+    final revision=plugins.extensionRevision.value;
+    const limit=100;
+    final raw=await plugins.invokeSelectedExtension(point,{'query':query,'sourceId':sourceId,'offset':offset,'limit':limit});
+    if(raw is! List || raw.length>limit)return null;
+    bool current()=>!_disposed && plugins.extensionRevision.value==revision;
+    final refs=<TrackRef>{};
+    final tracks=<Track>[];
+    for(final item in raw){
+      if(!current())return null;
+      final ref=TrackRef(item['sourceId'] as String,item['id'] as String);
+      if((sourceId!=null && ref.sourceId!=sourceId)||!refs.add(ref))continue;
+      final track=await db.track(ref);
+      if(track!=null && !track.missing && (await db.source(ref.sourceId))?.enabled==true && !await db.blocked(ref)){
+        tracks.add(track);
+      }
+    }
+    return current()?(tracks:tracks,more:raw.length==limit):null;
+  }
+
+  Future<List<int>?> _provideArtwork(Track track,bool artist)async{
+    const point=PluginExtensionPoint.artworkProvider;
+    if(_disposed || !plugins.hasActiveExtension(point))return null;
+    final revision=plugins.extensionRevision.value;
+    final raw=await plugins.invokeSelectedExtension(point,{
+      'ref':{'sourceId':track.ref.sourceId,'id':track.ref.id},
+      'title':track.title,'artist':track.artist,'album':track.album,'durationMs':track.durationMs,
+      'kind':artist?'artist':'cover',
+    });
+    if(raw is! String || _disposed || plugins.extensionRevision.value!=revision ||
+        (await db.source(track.ref.sourceId))?.enabled!=true)return null;
+    if(_disposed || plugins.extensionRevision.value!=revision)return null;
+    try{return base64Decode(raw);}on FormatException{return null;}
   }
 
   Future<Object?> _orderRecommendations(String kind,List<Track> tracks) async {

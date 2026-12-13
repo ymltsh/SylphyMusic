@@ -27,3 +27,5 @@ ref 为 {sourceId,id}。返回文本沿用现有 LRC 或纯文本解析器，UTF
     sylphy.hook("lyrics.display.transform", ({value}) => value);
 
 以上只展示契约，不实现具体业务。SDK 类型见 examples/plugins/sylphy.d.ts。编译验证使用既有 Build；未执行功能、设备或额外测试。
+
+`lyrics.set({ref,text})` 需独立 `lyrics.write` 授权，沿用原生手动歌词存储及资产更新；原始歌词读取和展示转换仍独立。非空 UTF-8 文本遵循既有文件/Bridge 容量，写入成功后保留手动歌词优先级。

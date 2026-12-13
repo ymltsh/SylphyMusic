@@ -19,6 +19,7 @@ class PluginMediaApi {
     host.register('lyrics.get', _lyrics, permission: 'lyrics.read',
         timeout: const Duration(seconds: 20));
     host.register('artwork.cached', _artwork, permission: 'artwork.read');
+    host.register('lyrics.set', _setLyrics, permission:'lyrics.write',timeout:const Duration(seconds:20));
   }
 
   Future<Track> _track(PluginCall call, JsonObject args) async {
@@ -48,6 +49,15 @@ class PluginMediaApi {
       throw const PluginException('asset_too_large');
     }
     return {'text': text, 'timed': parseLrc(text).isNotEmpty};
+  }
+
+  Future<Object?> _setLyrics(PluginCall call,JsonObject args) async {
+    final text=args['text'];
+    if(text is! String || text.trim().isEmpty || utf8.encode(text).length>1024*1024)throw const PluginException('invalid_argument');
+    final track=await _track(call,args);
+    await lyrics().saveManual(track,text,guard:()async{call.checkActive();return true;});
+    call.checkActive();
+    return true;
   }
 
   Future<Object?> _artwork(PluginCall call, JsonObject args) async {

@@ -3,6 +3,7 @@
 const pluginEvents = <String, String?>{
   'app.started': null,
   'app.resumed': null,
+  'app.backgrounded': null,
   'config.changed': null,
   'sources.config.changed': 'sources.configure',
   'task.fired': 'tasks.schedule',
@@ -29,6 +30,7 @@ const pluginEvents = <String, String?>{
 
 const broadcastPluginEvents = {
   'app.resumed',
+  'app.backgrounded',
   'player.boundary',
   'history.changed',
   'sources.changed',

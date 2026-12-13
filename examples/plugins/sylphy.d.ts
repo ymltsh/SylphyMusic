@@ -209,13 +209,14 @@ interface SylphyApi {
   call(method: "playlists.removeEntry", args: {id: string; entryId: string}): Promise<boolean>;
   call(method: "favorites.containsLocal", args: {ref: SylphyTrackRef}): Promise<boolean>;
   call(method: "favorites.setLocal", args: {ref: SylphyTrackRef; selected: boolean}): Promise<boolean>;
+  call(method: "lyrics.set", args:{ref:SylphyTrackRef;text:string}):Promise<boolean>;
   call(method: "lyrics.get", args: {ref: SylphyTrackRef}): Promise<{text: string; timed: boolean} | null>;
   call(method: "artwork.cached", args: {ref: SylphyTrackRef}): Promise<{base64: string; bytes: number; mimeType: string} | null>;
   /** Current user-approved declared configuration, not private storage. */
   call(method: "config.get", args?: Record<string, never>): Promise<Record<string, string | number | boolean>>;
   on(name: "player.queueChanged", handler: (payload: {index: number; queueLength: number; shuffle: boolean; repeat: string}) => SylphyJson | void | Promise<SylphyJson | void>): void;
   on(name: "player.parametersChanged", handler: (payload: {volume: number; speed: number}) => SylphyJson | void | Promise<SylphyJson | void>): void;
-  on(name: "app.started" | "app.resumed" | "config.changed", handler: (payload:null) => SylphyJson|void|Promise<SylphyJson|void>):void;
+  on(name: "app.started" | "app.resumed" | "app.backgrounded" | "config.changed", handler: (payload:null) => SylphyJson|void|Promise<SylphyJson|void>):void;
   on(name: "task.fired", handler: (payload:{id:string;payload:SylphyJson}) => SylphyJson|void|Promise<SylphyJson|void>):void;
   on(name: "player.trackChanged", handler:(payload:{previous:SylphyTrackRef|null;current:SylphyTrackRef|null})=>SylphyJson|void|Promise<SylphyJson|void>):void;
   on(name: "player.stateChanged", handler:(payload:{current:SylphyTrackRef|null;playing:boolean;buffering:boolean;hasError:boolean})=>SylphyJson|void|Promise<SylphyJson|void>):void;
@@ -231,6 +232,9 @@ interface SylphyApi {
   provider(name: `source.provider.${string}`, handler: (input: SylphySourceRequest) => SylphySourceResponse | Promise<SylphySourceResponse>): void;
   provider(name: `player.component.${string}`, handler: (input: {instanceId:string;surface?:'shortcut';event:'open'|'refresh'|'trackChanged'|'action';action?:string;value?:number|boolean}) => string | SylphyPageModel | null | Promise<string | SylphyPageModel | null>): void;
   provider(name: `ui.page.${string}`, handler: (event: SylphyPageEvent) => SylphyPageModel | Promise<SylphyPageModel>): void;
+  provider(name: "recommendations.candidates", handler:(input:{kind:"tracks";limit:number})=>SylphyTrackRef[]|null|Promise<SylphyTrackRef[]|null>):void;
+  provider(name: "search.results", handler:(input:{query:string;sourceId:string|null;offset:number;limit:number})=>SylphyTrackRef[]|null|Promise<SylphyTrackRef[]|null>):void;
+  provider(name: "artwork.missing", handler:(input:SylphyLyricsContext & {kind:"cover"|"artist"})=>string|null|Promise<string|null>):void;
   provider(name: "lyrics.missing", handler: (input: SylphyLyricsContext) => string | null | Promise<string | null>): void;
   provider(name: string, handler: SylphyHandler): void;
   call(method: "log.write", args: {level: "info" | "warn" | "error"; message: string}): Promise<boolean>;

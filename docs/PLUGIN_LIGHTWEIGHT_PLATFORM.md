@@ -51,3 +51,5 @@ SDK 事件、扩展点名称及权限说明的静态清单检查已接入 CI（c
 减法审计后，局域网多个插件共享发现端口，私有存储按键使用现有 SQLite 表、迁移旧整体 JSON；用户选择文件和 HTTP 流按需分块消费。保留必要的活跃资源预算，具体见 [设计哲学](PLUGIN_DESIGN_PRINCIPLES.md)。
 
 通信分为 [基础 TCP/UDP 传输](PLUGIN_TRANSPORT.md) 与可选协议/发现/配对便捷层；插件可自行决定端口和协议，不必使用宿主 LAN 协议。
+
+新增用户选择的 `recommendations.candidates`（每日歌曲候选引用）、`search.results`（搜索页独立歌曲结果）、`artwork.missing`（原生封面缺失时提供图像）以及 `lyrics.set` 和 `app.backgrounded`。参见 [业务扩展](PLUGIN_BUSINESS_EXTENSIONS.md)。

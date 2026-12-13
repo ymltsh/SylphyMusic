@@ -131,7 +131,9 @@ class PluginService extends ChangeNotifier {
         'methods': _manager.host.availableMethods(call.session),
         if (call.session.permissions.contains('network.access') ||
             call.session.permissions.contains('network.websocket') ||
-            call.session.permissions.contains('network.download'))
+            call.session.permissions.contains('network.download') ||
+            call.session.permissions.contains('network.tcp') ||
+            call.session.permissions.contains('network.udp'))
           'networkOrigins': call.session.networkOrigins?.toList(),
         'extensions': [
           for (final point in PluginExtensionPoint.values)

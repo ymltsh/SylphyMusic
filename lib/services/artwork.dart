@@ -21,6 +21,7 @@ class ArtworkStore {
     WebDavTags? tags,
     OnlineArtworkSource? onlineArtwork,
     this.enableOnlineFallback = true,
+    this.provideMissing,
   }) : assets = assets ?? MediaAssetStore(db, root),
        _ownsAssets = assets == null,
        tags = tags ?? WebDavTags(factory),
@@ -37,6 +38,7 @@ class ArtworkStore {
   final OnlineArtworkSource onlineArtwork;
   final bool _ownsOnlineArtwork;
   final bool enableOnlineFallback;
+  final Future<List<int>?> Function(Track track,bool artist)? provideMissing;
   final Map<HttpClient, String> _clients = {};
   final Map<MusicAdapter, String> _adapters = {};
   final List<Completer<void>> _waiting = [];
@@ -90,11 +92,18 @@ class ArtworkStore {
     required bool artist,
     bool forceRefresh = false,
   }) async {
-    if (!enableOnlineFallback ||
-        _stopped ||
-        epoch != (_epochs[track.ref.sourceId] ?? 0)) {
-      return null;
+    if (_stopped || epoch != (_epochs[track.ref.sourceId] ?? 0)) return null;
+    if(provideMissing!=null){
+      try{
+        final bytes=await provideMissing!(track,artist);
+        if(_stopped || epoch!=(_epochs[track.ref.sourceId]??0))return null;
+        if(bytes!=null && bytes.isNotEmpty){
+          await assets.validate('cover',bytes);
+          return AssetPayload(bytes);
+        }
+      }catch(_){/* invalid or unavailable provider: preserve native fallback */}
     }
+    if(!enableOnlineFallback || _stopped || epoch!=(_epochs[track.ref.sourceId]??0))return null;
     final bytes = await onlineArtwork.fetch(
       track,
       artist: artist,

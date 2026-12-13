@@ -33,10 +33,12 @@ class RecommendationService {
     this.journal,
     this.mailbox,
     this.orderResults,
+    this.provideCandidates,
   }) : llm = llm,
        _trends = PublicMusicTrends(db);
   /// Optional ordering only; the original candidates and reasons stay intact.
   final Future<Object?> Function(String kind, List<Track> tracks)? orderResults;
+  final Future<List<TrackCandidate>?> Function(bool personal,int limit)? provideCandidates;
   final DiagnosticLogs? diagnostics;
 
   Future<List<T>> _order<T>(String kind,List<T> items,Track Function(T) track) async {
@@ -173,9 +175,13 @@ class RecommendationService {
     final seed = stableSeed('daily:$day:$generation:v1');
     final personal =
         await db.setting('recommendation_personalization_enabled') != 'false';
-    final candidates = personal
+    List<TrackCandidate>? provided;
+    if(provideCandidates!=null && !_closed){
+      try{provided=await provideCandidates!(personal,1200);}catch(_){/* native fallback */}
+    }
+    final candidates = provided ?? (personal
         ? await repository.candidates(seed)
-        : await repository.randomCandidates(seed);
+        : await repository.randomCandidates(seed));
     if (candidates.isEmpty) {
       _record('generation_empty', 'daily', count: 0, reason: 'no_candidates');
       return DailyMix(day, generation, const []);
