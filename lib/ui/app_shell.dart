@@ -1702,6 +1702,14 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   }
 
   Future<void> _playlistAction(String action, PlaylistModel p) async {
+    if (action.startsWith('plugin:')) {
+      try {
+        await app.plugins.runContribution('playlist.context',action,playlistId:p.id);
+      } catch (_) {
+        if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('操作失败，请重试。')));
+      }
+      return;
+    }
     if (action == 'export_json') {
       await _act(() async {
         final playlist = await app.exportPlaylistJson(p.id);

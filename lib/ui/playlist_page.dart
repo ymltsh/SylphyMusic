@@ -353,6 +353,8 @@ List<PopupMenuEntry<String>> playlistMenuItems(
       PopupMenuItem(value: 'remove', child: Text(cloud ? '从本设备移除' : '删除本地歌单')),
     if (cloud && editable && online)
       const PopupMenuItem(value: 'delete_remote', child: Text('从服务器删除（在线）')),
+    for(final action in app.plugins.contributedActions('playlist.context'))
+      PopupMenuItem(value:action.token,child:Text(action.label)),
   ];
 }
 

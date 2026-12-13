@@ -54,7 +54,7 @@ class _PluginToolsPageState extends State<PluginToolsPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.service,
+    listenable: Listenable.merge([widget.service,widget.service.prompts]),
     builder: (context, _) => Scaffold(
       appBar: AppBar(title: const Text('插件工具')),
       body: SafeArea(
@@ -62,7 +62,7 @@ class _PluginToolsPageState extends State<PluginToolsPage> {
           padding: const EdgeInsets.all(16),
           children: [
             PluginPromptList(service:widget.service),
-            if (widget.service.uiPlugins.isEmpty)
+            if (widget.service.uiPlugins.isEmpty && widget.service.prompts.pending.isEmpty)
               const ListTile(title: Text('没有可用的插件工具')),
             for (final plugin in widget.service.uiPlugins)
               Card(

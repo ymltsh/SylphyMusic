@@ -648,6 +648,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               SizedBox(height: desktop ? 16 : 24),
               albumSection,
             ],
+            ListenableBuilder(listenable:app.plugins,builder:(context,_) {
+              final actions=app.plugins.contributedActions('home.actions');
+              if(actions.isEmpty)return const SizedBox.shrink();
+              return Padding(padding:const EdgeInsets.only(top:16),child:Card.filled(child:Column(children:[
+                for(final action in actions) ListTile(
+                  title:Text(action.label),trailing:const Icon(Icons.chevron_right),
+                  onTap:() async {
+                    try {await app.plugins.runContribution('home.actions',action.token);}
+                    catch (_) {if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('操作失败，请重试。')));}
+                  },
+                ),
+              ])));
+            }),
             // The desktop footer already shows the current track and its controls.
             if (!desktop) ...[
               const SizedBox(height: 24),

@@ -214,18 +214,22 @@ class PluginService extends ChangeNotifier {
           running(item.id) && !item.manifest.ui.isEmpty))
       : const [];
 
+  final _menuSessionIds = Expando<String>();
+  String _menuSessionId(Object identity) => _menuSessionIds[identity] ??= const Uuid().v4();
+
   /// Namespaced native menu contributions. Only trusted UI invokes these.
   List<({String token, String label})> contributedActions(String location) {
-    if (!enabled || (location != 'player.actions' && location != 'track.context')) return const [];
+    if (!enabled || !PluginUiContributions.locations.contains(location)) return const [];
+    final contextPermission = PluginUiContributions.contextPermission(location);
     final actions = <({String token, String label})>[];
     for (final record in _records) {
-      if (!running(record.id) || !record.grantedPermissions.contains('ui.contribute') ||
-          (location == 'track.context' && !record.grantedPermissions.contains('library.read'))) continue;
-      final commands = location == 'player.actions'
-          ? record.manifest.ui.playerActions : record.manifest.ui.trackActions;
+      final identity = uiSession(record.id);
+      if (identity == null || !record.grantedPermissions.contains('ui.contribute') ||
+          (contextPermission != null && !record.grantedPermissions.contains(contextPermission))) continue;
+      final commands = record.manifest.ui.actionsAt(location);
       for (final command in commands) {
         if (!hasCommand(record.id, command)) continue;
-        actions.add((token: 'plugin:${record.id}:$command:${record.digest}',
+        actions.add((token: 'plugin:${record.id}:$command:${_menuSessionId(identity)}',
           label: '${record.manifest.name} · ${record.manifest.commands[command]}'));
         if (actions.length >= 16) return actions;
       }
@@ -233,7 +237,7 @@ class PluginService extends ChangeNotifier {
     return actions;
   }
 
-  Future<Object?> runContribution(String location, String token, {TrackRef? track}) async {
+  Future<Object?> runContribution(String location, String token, {TrackRef? track, String? playlistId}) async {
     _requireEnabled();
     final parts = token.split(':');
     if (parts.length != 4 || parts.first != 'plugin' ||
@@ -242,11 +246,18 @@ class PluginService extends ChangeNotifier {
     }
     final record = _records.firstWhere((item) => item.id == parts[1]);
     final session = uiSession(record.id);
-    if (session == null || (location == 'track.context' && track == null)) {
+    if (session == null || (location == 'track.context' && track == null) ||
+        (location == 'playlist.context' && (playlistId == null || playlistId.isEmpty))) {
+      throw const PluginException('command_unavailable');
+    }
+    final playlist = location == 'playlist.context' ? await _db.playlist(playlistId!) : null;
+    if (location == 'playlist.context' && playlist == null) throw const PluginException('command_unavailable');
+    if (!identical(uiSession(record.id),session) || !contributedActions(location).any((a)=>a.token==token)) {
       throw const PluginException('command_unavailable');
     }
     final payload = <String, Object?>{
       'location': location,
+      if (playlist != null) 'playlistId': playlist.id,
       if (track != null && record.grantedPermissions.contains('library.read'))
         'track': {'sourceId': track.sourceId, 'id': track.id},
     };

@@ -26,14 +26,27 @@ Map<String, String> _labels(Object? raw, int limit) {
 
 /// Static menu declarations. Host-owned surfaces require explicit permission.
 class PluginUiContributions {
-  const PluginUiContributions._(this.pages, this.shortcuts, this.playerActions, this.trackActions);
+  const PluginUiContributions._(this.pages, this.shortcuts, this.playerActions, this.trackActions, this.homeActions, this.playlistActions);
   final Map<String, String> pages;
-  final List<String> shortcuts, playerActions, trackActions;
-  bool get isEmpty => pages.isEmpty && shortcuts.isEmpty &&
-      playerActions.isEmpty && trackActions.isEmpty;
+  final List<String> shortcuts, playerActions, trackActions, homeActions, playlistActions;
+  bool get hasNativeActions => playerActions.isNotEmpty || trackActions.isNotEmpty || homeActions.isNotEmpty || playlistActions.isNotEmpty;
+  List<String> actionsAt(String location) => switch(location) {
+    'player.actions' => playerActions,
+    'track.context' => trackActions,
+    'home.actions' => homeActions,
+    'playlist.context' => playlistActions,
+    _ => const [],
+  };
+  static const locations = {'player.actions','track.context','home.actions','playlist.context'};
+  static String? contextPermission(String location) => switch(location) {
+    'track.context' => 'library.read',
+    'playlist.context' => 'playlists.read',
+    _ => null,
+  };
+  bool get isEmpty => pages.isEmpty && shortcuts.isEmpty && !hasNativeActions;
 
   factory PluginUiContributions.parse(Object? raw, Map<String, String> commands) {
-    if (raw == null) return const PluginUiContributions._({}, [], [], []);
+    if (raw == null) return const PluginUiContributions._({}, [], [], [], [], []);
     if (raw is! Map) throw const FormatException('插件界面清单无效');
     final pages = _labels(raw['pages'], 8);
     List<String> actions(String key, int limit) {
@@ -51,13 +64,16 @@ class PluginUiContributions {
       return List.unmodifiable(result);
     }
     return PluginUiContributions._(pages, actions('shortcuts', 16),
-        actions('playerActions', 8), actions('trackActions', 8));
+        actions('playerActions', 8), actions('trackActions', 8),
+        actions('homeActions',8),actions('playlistActions',8));
   }
 
   Map<String, Object?> toJson() => {
     'pages': pages, 'shortcuts': shortcuts,
     if (playerActions.isNotEmpty) 'playerActions': playerActions,
     if (trackActions.isNotEmpty) 'trackActions': trackActions,
+    if (homeActions.isNotEmpty) 'homeActions': homeActions,
+    if (playlistActions.isNotEmpty) 'playlistActions': playlistActions,
   };
 }
 

@@ -120,12 +120,15 @@ class PluginManifest {
     }
     final providers = parseSourceProviders(raw['sourceProviders'], requested.cast<String>().toSet());
     final ui = PluginUiContributions.parse(raw['ui'], commands);
-    if ((ui.playerActions.isNotEmpty || ui.trackActions.isNotEmpty) &&
+    if (ui.hasNativeActions &&
         !requested.contains('ui.contribute')) {
       throw const FormatException('宿主菜单贡献需要 ui.contribute 权限');
     }
     if (ui.trackActions.isNotEmpty && !requested.contains('library.read')) {
       throw const FormatException('歌曲菜单贡献需要 library.read 权限');
+    }
+    if (ui.playlistActions.isNotEmpty && !requested.contains('playlists.read')) {
+      throw const FormatException('歌单菜单贡献需要 playlists.read 权限');
     }
     return PluginManifest._(
       id: id,
