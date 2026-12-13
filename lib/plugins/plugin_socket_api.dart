@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:uuid/uuid.dart';
 
+import '../services/device_transfer_transport.dart' show requireTransferLanPermission,isLanAddress;
 import 'plugin_host.dart';
 import 'plugin_network_scope.dart';
 
@@ -89,6 +90,7 @@ class PluginSocketApi {
     host.register('udp.joinMulticast',(call,args)async{
       final h=_owned(call,args,'udp'),group=_address(args['group']);
       if(!group.isMulticast)throw const PluginException('invalid_argument');
+      await _localPermission(call);_check(call,h);
       h.udp!.joinMulticast(group);return true;
     },permission:udp);
     host.register('udp.leaveMulticast',(call,args)async{
@@ -137,6 +139,20 @@ class PluginSocketApi {
     }
     return raw;
   }
+  // Reuse the application's existing Android local-network permission. Do
+  // not request it for loopback or ordinary public network clients.
+  bool _local(InternetAddress a){
+    if(a.isLoopback)return false;
+    if(a.isLinkLocal || a.isMulticast || isLanAddress(a))return true;
+    final bytes=a.rawAddress;
+    return a.type==InternetAddressType.IPv6 && (bytes[0]&0xfe)==0xfc ||
+        a.type==InternetAddressType.IPv4 && bytes.every((b)=>b==255);
+  }
+  Future<void> _localPermission(PluginCall call)async{
+    try{await requireTransferLanPermission();}
+    catch(_){call.checkActive();throw const PluginException('local_network_permission_denied');}
+    call.checkActive();
+  }
   void _scope(PluginCall call,String scheme,String host,int port){
     if(!PluginNetworkScope.allows(call.session.networkOrigins,Uri(scheme:scheme,host:host,port:port))){
       throw const PluginException('permission_denied');
@@ -179,6 +195,8 @@ class PluginSocketApi {
     _scope(call,'tcp',host,port);
     final h=_reserve(call,'tcp'),cancel=call.onCancel(()=>_close(h));
     try{
+      final address=InternetAddress.tryParse(host);
+      if(address!=null && _local(address) || host.toLowerCase().endsWith('.local'))await _localPermission(call);
       final task=await Socket.startConnect(host,port);
       // Even if revocation raced with DNS/connect setup, observe the socket
       // future and destroy any late successful connection.
@@ -198,6 +216,7 @@ class PluginSocketApi {
     if(shared is! bool)throw const PluginException('invalid_argument');
     final h=_reserve(call,'listener'),cancel=call.onCancel(()=>_close(h));
     try{
+      if(!address.isLoopback)await _localPermission(call);
       final server=await ServerSocket.bind(address,port,shared:shared);
       if(h.closed || call.cancelled){await server.close();throw const PluginException('cancelled');}
       h.server=server;h.accepts=_Pull(server);
@@ -219,7 +238,10 @@ class PluginSocketApi {
       if(socket==null){_close(h);throw const PluginException('socket_unavailable');}
       try{return _attach(_reserve(call,'tcp'),socket);}
       catch(_){socket.destroy();rethrow;}
-    }catch(e){_failure(call,e);}
+    }catch(e){
+      if(e is! PluginException || e.code!='socket_capacity')_close(h);
+      _failure(call,e);
+    }
     finally{cancel();h.reading=false;}
   }
 
@@ -279,6 +301,7 @@ class PluginSocketApi {
     if(broadcast is! bool || reuseAddress is! bool || reusePort is! bool)throw const PluginException('invalid_argument');
     final h=_reserve(call,'udp'),cancel=call.onCancel(()=>_close(h));
     try{
+      if(!address.isLoopback || broadcast)await _localPermission(call);
       final socket=await RawDatagramSocket.bind(address,port,reuseAddress:reuseAddress,reusePort:reusePort);
       if(h.closed || call.cancelled){socket.close();throw const PluginException('cancelled');}
       h.udp=socket;
@@ -300,7 +323,11 @@ class PluginSocketApi {
     final h=_owned(call,args,'udp'),address=_address(args['address']),port=_int(args['port'],1,65535);
     final data=_data(args,65507);
     _scope(call,'udp',address.address,port);
-    try{return h.udp!.send(data,address,port);}
+    try{
+      if(_local(address))await _localPermission(call);
+      _check(call,h);
+      return h.udp!.send(data,address,port);
+    }
     catch(e){_failure(call,e);}
   }
 
