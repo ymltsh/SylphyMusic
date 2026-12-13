@@ -20,17 +20,17 @@ class PluginNetworkScope {
   static Set<String>? parse(Object? raw) {
     if (raw == null) return null;
     if (raw is! List || raw.length > maxOrigins) {
-      throw const FormatException('网络授权范围无效');
+      throw const FormatException('网络地址无效');
     }
     final result = <String>{};
     for (final item in raw) {
       if (item is! String || item.length > 512) {
-        throw const FormatException('网络授权范围无效');
+        throw const FormatException('网络地址无效');
       }
       final uri = Uri.tryParse(item);
       if (uri == null || (uri.path.isNotEmpty && uri.path != '/') ||
           uri.hasQuery || uri.hasFragment || item.contains('*')) {
-        throw const FormatException('请填写完整 Origin，不含路径、查询或通配符');
+        throw const FormatException('请输入网站地址，不含页面路径、参数或通配符');
       }
       result.add(origin(uri));
     }

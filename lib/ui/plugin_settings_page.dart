@@ -62,7 +62,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('插件操作失败，请检查文件、版本或运行状态。')));
+        ).showSnackBar(const SnackBar(content: Text('操作失败，请重试。')));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -98,18 +98,18 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'sources.configure' => '在音乐源编辑页添加设置和操作',
     'sources.endpoint.probe' => '使用音乐源的登录信息检测已授权的服务器',
     'library.read' => '读取曲库和歌曲信息',
-    'history.read' => '读取个人最近播放记录（歌曲身份）',
-    'listening.read' => '读取个人收听时长、次数和排行统计',
-    'player.components' => '提供播放页组件',
-    'ui.contribute' => '在宿主播放页和歌曲菜单添加插件操作',
+    'history.read' => '读取最近播放记录',
+    'listening.read' => '读取收听统计',
+    'player.components' => '在播放页显示内容',
+    'ui.contribute' => '在应用菜单添加操作',
     'player.read' => '读取播放状态和播放队列',
     'player.control' => '控制播放、音量、进度和队列',
-    'player.delegate' => '经用户选择后接管前台播放命令并提供远程状态',
+    'player.delegate' => '作为可选的播放设备控制音乐',
     'playlists.read' => '读取歌单和收藏',
     'playlists.write' => '创建本地歌单',
-    'playlists.edit' => '编辑本地歌单名称及歌曲（含替换全部曲目）',
-    'playlists.delete' => '删除本地歌单及其全部条目',
-    'favorites.read' => '读取收藏状态',
+    'playlists.edit' => '修改本地歌单及其中的歌曲',
+    'playlists.delete' => '删除本地歌单',
+    'favorites.read' => '读取本地收藏',
     'favorites.write' => '添加或取消本地收藏',
     'lyrics.provide' => '为歌曲提供歌词',
     'lyrics.transform' => '调整歌词显示内容',
@@ -117,14 +117,14 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'artwork.read' => '读取已缓存的专辑封面',
     'tasks.schedule' => '应用运行时定时执行任务',
     'storage.readwrite' => '保存和读取插件自己的数据',
-    'files.import' => '读取用户明确选择导入该插件的文件',
-    'files.export' => '允许用户将插件封存的数据另存为文件',
+    'files.import' => '读取你选择的文件',
+    'files.export' => '保存插件生成的文件',
     'network.access' => '访问网络（含局域网），可发送插件获得的数据',
-    'network.websocket' => '与明确授权的 Origin 建立 WebSocket 长连接',
-    'network.download' => '从明确授权的 Origin 获取较大的网络响应（最多 8 MiB）',
-    'lan.discover' => '发现局域网中运行同一插件的设备',
-    'lan.connect' => '经双方确认后建立局域网双向消息连接',
-    'lan.advertise' => '在局域网发布插件服务并接收配对请求',
+    'network.websocket' => '与指定网站保持连接',
+    'network.download' => '从指定网站下载数据',
+    'lan.discover' => '查找同一网络中的设备',
+    'lan.connect' => '经确认后与其他设备通信',
+    'lan.advertise' => '允许其他设备发现并连接',
     _ => id,
   };
 
@@ -166,7 +166,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           if (catalogSource != null)
             Text(catalogSource == officialMarketplaceUrl ? '社区插件仓库' : '第三方插件仓库'),
           if (existing != null)
-            const Text('更新后需重新启用。保留仍声明的原有授权，新增权限默认关闭，请在详情与权限中单独授权。'),
+            const Text('更新后需要重新启用插件。新增权限需要单独允许。'),
           const SizedBox(height: 12),
           const Text('所需权限'),
           if (manifest.permissions.isEmpty) const Text('无额外权限'),
@@ -307,7 +307,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('恢复版本：' + previous.manifest.version),
-          const Text('恢复旧版本和权限，需重新启用。插件数据保持现状。'),
+          const Text('恢复旧版本后需要重新启用。插件数据不变，已取消的权限不会恢复。'),
           for (final permission in previous.manifest.permissions)
             Text('• ' + _permissionLabel(permission)),
         ],
@@ -518,7 +518,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
               if (failure != null) const Text('运行异常，可在诊断中查看原因。'),
               const SizedBox(height: 12),
               Text('权限', style: Theme.of(ctx).textTheme.titleSmall),
-              const Text('保存后会停止并按新授权重新启动已启用的插件。'),
+              const Text('更改权限后，插件将重新启动。'),
               if (manifest.permissions.isEmpty) const Text('无额外权限'),
               for (final permission in manifest.permissions)
                 CheckboxListTile(
@@ -534,14 +534,14 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                 const Divider(),
                 SwitchListTile(contentPadding: EdgeInsets.zero,
                   title: const Text('限制网络访问范围'),
-                  subtitle: const Text('关闭时 HTTP(S) 保留广泛访问权；WebSocket 与大响应请求必须显式填写允许范围。'),
+                  subtitle: const Text('关闭后，普通网络请求可以访问任意网站；持续连接和下载仍需要指定地址。'),
                   value: limited,
                   onChanged: (value) => setDialogState(() { limited = value; scopeError = null; })),
                 if (limited) TextFormField(
                   initialValue: originText, maxLines: 5, maxLength: 8192,
-                  decoration: InputDecoration(labelText: '允许的 Origin（每行一个）',
+                  decoration: InputDecoration(labelText: '允许的地址（每行一个）',
                     hintText: 'https://api.example.com', errorText: scopeError,
-                    helperText: '精确协议、主机和端口；空列表禁止所有网络请求。'),
+                    helperText: '例如 https://example.com:8080。留空则禁止访问。'),
                   onChanged: (value) { originText = value; if (scopeError != null) setDialogState(() => scopeError = null); },
                 ),
               ],
@@ -563,7 +563,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                 setDialogState(() => scopeError = error.message.toString());
               }
             },
-            child: const Text('保存授权'),
+            child: const Text('保存'),
           ),
         ],
       )),
@@ -581,20 +581,24 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     if (!mounted || picked.length != 1 || picked.single.path == null) return;
     final info = await service.importUserFile(plugin.id, session, picked.single.path!, picked.single.name);
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('已向 ${plugin.manifest.name} 导入 ${info['name']}')));
+      SnackBar(content: Text('已导入 ${info['name']}')));
   }
+
+  String _fileSize(int bytes) => bytes < 1024 ? '$bytes B' :
+      bytes < 1024 * 1024 ? '${(bytes / 1024).toStringAsFixed(1)} KB' :
+      '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 
   Future<void> _exportResource(InstalledPlugin plugin) async {
     final session = service.uiSession(plugin.id);
     if (session == null) return;
     final items = service.exportableResources(plugin.id, session);
     final selected = await showDialog<Map<String,Object?>>(context: context, builder:(ctx)=>AlertDialog(
-      title: Text('从 ${plugin.manifest.name} 导出资源'),
+      title: Text('${plugin.manifest.name} · 保存文件'),
       content: SizedBox(width:420, child: SingleChildScrollView(child: Column(
         mainAxisSize:MainAxisSize.min, children:[
-          if (items.isEmpty) const Text('没有已封存的资源'),
+          if (items.isEmpty) const Text('暂无可保存的文件'),
           for(final item in items) ListTile(title:Text(item['name'] as String),
-            subtitle:Text('${item['bytes']} B · ${item['mimeType']}'),
+            subtitle:Text(_fileSize(item['bytes'] as int)),
             onTap:()=>Navigator.pop(ctx,item)),
         ],
       ))),
@@ -602,10 +606,10 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     ));
     if (!mounted || selected == null) return;
     final bytes = service.exportUserResource(plugin.id,session,selected['id'] as String);
-    final saved = await FilePicker.saveFile(dialogTitle:'保存插件资源',
+    final saved = await FilePicker.saveFile(dialogTitle:'保存文件',
       fileName:selected['name'] as String,bytes:bytes);
     if (mounted && saved != null) ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content:Text('资源已导出')));
+      const SnackBar(content:Text('文件已保存')));
   }
 
   Future<void> _manageLan(InstalledPlugin plugin) async {
@@ -619,17 +623,21 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('仅在两台设备的完整配对指纹一致时确认连接。'),
+              const Text('请核对两台设备显示的完整代码，完全一致时再连接。'),
               if (connections.isEmpty) const Text('暂无连接或配对请求'),
               for (final connection in connections) ...[
                 const Divider(),
-                Text('${connection['address']} · ${connection['state']}'),
+                Text('${connection['address']} · ${switch (connection['state']) {
+                  'connecting' => '连接中', 'pending' => '等待确认',
+                  'approving' => '等待对方确认', 'connected' => '已连接',
+                  _ => '未连接',
+                }}'),
                 if (connection['fingerprint'] case final String fingerprint) ...[
                   SelectableText(fingerprint),
                   FilledButton(onPressed: () {
                     try { service.approveLanConnection(plugin.id, connection['id'] as String, fingerprint); }
                     catch (_) { /* The pending connection may have expired. */ }
-                  }, child: const Text('完整指纹一致，确认连接')),
+                  }, child: const Text('代码一致，连接')),
                 ],
                 TextButton(onPressed: () {
                   if (service.enabled) service.disconnectLanConnection(plugin.id, connection['id'] as String);
@@ -735,9 +743,9 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                   itemBuilder: (_) => [
                     item('详情与权限', () => _showDetails(plugin)),
                     if (running && plugin.grantedPermissions.contains('files.import'))
-                      item('导入文件给插件', () => _importResource(plugin)),
+                      item('导入文件', () => _importResource(plugin)),
                     if (running && plugin.grantedPermissions.contains('files.export'))
-                      item('导出插件资源', () => _exportResource(plugin)),
+                      item('保存文件', () => _exportResource(plugin)),
                     if (running && plugin.grantedPermissions.contains('lan.connect'))
                       item('局域网连接', () => _manageLan(plugin)),
                     if (plugin.grantedPermissions.contains(

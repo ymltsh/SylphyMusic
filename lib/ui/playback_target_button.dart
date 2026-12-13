@@ -28,18 +28,17 @@ Future<void> choosePlaybackTarget(BuildContext context, SylphyApp app) async {
     final target = app.playbackTarget;
     final selected = await showDialog<String>(
       context: context, builder: (ctx) => AlertDialog(
-        title: const Text('播放目标（前台实验功能）'),
+        title: const Text('播放设备'),
         content: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('${target.targetLabel} · ${target.status}'),
-            const Text('远程目标接管应用内播放界面并暂停本机。系统媒体按键与睡眠定时仍作用于本机。请先在插件中连接设备。'),
+            const Text('选择其他设备后，本机将暂停播放。锁屏控制和睡眠定时仍仅控制本机。'),
             ListTile(title: const Text('本机播放'), onTap: () => Navigator.pop(ctx, 'local')),
             if (!target.remote)
               for (final plugin in target.candidates)
                 ListTile(title: Text(plugin.manifest.name),
-                  subtitle: const Text('授权该插件处理前台播放命令'),
                   onTap: () => Navigator.pop(ctx, plugin.id)),
           ],
         )),
@@ -56,7 +55,7 @@ Future<void> choosePlaybackTarget(BuildContext context, SylphyApp app) async {
       }
     } catch (_) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('切换播放目标失败，请确认插件连接和授权')),
+        const SnackBar(content: Text('无法切换播放设备，请检查连接。')),
       );
     }
   }

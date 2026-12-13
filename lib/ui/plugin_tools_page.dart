@@ -218,10 +218,10 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
                       children: [
                         if (_busy) const LinearProgressIndicator(),
                         if (_pendingRefresh && _dirty)
-                          ListTile(title: const Text('插件内容有更新，当前表单输入已保留'),
+                          ListTile(title: const Text('有新内容可刷新'),
                             trailing: TextButton(onPressed: _busy ? null : () async {
                               final discard = await showDialog<bool>(context: context,
-                                builder: (ctx) => AlertDialog(title: const Text('放弃当前输入并刷新？'),
+                                builder: (ctx) => AlertDialog(title: const Text('刷新将清除未保存的输入，继续吗？'),
                                   actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
                                     TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('刷新'))]));
                               if (mounted && discard == true) await _load();
