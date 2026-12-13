@@ -290,9 +290,9 @@ class PluginLanApi {
       final identity=await trust.identity(connection.owner.id);
       if(connection.closed || !connection.owner.active)return;
       final client=!connection.incoming;
-      await session.send(await identity.hello(purpose,session.code,client,name:connection.localName));
+      await session.send(await identity.hello(purpose,session.transcriptId,client,name:connection.localName));
       final hello=await session.receive(maxBytes:4096).timeout(const Duration(seconds:15));
-      final peer=await PluginPeerIdentity.verify(hello,purpose,session.code,!client);
+      final peer=await PluginPeerIdentity.verify(hello,purpose,session.transcriptId,!client);
       if(connection.closed || !connection.owner.active)return;
       if(peer==identity.id || (connection.expectedPeerId!=null && connection.expectedPeerId!=peer)){
         throw const PluginException('peer_identity_invalid');

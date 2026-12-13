@@ -1098,8 +1098,8 @@ class PluginService extends ChangeNotifier {
     _requireEnabled();
     await _manager.stop(current.id);
     _requireEnabled();
-    if(current.grantedPermissions.contains('lan.connect') && !next.grantedPermissions.contains('lan.connect'))await _lan.trust.clear(current.id);
     await _save(records);
+    if(current.grantedPermissions.contains('lan.connect') && !next.grantedPermissions.contains('lan.connect'))await _clearPeerTrustAfterRevocation(current.id);
     _errors.remove(current.id);
     _manager.diagnostics.clear(current.id);
     final obsolete = current.previous;
@@ -1129,8 +1129,8 @@ class PluginService extends ChangeNotifier {
       grantedPermissions: current.grantedPermissions.intersection(previous.grantedPermissions),
       networkOrigins: PluginNetworkScope.intersect(current.networkOrigins, previous.networkOrigins),
     );
-    if(current.grantedPermissions.contains('lan.connect') && !restored.grantedPermissions.contains('lan.connect'))await _lan.trust.clear(current.id);
     await _save([for (final item in _records) item.id == current.id ? restored : item]);
+    if(current.grantedPermissions.contains('lan.connect') && !restored.grantedPermissions.contains('lan.connect'))await _clearPeerTrustAfterRevocation(current.id);
     _errors.remove(current.id);
     _manager.diagnostics.clear(current.id);
     _notify();
@@ -1155,6 +1155,13 @@ class PluginService extends ChangeNotifier {
     }
   });
 
+  // Persist the revoked grant first. Failure to erase secure storage must not
+  // restore the permission; granting it again requires successful erasure.
+  Future<void> _clearPeerTrustAfterRevocation(String id)async{
+    try{await _lan.trust.clear(id);}
+    catch(_){_notice='无法清除已记住的设备。';_notify();}
+  }
+
   /// Trusted UI only. Revoke the old session before starting with new grants.
   Future<void> setGrantedPermissions(InstalledPlugin expected, Set<String> grants,
       {Set<String>? networkOrigins, bool replaceNetworkOrigins = false}) =>
@@ -1171,9 +1178,12 @@ class PluginService extends ChangeNotifier {
         setEquals(current.networkOrigins, origins)) return;
     await _manager.stop(current.id);
     _requireEnabled();
-    if(current.grantedPermissions.contains('lan.connect')!=grants.contains('lan.connect'))await _lan.trust.clear(current.id);
+    final hadLan=current.grantedPermissions.contains('lan.connect');
+    final hasLan=grants.contains('lan.connect');
+    if(!hadLan && hasLan)await _lan.trust.clear(current.id);
     final updated = current.withGrantedPermissions(grants, origins: origins, replaceOrigins: true);
     await _save([for (final item in _records) item.id == current.id ? updated : item]);
+    if(hadLan && !hasLan)await _clearPeerTrustAfterRevocation(current.id);
     if (updated.enabled && enabled) await _activate(updated);
   });
 
@@ -1201,8 +1211,8 @@ class PluginService extends ChangeNotifier {
     final record = _records.firstWhere((item) => item.id == id);
     // A quarantined worker must not be silently replaced under the same ID.
     await _manager.stop(id);
-    if(record.manifest.permissions.contains('lan.connect') || record.previous?.manifest.permissions.contains('lan.connect')==true)await _lan.trust.clear(id);
     await _save(_records.where((item) => item.id != id).toList());
+    if(record.manifest.permissions.contains('lan.connect') || record.previous?.manifest.permissions.contains('lan.connect')==true)await _clearPeerTrustAfterRevocation(id);
     _errors.remove(id);
     _manager.diagnostics.clear(id);
     try {

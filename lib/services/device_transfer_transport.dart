@@ -283,10 +283,13 @@ class _Frames {
 /// ephemeral handshake transcript. Approval is transmitted with AES-GCM and
 /// never sent until the human confirms both screens display the same code.
 class TransferSession {
-  TransferSession._(this._frames, this._sendKey, this._readKey, this.code);
+  TransferSession._(this._frames, this._sendKey, this._readKey, this.code,this.transcriptId);
   final _Frames _frames;
   final SecretKey _sendKey, _readKey;
   final String code;
+  /// Full ordered handshake digest for host-only identity proofs. Never expose
+  /// this or the abbreviated comparison code via the guest bridge.
+  final String transcriptId;
   final Cipher _cipher = AesGcm.with256bits();
   int _sendSequence = 0;
   int _readSequence = 0;
@@ -359,7 +362,8 @@ class TransferSession {
       // Preserve the existing migration handshake and six-digit UI unchanged.
       final code = purpose == null ? digits.toString().padLeft(6, '0') :
           checksum.take(16).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-      if (purpose == null) return TransferSession._(frames, key, key, code);
+      final transcriptId=checksum.map((b)=>b.toRadixString(16).padLeft(2,'0')).join();
+      if (purpose == null) return TransferSession._(frames, key, key, code,transcriptId);
       // Plugin channels use distinct directional keys so an encrypted
       // approval or message cannot be reflected back to its sender.
       Future<SecretKey> directional(String direction) =>
@@ -369,7 +373,7 @@ class TransferSession {
           );
       final outgoing = await directional(client ? 'client-to-server' : 'server-to-client');
       final incoming = await directional(client ? 'server-to-client' : 'client-to-server');
-      return TransferSession._(frames, outgoing, incoming, code);
+      return TransferSession._(frames, outgoing, incoming, code,transcriptId);
     } catch (_) {
       await frames.close();
       rethrow;
