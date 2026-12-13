@@ -187,6 +187,7 @@ interface SylphyApi {
   call(method: "sources.endpoint.active", args?: Record<string, never>): Promise<{sourceId: string; url: string; remainingMs: number}[]>;
   call(method: "library.search", args?: {query?: string; sourceId?: string; group?: {kind:'album'|'artist';key:string}; offset?: number; limit?: number; sort?: "name" | "artist" | "album" | "year" | "duration"; descending?: boolean}): Promise<SylphyPage<SylphyTrack> & {total: number}>;
   call(method: "library.get", args: {ref: SylphyTrackRef}): Promise<SylphyTrack | null>;
+  call(method: "library.getTracks", args: {refs: SylphyTrackRef[]}): Promise<(SylphyTrack | null)[]>;
   call(method: "library.exportRef", args: {ref: SylphyTrackRef}): Promise<SylphyPortableTrackRef | null>;
   call(method: "library.resolveRef", args: {reference: SylphyPortableTrackRef}): Promise<SylphyTrackRef | null>;
   call(method: "player.state", args?: Record<string, never>): Promise<SylphyPlayerState>;

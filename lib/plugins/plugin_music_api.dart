@@ -32,6 +32,8 @@ class PluginMusicApi {
     host.register('library.search', _search, permission: 'library.read');
     host.register('library.groups', _groups, permission: 'library.read');
     host.register('library.get', _getTrack, permission: 'library.read');
+    host.register('library.getTracks', _getTracks, permission: 'library.read',
+        timeout: const Duration(seconds: 20));
     host.register('library.exportRef', _exportRef, permission: 'library.read');
     host.register('library.resolveRef', _resolveRef, permission: 'library.read');
     host.register('player.state', _state, permission: 'player.read');
@@ -265,10 +267,11 @@ class PluginMusicApi {
     final checked = <TrackRef>{};
     final sources = <String, SourceProfile?>{};
     final blocked = playable ? await db.blacklist() : const <String>{};
+    final tracks = await db.tracksByRefs(refs, checkActive: call.checkActive);
     for (final ref in refs) {
       if (!checked.add(ref)) continue;
       call.checkActive();
-      final track = await db.track(ref);
+      final track = tracks[ref];
       if (!sources.containsKey(ref.sourceId)) {
         sources[ref.sourceId] = await db.source(ref.sourceId);
       }
@@ -345,6 +348,15 @@ class PluginMusicApi {
     final track = await db.track(_parseRef(args['ref']));
     call.checkActive();
     return track == null ? null : _track(track);
+  }
+
+  Future<Object?> _getTracks(PluginCall call, JsonObject args) async {
+    final raw = args['refs'];
+    if (raw is! List) throw const PluginException('invalid_argument');
+    final refs = raw.map(_parseRef).toList();
+    final tracks = await db.tracksByRefs(refs, checkActive: call.checkActive);
+    return [for (final ref in refs)
+      if (tracks[ref] case final track?) _track(track) else null];
   }
 
   Future<Object?> _exportRef(PluginCall call, JsonObject args) async {

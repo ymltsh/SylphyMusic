@@ -637,6 +637,7 @@ class PluginService extends ChangeNotifier {
     final component = playerComponent(pluginId, componentId);
     final session = uiSession(pluginId);
     if (component == null || session == null ||
+        (!shortcut && !component.canvas) ||
         !['open', 'refresh', 'trackChanged','action'].contains(event) ||
         (event == 'trackChanged' && !component.refreshOnTrackChange) ||
         (shortcut && !playerShortcuts.any((s)=>s.pluginId==pluginId && s.componentId==componentId))) return null;

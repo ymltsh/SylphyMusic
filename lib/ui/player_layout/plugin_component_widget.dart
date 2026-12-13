@@ -110,9 +110,10 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
 
   Future<void> _load(String event,{String? action,Object? value}) async {
     final e = widget.element;
+    final component = widget.service.playerComponent(e.pluginId,e.componentId);
     if (!mounted || widget.preview || !_visible || _busy || e.pluginId == null ||
-        e.componentId == null ||
-        widget.service.playerComponent(e.pluginId,e.componentId) == null) return;
+        e.componentId == null || component == null ||
+        (!widget.shortcut && !component.canvas)) return;
     final previous=_model;
     if(action!=null && previous?.acceptsAction(action,value)!=true)return;
     final request = ++_request;
@@ -141,6 +142,9 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
     final e = widget.element;
     final component = widget.service.playerComponent(e.pluginId,e.componentId);
     final label = component?.label ?? e.componentId ?? '插件组件';
+    if (!widget.preview && !widget.shortcut && component?.canvas == false) {
+      return const SizedBox.shrink();
+    }
     if(widget.shortcut && (_model?.layout?.tree==null || widget.preview)){
       if(component==null)return const SizedBox.shrink();
       return IconButton(tooltip:label,color:widget.color,

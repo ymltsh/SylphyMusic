@@ -4,15 +4,17 @@ import 'plugin_ui_tree.dart';
 /// Static component declaration. The layout stores only stable IDs, not code,
 /// guest results or manifest-owned styles.
 class PluginPlayerComponent {
-  const PluginPlayerComponent(this.id, this.label, this.refreshOnTrackChange,{this.quickIcon});
-  /// Optional native shortcut. The user can still place the full component on the canvas.
+  const PluginPlayerComponent(this.id, this.label, this.refreshOnTrackChange,{this.quickIcon, this.canvas = true});
+  /// The same provider can be placed on either or both surfaces.
   final String? quickIcon;
+  final bool canvas;
   final String id, label;
   final bool refreshOnTrackChange;
   String get handler => 'player.component.' + id;
   Map<String, Object?> toJson() => {
     'label': label, 'refreshOnTrackChange': refreshOnTrackChange,
     if(quickIcon!=null)'quickIcon':quickIcon,
+    if(!canvas)'canvas':false,
   };
 }
 
@@ -32,14 +34,16 @@ Map<String, PluginPlayerComponent> parsePlayerComponents(
     final label = value['label'];
     final refresh = value['refreshOnTrackChange'] ?? false;
     final quickIcon=value['quickIcon'];
+    final canvas = value['canvas'] ?? true;
     if (label is! String || label.trim().isEmpty || label.length > 80 ||
         label.contains(RegExp(r'[\x00-\x1f\x7f]')) ||
         refresh is! bool || (refresh && !permissions.contains('player.read')) ||
+        canvas is! bool || (!canvas && quickIcon == null) ||
         (quickIcon!=null && (quickIcon is! String || !pluginUiIcons.contains(quickIcon) ||
           !permissions.contains('ui.contribute')))) {
       throw const FormatException('插件组件属性或权限无效');
     }
-    result[id] = PluginPlayerComponent(id, label, refresh,quickIcon:quickIcon as String?);
+    result[id] = PluginPlayerComponent(id, label, refresh,quickIcon:quickIcon as String?, canvas:canvas);
   }
   return Map.unmodifiable(result);
 }

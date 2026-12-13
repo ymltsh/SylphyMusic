@@ -6,6 +6,7 @@
 
 - library.search({query?,sourceId?,offset?,limit?,sort?,descending?})：现有 LibraryCatalog 曲目视图，保持原生过滤规则和排序，SQL 分页。sort: name/artist/album/year/duration。返回 {items,total,offset,nextOffset}。
 - library.get({ref})：按完整 TrackRef 查找一首已索引歌曲（可能是缺失记录），不存在返回 null。
+- library.getTracks({refs})：批量查询同一基础曲库能力，结果与输入顺序对应（保留重复项，不存在为 null），复用 SQL 分批查询和通用 Bridge/执行预算；不推断跨设备身份。
 - Track: {ref,title,artist,album,albumArtist,durationMs,year,disc,number,missing}。不含媒体直链、封面路径等内部数据。
 
 ## player.read

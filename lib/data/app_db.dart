@@ -1065,14 +1065,20 @@ class AppDb {
     return a.isEmpty ? null : Track.fromRow(a.first);
   }
 
+  /// Fetch indexed tracks by their full identity, reusing bounded SQL batches.
+  Future<Map<TrackRef, Track>> tracksByRefs(
+    Iterable<TrackRef> refs, {void Function()? checkActive}
+  ) => _tracksByRefs(db, refs, checkActive: checkActive);
+
   /// Read full track rows in bounded batches, without collapsing playlist entries.
   Future<Map<TrackRef, Track>> _tracksByRefs(
     DatabaseExecutor executor,
-    Iterable<TrackRef> refs,
+    Iterable<TrackRef> refs, {void Function()? checkActive}
   ) async {
     final unique = refs.toSet().toList();
     final result = <TrackRef, Track>{};
     for (var offset = 0; offset < unique.length; offset += 400) {
+      checkActive?.call();
       final batch = unique.skip(offset).take(400).toList();
       final pairs = List.filled(batch.length, '(?, ?)').join(', ');
       final rows = await executor.rawQuery(
@@ -1086,6 +1092,7 @@ class AppDb {
         result[track.ref] = track;
       }
     }
+    checkActive?.call();
     return result;
   }
 
