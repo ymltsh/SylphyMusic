@@ -554,33 +554,50 @@ class PluginService extends ChangeNotifier {
         ? component : null;
   }
 
-  Future<String?> loadPlayerComponent({
+  List<({String pluginId,String componentId,String label,String icon})> get playerShortcuts {
+    final result=<({String pluginId,String componentId,String label,String icon})>[];
+    for(final record in playerComponentPlugins){
+      if(!record.grantedPermissions.contains('ui.contribute'))continue;
+      for(final c in record.manifest.playerComponents.values){
+        if(c.quickIcon==null || playerComponent(record.id,c.id)==null)continue;
+        result.add((pluginId:record.id,componentId:c.id,label:c.label,icon:c.quickIcon!));
+        if(result.length>=8)return result;
+      }
+    }
+    return result;
+  }
+
+  Future<PluginComponentModel?> loadPlayerComponent({
     required String pluginId, required String componentId, required String instanceId,
     required String event, required bool Function() isCurrent,
+    bool shortcut=false,PluginComponentModel? previous,String? action,Object? value,
   }) async {
     final component = playerComponent(pluginId, componentId);
     final session = uiSession(pluginId);
     if (component == null || session == null ||
-        !['open', 'refresh', 'trackChanged'].contains(event) ||
-        (event == 'trackChanged' && !component.refreshOnTrackChange)) return null;
+        !['open', 'refresh', 'trackChanged','action'].contains(event) ||
+        (event == 'trackChanged' && !component.refreshOnTrackChange) ||
+        (shortcut && !playerShortcuts.any((s)=>s.pluginId==pluginId && s.componentId==componentId))) return null;
+    if(event=='action' ? action==null || previous?.acceptsAction(action,value)!=true : action!=null || previous!=null || value!=null)return null;
     final revision = playerComponentRevision.value;
     var expired = false;
     bool valid() => !expired && isCurrent() &&
         playerComponentRevision.value == revision &&
         identical(uiSession(pluginId), session) &&
-        identical(playerComponent(pluginId, componentId), component);
+        identical(playerComponent(pluginId, componentId), component) &&
+        (!shortcut || playerShortcuts.any((s)=>s.pluginId==pluginId && s.componentId==componentId));
     if (!valid()) return null;
     try {
       final result = await _manager.request(pluginId, 'provider', component.handler,
-        {'instanceId': instanceId, 'event': event},
+        {'instanceId': instanceId, 'event': event,
+          if(shortcut)'surface':'shortcut',
+          if(action!=null)'action':action,if(value!=null)'value':value},
         executionBudget: const Duration(seconds: 2), stillValid: valid,
       ).timeout(const Duration(seconds: 4));
       if (!valid()) return null;
-      if (result is! String || result.length > 4096 || result.trim().isEmpty) {
-        if (result != null) _manager.diagnostics.add(pluginId, 'warn', 'component_result_rejected');
-        return null;
-      }
-      return result;
+      if(result==null)return null;
+      try{return PluginComponentModel.parse(result,shortcut:shortcut);}
+      on FormatException{_manager.diagnostics.add(pluginId,'warn','component_result_rejected');return null;}
     } catch (_) {
       return null;
     } finally {

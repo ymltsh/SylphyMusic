@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import '../../core/models.dart';
 import '../../core/player_layout.dart';
 import '../../plugins/plugin_service.dart';
+import '../../plugins/plugin_player_components.dart';
+import '../plugin_ui_tree_view.dart';
+import '../plugin_tools_page.dart';
 
 /// One UI-owned request generation per visible layout instance. Never call
 /// a guest in build(), on playback ticks, or in an editor preview.
@@ -12,7 +15,9 @@ class PluginComponentWidget extends StatefulWidget {
   const PluginComponentWidget({
     super.key, required this.service, required this.element,
     required this.track, required this.preview, required this.color,
+    this.shortcut=false,
   });
+  final bool shortcut;
   final PluginService service;
   final PlayerElement element;
   final TrackRef? track;
@@ -24,7 +29,7 @@ class PluginComponentWidget extends StatefulWidget {
 }
 
 class _PluginComponentWidgetState extends State<PluginComponentWidget> {
-  String? _text;
+  PluginComponentModel? _model;
   bool _busy = false;
   int _request = 0;
   bool _scheduled = false;
@@ -61,7 +66,7 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
     if (!identical(oldWidget.service, widget.service) ||
         oldWidget.element.pluginId != widget.element.pluginId ||
         oldWidget.element.componentId != widget.element.componentId ||
-        oldWidget.preview != widget.preview) {
+        oldWidget.preview != widget.preview || oldWidget.shortcut!=widget.shortcut) {
       _schedule('open');
     } else if (oldWidget.track != widget.track &&
         widget.service.playerComponent(widget.element.pluginId,
@@ -87,7 +92,7 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
   void _schedule(String event) {
     _request++;
     _pendingRefresh = false;
-    _text = null;
+    _model = null;
     _busy = false;
     _event = event;
     if (widget.preview || !_visible || _scheduled) return;
@@ -99,20 +104,23 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
     });
   }
 
-  Future<void> _load(String event) async {
+  Future<void> _load(String event,{String? action,Object? value}) async {
     final e = widget.element;
     if (!mounted || widget.preview || !_visible || _busy || e.pluginId == null ||
         e.componentId == null ||
         widget.service.playerComponent(e.pluginId,e.componentId) == null) return;
+    final previous=_model;
+    if(action!=null && previous?.acceptsAction(action,value)!=true)return;
     final request = ++_request;
-    setState(() { _busy = true; _text = null; });
+    setState(() { _busy = true; });
     bool valid() => mounted && !widget.preview && _visible && _request == request;
-    final text = await widget.service.loadPlayerComponent(
+    final model = await widget.service.loadPlayerComponent(
       pluginId: e.pluginId!, componentId: e.componentId!, instanceId: e.id,
-      event: event, isCurrent: valid,
+      event: event, isCurrent: valid,shortcut:widget.shortcut,
+      previous:action==null?null:previous,action:action,value:value,
     );
     if (!valid()) return;
-    setState(() { _text = text; _busy = false; });
+    setState(() { _model = model; _busy = false; });
     if (_pendingRefresh) setState(() => _schedule('refresh'));
   }
 
@@ -129,8 +137,22 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
     final e = widget.element;
     final component = widget.service.playerComponent(e.pluginId,e.componentId);
     final label = component?.label ?? e.componentId ?? '插件组件';
+    if(widget.shortcut && (_model?.layout?.tree==null || widget.preview)){
+      if(component==null)return const SizedBox.shrink();
+      return IconButton(tooltip:label,color:widget.color,
+        onPressed:widget.preview||_busy||!_visible?null:()=>unawaited(_load('refresh')),
+        icon:Icon(pluginIcon(component.quickIcon??'extension')));
+    }
+    final tree=_model?.layout?.tree;
+    if(!widget.preview && component!=null && tree!=null){
+      final rendered=PluginUiTreeView(node:tree,busy:_busy||!_visible,color:widget.color,
+        onAction:(id,value)=>unawaited(_load('action',action:id,value:value)),
+        onPage:(id,presentation)=>unawaited(openPluginPage(context,widget.service,e.pluginId!,id,presentation:presentation)));
+      return ClipRRect(borderRadius:BorderRadius.circular(e.radius),child:widget.shortcut
+        ? Center(child:rendered) : SingleChildScrollView(child:rendered));
+    }
     final text = widget.preview ? label : component == null
-        ? '插件组件不可用' : _busy ? '加载中…' : _text ?? '点击刷新';
+        ? '插件已停用' : _busy ? '加载中…' : _model?.text ?? '重试';
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(e.radius),

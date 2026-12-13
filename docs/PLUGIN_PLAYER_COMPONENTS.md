@@ -32,3 +32,9 @@ instanceId 是该布局元素 ID；event 为 open、refresh 或 trackChanged。�
 全局关闭不请求内容、不加载 JS 动态库、不新增业务查询；已有组件的静态占位不需要插件运行。此轮不接入更自由的复杂页面渲染或具体插件业务，不改变音源、播放引擎、缓存和数据库表。
 
 示例：[player-component-demo.sylphyplugin](../examples/plugins/player-component-demo.sylphyplugin)。SDK：[sylphy.d.ts](../examples/plugins/sylphy.d.ts)。源码待 GitHub Actions 编译确认；未执行额外测试和设备验收。
+
+## 可交互组件与独立快捷按钮
+
+Provider 可继续返回文本，或返回 [声明式布局树](PLUGIN_UI_TREE.md) 的 `{tree,actions?}`；画布不承载表单字段，使用 button/iconButton/switch/slider，或打开本插件页面、面板、弹窗。点击动作时 Provider 收到 event:'action'、action、可选 value 与 instanceId；必须返回新的模型。只允许上次有效模型已声明的动作，不执行任意命令。布局仍保存原有 pluginId/componentId、用户位置及样式。
+
+组件清单可选 `quickIcon`（宿主图标名，另需 ui.contribute），请求在原有快捷操作区展示独立图标。Provider 收到 surface:'shortcut'，必须返回单个 iconButton（可含动态图标、selected、enabled、action 或 page）；普通画布实例没有 surface 字段，仍可返回丰富布局。初版最多同时展示前两个快捷入口，其他组件仍可由用户在布局编辑器添加。无额外专用业务机制。

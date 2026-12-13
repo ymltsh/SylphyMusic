@@ -5,6 +5,8 @@ import 'design_system/iconography.dart';
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
+import '../core/player_layout.dart';
+import 'player_layout/plugin_component_widget.dart';
 import 'player_favorite.dart';
 import 'player_action_row.dart';
 import 'track_actions.dart';
@@ -113,6 +115,12 @@ class PlayerQuickActions extends StatelessWidget {
         )
       else
         PlayerFavorite(app: app, track: track!, color: foregroundColor),
+      if(!preview)
+        for(final shortcut in app.plugins.playerShortcuts.take(2))
+          PluginComponentWidget(key:ValueKey(('shortcut',shortcut.pluginId,shortcut.componentId)),
+            service:app.plugins,track:track?.ref,preview:false,color:foregroundColor,shortcut:true,
+            element:PlayerElement(id:'shortcut:${shortcut.pluginId}:${shortcut.componentId}',type:PlayerPart.plugin,
+              frame:const Rect.fromLTWH(0,0,1,1),radius:0,pluginId:shortcut.pluginId,componentId:shortcut.componentId)),
       if (!preview && app.plugins.contributedActions('player.actions').isNotEmpty)
         SylphyPopupMenuButton<String>(
           tooltip: '插件操作',
@@ -124,12 +132,9 @@ class PlayerQuickActions extends StatelessWidget {
           onSelected: (token) async {
             try {
               await app.plugins.runContribution('player.actions', token, track: track?.ref);
-              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('插件操作已执行')),
-              );
             } catch (_) {
               if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('插件操作失败')),
+                const SnackBar(content: Text('操作失败，请重试')),
               );
             }
           },

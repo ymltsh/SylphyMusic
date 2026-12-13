@@ -210,7 +210,7 @@ interface SylphyApi {
   hook(name: string, handler: SylphyHandler): void;
   /** Provider contracts are defined by the host extension point. */
   provider(name: `source.provider.${string}`, handler: (input: SylphySourceRequest) => SylphySourceResponse | Promise<SylphySourceResponse>): void;
-  provider(name: `player.component.${string}`, handler: (input: {instanceId: string; event: "open" | "refresh" | "trackChanged"}) => string | null | Promise<string | null>): void;
+  provider(name: `player.component.${string}`, handler: (input: {instanceId:string;surface?:'shortcut';event:'open'|'refresh'|'trackChanged'|'action';action?:string;value?:number|boolean}) => string | SylphyPageModel | null | Promise<string | SylphyPageModel | null>): void;
   provider(name: `ui.page.${string}`, handler: (event: SylphyPageEvent) => SylphyPageModel | Promise<SylphyPageModel>): void;
   provider(name: "lyrics.missing", handler: (input: SylphyLyricsContext) => string | null | Promise<string | null>): void;
   provider(name: string, handler: SylphyHandler): void;

@@ -1,12 +1,18 @@
+import 'plugin_ui.dart';
+import 'plugin_ui_tree.dart';
+
 /// Static component declaration. The layout stores only stable IDs, not code,
 /// guest results or manifest-owned styles.
 class PluginPlayerComponent {
-  const PluginPlayerComponent(this.id, this.label, this.refreshOnTrackChange);
+  const PluginPlayerComponent(this.id, this.label, this.refreshOnTrackChange,{this.quickIcon});
+  /// Optional native shortcut. The user can still place the full component on the canvas.
+  final String? quickIcon;
   final String id, label;
   final bool refreshOnTrackChange;
   String get handler => 'player.component.' + id;
   Map<String, Object?> toJson() => {
     'label': label, 'refreshOnTrackChange': refreshOnTrackChange,
+    if(quickIcon!=null)'quickIcon':quickIcon,
   };
 }
 
@@ -25,12 +31,35 @@ Map<String, PluginPlayerComponent> parsePlayerComponents(
         value is! Map) throw const FormatException('插件组件标识无效');
     final label = value['label'];
     final refresh = value['refreshOnTrackChange'] ?? false;
+    final quickIcon=value['quickIcon'];
     if (label is! String || label.trim().isEmpty || label.length > 80 ||
         label.contains(RegExp(r'[\x00-\x1f\x7f]')) ||
-        refresh is! bool || (refresh && !permissions.contains('player.read'))) {
+        refresh is! bool || (refresh && !permissions.contains('player.read')) ||
+        (quickIcon!=null && (quickIcon is! String || !pluginUiIcons.contains(quickIcon) ||
+          !permissions.contains('ui.contribute')))) {
       throw const FormatException('插件组件属性或权限无效');
     }
-    result[id] = PluginPlayerComponent(id, label, refresh);
+    result[id] = PluginPlayerComponent(id, label, refresh,quickIcon:quickIcon as String?);
   }
   return Map.unmodifiable(result);
+}
+
+/// Old providers return plain text. New providers can return a bounded tree
+/// with named actions; form fields are reserved for pages/panels.
+class PluginComponentModel {
+  const PluginComponentModel._(this.text,this.layout);
+  final String? text;
+  final PluginPageModel? layout;
+  factory PluginComponentModel.parse(Object? raw,{bool shortcut=false}){
+    if(raw is String && raw.trim().isNotEmpty && raw.length<=4096 && !shortcut){
+      return PluginComponentModel._(raw,null);
+    }
+    final model=PluginPageModel.parse(raw);
+    if(model.tree==null || model.fields.isNotEmpty ||
+       (shortcut && model.tree!.type!='iconButton')){
+      throw const FormatException('Invalid component model');
+    }
+    return PluginComponentModel._(null,model);
+  }
+  bool acceptsAction(String action,Object? value)=>layout?.acceptsAction(action,value)??false;
 }
