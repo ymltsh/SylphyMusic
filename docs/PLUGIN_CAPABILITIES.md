@@ -44,3 +44,5 @@ manifest.permissions 申请 network.access。明确授权范围为任意 HTTP / 
 ## 音乐业务能力
 
 参见 [音乐业务 API](PLUGIN_MUSIC_API.md)，包含独立授权的曲库、播放器及歌单接口。
+
+大响应使用 [顺序资源读取](PLUGIN_RESOURCES.md#顺序读取)（network.openStream / resource.readNext），避免完整响应内存限制；小响应接口保留原语义。

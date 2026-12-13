@@ -113,6 +113,7 @@ class PluginLanApi {
     call.checkActive();
     final socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
     final found = <String, Map<String, Object?>>{};
+    var resultBytes=utf8.encode('{"ok":true,"value":[]}').length;
     final nonce = const Uuid().v4();
     final unregister = call.onCancel(socket.close);
     try {
@@ -131,10 +132,17 @@ class PluginLanApi {
             final port = raw['port'], name = raw['name'],peer=raw['peerId'];
             if (port is! int || port < 1 || port > 65535 ||
                 name is! String || name.isEmpty || name.length > 48 || !PluginPeerTrust.validId(peer)) continue;
-            if (found.length >= 32) continue;
-            found['${item.address.address}:$port'] = {
-              'address': item.address.address, 'port': port, 'name': name,'peerId':peer,
+            final key='${item.address.address}:$port';
+            if(found.containsKey(key))continue;
+            final device=<String,Object?>{
+              'address':item.address.address,'port':port,'name':name,'peerId':peer,
             };
+            final bytes=utf8.encode(jsonEncode(device)).length+(found.isEmpty?0:1);
+            // Each record has one map and four key/value pairs. Bound the
+            // actual reply rather than arbitrarily hiding the 33rd device.
+            if(resultBytes+bytes>manager.codec.maxBytes ||
+                6+(found.length+1)*9>manager.codec.maxNodes)continue;
+            found[key]=device;resultBytes+=bytes;
           } catch (_) { /* Ignore malformed datagrams. */ }
         }
       }, onError: (Object _) { /* Network may have changed during discovery. */ });
@@ -377,7 +385,9 @@ class PluginLanApi {
       changed();
       await _event(connection, 'lan.connected', connection.describe());
       while (!connection.closed && connection.owner.active) {
-        final message = await connection.session!.receive(maxBytes: 20 * 1024);
+        // Idle authenticated links are ordinary live sockets, not unfinished
+        // handshakes. A plugin chooses heartbeat/reconnect policy.
+        final message = await connection.session!.receive(maxBytes: 20 * 1024,timeout:null);
         if (connection.closed || !connection.owner.active) return;
         if (message['type'] != 'message' || !message.containsKey('data')) {
           throw const PluginException('invalid_argument');

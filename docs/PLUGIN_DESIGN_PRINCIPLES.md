@@ -55,3 +55,5 @@
 | 待继续审查 | 注册表大小/运行实例预算、网络分片与超时、任务调度、原生贡献点实际渲染成本等 | 优先观察真实使用成本，避免仅把保守常量换成更大的任意常量；不在本轮建设大型新机制 |
 
 详细契约见 [平台总纲](PLUGIN_LIGHTWEIGHT_PLATFORM.md)、[LAN](PLUGIN_LAN.md)、[服务](PLUGIN_SERVICES.md)、[资源](PLUGIN_RESOURCES.md)、[UI 树](PLUGIN_UI_TREE.md) 和 [界面文案](PLUGIN_UI_COPY.md)。
+
+认证后的 LAN 空闲连接不再沿用一次性配置迁移的读取超时；发现结果改按 Bridge 的实际响应字节和节点预算收集，不限制为 32 台。连接资源仍可由插件主动关闭或宿主在会话结束时释放。

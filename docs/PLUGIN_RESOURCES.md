@@ -18,7 +18,7 @@ files.save 仍使用当前系统选择器的 bytes 保存接口，需要有限�
 
 ## HTTP
 
-network.requestResource 仍把完整响应保存在内存缓冲，受实际内存预算（当前单响应 8 MiB）与 30 秒超时约束，需要 network.download 与明确 Origin。旧 network.request 的 128 KiB 不变。真正流式网络资源应通过分块/背压实现，不通过简单提高固定缓冲大小假装支持无限响应。
+network.requestResource 仍把完整响应保存在内存缓冲，受实际内存预算（当前单响应 8 MiB）与 30 秒超时约束，需要 network.download 与明确 Origin。旧 network.request 的 128 KiB 不变。需要处理更大或持续响应时使用下面的按需顺序读取接口，而不是提高完整响应缓冲限制。
 
 ### 顺序读取
 

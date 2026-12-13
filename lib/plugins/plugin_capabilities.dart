@@ -105,7 +105,7 @@ class PluginCapabilities {
           throw const PluginException('invalid_argument');
         }
         await _migrate(call);
-        final keys=await _db.pluginStorageKeys(_prefix(call.session.id),offset:offset,limit:(limit as int?)??(offset==0?null:1000));
+        final keys=await _db.pluginStorageKeys(_prefix(call.session.id),offset:offset,limit:(limit as int?)??(offset==0?_storageCodec.maxNodes:1000));
         call.checkActive();
         _storageCodec.encode(keys);
         return keys;

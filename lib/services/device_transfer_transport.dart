@@ -388,10 +388,10 @@ class TransferSession {
     await _frames.write([...box.nonce, ...box.mac.bytes, ...box.cipherText]);
   }
 
-  Future<Map<String, dynamic>> receive({int maxBytes = _maxFrameBytes}) async {
-    final raw = await _frames
-        .read(maxBytes: maxBytes)
-        .timeout(const Duration(minutes: 2));
+  Future<Map<String, dynamic>> receive({int maxBytes = _maxFrameBytes,
+      Duration? timeout=const Duration(minutes:2)}) async {
+    final pending=_frames.read(maxBytes:maxBytes);
+    final raw=await (timeout==null?pending:pending.timeout(timeout));
     if (raw.length < 29) throw const FormatException('加密迁移消息不完整');
     final clear = await _cipher.decrypt(
       SecretBox(
