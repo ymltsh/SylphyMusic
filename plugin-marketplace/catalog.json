@@ -28,7 +28,7 @@
       "name": "局域网播放投送",
       "version": "0.2.1",
       "apiVersion": "0.1.0",
-      "description": "修复自动发现：重复广播与组播辅助、接收端主动公告、监听自动恢复，明确网络权限错误。移除手动地址及历史地址连接入口，设备仅通过自动发现选择。需要 SylphyMusic 1.1.10+124 或兼容版本，待真机验证。",
+      "description": "支持局域网设备自动发现与音乐播放投送。选择自动发现的设备即可连接，无需手动输入地址。改进设备发现、监听恢复和网络权限提示。需要 SylphyMusic 1.1.10+124 或兼容版本。",
       "author": "SylphyCast",
       "category": "播放增强",
       "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/c60e9a1141d8aa3883799c1657266dd8f9372dea/plugin-marketplace/plugins/sylphy-cast-0.2.1.sylphyplugin",
