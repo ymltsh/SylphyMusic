@@ -25,3 +25,8 @@ lib/core/player_layout.dart + player_layout_properties.dart：布局与属性 sc
 ## 第三方组件
 
 v5 增加 plugin 类型及 pluginId/componentId 引用，不更换布局版本或存储键；已有 v5 原生模板继续可读。插件组件与内置组件共用位置、尺寸、锁定、隐藏、图层、透明度、颜色、圆角、字号、字重、对齐和行距。编辑器静态预览不执行脚本。插件不可用时保留布局占位，不删除引用。详见 [播放页组件扩展](PLUGIN_PLAYER_COMPONENTS.md)。
+
+
+## 第三方视觉样式
+
+支持 [播放页视觉样式贡献](PLUGIN_PLAYER_STYLES.md)：封面、背景、进度条、播放控件和装饰。布局使用可选 visualStyle/backgroundVisualStyle 字段保存稳定引用及实例参数，原有 v5 原生布局无需迁移；缺失插件时保留引用并回退原生样式。样式插件不接管原生播放交互。预览由宿主绘制，不运行脚本。

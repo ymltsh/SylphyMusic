@@ -103,6 +103,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'history.read' => '读取最近播放记录',
     'listening.read' => '读取收听统计',
     'player.components' => '在播放页显示内容',
+    'player.styles' => '提供可手动选择的播放页视觉样式',
     'ui.contribute' => '在应用菜单添加操作',
     'ui.prompt' => '请求你确认操作或填写信息',
     'services.call' => '使用其他插件提供的功能',
@@ -181,6 +182,11 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
           if (existing != null)
             const Text('更新后需要重新启用插件。新增权限需要单独允许。'),
           const SizedBox(height: 12),
+          if (manifest.playerStyles.isNotEmpty) ...[
+            const Text('播放页样式'),
+            for (final style in manifest.playerStyles.values) Text('• ' + style.label),
+            const SizedBox(height: 12),
+          ],
           const Text('所需权限'),
           if (manifest.permissions.isEmpty) const Text('无额外权限'),
           for (final permission in manifest.permissions)

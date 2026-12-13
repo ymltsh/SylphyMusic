@@ -8,7 +8,7 @@ import 'cover_palette.dart';
 import 'lyrics_page.dart';
 import 'player_layout/layout_editor.dart';
 import 'player_scene.dart';
-import 'player_visuals.dart';
+import 'player_layout/layout_renderer.dart';
 import 'song_info_sheet.dart';
 import 'system_bars.dart';
 
@@ -296,12 +296,9 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                   children: [
                     Positioned.fill(
                       child: ExcludeSemantics(
-                        child: PlayerBackdrop(
-                          app: widget.app,
-                          track: track,
-                          background: layout.background,
-                          opacity: layout.backgroundOpacity,
-                          layoutOwnsBlur: true,
+                        child: PlayerLayoutBackground(
+                          layout: layout,
+                          data: PlayerWidgetContext(app: widget.app, track: track),
                           // Defer loading the cover backdrop until the
                           // entry transition finishes.
                           showAmbientBlur: _entryReady,
