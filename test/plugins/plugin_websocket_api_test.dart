@@ -24,10 +24,17 @@ void main() {
     final owner = host.open('owner', {'network.websocket'}, networkOrigins: PluginNetworkScope.parse([url]));
     final other = host.open('other', {'network.websocket'}, networkOrigins: PluginNetworkScope.parse([url]));
     final broad = host.open('broad', {'network.websocket'});
+    final denied = host.open('denied', {'network.access'}, networkOrigins: PluginNetworkScope.parse([url]));
+    final empty = host.open('empty', {'network.websocket'}, networkOrigins: {});
     try {
-      await expectLater(host.invoke(broad, 'network.websocket.open', {'url':url}), throwsA(isA<PluginException>()));
+      for (final session in [broad, denied, empty]) {
+        await expectLater(host.invoke(session, 'network.websocket.open', {'url':url}), throwsA(isA<PluginException>()));
+      }
       final result = await host.invoke(owner, 'network.websocket.open', {'url':url}) as Map;
       final id = result['id'];
+      await expectLater(host.invoke(owner, 'network.websocket.send', {
+        'id':id,'text':List.filled(PluginWebSocketApi.maxMessageBytes + 1, 'a').join(),
+      }), throwsA(isA<PluginException>()));
       await expectLater(host.invoke(other, 'network.websocket.send', {'id':id,'text':'foreign'}), throwsA(isA<PluginException>()));
       expect(await host.invoke(owner, 'network.websocket.send', {'id':id,'text':'hello'}), isTrue);
       expect(await received.future.timeout(const Duration(seconds:5)), {'id':id,'text':'hello'});

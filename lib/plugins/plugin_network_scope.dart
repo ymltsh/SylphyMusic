@@ -7,12 +7,12 @@ class PluginNetworkScope {
 
   static String origin(Uri uri) {
     if (!schemes.contains(uri.scheme) || !uri.hasAuthority ||
-        uri.host.isEmpty || uri.userInfo.isNotEmpty || uri.hasFragment ||
-        uri.port < 1 || uri.port > 65535) {
+        uri.host.isEmpty || uri.userInfo.isNotEmpty || uri.hasFragment) {
       throw const FormatException('网络地址无效');
     }
     final port = uri.hasPort ? uri.port :
         (uri.scheme == 'https' || uri.scheme == 'wss' ? 443 : 80);
+    if (port < 1 || port > 65535) throw const FormatException('网络端口无效');
     final host = uri.host.toLowerCase();
     return Uri(scheme: uri.scheme, host: host, port: port).toString();
   }

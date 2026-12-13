@@ -15,6 +15,14 @@ void main() {
     expect(PluginNetworkScope.allows({}, Uri.parse('https://example.test')), isFalse);
     expect(PluginNetworkScope.allows(null, Uri.parse('http://127.0.0.1:8080')), isTrue);
   });
+  test('WebSocket default ports are independent of HTTP grants', () {
+    final scope = PluginNetworkScope.parse(['wss://example.test', 'ws://example.test:80']);
+    expect(PluginNetworkScope.allows(scope, Uri.parse('wss://example.test:443/feed')), isTrue);
+    expect(PluginNetworkScope.allows(scope, Uri.parse('ws://example.test/feed')), isTrue);
+    expect(PluginNetworkScope.allows(scope, Uri.parse('https://example.test')), isFalse);
+    expect(PluginNetworkScope.allows(scope, Uri.parse('ws://example.test:443')), isFalse);
+    expect(PluginNetworkScope.allows(scope, Uri.parse('wss://example.test:444')), isFalse);
+  });
   test('invalid origins fail closed', () {
     for (final raw in [['https://*.example.test'], ['https://example.test/path'],
       ['https://example.test?token=a'], ['ftp://example.test'], ['https://u:p@example.test'],
