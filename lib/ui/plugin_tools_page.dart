@@ -124,6 +124,7 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
   PluginPageModel? _model;
   bool _busy = false;
   bool _error = false;
+  bool _dirty = false, _pendingRefresh = false, _scheduled = false, _visible = false;
 
   bool get _active => identical(
     widget.service.uiSession(widget.pluginId), widget.session,
@@ -132,7 +133,41 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
   @override
   void initState() {
     super.initState();
+    widget.service.uiInvalidations.addListener(_invalidated);
     unawaited(_load());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _visible = ModalRoute.isCurrentOf(context) ?? true;
+    _scheduleRefresh();
+  }
+
+  void _invalidated() {
+    final update = widget.service.uiInvalidations.latest;
+    if (!mounted || !_active || update == null ||
+        !update.matches(widget.pluginId, widget.session, 'page', widget.pageId)) return;
+    setState(() => _pendingRefresh = true);
+    _scheduleRefresh();
+  }
+
+  void _scheduleRefresh() {
+    if (!_pendingRefresh || _scheduled || _busy || _dirty || !_active || !_visible) return;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      if (mounted && _pendingRefresh && !_busy && !_dirty && _active && _visible) {
+        unawaited(_load());
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
+  void dispose() {
+    widget.service.uiInvalidations.removeListener(_invalidated);
+    super.dispose();
   }
 
   Future<void> _load([String? action]) async {
@@ -141,7 +176,7 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
       if (!(_form.currentState?.validate() ?? false)) return;
       _form.currentState!.save();
     }
-    setState(() { _busy = true; _error = false; });
+    setState(() { _busy = true; _error = false; _pendingRefresh = false; });
     try {
       final model = await widget.service.loadPage(
         pluginId: widget.pluginId, pageId: widget.pageId,
@@ -151,13 +186,17 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
       if (!mounted || !_active) return;
       setState(() {
         _model = model;
+        _dirty = false;
         _values = PluginConfigField.resolve(model.fields, null);
         _form = GlobalKey<FormState>();
       });
     } catch (_) {
       if (mounted) setState(() => _error = true);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        _scheduleRefresh();
+      }
     }
   }
 
@@ -178,6 +217,15 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
                       padding: const EdgeInsets.all(16),
                       children: [
                         if (_busy) const LinearProgressIndicator(),
+                        if (_pendingRefresh && _dirty)
+                          ListTile(title: const Text('插件内容有更新，当前表单输入已保留'),
+                            trailing: TextButton(onPressed: _busy ? null : () async {
+                              final discard = await showDialog<bool>(context: context,
+                                builder: (ctx) => AlertDialog(title: const Text('放弃当前输入并刷新？'),
+                                  actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+                                    TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('刷新'))]));
+                              if (mounted && discard == true) await _load();
+                            }, child: const Text('刷新'))),
                         if (_error) ...[
                           const Text('插件页面加载或操作失败。'),
                           TextButton(
@@ -205,7 +253,7 @@ class _PluginDynamicPageState extends State<_PluginDynamicPage> {
                                   fields: model.fields,
                                   values: _values,
                                   busy: _busy || _error,
-                                  changed: () => setState(() {}),
+                                  changed: () => setState(() => _dirty = true),
                                 ),
                                 for (final action in model.actions.entries)
                                   Padding(

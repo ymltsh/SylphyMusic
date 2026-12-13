@@ -21,6 +21,7 @@ import 'plugin_diagnostics.dart';
 import 'plugin_host.dart';
 import 'plugin_configuration.dart';
 import 'plugin_ui.dart';
+import 'plugin_ui_invalidations.dart';
 import 'plugin_distribution.dart';
 import 'plugin_marketplace.dart';
 import 'plugin_event_contract.dart';
@@ -39,6 +40,24 @@ class PluginService extends ChangeNotifier {
         _capabilities = PluginCapabilities(_db),
         _endpoints = PluginEndpoints(_db, vault) {
     _capabilities.register(_manager.host);
+    // Own declared surfaces only; invalidation grants no new data access.
+    _manager.host.register('ui.invalidate', (call, args) async {
+      call.checkActive();
+      final session = uiSession(call.session.id);
+      final record = _records.where((item) => item.id == call.session.id).firstOrNull;
+      final kind = args['kind'], id = args['id'];
+      if (kind is! String || id is! String || id.length > 96 ||
+          session == null || record == null) throw const PluginException('invalid_argument');
+      final allowed = switch (kind) {
+        'page' => record.manifest.ui.pages.containsKey(id) &&
+            _manager.hasHandler(record.id, 'provider', 'ui.page.$id'),
+        'component' => playerComponent(record.id, id) != null,
+        _ => false,
+      };
+      if (!allowed) throw const PluginException('permission_denied');
+      uiInvalidations.invalidate(call.session, session, kind, id);
+      return true;
+    });
     PluginWebSocketApi((owner, name, data) async {
       if (!owner.active) return;
       await _manager.request(owner.id, 'event', name, data,
@@ -443,6 +462,7 @@ class PluginService extends ChangeNotifier {
     await onPluginSourceEdited?.call();
   }
 
+  final uiInvalidations = PluginUiInvalidations();
   final playerComponentRevision = ValueNotifier<int>(0);
   List<({InstalledPlugin record, Object session})> _activeComponents = [];
 
@@ -1195,6 +1215,7 @@ class PluginService extends ChangeNotifier {
   Future<void> _shutdown() async {
     _closed = true;
     _enabled = false;
+    uiInvalidations.dispose();
     _endpoints.clearRoutes();
     _manager.onStateChanged = null;
     _manager.onFault = null;

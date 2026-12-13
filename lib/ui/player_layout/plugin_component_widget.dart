@@ -29,12 +29,14 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
   int _request = 0;
   bool _scheduled = false;
   bool _visible = false;
+  bool _pendingRefresh = false;
   String _event = 'open';
 
   @override
   void initState() {
     super.initState();
     widget.service.playerComponentRevision.addListener(_changed);
+    widget.service.uiInvalidations.addListener(_invalidated);
   }
 
   @override
@@ -52,7 +54,9 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.service, widget.service)) {
       oldWidget.service.playerComponentRevision.removeListener(_changed);
+      oldWidget.service.uiInvalidations.removeListener(_invalidated);
       widget.service.playerComponentRevision.addListener(_changed);
+      widget.service.uiInvalidations.addListener(_invalidated);
     }
     if (!identical(oldWidget.service, widget.service) ||
         oldWidget.element.pluginId != widget.element.pluginId ||
@@ -66,6 +70,15 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
     }
   }
 
+  void _invalidated() {
+    final e = widget.element;
+    final update = widget.service.uiInvalidations.latest;
+    if (!mounted || widget.preview || !_visible || e.pluginId == null || e.componentId == null ||
+        update == null || !update.matches(e.pluginId!, widget.service.uiSession(e.pluginId!), 'component', e.componentId!)) return;
+    if (_busy) { _pendingRefresh = true; return; }
+    setState(() => _schedule('refresh'));
+  }
+
   void _changed() {
     if (!mounted) return;
     setState(() => _schedule('open'));
@@ -73,6 +86,7 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
 
   void _schedule(String event) {
     _request++;
+    _pendingRefresh = false;
     _text = null;
     _busy = false;
     _event = event;
@@ -99,12 +113,14 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
     );
     if (!valid()) return;
     setState(() { _text = text; _busy = false; });
+    if (_pendingRefresh) setState(() => _schedule('refresh'));
   }
 
   @override
   void dispose() {
     _request++;
     widget.service.playerComponentRevision.removeListener(_changed);
+    widget.service.uiInvalidations.removeListener(_invalidated);
     super.dispose();
   }
 

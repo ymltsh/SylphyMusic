@@ -99,6 +99,8 @@ type SylphyTargetRequest = {operation: 'activate'} | {operation: 'command'; acti
 interface SylphyWebSocketOpen { url: string; headers?: Record<string,string>; protocols?: string[] }
 type SylphyWebSocketMessage = {id:string; text:string; base64?:never} | {id:string; text?:never; base64:string};
 interface SylphyApi {
+  /** Coalesced refresh hint for a declared surface of this plugin. */
+  call(method: "ui.invalidate", args: {kind: "page" | "component"; id: string}): Promise<boolean>;
   call(method: "network.websocket.open", args: SylphyWebSocketOpen): Promise<{id:string; protocol:string|null}>;
   call(method: "network.websocket.send", args: SylphyWebSocketMessage): Promise<boolean>;
   call(method: "network.websocket.close", args: {id:string}): Promise<boolean>;
