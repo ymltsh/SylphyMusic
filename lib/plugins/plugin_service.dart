@@ -214,6 +214,9 @@ class PluginService extends ChangeNotifier {
           running(item.id) && !item.manifest.ui.isEmpty))
       : const [];
 
+  bool get hasTools => enabled && (uiPlugins.isNotEmpty || _records.any((item) =>
+      running(item.id) && item.grantedPermissions.contains('ui.prompt')));
+
   final _menuSessionIds = Expando<String>();
   String _menuSessionId(Object identity) => _menuSessionIds[identity] ??= const Uuid().v4();
 

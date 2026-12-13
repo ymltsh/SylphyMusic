@@ -534,7 +534,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
               if (manifest.permissions.contains('network.access') || manifest.permissions.contains('network.websocket') || manifest.permissions.contains('network.download')) ...[
                 const Divider(),
                 SwitchListTile(contentPadding: EdgeInsets.zero,
-                  title: const Text('限制网络访问范围'),
+                  title: const Text('仅允许指定地址'),
                   subtitle: const Text('关闭后，普通网络请求可以访问任意网站；持续连接和下载仍需要指定地址。'),
                   value: limited,
                   onChanged: (value) => setDialogState(() { limited = value; scopeError = null; })),
@@ -855,7 +855,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
               icon: const Icon(Icons.storefront_outlined),
               onPressed: enabled && !disabled ? _browseCatalog : null,
             ),
-            if (enabled && service.uiPlugins.isNotEmpty)
+            if (service.hasTools)
               IconButton(
                 tooltip: '插件工具',
                 icon: const Icon(Icons.extension_outlined),

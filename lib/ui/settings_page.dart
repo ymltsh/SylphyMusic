@@ -208,7 +208,7 @@ class _SettingsPageState extends State<SettingsPage> {
   List<Widget> _pageContent(_Destination? destination) => switch (destination) {
     null => [
       ..._directory(),
-      if (app.plugins.uiPlugins.isNotEmpty)
+      if (app.plugins.hasTools)
         ListTile(
           leading: const SylphyIcon(Icons.extension_outlined, highlighted: true),
           title: const Text('插件工具'),
@@ -872,7 +872,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   List<Widget> _playbackCards() => [
-    ListTile(title: const Text('前台播放目标'), trailing: PlaybackTargetButton(app: app, alwaysVisible: true)),
+    ListTile(title: const Text('播放设备'), trailing: PlaybackTargetButton(app: app, alwaysVisible: true)),
     _group('音量与速度', [
       SettingsSlider(
         title: '应用内音量',
