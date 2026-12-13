@@ -84,3 +84,5 @@
 - [音源 Provider](PLUGIN_SOURCE_PROVIDER.md) / [原生音源读取路由](PLUGIN_ENDPOINTS.md)
 
 - [音源界面及实例配置](PLUGIN_SOURCE_UI.md)
+
+[基础网络传输（TCP/UDP）](PLUGIN_TRANSPORT.md)：独立原语与可选 LAN 配对协议。

@@ -9,3 +9,5 @@ network.request 在建立网络连接前检查会话范围，仍禁止自动重�
 `network.requestResource` 也使用同一 Origin 策略，但须独立 `network.download` 授权，且 null/空范围均拒绝。详见 [资源句柄](PLUGIN_RESOURCES.md)。
 
 `network.openStream` 复用 `network.download` 及相同 Origin 授权，不额外增加权限或网络策略。
+
+基础 TCP/UDP 传输新增可选目的地址形式 tcp://host:port、udp://ip:port，端口必须显式指定。网络范围检查主动连接和发送，不是入站访问控制或 IP 防火墙。监听和接收由新独立权限授权，详见 [基础传输](PLUGIN_TRANSPORT.md)。

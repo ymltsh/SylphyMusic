@@ -2,12 +2,15 @@
 /// broad network permission; an empty set allows no destinations.
 /// This is a URL-origin policy, not an IP-address firewall or DNS pin.
 class PluginNetworkScope {
-  static const schemes = {'http', 'https', 'ws', 'wss'};
+  static const schemes = {'http', 'https', 'ws', 'wss', 'tcp', 'udp'};
 
   static String origin(Uri uri) {
     if (!schemes.contains(uri.scheme) || !uri.hasAuthority ||
         uri.host.isEmpty || uri.userInfo.isNotEmpty || uri.hasFragment) {
       throw const FormatException('网络地址无效');
+    }
+    if (const {'tcp','udp'}.contains(uri.scheme) && !uri.hasPort) {
+      throw const FormatException('请输入端口');
     }
     final port = uri.hasPort ? uri.port :
         (uri.scheme == 'https' || uri.scheme == 'wss' ? 443 : 80);

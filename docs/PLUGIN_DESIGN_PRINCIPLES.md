@@ -57,3 +57,7 @@
 详细契约见 [平台总纲](PLUGIN_LIGHTWEIGHT_PLATFORM.md)、[LAN](PLUGIN_LAN.md)、[服务](PLUGIN_SERVICES.md)、[资源](PLUGIN_RESOURCES.md)、[UI 树](PLUGIN_UI_TREE.md) 和 [界面文案](PLUGIN_UI_COPY.md)。
 
 认证后的 LAN 空闲连接不再沿用一次性配置迁移的读取超时；发现结果改按 Bridge 的实际响应字节和节点预算收集，不限制为 32 台。连接资源仍可由插件主动关闭或宿主在会话结束时释放。
+
+## 抽象层级由插件选择
+
+基础原语与便捷适配器并存，后者不是前者的必经路径。通信尤其应分离 TCP/UDP 字节传输、HTTP/WebSocket 协议、发现、身份认证与配对。插件自行选择组合、监听地址/端口和业务协议；平台不强制使用自己的 LAN 配对协议。复用会话、权限和活跃资源预算，不重复建立管理框架。见 [基础传输](PLUGIN_TRANSPORT.md)。

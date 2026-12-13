@@ -128,6 +128,9 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'network.access' => '访问网络（含局域网），可发送插件获得的数据',
     'network.websocket' => '与指定网站保持连接',
     'network.download' => '从指定网站下载数据',
+    'network.tcp' => '连接网络设备和服务，可发送及接收数据',
+    'network.listen' => '接收其他设备的网络连接',
+    'network.udp' => '发送和接收网络数据包（含广播和组播）',
     'lan.discover' => '查找同一网络中的设备',
     'lan.connect' => '经确认后与其他设备通信',
     'lan.advertise' => '允许其他设备发现并连接',
@@ -536,7 +539,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                     else { grants.remove(permission); }
                   }),
                 ),
-              if (manifest.permissions.contains('network.access') || manifest.permissions.contains('network.websocket') || manifest.permissions.contains('network.download')) ...[
+              if (manifest.permissions.contains('network.access') || manifest.permissions.contains('network.websocket') || manifest.permissions.contains('network.download') || manifest.permissions.contains('network.tcp') || manifest.permissions.contains('network.udp')) ...[
                 const Divider(),
                 SwitchListTile(contentPadding: EdgeInsets.zero,
                   title: const Text('仅允许指定地址'),
@@ -547,7 +550,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                   initialValue: originText, maxLines: 5, maxLength: 8192,
                   decoration: InputDecoration(labelText: '允许的地址（每行一个）',
                     hintText: 'https://api.example.com', errorText: scopeError,
-                    helperText: '例如 https://example.com:8080。留空则禁止访问。'),
+                    helperText: '例如 https://example.com 或 tcp://192.168.1.5:8080。留空则禁止主动连接和发送。'),
                   onChanged: (value) { originText = value; if (scopeError != null) setDialogState(() => scopeError = null); },
                 ),
               ],
@@ -576,7 +579,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     );
     if (approved == true && mounted && service.enabled) {
       await service.setGrantedPermissions(plugin, grants,
-        networkOrigins: approvedOrigins, replaceNetworkOrigins: manifest.permissions.contains('network.access') || manifest.permissions.contains('network.websocket') || manifest.permissions.contains('network.download'));
+        networkOrigins: approvedOrigins, replaceNetworkOrigins: manifest.permissions.contains('network.access') || manifest.permissions.contains('network.websocket') || manifest.permissions.contains('network.download') || manifest.permissions.contains('network.tcp') || manifest.permissions.contains('network.udp'));
     }
   }
 

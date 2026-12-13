@@ -18,6 +18,7 @@ import 'plugin_prompts.dart';
 import 'plugin_services.dart';
 import 'plugin_network_scope.dart';
 import 'plugin_websocket_api.dart';
+import 'plugin_socket_api.dart';
 import 'plugin_lan_api.dart';
 import 'plugin_peer_trust.dart';
 import 'plugin_native_action.dart';
@@ -89,6 +90,7 @@ class PluginService extends ChangeNotifier {
       await _manager.request(owner.id, 'event', name, data,
         stillValid: () => owner.active);
     }).register(_manager.host);
+    PluginSocketApi().register(_manager.host);
     _endpoints.register(_manager.host);
     _lan = PluginLanApi(_manager, _notify,trust:PluginPeerTrust(_db));
     _lan.register(_manager.host);
