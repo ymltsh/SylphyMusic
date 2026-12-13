@@ -24,7 +24,7 @@ jobs:
           cache: true
       - name: Linux native dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev libmpv-dev
+        run: bash tool/ci_ubuntu_dependencies.sh clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev libmpv-dev
       - run: flutter pub get --enforce-lockfile
       - name: Plugin contract tests
         if: runner.os == 'Linux'
@@ -52,4 +52,4 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build apk --debug --dart-define="SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$SYLPHY_PLUGIN_STORE_PUBLIC_KEY"
+      - run: bash tool/ci_retry_maven.sh flutter build apk --debug --dart-define="SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$SYLPHY_PLUGIN_STORE_PUBLIC_KEY"
