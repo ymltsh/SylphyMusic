@@ -123,6 +123,24 @@ class PluginService extends ChangeNotifier {
       call.checkActive();
       return values;
     }, permission: 'sources.configure');
+    // Only disclose the calling provider's own selection and build state.
+    _manager.host.register('library.sort.status', (call, arguments) async {
+      call.checkActive();
+      const point = PluginExtensionPoint.librarySortKey;
+      final selected = selectedExtension(point)?.id == call.session.id;
+      final active = _activeExtension(point);
+      final ownActive = selected &&
+          active?.record.id == call.session.id &&
+          identical(_manager.readySession(call.session.id), call.session);
+      final progress = librarySortStatus.value;
+      return {
+        'selected': selected,
+        'active': ownActive,
+        'status': ownActive ? progress.status.name : 'idle',
+        'completed': ownActive ? progress.completed : 0,
+        'total': ownActive ? progress.total : null,
+      };
+    }, permission: 'library.sort');
     _manager.host.register('api.describe', (call, arguments) async {
       call.checkActive();
       return {
