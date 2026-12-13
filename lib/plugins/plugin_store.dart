@@ -29,9 +29,6 @@ const supportedPluginPermissions = {
   'network.tcp',
   'network.listen',
   'network.udp',
-  'lan.discover',
-  'lan.connect',
-  'lan.advertise',
   'sources.endpoint.probe',
   'sources.endpoint.route',
   'sources.provide',
@@ -65,6 +62,9 @@ const supportedPluginPermissions = {
   'media.read',
   'tasks.schedule',
 };
+
+// Only existing records may contain retired permissions. Never grant them.
+const retiredPluginPermissions = {'lan.discover', 'lan.connect', 'lan.advertise'};
 
 String _field(Object? value, int max) {
   if (value is! String || value.trim().isEmpty || value.length > max ||
@@ -101,7 +101,9 @@ class PluginManifest {
   final PluginSourceEditor? sourceEditor;
   final Map<String, List<PluginConfigField>> sourceConfiguration;
 
-  factory PluginManifest.parse(Object? raw) {
+  bool get requiresRetiredCapabilities => permissions.any(retiredPluginPermissions.contains);
+
+  factory PluginManifest.parse(Object? raw, {bool installedRecord = false}) {
     if (raw is! Map || raw['apiVersion'] != pluginApiVersion) {
       throw const FormatException('插件 API 版本不兼容');
     }
@@ -116,7 +118,8 @@ class PluginManifest {
     final requested = raw['permissions'];
     if (requested is! List ||
         requested.any((item) => item is! String ||
-            !supportedPluginPermissions.contains(item))) {
+            (!supportedPluginPermissions.contains(item) &&
+              !(installedRecord && retiredPluginPermissions.contains(item))))) {
       throw const FormatException('插件请求了当前版本不支持的权限');
     }
     final commands = <String, String>{};
@@ -270,7 +273,7 @@ class InstalledPlugin {
         raw['enabled'] is! bool) {
       throw const FormatException('插件安装记录无效');
     }
-    final manifest = PluginManifest.parse(raw['manifest']);
+    final manifest = PluginManifest.parse(raw['manifest'], installedRecord: true);
     final grants = raw.containsKey('grantedPermissions')
         ? raw['grantedPermissions'] : manifest.permissions.toList();
     if (grants is! List ||
@@ -293,7 +296,7 @@ class InstalledPlugin {
     return InstalledPlugin(
       manifest: manifest,
       digest: raw['digest'] as String,
-      enabled: raw['enabled'] as bool,
+      enabled: !manifest.requiresRetiredCapabilities && (raw['enabled'] as bool),
       values: PluginConfigField.resolve(manifest.configuration, raw['values']),
       previous: previous,
       catalogSource: source as String?,

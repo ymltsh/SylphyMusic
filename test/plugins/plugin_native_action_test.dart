@@ -21,8 +21,8 @@ void main(){
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,isNull);
   });
   test('native actions are explicit and mutually exclusive with guest actions',(){
-    final node=PluginUiNode.parse({'type':'iconButton','label':'Connect','icon':'cast','nativeAction':{'type':'lan.connections'}});
-    expect(node.nativeAction!.kind.permission,'lan.connect');
+    final node=PluginUiNode.parse({'type':'iconButton','label':'Connect','icon':'cast','nativeAction':{'type':'player.target.select'}});
+    expect(node.nativeAction!.kind.permission,'player.delegate');
     for(final native in [{'type':'permissions.grant'},{'type':'files.pick','id':'anything'},{'type':'files.save','path':'/etc/passwd'}]){
       expect(()=>PluginUiNode.parse({'type':'button','label':'Open','nativeAction':native}),throwsFormatException);
     }

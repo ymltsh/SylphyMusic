@@ -17,54 +17,6 @@ class PluginNativeActions {
     _busy=true;
     try{
       switch(action.kind){
-        case PluginNativeActionKind.lanConnections:
-          final remember=<String,bool>{};
-          await showDialog<void>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
-            title:Text('$name · 局域网连接'),
-            content:SizedBox(width:420,child:ListenableBuilder(listenable:service,builder:(context,_){
-              final connections=active()?service.lanConnections(pluginId).where((c)=>action.id==null||c['id']==action.id).toList():const <Map<String,Object?>>[];
-              return SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-                if(connections.isEmpty)const Text('暂无连接'),
-                for(final connection in connections)...[
-                  const Divider(),
-                  Text('${connection['name']??connection['address']} · ${switch(connection['state']){
-                    'connecting'=>'连接中','pending'=>'等待确认','approving'=>'等待对方确认','connected'=>'已连接',_=>'未连接',
-                  }}'),
-                  if(connection['fingerprint'] case final String fingerprint)...[
-                    Text(connection['address'] as String),
-                    const Text('请核对两台设备上的完整代码。'),
-                    SelectableText(fingerprint),
-                    CheckboxListTile(contentPadding:EdgeInsets.zero,title:const Text('记住此设备'),
-                      value:remember[connection['id']]??false,onChanged:(v)=>setDialogState(()=>remember[connection['id'] as String]=v??false)),
-                    FilledButton(onPressed:(){
-                      if(!active())return;
-                      try{service.approveLanConnection(pluginId,connection['id'] as String,fingerprint,remember:remember[connection['id']]==true);}catch(_){}
-                    },child:const Text('代码一致，连接')),
-                  ],
-                  TextButton(onPressed:(){if(active())service.disconnectLanConnection(pluginId,connection['id'] as String);},
-                    child:const Text('断开')),
-                ],
-                if(active() && action.id==null)FutureBuilder<List<Map<String,Object?>>>(future:service.lanPeers(pluginId,session),builder:(context,snapshot){
-                  if(snapshot.hasError)return const Text('无法读取已记住的设备。');
-                  final peers=snapshot.data??const <Map<String,Object?>>[];
-                  if(peers.isEmpty)return const SizedBox.shrink();
-                  return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                    const Divider(),const Text('已记住的设备'),
-                    for(final peer in peers)ListTile(contentPadding:EdgeInsets.zero,title:Text(peer['name'] as String),
-
-                      trailing:TextButton(onPressed:()async{
-                        final yes=await showDialog<bool>(context:ctx,builder:(c)=>AlertDialog(title:const Text('忘记此设备？'),
-                          actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('取消')),TextButton(onPressed:()=>Navigator.pop(c,true),child:const Text('忘记'))]));
-                        if(yes==true && active()){
-                          try{await service.forgetLanPeer(pluginId,session,peer['id'] as String);}catch(_){if(ctx.mounted)ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content:Text('操作失败，请重试。')));}
-                        }
-                      },child:const Text('忘记'))),
-                  ]);
-                }),
-              ]));
-            })),
-            actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('关闭'))],
-          )));
         case PluginNativeActionKind.selectPlaybackTarget:
           await service.runPlaybackTargetAction(pluginId,session,local:false);
         case PluginNativeActionKind.releasePlaybackTarget:

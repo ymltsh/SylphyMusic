@@ -19,8 +19,6 @@ import 'plugin_services.dart';
 import 'plugin_network_scope.dart';
 import 'plugin_websocket_api.dart';
 import 'plugin_socket_api.dart';
-import 'plugin_lan_api.dart';
-import 'plugin_peer_trust.dart';
 import 'plugin_native_action.dart';
 import 'plugin_store.dart';
 import 'plugin_endpoints.dart';
@@ -95,8 +93,6 @@ class PluginService extends ChangeNotifier {
       await _manager.request(owner.id,'event',name,data,stillValid:()=>owner.active);
     }).register(_manager.host);
     _endpoints.register(_manager.host);
-    _lan = PluginLanApi(_manager, _notify,trust:PluginPeerTrust(_db));
-    _lan.register(_manager.host);
     _manager.onStateChanged = _notify;
     _manager.onFault = _runtimeFault;
     _manager.host.register('log.write', (call, arguments) async {
@@ -164,7 +160,6 @@ class PluginService extends ChangeNotifier {
   final resources = PluginResources();
   late final PluginPrompts prompts;
   final PluginEndpoints _endpoints;
-  late final PluginLanApi _lan;
 
   Future<void> Function(String,Object,bool)? playbackTargetAction;
   bool Function(String,Object,bool)? canPlaybackTargetAction;
@@ -231,21 +226,6 @@ class PluginService extends ChangeNotifier {
     await resources.copyTo(session,resourceId,File(path),checkActive:(){_fileSession(id,identity,'files.export');});
   }
 
-  List<Map<String, Object?>> lanConnections(String id) => enabled ? _lan.connections(id) : const [];
-  Future<List<JsonObject>> lanPeers(String id,Object identity)async{
-    _fileSession(id,identity,'lan.connect');
-    final peers=await _lan.trust.peers(id);
-    _fileSession(id,identity,'lan.connect');return peers;
-  }
-  Future<void> forgetLanPeer(String id,Object identity,String peer)=>_lan.forget(_fileSession(id,identity,'lan.connect'),peer);
-  void approveLanConnection(String id, String connectionId, String fingerprint,{bool remember=false}) {
-    _requireEnabled();
-    _lan.approve(id, connectionId, fingerprint,remember:remember);
-  }
-  void disconnectLanConnection(String id, String connectionId) {
-    _requireEnabled();
-    _lan.disconnect(id, connectionId);
-  }
   final _lock = Lock();
   final _distribution = PluginDistribution();
   final _errors = <String, String>{};
@@ -264,7 +244,10 @@ class PluginService extends ChangeNotifier {
   List<InstalledPlugin> get installed => List.unmodifiable(_records);
   bool running(String id) => enabled && _manager.isRunning(id);
   String? failure(String id) => _manager.isQuarantined(id)
-      ? '插件未正常结束，请重启应用。' : _errors[id];
+      ? '插件未正常结束，请重启应用。'
+      : _records.any((p) => p.id == id && p.manifest.requiresRetiredCapabilities)
+          ? '此插件使用已移除的局域网接口，请安装适配基础网络接口的新版本。'
+          : _errors[id];
   List<PluginLogEntry> diagnostics(String id) => enabled
       ? _manager.diagnostics.entries(id) : [];
   List<String> registeredProviders(String id) => enabled
@@ -902,7 +885,8 @@ class PluginService extends ChangeNotifier {
   }
 
   Future<void> _activate(InstalledPlugin plugin) async {
-    if (!enabled || _manager.isRunning(plugin.id)) return;
+    if (!enabled || _manager.isRunning(plugin.id) ||
+        plugin.manifest.requiresRetiredCapabilities) return;
     if (_manager.hasQuarantined) {
       _notice = '存在未正常结束的插件，重启应用后才能启动其它插件。';
       _notify();
@@ -1078,7 +1062,6 @@ class PluginService extends ChangeNotifier {
     // A fresh installation never inherits orphaned data from a removed ID.
     await _capabilities.clearStorage(record.id);
     await _endpoints.clear(record.id);
-    await _lan.trust.clear(record.id);
     await _store.write(record, package);
     if (!enabled) {
       await _store.remove(record);
@@ -1179,12 +1162,6 @@ class PluginService extends ChangeNotifier {
     }
   });
 
-  // Uninstall removes the plugin's consent records, never the shared device key.
-  Future<void> _clearPeerConsentAfterUninstall(String id)async{
-    try{await _lan.trust.clear(id);}
-    catch(_){_notice='无法清除已记住的设备。';_notify();}
-  }
-
   /// Trusted UI only. Revoke the old session before starting with new grants.
   Future<void> setGrantedPermissions(InstalledPlugin expected, Set<String> grants,
       {Set<String>? networkOrigins, bool replaceNetworkOrigins = false}) =>
@@ -1212,6 +1189,9 @@ class PluginService extends ChangeNotifier {
       _lock.synchronized(() async {
     _requireEnabled();
     final record = _records.firstWhere((item) => item.id == id);
+    if (value && record.manifest.requiresRetiredCapabilities) {
+      throw StateError('此插件需要更新后才能启用');
+    }
     if (!value) {
       // stop() revokes synchronously, even if runtime cleanup takes longer.
       try {
@@ -1233,7 +1213,6 @@ class PluginService extends ChangeNotifier {
     // A quarantined worker must not be silently replaced under the same ID.
     await _manager.stop(id);
     await _save(_records.where((item) => item.id != id).toList());
-    await _clearPeerConsentAfterUninstall(id);
     _errors.remove(id);
     _manager.diagnostics.clear(id);
     try {

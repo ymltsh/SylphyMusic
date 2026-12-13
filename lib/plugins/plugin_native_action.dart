@@ -1,6 +1,5 @@
 /// Native actions are declarative requests attached to real UI gestures.
 enum PluginNativeActionKind {
-  lanConnections('lan.connections','lan.connect'),
   importFile('files.pick','files.import'),
   saveFile('files.save','files.export'),
   selectPlaybackTarget('player.target.select','player.delegate'),
