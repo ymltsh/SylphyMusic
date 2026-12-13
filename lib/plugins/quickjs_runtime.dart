@@ -223,14 +223,13 @@ Future<void> _runQuickJsWorker(List<Object?> input) async {
       engine.evaluate(
         '__sylphyRuntime.begin(' + jsonEncode(command[1]) + ')',
       );
-      var hostCalls = 0;
       var finished = false;
       while (!finished) {
         final state = jsonDecode(engine.evaluate('__sylphyRuntime.poll()'));
         if (state is! Map) throw const PluginException('runtime_failed');
         switch (state['state']) {
           case 'call':
-            if (++hostCalls > 256 || state['id'] is! int ||
+            if (state['id'] is! int ||
                 state['request'] is! String) {
               throw const PluginException('runtime_failed');
             }
@@ -361,7 +360,7 @@ const _guestBootstrap = r'''
   const register = (kind, name, fn) => {
     if (sealed || typeof name !== "string" || !name || name.length > 256 ||
         !/^[A-Za-z0-9_.-]+$/.test(name) || typeof fn !== "function" ||
-        handlers.size >= 256 || handlers.has(key(kind, name))) {
+        handlers.has(key(kind, name))) {
       throw new Error("invalid registration");
     }
     handlers.set(key(kind, name), fn);

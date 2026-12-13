@@ -229,14 +229,14 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
             ),
           for (final plugin in widget.app.plugins.playerComponentPlugins)
             for (final component in plugin.manifest.playerComponents.values)
-              if (widget.app.plugins.playerComponent(plugin.id, component.id) != null)
+              if (component.canvas && widget.app.plugins.playerComponent(plugin.id, component.id) != null)
                 ListTile(
                   leading: const SylphyIcon(Icons.extension_outlined),
                   title: Text(component.label),
                   subtitle: Text(plugin.manifest.name),
                   onTap: () {
                     Navigator.pop(context);
-                    if (widget.app.plugins.playerComponent(plugin.id, component.id) == null) return;
+                    if (widget.app.plugins.playerComponent(plugin.id, component.id)?.canvas != true) return;
                     if (draft.value.elements.length >= PlayerLayout.maxElements) {
                       setState(() => error = '最多支持 33 个组件');
                       return;

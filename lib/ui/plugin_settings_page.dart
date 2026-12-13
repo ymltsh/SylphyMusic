@@ -136,9 +136,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     'network.tcp' => '连接网络设备和服务，可发送及接收数据',
     'network.listen' => '接收其他设备的网络连接',
     'network.udp' => '发送和接收网络数据包（含广播和组播）',
-    'lan.discover' => '查找同一网络中的设备',
-    'lan.connect' => '经确认后与其他设备通信',
-    'lan.advertise' => '允许其他设备发现并连接',
+    'lan.discover' || 'lan.connect' || 'lan.advertise' => '已移除的局域网能力（请更新插件）',
     _ => id,
   };
 
@@ -594,7 +592,6 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
   }
   Future<void> _importResource(InstalledPlugin plugin)=>_nativeAction(plugin,PluginNativeActionKind.importFile);
   Future<void> _exportResource(InstalledPlugin plugin)=>_nativeAction(plugin,PluginNativeActionKind.saveFile);
-  Future<void> _manageLan(InstalledPlugin plugin)=>_nativeAction(plugin,PluginNativeActionKind.lanConnections);
 
   Future<void> _chooseInstall() async {
     final action = await showModalBottomSheet<Future<void> Function()>(
@@ -691,8 +688,6 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                       item('导入文件', () => _importResource(plugin)),
                     if (running && plugin.grantedPermissions.contains('files.export'))
                       item('保存文件', () => _exportResource(plugin)),
-                    if (running && plugin.grantedPermissions.contains('lan.connect'))
-                      item('局域网连接', () => _manageLan(plugin)),
                     if (plugin.grantedPermissions.contains(
                       endpointProbePermission,
                     )) ...[

@@ -22,17 +22,6 @@
       "category": "音源增强",
       "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/c0da1e437e769c24a05b95ca340a4cd84dd27aa5/plugin-marketplace/plugins/endpoint-switch-0.4.3.sylphyplugin",
       "sha256": "2d19512890635b5f2faa1bbdae3bb051a3a8888460e227514705b61b85e4b26e"
-    },
-    {
-      "id": "org.sylphy.cast",
-      "name": "局域网播放投送",
-      "version": "0.1.0",
-      "apiVersion": "0.1.0",
-      "description": "在同一局域网内发现、配对并控制另一台 SylphyMusic 设备，支持播放页投送入口、队列与进度同步。需要 SylphyMusic 1.1.9 或兼容版本；接收端使用自己的音乐源播放，不传输音频文件。实验版本。",
-      "author": "SylphyCast",
-      "category": "播放增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/8818ab4b912d7ee8928bab7ee9fbc86849ab9276/plugin-marketplace/plugins/sylphy-cast-0.1.0.sylphyplugin",
-      "sha256": "a167012badfb59ad3343f88feed751b3e9fc7071f459f8458c0a78447bb0c642"
     }
   ]
 }

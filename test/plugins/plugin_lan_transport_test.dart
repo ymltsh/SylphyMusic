@@ -8,7 +8,7 @@ import '../../lib/services/device_transfer_transport.dart';
 void main() {
   test('session-owned resources close exactly once on revocation', () {
     final host = PluginHost();
-    final session = host.open('example.lan', {'lan.connect'});
+    final session = host.open('example.lan', {'network.tcp'});
     var closed = 0;
     session.onRevoke(() { closed++; });
     final remove = session.onRevoke(() { closed += 100; });
@@ -20,7 +20,7 @@ void main() {
     expect(closed, 2);
   });
 
-  test('isolated LAN handshake and bidirectional approval', () async {
+  test('shared device-transfer handshake and bidirectional approval', () async {
     final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     final accepted = server.first;
     final client = await Socket.connect(InternetAddress.loopbackIPv4, server.port);
@@ -28,8 +28,8 @@ void main() {
     TransferSession? a, b;
     try {
       final sessions = await Future.wait([
-        TransferSession.connect(client, purpose: 'SylphyMusic-plugin-lan-v1:example.lan'),
-        TransferSession.accept(peer, purpose: 'SylphyMusic-plugin-lan-v1:example.lan'),
+        TransferSession.connect(client, purpose: 'SylphyMusic-device-transfer-test'),
+        TransferSession.accept(peer, purpose: 'SylphyMusic-device-transfer-test'),
       ]);
       a = sessions[0];
       b = sessions[1];
