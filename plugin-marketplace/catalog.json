@@ -36,14 +36,14 @@
     },
     {
       "id": "org.sylphy.pinyin_sort",
-      "name": "中文拼音排序",
-      "version": "0.1.0",
+      "name": "中文拼音排序增强",
+      "version": "0.1.1",
       "apiVersion": "0.1.0",
-      "description": "官方离线拼音排序插件，支持简繁体和中英文混排。安装启用后在插件设置选择曲库名称排序；需要支持曲库名称排序扩展的新版 SylphyMusic（1.1.11 及以前不兼容）。",
+      "description": "官方离线拼音排序增强插件，支持简繁体和中英文混排。安装启用后在插件设置选择曲库名称排序。支持进度显示的客户端可查看名称处理进度。需要 SylphyMusic 1.1.12+126 或兼容版本。",
       "author": "SylphyMusic",
       "category": "曲库增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/9f8965918a0261613ae1992b7edbcc26817f3a47/plugin-marketplace/plugins/pinyin-sort-0.1.0.sylphyplugin",
-      "sha256": "9c583b2fe50cd3968288e0840470c7881b2084d45a4ecf0a9573348acbedf85f"
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/e41af40467d8782f888c9833b5368e62b50e1240/plugin-marketplace/plugins/pinyin-sort-0.1.1.sylphyplugin",
+      "sha256": "bb0f96e16163f6878829fbe9b53f2b7515274e52f378d2a3977a5fdaa885738b"
     }
   ]
 }

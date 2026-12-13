@@ -63,9 +63,9 @@ class PluginLibrarySort {
     _timer = null;
     // Revoke the old order immediately. Use default ordering until ready.
     _setNamespace(null, notify: notify);
-    plugins.librarySortStatus.value = active
-        ? PluginLibrarySortStatus.preparing
-        : PluginLibrarySortStatus.idle;
+    plugins.librarySortStatus.value = PluginLibrarySortProgress(
+      active ? PluginLibrarySortStatus.preparing : PluginLibrarySortStatus.idle,
+    );
     if (active) _schedule();
   }
 
@@ -87,7 +87,12 @@ class PluginLibrarySort {
       if (_epoch != epoch) {
         _schedule();
       } else if (_hasSelection && catalog.customSortNamespace == null) {
-        plugins.librarySortStatus.value = PluginLibrarySortStatus.failed;
+        final progress = plugins.librarySortStatus.value;
+        plugins.librarySortStatus.value = PluginLibrarySortProgress(
+          PluginLibrarySortStatus.failed,
+          completed: progress.completed,
+          total: progress.total,
+        );
       }
     });
   }
@@ -125,6 +130,26 @@ class PluginLibrarySort {
       );
     });
 
+    if (!current()) return;
+    // One aggregate query per build, not per batch. Cached keys count as
+    // completed; the in-memory counter advances only after durable writes.
+    final counts = (await db.rawQuery(
+      'SELECT COUNT(*) AS total,COUNT(sort_key) AS completed '
+      'FROM catalog_sort_keys WHERE provider=?',
+      [namespace],
+    )).single;
+    if (!current()) return;
+    final total = counts['total'] as int;
+    var completed = counts['completed'] as int;
+    void report(PluginLibrarySortStatus status) {
+      if (!current()) return;
+      plugins.librarySortStatus.value = PluginLibrarySortProgress(
+        status, completed: completed, total: total,
+      );
+    }
+    report(PluginLibrarySortStatus.preparing);
+    final updates = Stopwatch()..start();
+
     while (current()) {
       final rows = await db.rawQuery(
         'SELECT name FROM catalog_sort_keys WHERE provider=? '
@@ -134,7 +159,7 @@ class PluginLibrarySort {
       if (!current()) return;
       if (rows.isEmpty) {
         _setNamespace(namespace);
-        plugins.librarySortStatus.value = PluginLibrarySortStatus.ready;
+        report(PluginLibrarySortStatus.ready);
         return;
       }
       final names = rows.map((row) => row['name'] as String).toList();
@@ -153,6 +178,13 @@ class PluginLibrarySort {
         }
         await batch.commit(noResult: true);
       });
+      if (!current()) return;
+      completed += names.length;
+      // Coalesce repaint updates for large libraries, keeping final counts exact.
+      if (updates.elapsedMilliseconds >= 150 || completed == total) {
+        report(PluginLibrarySortStatus.preparing);
+        updates.reset();
+      }
     }
   }
 
@@ -191,7 +223,9 @@ class PluginLibrarySort {
     _timer?.cancel();
     if (_started) plugins.extensionRevision.removeListener(_selectionChanged);
     _setNamespace(null, notify: false);
-    plugins.librarySortStatus.value = PluginLibrarySortStatus.idle;
+    plugins.librarySortStatus.value = const PluginLibrarySortProgress(
+      PluginLibrarySortStatus.idle,
+    );
     await _task;
   }
 }

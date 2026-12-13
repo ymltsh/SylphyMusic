@@ -4,6 +4,22 @@ import 'dart:convert';
 /// Selection belongs to the user, not a guest or its manifest.
 enum PluginLibrarySortStatus { idle, preparing, ready, failed }
 
+/// Progress counts distinct names, not tracks. Null total means discovery is
+/// still in progress; completed includes reusable cached keys.
+class PluginLibrarySortProgress {
+  const PluginLibrarySortProgress(this.status, {this.completed = 0, this.total});
+  final PluginLibrarySortStatus status;
+  final int completed;
+  final int? total;
+
+  double? get fraction {
+    final count = total;
+    if (count == null) return null;
+    if (count == 0) return 1.0;
+    return (completed / count).clamp(0.0, 1.0).toDouble();
+  }
+}
+
 enum PluginExtensionPoint {
   lyricsProvider('lyrics.missing', 'provider', 'lyrics.provide', '缺失歌词提供者'),
   lyricsTransform('lyrics.display.transform', 'hook', 'lyrics.transform', '歌词展示处理'),

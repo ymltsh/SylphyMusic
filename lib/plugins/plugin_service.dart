@@ -676,7 +676,9 @@ class PluginService extends ChangeNotifier {
   }
 
   final extensionRevision = ValueNotifier<int>(0);
-  final librarySortStatus = ValueNotifier(PluginLibrarySortStatus.idle);
+  final librarySortStatus = ValueNotifier(
+    const PluginLibrarySortProgress(PluginLibrarySortStatus.idle),
+  );
   List<({InstalledPlugin record, Object session})?> _activeExtensions = [];
 
   List<InstalledPlugin> extensionCandidates(PluginExtensionPoint point) =>
