@@ -170,6 +170,13 @@ class PluginPlaybackTarget extends ChangeNotifier {
       plugins.running(p.id) && p.grantedPermissions.contains(permission) &&
       manager.hasHandler(p.id, 'provider', provider)).toList();
 
+  /// Self-managed targets use their own native gesture; do not contribute a
+  /// duplicate generic picker entry. Selection and ownership stay unchanged.
+  List<InstalledPlugin> get pickerCandidates => candidates
+      .where((p) => p.manifest.playerTargetPicker).toList();
+
+  bool get showPicker => pickerCandidates.isNotEmpty;
+
   void register(PluginHost host) {
     plugins.canPlaybackTargetAction=(id,session,local)=>_owns(id,session) &&
       (local?(_id==id && identical(_session,session)):(!_switching && !_busy && _localCommands==0 && _id!=id));

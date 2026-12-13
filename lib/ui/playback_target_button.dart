@@ -11,7 +11,7 @@ class PlaybackTargetButton extends StatelessWidget {
     listenable: Listenable.merge([app.plugins, app.playbackTarget.viewState]),
     builder: (context, _) {
       final target = app.playbackTarget;
-      if (!alwaysVisible && !target.remote && target.candidates.isEmpty) {
+      if (!target.showPicker) {
         return const SizedBox.shrink();
       }
       return IconButton(
@@ -36,7 +36,7 @@ Future<void> choosePlaybackTarget(BuildContext context, SylphyApp app) async {
             Text('${target.targetLabel} · ${target.status}'),
             const Text('选择其他设备后，本机将暂停播放。锁屏控制和睡眠定时仍仅控制本机。'),
             ListTile(title: const Text('本机播放'), onTap: () => Navigator.pop(ctx, 'local')),
-            for (final plugin in target.candidates)
+            for (final plugin in target.pickerCandidates)
               if (plugin.id != target.selectedPluginId)
                 ListTile(title: Text(plugin.manifest.name),
                   onTap: () => Navigator.pop(ctx, plugin.id)),
@@ -49,7 +49,7 @@ Future<void> choosePlaybackTarget(BuildContext context, SylphyApp app) async {
     try {
       if (selected == 'local') { target.selectLocal(); }
       else {
-        final plugin = target.candidates.where((p) => p.id == selected).firstOrNull;
+        final plugin = target.pickerCandidates.where((p) => p.id == selected).firstOrNull;
         if (plugin == null) throw StateError('播放目标已不可用');
         await target.select(plugin);
       }

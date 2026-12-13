@@ -872,7 +872,8 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   List<Widget> _playbackCards() => [
-    ListTile(title: const Text('播放设备'), trailing: PlaybackTargetButton(app: app, alwaysVisible: true)),
+    if (app.playbackTarget.showPicker)
+      ListTile(title: const Text('播放设备'), trailing: PlaybackTargetButton(app: app)),
     _group('音量与速度', [
       SettingsSlider(
         title: '应用内音量',

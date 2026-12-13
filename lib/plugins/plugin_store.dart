@@ -84,6 +84,7 @@ class PluginManifest {
     required this.configuration,
     required this.ui,
     required this.playerComponents,
+    required this.playerTargetPicker,
     required this.sourceProviders,
     required this.sourceEditor,
     required this.sourceConfiguration,
@@ -97,6 +98,7 @@ class PluginManifest {
   final List<PluginConfigField> configuration;
   final PluginUiContributions ui;
   final Map<String, PluginPlayerComponent> playerComponents;
+  final bool playerTargetPicker;
   final Map<String, String> sourceProviders;
   final PluginSourceEditor? sourceEditor;
   final Map<String, List<PluginConfigField>> sourceConfiguration;
@@ -121,6 +123,11 @@ class PluginManifest {
             (!supportedPluginPermissions.contains(item) &&
               !(installedRecord && retiredPluginPermissions.contains(item))))) {
       throw const FormatException('插件请求了当前版本不支持的权限');
+    }
+    final playerTargetPicker = raw['playerTargetPicker'] ?? true;
+    if (playerTargetPicker is! bool ||
+        (!playerTargetPicker && !requested.contains('player.delegate'))) {
+      throw const FormatException('播放目标入口声明无效');
     }
     final commands = <String, String>{};
     final entries = raw['commands'] ?? const <String, Object?>{};
@@ -154,6 +161,7 @@ class PluginManifest {
       commands: Map.unmodifiable(commands),
       configuration: PluginConfigField.parseList(raw['configuration']),
       ui: ui,
+      playerTargetPicker: playerTargetPicker,
       playerComponents: parsePlayerComponents(raw['playerComponents'], requested.cast<String>().toSet()),
       sourceProviders: providers,
       sourceEditor: PluginSourceEditor.parse(raw['sourceEditor'], requested.cast<String>().toSet()),
@@ -177,6 +185,7 @@ class PluginManifest {
       for (final item in sourceConfiguration.entries)
         item.key: item.value.map((field) => field.toJson()).toList(),
     },
+    if (!playerTargetPicker) 'playerTargetPicker': false,
     if (playerComponents.isNotEmpty) 'playerComponents': {
       for (final item in playerComponents.entries) item.key: item.value.toJson(),
     },

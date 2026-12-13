@@ -94,7 +94,7 @@ class PlayerQuickActions extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([app.sleepTimer, app.appearance, app, app.plugins, app.playbackTarget.viewState]),
     builder: (context, _) => _layout([
-      if (!preview && (app.playbackTarget.remote || app.playbackTarget.candidates.isNotEmpty))
+      if (!preview && app.playbackTarget.showPicker)
         PlaybackTargetButton(app: app),
       IconButton(
         tooltip: '睡眠定时',

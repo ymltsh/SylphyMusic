@@ -6,6 +6,8 @@
 
 声明 player.delegate，注册 provider('player.target',handler)。本机播放/曲库访问需要各自权限，不是注册 Provider 的前置条件。用户通过原生选择器或插件 UI 的 NativeAction {type:'player.target.select'} 选择插件自身目标，{type:'player.target.local'} 释放自身目标。宿主调用 {operation:'activate'}，返回 true 后暂停本机（仅从本机切换时）并绑定该会话。定向 player.target.changed {selected} 通知选择结果；插件可据此主动发布状态，或按照自己的策略发布。没有强制心跳。停用/撤销回到本机但不自动恢复本机播放；显式退出也不命令外部设备停止，由插件决定。
 
+插件可在 manifest 声明 `playerTargetPicker: false`，仅使用自己的组件/页面 NativeAction 选择或释放目标，不在宿主通用播放设备菜单重复展示。默认 true 保持既有插件兼容；此属性不改变 Provider、权限、资源归属或目标生命周期。自管理插件须提供明确的返回本机操作，停用仍由宿主释放目标。
+
 ## 状态与媒体描述
 
 player.target.publishState({
