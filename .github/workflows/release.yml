@@ -1,10 +1,10 @@
 name: Publish standard release
 
 on:
-  # One-time requested 1.1.19 all-platform release; subsequent releases remain manual.
+  # One-time requested 1.1.20 all-platform release; subsequent releases remain manual.
   push:
     branches: [main]
-    paths: ['docs/releases/1.1.19.md']
+    paths: ['docs/releases/1.1.20.md']
   workflow_dispatch:
     inputs:
       mode:
@@ -54,8 +54,8 @@ jobs:
           if not m or not release.VERSION.fullmatch(m[1]):
               raise SystemExit('main must contain a standard x.y.z+build pubspec version')
           version, build = m[1], int(m[2])
-          if os.environ.get('GITHUB_EVENT_NAME') == 'push' and (version, build) != ('1.1.19', 133):
-              raise SystemExit('One-time push release is only for 1.1.19+133')
+          if os.environ.get('GITHUB_EVENT_NAME') == 'push' and (version, build) != ('1.1.20', 134):
+              raise SystemExit('One-time push release is only for 1.1.20+134')
           older = release.read_manifest(Path('version.json'))['latest']
           if not (1 <= build <= 65535 and build > int(older['build']) and
                   all(int(n) <= 65535 for n in version.split('.')) and
@@ -302,7 +302,7 @@ jobs:
 
   publish:
     if: >-
-      ${{ !cancelled() && (inputs.mode == 'publish' || (github.event_name == 'push' && needs.prepare.outputs.version == '1.1.19' && needs.prepare.outputs.build == '133')) && github.ref == 'refs/heads/main'
+      ${{ !cancelled() && (inputs.mode == 'publish' || (github.event_name == 'push' && needs.prepare.outputs.version == '1.1.20' && needs.prepare.outputs.build == '134')) && github.ref == 'refs/heads/main'
           && needs.prepare.result == 'success' && needs.android.result == 'success'
           && needs.windows.result == 'success'
           && ((!inputs.include_linux_deb && github.event_name != 'push') || needs.linux.result == 'success')
