@@ -87,6 +87,17 @@
       "category": "播放增强",
       "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/cba73f4127bac38edd807933256fe9b8d0b71022/plugin-marketplace/plugins/record-themes-0.2.0.sylphyplugin",
       "sha256": "05592d2d10c458c7dad0a1a9a1758f14a8a7e806350a1bf3cbde919b2d0b0a50"
+    },
+    {
+      "id": "org.sylphy.record_themes",
+      "name": "唱片主题精选",
+      "version": "0.3.0",
+      "apiVersion": "0.2.0",
+      "description": "新增透明 PNG 黑胶盘面纹理与金属唱臂。悬浮唱臂在播放时移向盘面，暂停或停止时自动归位；保留唱片整体旋转、独立组件及柔光背景，可调整纹理强度。适用于 SylphyMusic 1.1.15+129 或兼容 API 0.2.0 的版本。",
+      "author": "SylphyMusic",
+      "category": "播放增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/c53c47323a7cc4e7e7c1458b863b90a5d694ecd2/plugin-marketplace/plugins/record-themes-0.3.0.sylphyplugin",
+      "sha256": "80a62a3ae34323e1117336730a7689701d74e5d6579cf236675e3e7ee8692fbe"
     }
   ]
 }
