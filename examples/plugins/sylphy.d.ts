@@ -282,6 +282,12 @@ export type SylphyVisualSource = "playback.progress"|"playback.positionMs"|"play
 export type SylphyVisualExpression = number | boolean | {bind:SylphyVisualSource} |
   {op:"abs"|"neg"|"not"|"clamp"|"lerp"|"if"|"add"|"sub"|"mul"|"div"|"mod"|
       "min"|"max"|"lt"|"lte"|"gt"|"gte"|"eq"|"and"|"or";args:SylphyVisualExpression[]};
+export type SylphyAnimatedProperty = "opacity"|"rotation"|"scaleX"|"scaleY"|"translateX"|"translateY"|"progress";
+export interface SylphyVisualAnimation {
+  durationMs:number; curve?:"linear"|"easeIn"|"easeOut"|"easeInOut";
+  repeat?:"once"|"loop"|"pingPong"; trigger?:"playing"|"visible";
+  tracks:Partial<Record<SylphyAnimatedProperty,{at:number;value:number}[]>>;
+}
 export interface SylphyVisualBase {
   x?:number; y?:number; width?:number; height?:number;
   colors?:SylphyVisualColor[]; opacity?:number; radius?:number;
@@ -289,7 +295,8 @@ export interface SylphyVisualBase {
   motion?:"none"|"rotate"|"pulse"; period?:number;
   anchorX?:number; anchorY?:number; scaleX?:number; scaleY?:number;
   translateX?:number; translateY?:number;
-  bindings?:Partial<Record<"visible"|"opacity"|"rotation"|"scaleX"|"scaleY"|"translateX"|"translateY"|"progress",SylphyVisualExpression>>;
+  bindings?:Partial<Record<"visible"|SylphyAnimatedProperty,SylphyVisualExpression>>;
+  animation?:SylphyVisualAnimation;
 }
 export type SylphyVisualLayer = SylphyVisualBase & (
   | {kind:"rect"|"ellipse"|"artwork"}

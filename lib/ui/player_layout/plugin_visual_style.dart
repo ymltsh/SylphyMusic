@@ -5,6 +5,7 @@ import '../../core/app_controller.dart';
 import '../../core/models.dart';
 import '../../plugins/plugin_player_styles.dart';
 import '../../plugins/plugin_visual_binding.dart';
+import '../../plugins/plugin_visual_animation.dart';
 import '../cover_art.dart';
 import '../plugin_resource_image.dart';
 import '../rotating_cover.dart';
@@ -203,48 +204,123 @@ class PluginVisualLayers extends StatelessWidget {
       ));
     }
     final content = child;
-    Widget decorated(Widget content) {
-      final visible = l.bindings['visible']?.evaluate((name) => _lookup(name,w,h));
-      if (visible == false) return const SizedBox.shrink();
-      if (l.kind == 'ring') {
-        content = CustomPaint(painter: _RingPainter(colors.first, l.stroke,
-            _bound(l,'progress',l.progress,w,h)));
+    final live = !preview && (ModalRoute.isCurrentOf(context) ?? true);
+    Widget decorated(Widget content, {double? phase}) {
+      double property(String key,double fallback) {
+        final bound = _bound(l,key,fallback,w,h);
+        if (phase == null) return bound;
+        final animation = l.animation!;
+        final curve = switch (animation.curve) {
+          'easeIn' => Curves.easeIn, 'easeOut' => Curves.easeOut,
+          'easeInOut' => Curves.easeInOut, _ => Curves.linear,
+        };
+        return animation.sample(key,phase,curve.transform) ?? bound;
       }
-      final opacity = _bound(l,'opacity',l.opacity,w,h);
-      // Apply global strength only at leaves.
+      if (l.kind == 'ring') {
+        content = CustomPaint(painter: _RingPainter(colors.first,l.stroke,
+            property('progress',l.progress)));
+      }
+      final opacity = property('opacity',l.opacity);
       final alpha = l.kind == 'group' || (l.kind == 'artwork' && style.target == PlayerStyleTarget.cover)
           ? opacity : opacity * strength;
-      content = Opacity(opacity: alpha.clamp(0.0,1.0).toDouble(), child: content);
-      final anchor = Alignment(l.anchorX * 2 - 1, l.anchorY * 2 - 1);
-      final sx = _bound(l,'scaleX',l.scaleX,w,h), sy = _bound(l,'scaleY',l.scaleY,w,h);
-      if (sx != 1 || sy != 1) {
-        content = Transform.scale(scaleX: sx, scaleY: sy, alignment: anchor, child: content);
-      }
-      final rotation = _bound(l,'rotation',l.rotation,w,h);
-      if (rotation != 0) {
-        content = Transform.rotate(angle: rotation * math.pi / 180, alignment: anchor, child: content);
-      }
-      final tx = _bound(l,'translateX',l.translateX,w,h), ty = _bound(l,'translateY',l.translateY,w,h);
-      if (tx != 0 || ty != 0) {
-        content = Transform.translate(offset: Offset(tx*w,ty*h), child: content);
-      }
-      final period = Duration(milliseconds: (l.period * 1000 / speed).round());
+      final anchor = Alignment(l.anchorX * 2 - 1,l.anchorY * 2 - 1);
+      // Keep wrapper structure stable even when animated values cross defaults.
+      return Transform.translate(
+        offset: Offset(property('translateX',l.translateX)*w,property('translateY',l.translateY)*h),
+        child: Transform.rotate(angle: property('rotation',l.rotation)*math.pi/180,
+          alignment: anchor, child: Transform.scale(
+            scaleX: property('scaleX',l.scaleX),scaleY: property('scaleY',l.scaleY),
+            alignment: anchor, child: Opacity(opacity: alpha.clamp(0.0,1.0).toDouble(),child:content))));
+    }
+    Widget active(Widget content) {
+      final visible = l.bindings['visible']?.evaluate((name)=>_lookup(name,w,h));
+      if (visible == false) return const SizedBox.shrink();
+      final animation = l.animation;
       final isPlaying = app.playbackTarget.playing;
+      if (animation != null) {
+        return _VisualTimeline(
+          animation: animation,speed:speed,enabled:animate,
+          running: animation.trigger == 'visible' || isPlaying,
+          child:content,
+          builder:(content,phase)=>decorated(content,phase:phase));
+      }
+      content = decorated(content);
+      final period = Duration(milliseconds: (l.period * 1000 / speed).round());
+      final anchor = Alignment(l.anchorX * 2 - 1,l.anchorY * 2 - 1);
       if (l.motion == 'rotate') {
-        content = RotatingCover(enabled: animate, playing: isPlaying, period: period, alignment: anchor, child: content);
-      } else if (l.motion == 'pulse') {
-        content = _PulseLayer(enabled: animate && isPlaying, period: period, child: content);
+        return RotatingCover(enabled:animate,playing:isPlaying,period:period,alignment:anchor,child:content);
+      }
+      if (l.motion == 'pulse') {
+        return _PulseLayer(enabled:animate && isPlaying,period:period,child:content);
       }
       return content;
     }
-    // Only dependent nodes subscribe, and retain the static child (including
-    // bitmap leases). Do not tick the entire declaration tree.
-    final live = !preview && (ModalRoute.isCurrentOf(context) ?? true);
-    return live && (l.bindings.values.any((e) => e.usesPlayback) || l.motion != 'none')
-        ? ListenableBuilder(listenable: app.playbackTarget, child: content,
-            builder: (_, child) => decorated(child!))
-        : decorated(content);
+    // Only dependent nodes subscribe; static children retain their leases.
+    return live && (l.bindings.values.any((e)=>e.usesPlayback) ||
+        l.motion != 'none' || l.animation?.trigger == 'playing')
+        ? ListenableBuilder(listenable:app.playbackTarget,child:content,
+            builder:(_,child)=>active(child!))
+        : active(content);
   }
+}
+
+/// A single clock per animated node; multiple properties sample the same
+/// normalized phase. Pausing retains the phase, including the return leg.
+class _VisualTimeline extends StatefulWidget {
+  const _VisualTimeline({required this.animation,required this.speed,
+    required this.enabled,required this.running,required this.child,required this.builder});
+  final VisualAnimation animation;
+  final double speed;
+  final bool enabled,running;
+  final Widget child;
+  final Widget Function(Widget,double?) builder;
+  @override
+  State<_VisualTimeline> createState()=>_VisualTimelineState();
+}
+class _VisualTimelineState extends State<_VisualTimeline> with SingleTickerProviderStateMixin {
+  late final _clock=AnimationController(vsync:this,duration:_duration,
+      animationBehavior:AnimationBehavior.preserve);
+  Duration get _duration=>Duration(milliseconds:math.max(1,
+      (widget.animation.durationMs*(widget.animation.repeat=='pingPong'?2:1)/widget.speed).round()));
+  void _sync() {
+    if (!widget.enabled || !widget.running || !TickerMode.of(context)) {
+      _clock.stop();
+      return;
+    }
+    if (_clock.isAnimating) return;
+    if (widget.animation.repeat=='once') {
+      if (_clock.value < 1) _clock.forward();
+    } else {
+      _clock.repeat();
+    }
+  }
+  @override
+  void didChangeDependencies(){super.didChangeDependencies();_sync();}
+  @override
+  void didUpdateWidget(covariant _VisualTimeline old){
+    super.didUpdateWidget(old);
+    if (old.animation.signature != widget.animation.signature) {
+      _clock.stop();
+      _clock.value=0;
+      _clock.duration=_duration;
+    } else if (old.speed != widget.speed) {
+      _clock.stop();
+      _clock.duration=_duration;
+    }
+    _sync();
+  }
+  @override
+  void dispose(){_clock.dispose();super.dispose();}
+  @override
+  Widget build(BuildContext context)=>AnimatedBuilder(
+    animation:_clock,child:widget.child,
+    builder:(_,child){
+      if (!widget.enabled) return widget.builder(child!,null);
+      final value=_clock.value;
+      final phase=widget.animation.repeat=='pingPong'
+          ? (value<=.5?value*2:(1-value)*2) : value;
+      return widget.builder(child!,phase);
+    });
 }
 
 class _VisualPathPainter extends CustomPainter {

@@ -132,3 +132,8 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 图层 `bindings` 将数值表达式绑定到 opacity、rotation、scaleX/Y、translateX/Y（相对本图层宽高）、圆环 progress（0–1），或将布尔表达式绑定到 visible。静态同名属性是缺失值/无效运算的回退值；结果按属性边界裁剪。`visible` 缺失回退显示。例：`{"kind":"ring","bindings":{"progress":{"bind":"playback.progress"}}}`；`{"rotation":{"op":"add","args":[15,{"op":"mul","args":[25,{"bind":"playback.progress"}]}]}}` 可作为 bindings。绑定由原生当前播放目标提供，不新增 JS 权限或轮询。数值源 playback.progress/positionMs/durationMs/speed/volume、layout.width/height（节点 dp）；布尔源 playback.playing/hasDuration。未知时长的进度与时长为缺失，文字节点可绑定 playback.positionText/durationText（未知时长显示 —）。
 
 表达式为 JSON AST：数值/布尔常量、`{bind:source}`、`{op,args}`。支持 add/sub/mul/div/mod/min/max、abs/neg、clamp(value,min,max)、lerp(from,to,t)、lt/lte/gt/gte/eq、and/or/not、if(condition,yes,no)。安装时校验类型与元数；不执行任意字符串或 guest。缺失值、零除、非有限值回退；条件和布尔短路。深度 16、每样式合计 4096 表达式节点暂作实时计算预算。仅依赖播放数据的活动图层订阅播放目标，静态内容保持，预览与非当前路由不持续订阅。
+
+
+### 属性关键帧动画
+
+节点可声明 `animation: {durationMs,curve?,repeat?,trigger?,tracks}`。durationMs 为 16–120000 毫秒；curve linear/easeIn/easeOut/easeInOut；repeat once（默认）/loop/pingPong；trigger playing（默认）/visible。tracks 的键为 opacity、rotation、scaleX/Y、translateX/Y 或圆环 progress，值为至少两个 `{at,value}`，at 严格递增，从 0 到 1，value 服从对应属性边界。例：`{"durationMs":22000,"repeat":"loop","tracks":{"rotation":[{"at":0,"value":0},{"at":1,"value":360}]}}`。所有轨道共用本节点的原生时钟、逐段缓动和用户速度；pingPong 的 durationMs 为单程时间。暂停保留相位、恢复继续；once 在实例本次声明生命周期仅执行一次。减少动画、预览和非当前路由使用静态/绑定属性，不启动持续动画。禁止同一属性同时数据绑定与关键帧，且 animation 与旧 motion 预设互斥；其他属性可继续绑定。每轨至多 256 帧、每样式合计 4096 帧是当前计算预算。组子节点继承变换，可独立设置动画时钟。

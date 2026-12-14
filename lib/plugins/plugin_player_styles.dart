@@ -1,5 +1,6 @@
 import 'plugin_package_archive.dart';
 import 'plugin_visual_binding.dart';
+import 'plugin_visual_animation.dart';
 
 /// Static, validated visual contributions. No guest code runs in a paint or
 /// animation callback. All values are JSON and belong to the approved package.
@@ -20,6 +21,7 @@ class PluginVisualLayer {
     this.text, this.bind, this.textStyle = const {},
     this.textAlign = 'center', this.maxLines = 2,
     this.bindings = const {}, this.translateX = 0, this.translateY = 0, this.progress = 1,
+    this.animation,
   });
   final String kind, motion;
   final double x, y, width, height, opacity, radius, stroke, angle, period, rotation;
@@ -36,6 +38,7 @@ class PluginVisualLayer {
   final String textAlign;
   final int maxLines;
   final Map<String,VisualExpression> bindings;
+  final VisualAnimation? animation;
   final double translateX, translateY, progress;
   bool get usesPlayback => bindings.values.any((e) => e.usesPlayback) ||
       (bind?.startsWith('playback.') ?? false);
@@ -52,7 +55,7 @@ class PluginVisualLayer {
     _keys(m, {'kind','x','y','width','height','colors','opacity','radius',
       'stroke','angle','motion','period','radial','circular','rotation',
       'asset','fit','path','pathPaint','strokeColor','children','anchorX','anchorY','scaleX','scaleY',
-      'text','bind','textStyle','textAlign','maxLines','bindings','translateX','translateY','progress'});
+      'text','bind','textStyle','textAlign','maxLines','bindings','translateX','translateY','progress','animation'});
     final kind = _choice(m['kind'], {'rect','ellipse','ring','artwork','image','path','group','text'}, 'rect');
     final x = _number(m['x'], 0, 1, 0);
     final y = _number(m['y'], 0, 1, 0);
@@ -114,8 +117,15 @@ class PluginVisualLayer {
     if (kind != 'ring' && m.containsKey('progress')) {
       throw const FormatException('只有圆环支持进度');
     }
+    final bindings = parseVisualBindings(m['bindings'], kind);
+    final animation = m['animation'] == null ? null : VisualAnimation.parse(m['animation'],kind);
+    final motion = _choice(m['motion'], {'none','rotate','pulse'}, 'none');
+    if (animation != null && (motion != 'none' ||
+        animation.tracks.keys.any(bindings.containsKey))) {
+      throw const FormatException('同一属性不能同时绑定数据与关键帧，关键帧不能与预设动画混用');
+    }
     return PluginVisualLayer(
-      bindings: parseVisualBindings(m['bindings'], kind),
+      animation: animation, bindings: bindings,
       translateX: _number(m['translateX'], -4, 4, 0),
       translateY: _number(m['translateY'], -4, 4, 0),
       progress: _number(m['progress'], 0, 1, 1),
@@ -137,7 +147,7 @@ class PluginVisualLayer {
       stroke: _number(m['stroke'], .001, .5, .01),
       angle: _number(m['angle'], -360, 360, 0),
       rotation: _number(m['rotation'], -360, 360, 0),
-      motion: _choice(m['motion'], {'none','rotate','pulse'}, 'none'),
+      motion: motion,
       period: _number(m['period'], 1, 120, 20),
       radial: _bool(m['radial'], false),
       circular: _bool(m['circular'], false),
@@ -153,6 +163,7 @@ class PluginVisualLayer {
     'translateX': translateX, 'translateY': translateY,
     if (kind == 'ring') 'progress': progress,
     if (bindings.isNotEmpty) 'bindings': bindings.map((k,v) => MapEntry(k,v.toJson())),
+    if (animation != null) 'animation': animation!.toJson(),
     if (asset != null) ...{'asset': asset, 'fit': fit},
     if (kind == 'path') ...{'path': path, 'pathPaint': pathPaint,
       if (strokeColor != null) 'strokeColor': strokeColor},
@@ -291,7 +302,8 @@ class PluginPlayerStyle {
     final nodes = layers.expand((layer) => layer.descendants).toList();
     if (nodes.length > 128 ||
         nodes.fold<int>(0, (n, layer) => n + layer.path.length) > 4096 ||
-        nodes.fold<int>(0, (n, layer) => n + layer.bindings.values.fold<int>(0, (m, e) => m + e.cost)) > 4096) {
+        nodes.fold<int>(0, (n, layer) => n + layer.bindings.values.fold<int>(0, (m, e) => m + e.cost)) > 4096 ||
+        nodes.fold<int>(0,(n,layer)=>n+(layer.animation?.cost ?? 0)) > 4096) {
       throw const FormatException('样式绘制预算不足');
     }
     if ((target == PlayerStyleTarget.cover ||
