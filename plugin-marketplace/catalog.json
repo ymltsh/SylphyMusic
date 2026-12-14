@@ -98,6 +98,17 @@
       "category": "播放增强",
       "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/c53c47323a7cc4e7e7c1458b863b90a5d694ecd2/plugin-marketplace/plugins/record-themes-0.3.0.sylphyplugin",
       "sha256": "80a62a3ae34323e1117336730a7689701d74e5d6579cf236675e3e7ee8692fbe"
+    },
+    {
+      "id": "org.sylphy.record_themes",
+      "name": "唱片主题精选",
+      "version": "0.4.0",
+      "apiVersion": "0.2.0",
+      "description": "恢复简洁白色弯唱臂、低反光黑胶纹理及较大的圆形专辑封面。播放时唱臂移向盘面，暂停时回到停靠位置；含旋转过渡修复的新版宿主支持平滑移动。使用原生图层，无需 PNG 或网络素材。适用于 SylphyMusic 1.1.15+129 或兼容 API 0.2.0 的版本。",
+      "author": "SylphyMusic",
+      "category": "播放增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/a8c4ad90c200b5ada555145853da62eabeafc9e4/plugin-marketplace/plugins/record-themes-0.4.0.sylphyplugin",
+      "sha256": "155a77edf06bf52f7e0b6aded68a0dfa843b07c01771f4199d6d4db7d9608b2b"
     }
   ]
 }
