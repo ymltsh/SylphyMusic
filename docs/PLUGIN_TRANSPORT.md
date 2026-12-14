@@ -1,6 +1,6 @@
 # 基础网络传输能力
 
-插件直接使用一套基础网络能力。TCP/UDP 不依赖 SylphyMusic 的设备发现、同插件 ID、配对、可信设备或 JSON 消息协议。宿主负责用户授权、句柄归属、实际资源回收；插件负责协议、加密/身份认证（如需要）、数据解释、监听端口、重试、发现与业务策略。已有 HTTP(S)、WebSocket 客户端和 HTTP 顺序流均保留。旧 `lan.*` 迁移见 [迁移说明](PLUGIN_LAN.md)。
+插件直接使用一套基础网络能力。TCP/UDP 不依赖 SylphyMusic 的设备发现、同插件 ID、配对、可信设备或 JSON 消息协议。宿主负责用户授权、句柄归属、实际资源回收；插件负责协议、加密/身份认证（如需要）、数据解释、监听端口、重试、发现与业务策略。已有 HTTP(S)、WebSocket 客户端和 HTTP 顺序流均保留。旧 `lan.*` 迁移见 [迁移说明](PLUGIN_TRANSPORT.md#lan-migration)。
 
 ## TCP
 
@@ -30,3 +30,45 @@ Android 复用现有系统本地网络授权：非回环监听/绑定、已知�
 ## 可选就绪通知
 
 `socket.watch({id,enabled?:true})` 单次订阅本会话 TCP / listener / UDP 句柄，立即返回，不等待 I/O。`socket.ready` 返回 `{id,kind,state}`（readable/accept/eof），只是就绪提示；使用现有 read/accept/receive 消费，再按需重新 watch。`enabled:false` 取消尚未投递的订阅；主动读取也取消等待通知。`socket.closed` 返回 `{id,kind}`。事件仅投递资源所属会话，无额外权限；沿用有界邮箱，可能合并或丢失，插件可继续用主动读取恢复。不会自动泵入字节或强制轮询。EOF 仍遵循半关闭契约。
+
+<a id="lan-migration"></a>
+
+## 旧版局域网接口迁移
+
+宿主不再提供 `lan.*` 专用设备发现、身份、配对、加密消息协议或设备记录。使用 [基础 TCP/UDP 传输](PLUGIN_TRANSPORT.md) 与现有存储、事件能力自行组合，HTTP/WebSocket 等标准协议仍可使用。
+
+插件自行决定设备发现、消息分帧、配对码（如需）、身份验证、重连及业务访问规则。普通 TCP 不提供保密性和身份认证；插件应说明其适用的网络与访问范围。宿主继续检查网络权限、句柄归属、资源预算和撤销。
+
+旧版已安装插件记录可读取、卸载或替换，但声明旧 `lan.*` 权限的版本不能启动，也不能新安装。旧授权不会自动转成网络权限。新版本应删除旧声明，申请实际需要的 `network.tcp` / `network.listen` / `network.udp` 权限。旧宿主设备信任数据不再使用，不会自动转移给新插件。
+
+<a id="websocket"></a>
+
+## WebSocket 客户端
+
+通用异步网络能力，不定义任何插件业务协议。声明 network.websocket，并由用户在详情与权限明确授权 ws/wss Origin。没有显式范围（null 或空数组）时不能建立连接。
+
+- network.websocket.open({url, headers?, protocols?}) → {id, protocol}。
+- network.websocket.send({id,text}) 或 {id,base64} → true 表示本地发送完成，不表示远端业务成功。
+- network.websocket.close({id}) → true。
+- network.websocket.message：定向事件 {id,text} 或 {id,base64}。
+- network.websocket.closed：定向事件 {id,reason}，撤销会话时不再向已停止插件发送事件。
+
+在已启动的插件事件或命令中建立连接；不在脚本初始化时等待网络。连接归属会话，不能跨插件或跨重启使用。最多每会话 4 个、全局 16 个连接，单条收发消息 32 KiB（UTF-8 或原始二进制），发送并发单路，接收等待事件分发。SDK 在解析阶段限制消息大小，关闭压缩。独立 HttpClient、正常 TLS 校验，不继承音乐源凭据、不跟随重定向。权限撤销、停止、超时或错误时强制销毁连接。
+
+与 HTTP 相同，Origin 不是 IP 防火墙；不承诺 DNS 固定或排除私有地址。不开放监听服务器、任意 Socket、自动重连或后台常驻服务。
+
+<a id="network-scope"></a>
+
+## 网络资源授权
+
+network.access 继续控制 HTTP(S) 请求。插件管理 → 详情与权限可选择限制网络范围，逐行输入完整 Origin（例如 https://api.example.com 或 http://192.168.1.5:8080）。宿主按协议、主机、有效端口精确匹配，禁止通配符、路径、查询、用户信息。空列表拒绝全部；未设置范围保留原本明确授予的广泛权限（包括 LAN）。修改授权后停止旧会话并以新授权启动；更新保留范围，回滚取范围交集。
+
+network.request 在建立网络连接前检查会话范围，仍禁止自动重定向。api.describe 返回 networkOrigins（null 表示广泛授权）。该范围是 URL Origin 限制，不是 IP 防火墙、DNS 固定或局域网隔离，DNS 解析可能指向私有地址；其他网络能力（例如音源代理）有自己的权限，不能将该设置视为全局网络隔离。WebSocket 使用同一 Origin 契约，单独需要 network.websocket 且必须显式设置允许的 ws/wss Origin；广泛 HTTP 授权不会自动授权 WebSocket。
+
+不引入复杂策略引擎、额外依赖或插件专用业务。
+
+`network.requestResource` 也使用同一 Origin 策略，但须独立 `network.download` 授权，且 null/空范围均拒绝。详见 [资源句柄](PLUGIN_RESOURCES.md)。
+
+`network.openStream` 复用 `network.download` 及相同 Origin 授权，不额外增加权限或网络策略。
+
+基础 TCP/UDP 传输新增可选目的地址形式 tcp://host:port、udp://ip:port，端口必须显式指定。网络范围检查主动连接和发送，不是入站访问控制或 IP 防火墙。监听和接收由新独立权限授权，详见 [基础传输](PLUGIN_TRANSPORT.md)。

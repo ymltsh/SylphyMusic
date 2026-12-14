@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sylphy_music/core/models.dart';
 import 'package:sylphy_music/services/sources.dart';
 
-import 'media_proxy_test.dart' show NetworkTestBinding;
+import 'support/network_test_binding.dart';
 
 class _RotatingVault extends AuthVault {
   int reads = 0;

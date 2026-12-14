@@ -40,4 +40,4 @@ kinds 为支持的原生远程类型子集。fields 复用既有配置类型（t
 
 编辑已有插件音源前先停用来源，避免在途播放、索引和缓存读取混合配置。编辑验证必须返回原稳定身份，成功后仅更新名称与该来源配置，保持停用；由用户重新启用。更换账号或音乐库需新增来源。旧包无声明时仍可添加和编辑名称；默认值用于未配置字段。插件停用保留索引、缓存和配置；卸载清理其配置，重装后可能需要重新填写连接参数。
 
-暂未提供安全秘密字段或插件密钥库；不要将密码、Token 写进这些普通字段。未来可独立增加安全凭据契约。设备传输仍不复制插件音源配置。详见 [音源 Provider](PLUGIN_SOURCE_PROVIDER.md)、[读取路由](PLUGIN_ENDPOINTS.md) 和 [SDK](../examples/plugins/sylphy.d.ts)。
+暂未提供安全秘密字段或插件密钥库；不要将密码、Token 写进这些普通字段。未来可独立增加安全凭据契约。设备传输仍不复制插件音源配置。详见 [音源 Provider](PLUGIN_SOURCE_PROVIDER.md)、[读取路由](PLUGIN_SOURCE_PROVIDER.md#endpoints) 和 [SDK](../examples/plugins/sylphy.d.ts)。

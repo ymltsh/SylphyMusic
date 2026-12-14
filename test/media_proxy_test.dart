@@ -12,10 +12,7 @@ import 'package:sylphy_music/services/media_assets.dart';
 import 'package:sylphy_music/services/media_proxy.dart';
 import 'package:sylphy_music/services/sources.dart';
 
-class NetworkTestBinding extends AutomatedTestWidgetsFlutterBinding {
-  @override
-  bool get overrideHttpClient => false;
-}
+import 'support/network_test_binding.dart';
 
 class TestFactory extends AdapterFactory {
   TestFactory() : super(const AuthVault());

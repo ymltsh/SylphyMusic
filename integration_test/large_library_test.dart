@@ -10,8 +10,8 @@ import 'package:sylphy_music/data/library_catalog.dart';
 import 'package:sylphy_music/services/library_sync.dart';
 import 'package:sylphy_music/ui/library_browser.dart';
 
-import '../test/library_sync_test.dart' show PageAdapter, PageFactory;
-import '../test/live_emby_test.dart' show MemoryVault;
+import '../test/support/memory_vault.dart';
+import '../test/support/page_adapter.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();

@@ -1,6 +1,6 @@
 # 当前状态与验证边界
 
-本页维护当前状态与待办，不逐次记录修改、编译和推送过程。历史实施记录见 [整理前完整记录](https://github.com/ymltsh/SylphyMusic/blob/20d69f390df9c3e77a3397e8bf151676e386ed88/docs/PROGRESS.md)，用户版本说明见 [Release](https://github.com/ymltsh/SylphyMusic/releases) 与 [发布说明](releases/)。
+本页维护当前状态与待办，不逐次记录修改、编译和推送过程。历史实施记录见 [整理前完整记录](https://github.com/ymltsh/SylphyMusic/blob/20d69f390df9c3e77a3397e8bf151676e386ed88/docs/PROGRESS.md)，用户版本说明见 [Release](https://github.com/ymltsh/SylphyMusic/releases) 与 [当前版本说明](releases/1.1.14.md)。
 
 ## 当前基线（2026-12-14）
 

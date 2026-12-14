@@ -9,8 +9,8 @@ import 'package:sylphy_music/core/models.dart';
 import 'package:sylphy_music/services/lyrics.dart';
 import 'package:sylphy_music/services/sources.dart' show HttpFailure;
 
-import 'live_emby_test.dart' show MemoryVault;
-import 'media_proxy_test.dart' show NetworkTestBinding;
+import 'support/memory_vault.dart';
+import 'support/network_test_binding.dart';
 
 void main() {
   NetworkTestBinding();

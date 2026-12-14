@@ -18,9 +18,9 @@ API（主动调用）、Event（观察变化）、Hook（干预明确流程）�
 
 | 维度 | 已接入或已有基础 | 后续平台任务 |
 | --- | --- | --- |
-| 通信 | HTTP、[Origin 资源授权](PLUGIN_NETWORK_SCOPE.md)、[TCP/UDP 基础传输](PLUGIN_TRANSPORT.md)、[WebSocket 客户端](PLUGIN_WEBSOCKET.md) | 完整响应资源与按需顺序读取 HTTP 流已接入；进一步复用资源句柄，不增业务协议 |
+| 通信 | HTTP、[Origin 资源授权](PLUGIN_TRANSPORT.md#network-scope)、[TCP/UDP 基础传输](PLUGIN_TRANSPORT.md)、[WebSocket 客户端](PLUGIN_TRANSPORT.md#websocket) | 完整响应资源与按需顺序读取 HTTP 流已接入；进一步复用资源句柄，不增业务协议 |
 | 数据与资源 | 曲库/专辑/艺术家、歌单读写、收藏分页、独立授权的收听历史与统计、可移植歌曲引用 | 分块 ResourceHandle 与用户明确选择的文件交换（见 [资源句柄](PLUGIN_RESOURCES.md)）；按需扩展私有存储与更多资源生产者 |
-| 业务扩展 | API、歌词 Hook/Provider、音源 Provider、[推荐排序 Hook](PLUGIN_RECOMMENDATION_HOOK.md)、实验性前台播放目标、[插件间服务](PLUGIN_SERVICES.md) | 梳理关键业务边界；为确有公共价值的流程补充类型化 Hook/Provider，避免为具体功能设置专用接口 |
+| 业务扩展 | API、歌词 Hook/Provider、音源 Provider、[推荐排序 Hook](PLUGIN_BUSINESS_EXTENSIONS.md#recommendation-order)、实验性前台播放目标、[插件间服务](PLUGIN_EXTENSIONS.md#services) | 梳理关键业务边界；为确有公共价值的流程补充类型化 Hook/Provider，避免为具体功能设置专用接口 |
 | 界面与交互 | 声明式 UI、命令、播放器/歌曲/歌单菜单及首页操作贡献、会话级 UI 失效通知、用户主动处理的交互请求 | 必要的菜单和页面贡献点、上下文契约 |
 | 事件与生命周期 | 业务事件（含播放边界、历史/音源/收藏失效）、定时任务、会话资源清理 | 异步资源归属、队列背压与限流、撤销测试 |
 
@@ -44,9 +44,9 @@ API（主动调用）、Event（观察变化）、Hook（干预明确流程）�
 
 SDK 事件、扩展点名称及权限说明的静态清单检查已接入 CI（contract_inventory_test.mjs）；这不替代类型检查或运行时契约测试。
 
-播放页 UI 扩展复用现有 V5 自由画布和快捷操作区：共享布局树、可交互组件、可选择排序的独立快捷图标及用户点击打开的面板/弹窗/页面，详见 [UI 树](PLUGIN_UI_TREE.md) 和 [播放页组件](PLUGIN_PLAYER_COMPONENTS.md)。
+播放页 UI 扩展复用现有 V5 自由画布和快捷操作区：共享布局树、可交互组件、可选择排序的独立快捷图标及用户点击打开的面板/弹窗/页面，详见 [UI 树](PLUGIN_UI.md#ui-tree) 和 [播放页组件](PLUGIN_PLAYER_COMPONENTS.md)。
 
-UI Tree 的 NativeAction 仅保留原生文件、播放目标等必须由宿主处理的交互。旧局域网接口迁移见 [迁移说明](PLUGIN_LAN.md)。
+UI Tree 的 NativeAction 仅保留原生文件、播放目标等必须由宿主处理的交互。旧局域网接口迁移见 [迁移说明](PLUGIN_TRANSPORT.md#lan-migration)。
 
 减法审计后，私有存储按键使用现有 SQLite 表、迁移旧整体 JSON；用户选择文件和 HTTP 流按需分块消费。保留必要的活跃资源预算，具体见 [设计哲学](PLUGIN_DESIGN_PRINCIPLES.md)。
 

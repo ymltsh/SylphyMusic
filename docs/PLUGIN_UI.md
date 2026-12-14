@@ -90,10 +90,36 @@ v1.0.97 新增通用 [音源界面及实例配置](PLUGIN_SOURCE_UI.md)：在原
 
 `ui.homeActions` 和 `ui.playlistActions` 使用同一已声明命令 ID 列表，分别在首页及歌单菜单展示，需 `ui.contribute`，歌单额外需 `playlists.read`。命令上下文为 `{location:'home.actions'}` 或 `{location:'playlist.context',playlistId}`；不自动附带整份歌单数据。菜单令牌绑定当次运行实例，重启后的旧菜单无效。
 
-只有交互权限而无页面/快捷操作声明的插件，也可以从插件工具处理请求。界面文案规范见 [PLUGIN_UI_COPY.md](PLUGIN_UI_COPY.md)。
+只有交互权限而无页面/快捷操作声明的插件，也可以从插件工具处理请求。界面文案规范见 [界面文案](PLUGIN_UI.md#ui-copy)。
 
-新增可嵌套的 [声明式布局树](PLUGIN_UI_TREE.md)，兼容旧页面协议。
+新增可嵌套的 [声明式布局树](PLUGIN_UI.md#ui-tree)，兼容旧页面协议。
 
 ## 首页卡片与导航
 
 在 `ui.pages` 声明页面后，`ui.homePages` 与 `ui.navigationPages` 可分别列出页面 ID（需 ui.contribute）。首页卡片直接复用动态页面渲染、表单、UI Tree、刷新、NativeAction 与打开完整页面；导航菜单打开同一页面，横屏无标题栏时首页也提供入口。没有新 UI 协议，不新增强制导航 Tab。停用、授权撤销或会话变化隐藏贡献。宿主控制外层卡片，插件定义内容。
+
+<a id="ui-tree"></a>
+
+## 声明式布局树
+
+页面可返回 tree，替代旧 text/blocks 的固定顺序，fields/actions 仍为宿主校验的声明。树最多 512 节点、深度 24、文字合计 64 Ki 字符。row 为横排（子节点 flex 可指定比例），wrap 自然换行，column 垂直排列，grid 为 1–4 列，stack 在明确高度的局部矩形内叠放（子节点 anchor 为九宫格位置），box/card 单子节点并可指定宽高；text/icon/divider/spacer/progress 用于展示，button/iconButton、switch/slider 用于交互，field 引用已有表单声明。布局支持间距、内边距、对齐、字号、字重、圆角和主题语义色。image 通过自身会话的封存资源显示 PNG/JPEG/WebP，显式宽高 16–640，压缩数据最大 512 KiB、原图最多 4MP/单边4096、解码单帧最大512px，不拉取任意 URL 或执行 SVG/HTML。暂不支持任意全局坐标、HTML、脚本样式或无限层叠。
+
+按钮 action 必须在 actions 中声明，且每动作/字段仅出现一次；switch 发送布尔 value，slider 在拖动结束发送 0–1 数值，普通按钮无 value。用户点击时验证当前模型；没有隐式动作。button/iconButton 也可指定自身插件的 page 及 presentation:sheet/dialog/page，宿主只打开已声明页面。页面沿用会话、表单验证、主动刷新和错误处理。旧模型保持兼容。
+
+同一布局树用于 V5 画布组件和独立快捷按钮；组件不允许 field，详见 [播放页组件](PLUGIN_PLAYER_COMPONENTS.md)。
+
+不再限制每树的图片数量，全局同时解码最多 4 张、同时保留最多 24 张解码图像；超额显示占位，离开组件释放图像，不使用全局图像缓存。普通刷新保留旧界面直至新模型返回，刷新期间暂不执行旧动作。预览快捷图标仅使用静态声明，不运行插件。
+
+### 原生操作
+
+button/iconButton 可用 nativeAction 替代 action/page。支持 `{type:'files.pick'}`（选择文件）、`{type:'files.save',id?}`（保存自身封存资源）及原生播放目标操作。仅真实点击当前有效模型触发；没有 guest 调用入口。宿主核对会话、权限与资源归属，文件导入通过 files.imported 通知。设备发现、配对和连接页面由插件使用布局树自行实现。
+
+NativeAction 另支持 `player.target.select`、`player.target.local`（player.delegate），由真实手势选择/释放当前插件的播放目标；不能选择其他插件，不要求经过额外的插件管理页面。
+
+<a id="ui-copy"></a>
+
+## 插件相关界面文案
+
+面向使用者，而不是面向插件开发者。菜单使用操作名称（导入文件、保存文件、连接、断开）；状态仅在有必要时显示（已启用、未连接、等待确认等）。不为普通操作堆叠权限、宿主、会话、Provider、资源句柄、封存等实现术语。没有额外信息时不增加副标题。权限界面仍须明确告知插件能读取或修改哪些数据、可访问哪些网站，以及安全操作的实际后果；配对时必须核对完整代码，不弱化安全确认。技术详情归开发文档或诊断页。错误信息尽量说明可采取的动作，不显示底层异常或秘密。
+
+遵循 [插件平台设计哲学](PLUGIN_DESIGN_PRINCIPLES.md)。平台提供交互能力，插件负责具体业务内容和策略。

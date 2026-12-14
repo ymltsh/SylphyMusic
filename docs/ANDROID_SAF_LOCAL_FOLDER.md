@@ -1,12 +1,12 @@
-# Android SAF 本地文件夹导入补丁
+# Android SAF 本地文件夹导入
 
 ## 修复目标
 
-Android 13（SDK 33）等设备选择本地目录后，原有 `FilePicker.getDirectoryPath()` 与 Dart `Directory.list(recursive: true)` 的组合可能返回零首。这个补丁使用原生 `ACTION_OPEN_DOCUMENT_TREE` 获取用户授权，通过 `DocumentsContract` 递归枚举树内文档；无需声明全局 `READ_MEDIA_AUDIO` 权限。既有 `file://` 桌面目录和单文件导入保持不变。
+Android 13（SDK 33）等设备选择本地目录后，原有 `FilePicker.getDirectoryPath()` 与 Dart `Directory.list(recursive: true)` 的组合可能返回零首。应用使用原生 `ACTION_OPEN_DOCUMENT_TREE` 获取用户授权，通过 `DocumentsContract` 递归枚举树内文档；无需声明全局 `READ_MEDIA_AUDIO` 权限。既有 `file://` 桌面目录和单文件导入保持不变。
 
 ## 播放兼容性和存储代价
 
-目前 SylphyMusic 的播放器、封面和歌词处理依赖普通文件路径，无法直接将 SAF `content://` URI 当作文件路径交给播放器。因此本补丁将音频与同名 `.lrc` 流式复制到应用私有 `sylphy_music/saf/<sourceId>/` 目录。后续扫描依据提供者报告的大小与修改时间复用未变化的副本。**会额外占用本机空间，首次导入大型曲库可能较慢**。移除来源时只清理应用创建的副本，不删除用户原始文件；未移除的来源会留存私有副本以供离线播放。若提供者不报告可信修改时间，重新扫描会重新复制文件。
+目前 SylphyMusic 的播放器、封面和歌词处理依赖普通文件路径，无法直接将 SAF `content://` URI 当作文件路径交给播放器。因此应用将音频与同名 `.lrc` 流式复制到应用私有 `sylphy_music/saf/<sourceId>/` 目录。后续扫描依据提供者报告的大小与修改时间复用未变化的副本。**会额外占用本机空间，首次导入大型曲库可能较慢**。移除来源时只清理应用创建的副本，不删除用户原始文件；未移除的来源会留存私有副本以供离线播放。若提供者不报告可信修改时间，重新扫描会重新复制文件。
 
 ## 数据保护
 

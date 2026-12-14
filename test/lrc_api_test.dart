@@ -8,24 +8,8 @@ import 'package:sylphy_music/core/models.dart';
 import 'package:sylphy_music/data/app_db.dart';
 import 'package:sylphy_music/services/api_settings.dart';
 import 'package:sylphy_music/services/lrc_api.dart';
-import 'package:sylphy_music/services/sources.dart' show AuthVault;
 
-class _MemoryVault extends AuthVault {
-  final Map<String, String> values = {};
-
-  @override
-  Future<String?> read(String id, String name) async => values['$id.$name'];
-
-  @override
-  Future<void> write(String id, String name, String value) async {
-    values['$id.$name'] = value;
-  }
-
-  @override
-  Future<void> delete(String id) async {
-    values.removeWhere((key, _) => key.startsWith('$id.'));
-  }
-}
+import 'support/memory_vault.dart';
 
 void main() {
   const track = Track(
@@ -39,7 +23,7 @@ void main() {
     final settings = ApiSettings(AppDb(Directory.systemTemp));
     final api = LrcApiClient(
       settings,
-      _MemoryVault(),
+      MemoryVault(),
       clientFactory: () => throw StateError('unexpected network'),
     );
     addTearDown(api.dispose);
@@ -50,7 +34,7 @@ void main() {
     final settings = ApiSettings(AppDb(Directory.systemTemp))
       ..lrcApiEnabled = true
       ..lrcApiUrl = 'http://lyrics.example/lyrics';
-    final vault = _MemoryVault()..values['lrcapi.token'] = 'synthetic-token';
+    final vault = MemoryVault()..values['lrcapi.token'] = 'synthetic-token';
     var hits = 0;
     var status = 302;
     final api = LrcApiClient(
@@ -85,7 +69,7 @@ void main() {
     final response = Completer<http.Response>();
     final api = LrcApiClient(
       settings,
-      _MemoryVault(),
+      MemoryVault(),
       clientFactory: () => MockClient((request) {
         started.complete();
         return response.future;
@@ -136,7 +120,7 @@ void main() {
     final settings = ApiSettings(AppDb(Directory.systemTemp))
       ..lrcApiEnabled = true
       ..lrcApiUrl = 'https://lyrics.example/lyrics';
-    final vault = _MemoryVault()..values['lrcapi.token'] = 'secret';
+    final vault = MemoryVault()..values['lrcapi.token'] = 'secret';
     final api = LrcApiClient(
       settings,
       vault,
@@ -162,7 +146,7 @@ void main() {
       ..lrcApiUrl = 'https://lyrics.example/jsonapi';
     final api = LrcApiClient(
       settings,
-      _MemoryVault(),
+      MemoryVault(),
       clientFactory: () => MockClient(
         (request) async => http.Response(
           '[{"title":"A & B","lyrics":"[00:01.00]Line"}]',

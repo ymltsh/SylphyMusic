@@ -1,4 +1,4 @@
-# 播放页编辑器（v5 · 破坏性重构）
+# 播放页编辑器（v5）
 
 ## 统一组件规则
 
@@ -15,7 +15,7 @@ PlayerProperty 是属性面板、合法值检查与 JSON style 的共同定义�
 - 布局 JSON v5；每个元素保存 id/type/frame/wideFrame、locked/hidden、按类型校验的 style。严格拒绝 v1–v4，未知或缺少 style 属性也拒绝（仅进度条已废弃的布尔属性 showAudioInfo 可忽略）。播放器布局仅由本机编辑器及其独立文件导入导出管理，不参与设备间快速迁移。
 - settings key player_layouts_v3，容器 version 4。旧 key 不读取或迁移；原有模板必须重新编辑。旧记录保留但不加载，不改数据库 schema。
 - 预览与实际播放共用 PlayerWidgetRegistry，预览不触发真实播放操作。保留歌词页、快捷操作、睡眠定时、歌词/封面资源、PlaybackCoordinator 与原音源/缓存；不新增任何插件业务。
-- 源码需经云 Build 编译，设备视觉、触摸、撤销和不同窗口尺寸由用户验收。旧版测试断言不再代表 v5 契约，未额外运行测试。
+- 源码需经云 Build 编译，设备视觉、触摸、撤销和不同窗口尺寸由用户验收。
 
 ## 代码
 
@@ -29,4 +29,4 @@ v5 增加 plugin 类型及 pluginId/componentId 引用，不更换布局版本�
 
 ## 第三方视觉样式
 
-支持 [播放页视觉样式贡献](PLUGIN_PLAYER_STYLES.md)：封面、背景、进度条、播放控件和装饰。布局使用可选 visualStyle/backgroundVisualStyle 字段保存稳定引用及实例参数，原有 v5 原生布局无需迁移；缺失插件时保留引用并回退原生样式。样式插件不接管原生播放交互。预览由宿主绘制，不运行脚本。
+支持 [播放页视觉样式贡献](PLUGIN_PLAYER_COMPONENTS.md#visual-styles)：封面、背景、进度条、播放控件和装饰。布局使用可选 visualStyle/backgroundVisualStyle 字段保存稳定引用及实例参数，原有 v5 原生布局无需迁移；缺失插件时保留引用并回退原生样式。样式插件不接管原生播放交互。预览由宿主绘制，不运行脚本。

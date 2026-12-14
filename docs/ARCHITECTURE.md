@@ -57,7 +57,7 @@ flowchart TD
 
 可选 `LrcApiClient` 由控制器装配给 `LyricsStore`，仅在本地 / 服务器歌词不可用时尝试在线补充，默认关闭。URL 与开关保存在 settings，独立鉴权密钥保存在 AuthVault；请求只包含歌曲标题、艺术家和专辑，不使用音源凭据。来源停用取消匹配请求，配置切换取消过期请求，`disposeAsync()` 在销毁 API 配置前关闭客户端，再由歌词服务等待读取结束。补充结果沿用每曲 MediaAssetStore 缓存与来源生命周期，详见 [在线歌词补充](LRC_API.md)。
 
-笔友留言通过 `PenpalMailboxRepository` 按角色保存于 SQLite v20 的 `penpal_outbox`；提交只写本地，生成新每日精选时才将当前待回留言交给配置的 LLM。新来信存档与留言回复状态使用同一事务，并按留言 revision 检查并发编辑 / 撤回。留言不自动写入长期记忆，详见 [笔友留言 V20](PENPAL_MAILBOX_V20.md)。
+笔友留言通过 `PenpalMailboxRepository` 按角色保存于 SQLite v20 的 `penpal_outbox`；提交只写本地，生成新每日精选时才将当前待回留言交给配置的 LLM。新来信存档与留言回复状态使用同一事务，并按留言 revision 检查并发编辑 / 撤回。留言不自动写入长期记忆，详见 [笔友留言](PENPAL_RECOMMENDATIONS.md#留言与回信)。
 
 ## 身份与来源能力
 
@@ -105,11 +105,11 @@ Android 由 `SylphyMediaLibraryService` 持有唯一的 `MpvMedia3Player` / libm
 
 CacheManager 的 READY、长度 / SHA-256 校验、资源版本与统一空间额度保持不变。音频读取增加进程作用域的原生租约文件；清理、校验替换及配额淘汰共同尊重租约，只有确认旧 decoder idle 或销毁后才释放。Android 普通完整缓存下载仍由现有 fetchWhole 验证提交；当前曲目和后两首按原生队列顺序进行可取消的自动完整缓存、封面和歌词预热。原生播放与后台完整缓存各自读取上游，可能增加网络流量；部分 Range 数据不写成 READY，也不引入 SimpleCache。
 
-通知封面复用 ArtworkStore，物化到专用 cache 目录后经只读 content FileProvider 提供，authority 随 applicationId 区分。Flutter 只采样 UI / 统计快照；队列仅在修订变化时传输，通知不依赖这个采样。重进界面读取现存服务，不用数据库旧快照覆盖；原生 checkpoint 原子保存队列、位置与本地路径，不保存 URL / headers，冷启动保持暂停。后台暂停时释放应用内部 Controller 绑定，由 Media3 管理前台降级。尚未实现全来源原生持久授权，因此不注册系统杀进程后的 MediaButtonReceiver / playback resumption，不宣称完整 Android Auto 曲库支持。详见 [本轮实施](MEDIA3_NOTIFICATION_IMPLEMENTATION.md) 与 [附件设计蓝图](ANDROID_MPV_MEDIA3_ARCHITECTURE.md)。
+通知封面复用 ArtworkStore，物化到专用 cache 目录后经只读 content FileProvider 提供，authority 随 applicationId 区分。Flutter 只采样 UI / 统计快照；队列仅在修订变化时传输，通知不依赖这个采样。重进界面读取现存服务，不用数据库旧快照覆盖；原生 checkpoint 原子保存队列、位置与本地路径，不保存 URL / headers，冷启动保持暂停。后台暂停时释放应用内部 Controller 绑定，由 Media3 管理前台降级。尚未实现全来源原生持久授权，因此不注册系统杀进程后的 MediaButtonReceiver / playback resumption，不宣称完整 Android Auto 曲库支持。详见 [本轮实施](MEDIA3_NOTIFICATION_IMPLEMENTATION.md)。
 
 非 Android 原有 NativeCommandGate、回环短期票据、完整缓存优先与有界重连继续保留。旧 Android audio_service / Dart 投影与 AO 恢复设计记录保留为历史材料，不再描述当前 Android 执行路径。
 
-推荐 V1 由 `RecommendationRepository` 在 SQL 内检索有界候选，`RecommendationEngine` 排序，`RecommendationService` 分别缓存每日 24 首混合与最多 8 张来源作用域专辑。SQLite v10 通过新增表 / 索引迁移保留 v9 数据；`ListeningAnalytics` 消费实际进度与完成 / 主动跳过边界，15 秒检查点串行落库，明细保留 90 天，累计统计长期保留。最近播放保存 1000 个去重身份并分批解析。来源移除清理相应统计、推荐及历史，退出先停止统计监听、等待推荐和统计任务，再关闭播放与数据库；关闭个性化后仍执行完整退出清理。公开热榜仅请求固定公共榜单，不上传个人曲库或播放记录；菜单可切换在线热度和个性化。详见 [推荐 V1](RECOMMENDATION_V1.md)。
+本地推荐 由 `RecommendationRepository` 在 SQL 内检索有界候选，`RecommendationEngine` 排序，`RecommendationService` 分别缓存每日 24 首混合与最多 8 张来源作用域专辑。SQLite v10 通过新增表 / 索引迁移保留 v9 数据；`ListeningAnalytics` 消费实际进度与完成 / 主动跳过边界，15 秒检查点串行落库，明细保留 90 天，累计统计长期保留。最近播放保存 1000 个去重身份并分批解析。来源移除清理相应统计、推荐及历史，退出先停止统计监听、等待推荐和统计任务，再关闭播放与数据库；关闭个性化后仍执行完整退出清理。公开热榜仅请求固定公共榜单，不上传个人曲库或播放记录；菜单可切换在线热度和个性化。详见 [本地推荐](RECOMMENDATION_SETTINGS.md)。
 
 ## 听歌报告
 
@@ -249,9 +249,9 @@ SQLite v11 为推荐快照增加 introduction 和 llm_tag 字段，以保证同�
 Android 音频 v2 使用固定的 mpv-android 2026-09-17 运行库。Media3 播放服务分别保存混音开关、软件 EQ 开关、预设及十段增益。混音和 EQ 默认关闭。开启混音后跳过系统音频焦点申请。USB DAC 状态来自 Android 音频设备列表，实际输出由系统路由。EQ 在独立页面调节，通过同一 mpv 实例的 FFmpeg 滤镜处理。关闭 EQ 后保留预设和增益。De-click 已移除。原生库来源见[原生依赖记录](NATIVE_DEPENDENCIES.md)。
 
 
-## 音乐笔友角色卡 V18
+## 音乐笔友角色卡
 
-`PenpalCardStore` 经 `ApiSettings` 装配，使用稳定 `card_id` 保存角色名称、System/User 提示词和本地头像路径，激活角色的 Prompt 镜像到现有 LLM 配置。数据库 v18 增加角色表和按角色保存的记忆开关；聊天、记忆和来信按角色标识分隔，数据库 v19 迁移直接删除未归属旧记忆，界面和查询层不再保留相应入口；未归属旧来信与聊天维持原处理。内置彩蛋仅在主动发现后进入角色列表，原始 JSON 保持不变。角色卡在 `disposeAsync()` 中先等待头像读写与清理完成，再随 `ApiSettings.dispose()` 结束生命周期。详情见 [角色卡与隐藏彩蛋 V18](CHARACTER_CARDS_V18.md)。
+`PenpalCardStore` 经 `ApiSettings` 装配，使用稳定 `card_id` 保存角色名称、System/User 提示词和本地头像路径，激活角色的 Prompt 镜像到现有 LLM 配置。数据库 v18 增加角色表和按角色保存的记忆开关；聊天、记忆和来信按角色标识分隔，数据库 v19 迁移直接删除未归属旧记忆，界面和查询层不再保留相应入口；未归属旧来信与聊天维持原处理。内置彩蛋仅在主动发现后进入角色列表，原始 JSON 保持不变。角色卡在 `disposeAsync()` 中先等待头像读写与清理完成，再随 `ApiSettings.dispose()` 结束生命周期。详情见 [角色卡](PENPAL_RECOMMENDATIONS.md#角色卡)。
 
 
 ## 横屏与 PC 设置
@@ -273,4 +273,4 @@ Windows 官方字体目录仅内置元数据；DesktopFontDownload 在用户选�
 
 ## 插件音源与原生读取路由
 
-新增 SourceKind.plugin，源 UUID 由宿主生成，url 字段保存非网络的 sylphy-plugin:插件ID/ProviderID 绑定，remote_user_id 保存 Provider 返回的非秘密稳定库/账号身份。原有 SQLite 表结构不变。插件适配器调用经授权的会话 Provider，分页索引沿用原子暂存，媒体 URL/headers 不落入曲目元数据。原生音源的可撤销路由仅在 createRead 使用授权并验证的只读凭据快照，保持原始 SourceProfile、写入与云歌单/收藏操作不变。详见 [Provider](PLUGIN_SOURCE_PROVIDER.md) 与 [路由](PLUGIN_ENDPOINTS.md)。
+新增 SourceKind.plugin，源 UUID 由宿主生成，url 字段保存非网络的 sylphy-plugin:插件ID/ProviderID 绑定，remote_user_id 保存 Provider 返回的非秘密稳定库/账号身份。原有 SQLite 表结构不变。插件适配器调用经授权的会话 Provider，分页索引沿用原子暂存，媒体 URL/headers 不落入曲目元数据。原生音源的可撤销路由仅在 createRead 使用授权并验证的只读凭据快照，保持原始 SourceProfile、写入与云歌单/收藏操作不变。详见 [Provider](PLUGIN_SOURCE_PROVIDER.md) 与 [路由](PLUGIN_SOURCE_PROVIDER.md#endpoints)。

@@ -11,7 +11,7 @@ import 'package:sylphy_music/services/sources.dart';
 import 'package:sylphy_music/services/webdav_tags.dart';
 import 'package:sylphy_music/services/webdav_metadata_enricher.dart';
 
-import 'live_emby_test.dart' show MemoryVault;
+import 'support/memory_vault.dart';
 
 class WaitingTags extends WebDavTags {
   WaitingTags() : super(AdapterFactory(MemoryVault()));

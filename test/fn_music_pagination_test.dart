@@ -8,8 +8,8 @@ import 'package:sylphy_music/data/app_db.dart';
 import 'package:sylphy_music/services/library_sync.dart';
 import 'package:sylphy_music/services/sources.dart';
 
-import 'live_emby_test.dart' show MemoryVault;
-import 'media_proxy_test.dart' show NetworkTestBinding;
+import 'support/memory_vault.dart';
+import 'support/network_test_binding.dart';
 
 class CountingFnVault extends MemoryVault {
   CountingFnVault([this.token = 'one']);
