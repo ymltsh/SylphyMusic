@@ -30,3 +30,6 @@ v5 增加 plugin 类型及 pluginId/componentId 引用，不更换布局版本�
 ## 第三方视觉样式
 
 支持 [播放页视觉样式贡献](PLUGIN_PLAYER_COMPONENTS.md#visual-styles)：封面、背景、进度条、播放控件和装饰。布局使用可选 visualStyle/backgroundVisualStyle 字段保存稳定引用及实例参数，原有 v5 原生布局无需迁移；缺失插件时保留引用并回退原生样式。样式插件不接管原生播放交互。预览由宿主绘制，不运行脚本。
+
+
+视觉平台重构第一步使用 v6 布局和独立静态视觉组件。旧布局不迁移，默认使用原生布局。独立组件在 `playerComponents` 声明视觉图层，原生样式仍使用 `playerStyles`；两者复用图层渲染及实例参数编辑。

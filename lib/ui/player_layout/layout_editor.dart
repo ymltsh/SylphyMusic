@@ -245,8 +245,12 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                     final element = PlayerElement.create(
                       id: const Uuid().v4(), type: PlayerPart.plugin,
                       pluginId: plugin.id, componentId: component.id,
-                      frame: _defaultFrame(PlayerPart.plugin, const Size(390,844)),
-                      wideFrame: _defaultFrame(PlayerPart.plugin, const Size(1100,700)),
+                      frame: component.visual == null
+                          ? _defaultFrame(PlayerPart.plugin, const Size(390,844))
+                          : _normalised(const Rect.fromLTWH(95, 240, 200, 200), const Size(390,844)),
+                      wideFrame: component.visual == null
+                          ? _defaultFrame(PlayerPart.plugin, const Size(1100,700))
+                          : _normalised(const Rect.fromLTWH(150, 200, 240, 240), const Size(1100,700)),
                     );
                     draft.change(draft.value.copyWith(elements: [...draft.value.elements, element]));
                     draft.select(element.id);
@@ -604,9 +608,9 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
     ),
   );
 
-  List<Widget> _visualParameters(PlayerStyleTarget target,String? ref,
+  List<Widget> _visualParameters(PluginPlayerStyle? declaration,
       Map<String,Object> values,void Function(Map<String,Object>) update) {
-    final style = widget.app.plugins.playerStyle(ref,target)?.resolve(values);
+    final style = declaration?.resolve(values);
     if (style == null) return const [];
     void write(String key,Object value) => update(Map.unmodifiable({...values,key:value}));
     return [
@@ -881,11 +885,22 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
                     if (e.visualStyle != null || widget.app.plugins.playerStyleChoices(target).isNotEmpty)
                       _sectionCard('插件样式', [
                         _visualChoices(target, e.visualStyle, (ref) => draft.update(
-                          e.copyWith(visualStyle: ref, clearVisualStyle: ref == null))),
+                          e.copyWith(visualStyle: ref, clearVisualStyle: ref == null,
+                              visualValues: ref == e.visualStyle ? e.visualValues : const {}))),
+                        ..._visualParameters(widget.app.plugins.playerStyle(e.visualStyle, target),
+                          e.visualValues, (values) => draft.update(e.copyWith(visualValues: values))),
                         if (e.visualStyle != null && (target == PlayerStyleTarget.cover || target == PlayerStyleTarget.decoration)) ...[
                           _slider('效果浓度', e.visualStrength, 0, 1, (v) => draft.update(e.copyWith(visualStrength: v))),
                           _slider('动画速度', e.visualSpeed, .25, 4, (v) => draft.update(e.copyWith(visualSpeed: v))),
                         ],
+                      ]),
+                  if (e.type == PlayerPart.plugin)
+                    if (widget.app.plugins.playerComponent(e.pluginId, e.componentId)?.visual case final visual?)
+                      _sectionCard('视觉属性', [
+                        _slider('效果浓度', e.visualStrength, 0, 1, (v) => draft.update(e.copyWith(visualStrength: v))),
+                        _slider('动画速度', e.visualSpeed, .25, 4, (v) => draft.update(e.copyWith(visualSpeed: v))),
+                        ..._visualParameters(visual, e.visualValues,
+                          (values) => draft.update(e.copyWith(visualValues: values))),
                       ]),
                   for (final group in PlayerPropertyGroup.values)
                     if (playerProperties(e.type).any(
@@ -917,7 +932,10 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
             ),
           ),
           _visualChoices(PlayerStyleTarget.background, draft.value.backgroundVisualStyle, (ref) => draft.change(
-            draft.value.copyWith(backgroundVisualStyle: ref, clearBackgroundVisualStyle: ref == null))),
+            draft.value.copyWith(backgroundVisualStyle: ref, clearBackgroundVisualStyle: ref == null,
+                backgroundVisualValues: ref == draft.value.backgroundVisualStyle ? draft.value.backgroundVisualValues : const {}))),
+          ..._visualParameters(widget.app.plugins.playerStyle(draft.value.backgroundVisualStyle, PlayerStyleTarget.background),
+            draft.value.backgroundVisualValues, (values) => draft.change(draft.value.copyWith(backgroundVisualValues: values))),
           if (draft.value.backgroundVisualStyle != null)
             _slider('动画速度', draft.value.backgroundVisualSpeed, .25, 4, (v) => draft.change(draft.value.copyWith(backgroundVisualSpeed: v))),
           if (draft.value.background != PlayerBackground.solid || draft.value.backgroundVisualStyle != null)

@@ -156,12 +156,7 @@ class PlayerWidgetRegistry {
               icon: const SylphyIcon(Icons.favorite_border_rounded), color: elementColor(context,e))
           : PlayerFavorite(app: data.app, track: data.track!, color: elementColor(context,e)),
     ),
-    PlayerPart.plugin: (context, e, data) => PluginComponentWidget(
-      key: ValueKey((e.id, e.pluginId, e.componentId)),
-      service: data.app.plugins, element: e, track: data.track?.libraryRef,
-      preview: data.preview,
-      color: elementColor(context, e),
-    ),
+    PlayerPart.plugin: (context, e, data) => _pluginComponent(context, e, data),
     PlayerPart.decoration: (context, e, data) => DecoratedBox(
       decoration: BoxDecoration(
         color: elementColor(context,e) ?? Theme.of(context).colorScheme.primaryContainer,
@@ -170,12 +165,30 @@ class PlayerWidgetRegistry {
     ),
   };
 
+  static Widget _pluginComponent(BuildContext context, PlayerElement e, PlayerWidgetContext data) {
+    final visual = data.app.plugins.playerComponent(e.pluginId, e.componentId)?.visual;
+    if (visual != null) {
+      return PluginVisualLayers(
+        key: ValueKey((e.id, e.pluginId, e.componentId)),
+        style: visual.resolve(e.visualValues), app: data.app, track: data.track,
+        preview: data.preview, playing: data.app.playbackTarget.playing,
+        strength: e.visualStrength, speed: e.visualSpeed,
+      );
+    }
+    return PluginComponentWidget(
+      key: ValueKey((e.id, e.pluginId, e.componentId)),
+      service: data.app.plugins, element: e, track: data.track?.libraryRef,
+      preview: data.preview,
+      color: elementColor(context, e),
+    );
+  }
+
   static Widget build(
     BuildContext context,
     PlayerElement element,
     PlayerWidgetContext data,
   ) {
-    if (element.visualStyle != null) {
+    if (element.visualStyle != null || element.type == PlayerPart.plugin) {
       return ListenableBuilder(
         listenable: data.app.plugins,
         builder: (context, _) => _build(context, element, data),

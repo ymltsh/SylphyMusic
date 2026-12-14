@@ -230,6 +230,10 @@ class PlayerElement {
       'ref': visualStyle, 'strength': visualStrength, 'speed': visualSpeed,
       if (visualValues.isNotEmpty) 'values': visualValues,
     },
+    if (type == PlayerPart.plugin) 'componentVisual': {
+      'strength': visualStrength, 'speed': visualSpeed,
+      if (visualValues.isNotEmpty) 'values': visualValues,
+    },
     'style': {
       for (final property in playerProperties(type)) property.key: property.read(this),
     },
@@ -292,6 +296,18 @@ class PlayerElement {
         visualValues: _visualValues(v['values']),
       );
     }
+    final componentVisual = json['componentVisual'];
+    if (componentVisual != null) {
+      if (type != PlayerPart.plugin) {
+        throw const FormatException('此组件不支持独立视觉参数');
+      }
+      final v = _map(componentVisual);
+      element = element.copyWith(
+        visualStrength: _number(v['strength'] ?? 1, 0, 1),
+        visualSpeed: _number(v['speed'] ?? 1, .25, 4),
+        visualValues: _visualValues(v['values']),
+      );
+    }
     return element;
   }
 }
@@ -316,7 +332,7 @@ class PlayerLayout {
   final Map<String,Object> backgroundVisualValues;
 
   /// Breaking layout format: former templates must be recreated by the user.
-  static const version = 5;
+  static const version = 6;
   static const maxElements = 33;
   static const wideBreakpoint = 850.0;
 
@@ -366,7 +382,7 @@ class PlayerLayout {
   static PlayerLayout fromJson(Object? value) {
     final json = _map(value);
     if (json['version'] != version) {
-      throw const FormatException('只支持新版 v5 播放页布局');
+      throw const FormatException('只支持新版 v6 播放页布局');
     }
     final raw = json['elements'];
     if (raw is! List || raw.length > maxElements) {

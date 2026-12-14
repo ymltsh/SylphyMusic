@@ -1,6 +1,6 @@
 /// Static, validated visual contributions. No guest code runs in a paint or
 /// animation callback. All values are JSON and belong to the approved package.
-enum PlayerStyleTarget { cover, background, progress, controls, decoration }
+enum PlayerStyleTarget { cover, background, progress, controls, decoration, component }
 
 class PluginVisualLayer {
   const PluginVisualLayer({
@@ -111,7 +111,8 @@ class PluginPlayerStyle {
     final layers = rawLayers.map(PluginVisualLayer.parse).toList();
     if ((target == PlayerStyleTarget.cover ||
          target == PlayerStyleTarget.background ||
-         target == PlayerStyleTarget.decoration) && layers.isEmpty) {
+         target == PlayerStyleTarget.decoration ||
+         target == PlayerStyleTarget.component) && layers.isEmpty) {
       throw const FormatException('样式缺少图层');
     }
     if (layers.where((l) => l.kind == 'artwork').length > 1) {
@@ -154,6 +155,7 @@ class PluginPlayerStyle {
       case PlayerStyleTarget.cover:
       case PlayerStyleTarget.background:
       case PlayerStyleTarget.decoration:
+      case PlayerStyleTarget.component:
         _keys(input, const {});
     }
     final editable = <String,String>{};
@@ -253,7 +255,11 @@ Map<String, PluginPlayerStyle> parsePlayerStyles(Object? raw, Set<String> permis
     if (!RegExp(r'^[A-Za-z0-9_.-]{1,64}$').hasMatch(entry.key)) {
       throw const FormatException('样式标识无效');
     }
-    styles[entry.key] = PluginPlayerStyle.parse(entry.key, entry.value);
+    final style = PluginPlayerStyle.parse(entry.key, entry.value);
+    if (style.target == PlayerStyleTarget.component) {
+      throw const FormatException('独立视觉组件请使用 playerComponents');
+    }
+    styles[entry.key] = style;
   }
   return Map.unmodifiable(styles);
 }

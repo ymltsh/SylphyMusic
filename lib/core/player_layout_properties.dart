@@ -116,7 +116,7 @@ final _coverStyle = PlayerProperty(
 final _rotation = PlayerProperty(
   key:'rotation',label:'唱片旋转',group:_content,kind:PlayerPropertyKind.flag,
   read:(e)=>e.coverRotation,apply:(e,v)=>e.copyWith(coverRotation:v as bool),
-  visible:(e)=>e.coverStyle==PlayerCoverStyle.vinyl,
+  visible:(e)=>e.coverStyle==PlayerCoverStyle.vinyl || e.visualStyle != null,
 );
 final _fadeStart = _numeric('fadeStart','渐隐范围',_content,0,.95,95,
     (e)=>e.coverFadeStart,(e,v)=>e.copyWith(coverFadeStart:v),unit:'',

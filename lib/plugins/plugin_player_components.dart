@@ -1,13 +1,15 @@
+import 'plugin_player_styles.dart';
 import 'plugin_ui.dart';
 import 'plugin_ui_tree.dart';
 
 /// Static component declaration. The layout stores only stable IDs, not code,
 /// guest results or manifest-owned styles.
 class PluginPlayerComponent {
-  const PluginPlayerComponent(this.id, this.label, this.refreshOnTrackChange,{this.quickIcon, this.canvas = true});
+  const PluginPlayerComponent(this.id, this.label, this.refreshOnTrackChange,{this.quickIcon, this.canvas = true, this.visual});
   /// The same provider can be placed on either or both surfaces.
   final String? quickIcon;
   final bool canvas;
+  final PluginPlayerStyle? visual;
   final String id, label;
   final bool refreshOnTrackChange;
   String get handler => 'player.component.' + id;
@@ -15,6 +17,10 @@ class PluginPlayerComponent {
     'label': label, 'refreshOnTrackChange': refreshOnTrackChange,
     if(quickIcon!=null)'quickIcon':quickIcon,
     if(!canvas)'canvas':false,
+    if (visual != null) 'visual': {
+      'layers': visual!.layers.map((layer) => layer.toJson()).toList(),
+      if (visual!.editable.isNotEmpty) 'editable': visual!.editable,
+    },
   };
 }
 
@@ -43,7 +49,20 @@ Map<String, PluginPlayerComponent> parsePlayerComponents(
           !permissions.contains('ui.contribute')))) {
       throw const FormatException('插件组件属性或权限无效');
     }
-    result[id] = PluginPlayerComponent(id, label, refresh,quickIcon:quickIcon as String?, canvas:canvas);
+    PluginPlayerStyle? visual;
+    final rawVisual = value['visual'];
+    if (rawVisual != null) {
+      if (rawVisual is! Map || rawVisual.keys.any((key) =>
+          key != 'layers' && key != 'editable') ||
+          !canvas || refresh || quickIcon != null) {
+        throw const FormatException('静态视觉组件声明无效');
+      }
+      visual = PluginPlayerStyle.parse(id, {
+        ...rawVisual, 'label': label, 'target': 'component',
+      });
+    }
+    result[id] = PluginPlayerComponent(id, label, refresh,
+        quickIcon: quickIcon as String?, canvas: canvas, visual: visual);
   }
   return Map.unmodifiable(result);
 }

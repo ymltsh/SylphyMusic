@@ -110,11 +110,11 @@ class PluginManager {
         hasHandler(id, 'provider', handler);
   }
 
-  bool canUsePlayerComponent(String id, String handler) {
+  bool canUsePlayerComponent(String id, String handler, {bool requiresProvider = true}) {
     final slot = _plugins[id];
     return slot != null && slot.eventsReady && slot.session.active &&
         slot.session.permissions.contains('player.components') &&
-        hasHandler(id, 'provider', handler);
+        (!requiresProvider || hasHandler(id, 'provider', handler));
   }
 
   bool canUseExtension(String id, PluginExtensionPoint point) {

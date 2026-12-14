@@ -614,7 +614,8 @@ class PluginService extends ChangeNotifier {
   List<InstalledPlugin> get playerComponentPlugins => enabled
       ? List.unmodifiable(_records.where((record) =>
         record.enabled && record.manifest.playerComponents.values.any((component) =>
-          _manager.canUsePlayerComponent(record.id, component.handler))))
+          _manager.canUsePlayerComponent(record.id, component.handler,
+              requiresProvider: component.visual == null))))
       : const [];
 
   PluginPlayerComponent? playerComponent(String? pluginId, String? componentId) {
@@ -622,7 +623,8 @@ class PluginService extends ChangeNotifier {
     final record = _records.where((item) => item.id == pluginId).firstOrNull;
     if (record == null || !record.enabled) return null;
     final component = record.manifest.playerComponents[componentId];
-    return component != null && _manager.canUsePlayerComponent(pluginId, component.handler)
+    return component != null && _manager.canUsePlayerComponent(pluginId, component.handler,
+        requiresProvider: component.visual == null)
         ? component : null;
   }
 
@@ -678,7 +680,7 @@ class PluginService extends ChangeNotifier {
   }) async {
     final component = playerComponent(pluginId, componentId);
     final session = uiSession(pluginId);
-    if (component == null || session == null ||
+    if (component == null || component.visual != null || session == null ||
         (!shortcut && !component.canvas) ||
         !['open', 'refresh', 'trackChanged','action'].contains(event) ||
         (event == 'trackChanged' && !component.refreshOnTrackChange) ||
@@ -978,7 +980,8 @@ class PluginService extends ChangeNotifier {
       }
       for (final component in plugin.grantedPermissions.contains('player.components')
           ? plugin.manifest.playerComponents.values : const <PluginPlayerComponent>[]) {
-        if (!_manager.hasHandler(plugin.id, 'provider', component.handler)) {
+        if (component.visual == null &&
+            !_manager.hasHandler(plugin.id, 'provider', component.handler)) {
           throw const PluginException('manifest_component_missing');
         }
       }
