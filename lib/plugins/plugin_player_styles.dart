@@ -554,7 +554,7 @@ class PluginPlayerStyle {
   PluginPlayerStyle _resolve(Map<String,Object> values) {
     final json = toJson();
     Map<String,Object> mutableOptions(Map<String,Object> input)=>{
-      for(final e in input.entries)e.key:e.value is List?List<Object>.of(e.value as List):e.value};
+      for(final e in input.entries)e.key:e.value is List?List<Object>.of((e.value as List).cast<Object>()):e.value};
     Map<String,Object?> mutableLayer(PluginVisualLayer layer) {
       final json = layer.toJson();
       json['colors'] = List<Object>.of(layer.colors);
