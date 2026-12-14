@@ -160,15 +160,18 @@ final _schema = <PlayerPart,List<PlayerProperty>>{
 List<PlayerProperty> playerProperties(PlayerPart type) => List.unmodifiable(_schema[type]!);
 
 /// Free-canvas constraint, independent of neighboring elements or layer order.
-Rect constrainPlayerBounds(PlayerElement e, Rect raw, Size canvas) {
+Rect constrainPlayerBounds(PlayerElement e, Rect raw, Size canvas, {double? aspectRatio}) {
   final min = e.minimumSize;
-  if (e.square) {
-    final maxSide = math.min(canvas.width,canvas.height);
-    final side = math.min(maxSide,math.max(min.width,math.min(raw.width,raw.height)));
+  final ratio = e.square ? 1.0 : aspectRatio;
+  if (ratio != null) {
+    final maxWidth = math.min(canvas.width,canvas.height*ratio);
+    final minWidth = math.min(maxWidth,math.max(min.width,min.height*ratio));
+    final width = math.min(maxWidth,math.max(minWidth,math.min(raw.width,raw.height*ratio)));
+    final height = width/ratio;
     return Rect.fromLTWH(
-      (raw.center.dx-side/2).clamp(0.0,math.max(0.0,canvas.width-side)),
-      (raw.center.dy-side/2).clamp(0.0,math.max(0.0,canvas.height-side)),
-      side,side,
+      (raw.center.dx-width/2).clamp(0.0,math.max(0.0,canvas.width-width)),
+      (raw.center.dy-height/2).clamp(0.0,math.max(0.0,canvas.height-height)),
+      width,height,
     );
   }
   final width = math.min(canvas.width,math.max(min.width,raw.width));

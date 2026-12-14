@@ -47,6 +47,13 @@ typedef PlayerWidgetBuilder = Widget Function(
 
 /// Both the editor and normal playback use this single registry.
 class PlayerWidgetRegistry {
+  static double? aspectRatio(SylphyApp app, PlayerElement e) => e.square ? 1.0 :
+      e.type == PlayerPart.plugin
+          ? app.plugins.playerComponent(e.pluginId,e.componentId)?.aspectRatio : null;
+
+  static Rect bounds(SylphyApp app,PlayerLayout layout,PlayerElement e,Size size) =>
+      constrainPlayerBounds(e,layout.rawBounds(e,size),size,aspectRatio:aspectRatio(app,e));
+
   static final Map<PlayerPart, PlayerWidgetBuilder> builders = {
     PlayerPart.cover: (context, element, data) => LayoutBuilder(
       builder: (context, size) {
@@ -458,7 +465,9 @@ class PlayerLayoutRenderer extends StatelessWidget {
   final bool drawBackground;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: data.app.plugins.playerComponentRevision,
+    builder: (context, _) => LayoutBuilder(
     builder: (context, constraints) {
       final size = Size(
         math.max(1, constraints.maxWidth),
@@ -476,12 +485,12 @@ class PlayerLayoutRenderer extends StatelessWidget {
             for (final e in layout.elements.where((e) => !e.hidden))
               Positioned.fromRect(
                 key: ValueKey('player-element/${e.id}'),
-                rect: layout.bounds(e, size),
+                rect: PlayerWidgetRegistry.bounds(data.app,layout,e,size),
                 child: PlayerWidgetRegistry.build(context, e, data),
               ),
           ],
         ),
       );
     },
-  );
+  ));
 }

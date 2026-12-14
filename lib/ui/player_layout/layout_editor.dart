@@ -272,11 +272,14 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
       ? e.copyWith(wideFrame: frame)
       : e.copyWith(frame: frame);
 
+  double? _aspectRatio(PlayerElement e)=>PlayerWidgetRegistry.aspectRatio(widget.app,e);
+  Rect _bounds(PlayerElement e,Size size)=>PlayerWidgetRegistry.bounds(widget.app,draft.value,e,size);
+
   void _start(PlayerElement e, Size size) {
     draft.select(e.id);
     if (e.locked) return;
     draft.begin();
-    gestureFrame = draft.value.bounds(e, size);
+    gestureFrame = _bounds(e, size);
     gestureDelta = Offset.zero;
   }
 
@@ -290,24 +293,12 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
     final before = gestureFrame;
     if (e.locked || before == null) return;
     gestureDelta += delta / scale;
-    final square = e.square;
+    final ratio = _aspectRatio(e);
+    final dx = ratio!=null && (gestureDelta.dy*ratio).abs()>gestureDelta.dx.abs()
+        ? gestureDelta.dy*ratio : gestureDelta.dx;
     final proposed = resize
-        ? Rect.fromLTWH(
-            before.left,
-            before.top,
-            square
-                ? before.width +
-                      (gestureDelta.dx.abs() > gestureDelta.dy.abs()
-                          ? gestureDelta.dx
-                          : gestureDelta.dy)
-                : before.width + gestureDelta.dx,
-            square
-                ? before.height +
-                      (gestureDelta.dx.abs() > gestureDelta.dy.abs()
-                          ? gestureDelta.dx
-                          : gestureDelta.dy)
-                : before.height + gestureDelta.dy,
-          )
+        ? Rect.fromLTWH(before.left,before.top,before.width+dx,
+            ratio==null?before.height+gestureDelta.dy:(before.width+dx)/ratio)
         : before.shift(gestureDelta);
     final result = PlayerSnapEngine.constrain(
       proposed,
@@ -315,10 +306,10 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
       divisions: divisions,
       enabled: snapping,
       resize: resize,
-      square: square,
+      aspectRatio: ratio,
       minimum: e.minimumSize,
     );
-    final frame = _normalised(constrainPlayerBounds(e, result.frame, size), size);
+    final frame = _normalised(constrainPlayerBounds(e, result.frame, size,aspectRatio:ratio), size);
     draft.update(_withFrame(e, frame, size));
     setState(() {
       vertical = result.vertical;
@@ -370,7 +361,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
           for (final e in draft.value.elements.where((e) => !e.hidden))
             Positioned.fromRect(
               key: ValueKey('editor-element/${e.id}'),
-              rect: draft.value.bounds(e, size),
+              rect: _bounds(e, size),
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -812,11 +803,11 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
   }
 
   Widget _geometry(PlayerElement e, Size canvas) {
-    final rect = draft.value.bounds(e, canvas);
+    final rect = _bounds(e, canvas);
     void change(Rect proposed) {
       final current = draft.selected;
       if (current == null || current.id != e.id || current.locked) return;
-      final adjusted = constrainPlayerBounds(current, proposed, canvas);
+      final adjusted = constrainPlayerBounds(current, proposed, canvas,aspectRatio:_aspectRatio(current));
       draft.update(_withFrame(current, _normalised(adjusted, canvas), canvas));
     }
     Widget dimension(String label, double value, double min, double max, ValueChanged<double> update) {
@@ -824,12 +815,14 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
       return _slider(label, value, min, max, update, valueLabel: '${value.round()} dp');
     }
     final min = e.minimumSize;
+    final ratio=_aspectRatio(e);
+    final maxWidth=ratio==null?canvas.width:math.min(canvas.width,canvas.height*ratio);
     return Column(children: [
       dimension('X', rect.left, 0, canvas.width - rect.width, (v) => change(rect.shift(Offset(v-rect.left, 0)))),
       dimension('Y', rect.top, 0, canvas.height - rect.height, (v) => change(rect.shift(Offset(0, v-rect.top)))),
-      if (e.square)
-        dimension('尺寸', rect.width, math.min(min.width, math.min(canvas.width,canvas.height)),
-          math.min(canvas.width,canvas.height), (v) => change(Rect.fromCenter(center: rect.center,width:v,height:v)))
+      if (ratio!=null)
+        dimension('尺寸（等比）', rect.width, math.min(maxWidth,math.max(min.width,min.height*ratio)),
+          maxWidth, (v) => change(Rect.fromCenter(center: rect.center,width:v,height:v/ratio)))
       else ...[
         dimension('宽度', rect.width, math.min(min.width,canvas.width), canvas.width,
           (v) => change(Rect.fromLTWH(rect.left,rect.top,v,rect.height))),
@@ -967,9 +960,14 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
               draft.value.copyWith(background: value as PlayerBackground),
             ),
           ),
-          _visualChoices(PlayerStyleTarget.background, draft.value.backgroundVisualStyle, (ref) => draft.change(
-            draft.value.copyWith(backgroundVisualStyle: ref, clearBackgroundVisualStyle: ref == null,
-                backgroundVisualValues: ref == draft.value.backgroundVisualStyle ? draft.value.backgroundVisualValues : const {}))),
+          if(draft.value.backgroundVisualStyle!=null ||
+              widget.app.plugins.playerStyleChoices(PlayerStyleTarget.background).isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _visualChoices(PlayerStyleTarget.background, draft.value.backgroundVisualStyle, (ref) => draft.change(
+              draft.value.copyWith(backgroundVisualStyle: ref, clearBackgroundVisualStyle: ref == null,
+                  backgroundVisualValues: ref == draft.value.backgroundVisualStyle ? draft.value.backgroundVisualValues : const {}))),
+            const SizedBox(height: 8),
+          ],
           ..._visualParameters(widget.app.plugins.playerStyle(draft.value.backgroundVisualStyle, PlayerStyleTarget.background),
             draft.value.backgroundVisualValues, (values) => draft.change(draft.value.copyWith(backgroundVisualValues: values))),
           if (draft.value.backgroundVisualStyle != null)

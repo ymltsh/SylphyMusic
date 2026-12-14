@@ -5,11 +5,13 @@ import 'plugin_ui_tree.dart';
 /// Static component declaration. The layout stores only stable IDs, not code,
 /// guest results or manifest-owned styles.
 class PluginPlayerComponent {
-  const PluginPlayerComponent(this.id, this.label, this.refreshOnTrackChange,{this.quickIcon, this.canvas = true, this.visual});
+  const PluginPlayerComponent(this.id, this.label, this.refreshOnTrackChange,{this.quickIcon, this.canvas = true, this.visual, this.aspectRatio});
   /// The same provider can be placed on either or both surfaces.
   final String? quickIcon;
   final bool canvas;
   final PluginPlayerStyle? visual;
+  /// Optional preferred width / height in physical layout coordinates.
+  final double? aspectRatio;
   final String id, label;
   final bool refreshOnTrackChange;
   String get handler => 'player.component.' + id;
@@ -18,6 +20,7 @@ class PluginPlayerComponent {
     'label': label, 'refreshOnTrackChange': refreshOnTrackChange,
     if(quickIcon!=null)'quickIcon':quickIcon,
     if(!canvas)'canvas':false,
+    if(aspectRatio!=null)'aspectRatio':aspectRatio,
     if (visual != null) 'visual': {
       'layers': visual!.layers.map((layer) => layer.toJson()).toList(),
       if (visual!.editable.isNotEmpty) 'editable': visual!.editable,
@@ -45,6 +48,10 @@ Map<String, PluginPlayerComponent> parsePlayerComponents(
     final refresh = value['refreshOnTrackChange'] ?? false;
     final quickIcon=value['quickIcon'];
     final canvas = value['canvas'] ?? true;
+    final ratio=value['aspectRatio'];
+    if(ratio!=null && (ratio is! num || !ratio.isFinite || ratio<=0 || ! (1/ratio).isFinite || canvas!=true)) {
+      throw const FormatException('插件组件宽高比无效');
+    }
     if (label is! String || label.trim().isEmpty || label.length > 80 ||
         label.contains(RegExp(r'[\x00-\x1f\x7f]')) ||
         refresh is! bool || (refresh && !permissions.contains('player.read')) ||
@@ -75,7 +82,8 @@ Map<String, PluginPlayerComponent> parsePlayerComponents(
       }
     }
     result[id] = PluginPlayerComponent(id, label, refresh,
-        quickIcon: quickIcon as String?, canvas: canvas, visual: visual);
+        quickIcon: quickIcon as String?, canvas: canvas, visual: visual,
+        aspectRatio:(ratio as num?)?.toDouble());
   }
   return Map.unmodifiable(result);
 }

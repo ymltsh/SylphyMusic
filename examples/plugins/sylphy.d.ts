@@ -324,7 +324,7 @@ export type SylphyVisualLayer = SylphyVisualBase & (
   | {kind:"group";children:SylphyVisualLayer[];repeat?:({count:SylphyVisualExpression}|{source:`data.${string}`}) & {limit:number}}
   | ({kind:"text";textStyle?:SylphyTextVisual;textAlign?:"left"|"right"|"center"|"start"|"end";maxLines?:number} &
       ({text:string;bind?:never}|{bind:"track.title"|"track.artist"|"track.album"|"playback.positionText"|"playback.durationText"|`params.${string}`|`data.${string}`|`repeat.item.${string}`;text?:never})));
-export type SylphyPlayerComponent = {label:string} & (
+export type SylphyPlayerComponent = {label:string;aspectRatio?:number} & (
   | {visual:{layers:SylphyVisualLayer[];editable?:Record<string,string>;state?:Record<string,number|boolean>;parameters?:SylphyConfigField[];data?:{fields?:Record<string,'number'|'boolean'|'string'>;collections?:Record<string,Record<string,'number'|'boolean'|'string'>>}};canvas?:true;refreshOnTrackChange?:boolean;quickIcon?:never}
   | {visual?:never;canvas?:boolean;refreshOnTrackChange?:boolean;quickIcon?:string});
 export type SylphyPlayerStyle = {editable?:Record<string,string>} & (
