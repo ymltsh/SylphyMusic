@@ -701,6 +701,10 @@ class PluginService extends ChangeNotifier {
     return result;
   }
 
+  bool _canRefreshComponentOnTrack(String id,Object session,PluginPlayerComponent component) =>
+      component.refreshOnTrackChange &&
+      _manager.activeSession(id,session)?.permissions.contains('player.read')==true;
+
   Future<Map<String,Object>?> loadVisualData({
     required String pluginId,required String componentId,required String instanceId,
     required String event,required bool Function() isCurrent,
@@ -711,7 +715,7 @@ class PluginService extends ChangeNotifier {
     final session=uiSession(pluginId);
     if(component==null || schema==null || schema.isEmpty || session==null ||
         !const {'open','refresh','trackChanged'}.contains(event) ||
-        (event=='trackChanged' && !component.refreshOnTrackChange))return null;
+        (event=='trackChanged' && !_canRefreshComponentOnTrack(pluginId,session,component)))return null;
     final values=<String,Object>{for(final field in component.visual!.parameterFields)
       field.key:field.accepts(parameters[field.key])?parameters[field.key]!:field.initial};
     var expired=false;
@@ -740,7 +744,7 @@ class PluginService extends ChangeNotifier {
     if (component == null || component.visual != null || session == null ||
         (!shortcut && !component.canvas) ||
         !['open', 'refresh', 'trackChanged','action'].contains(event) ||
-        (event == 'trackChanged' && !component.refreshOnTrackChange) ||
+        (event == 'trackChanged' && !_canRefreshComponentOnTrack(pluginId,session,component)) ||
         (shortcut && !playerShortcuts.any((s)=>s.pluginId==pluginId && s.componentId==componentId))) return null;
     if(event=='action' ? action==null || previous?.acceptsAction(action,value)!=true : action!=null || previous!=null || value!=null)return null;
     final revision = playerComponentRevision.value;

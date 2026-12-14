@@ -369,7 +369,7 @@ class PluginPlayerStyle {
     final data=VisualDataSchema.parse(m['data']);
     if(!data.isEmpty && target!=PlayerStyleTarget.component)throw const FormatException('只有独立组件拥有数据 Provider');
     final parameters=PluginConfigField.parseList(m['parameters']);
-    if(parameters.length>64 || parameters.any((field)=>!VisualDataSchema.name(field.key))){
+    if(parameters.any((field)=>!VisualDataSchema.name(field.key))){
       throw const FormatException('视觉参数名称或数量无效');
     }
     if(parameters.isNotEmpty && const {PlayerStyleTarget.progress,PlayerStyleTarget.controls,PlayerStyleTarget.text}.contains(target)){
@@ -494,7 +494,8 @@ class PluginPlayerStyle {
       var list = layers;
       var offset = 1;
       PluginVisualLayer? layer;
-      while (offset < parts.length - 1) {
+      while (true) {
+        if (offset >= parts.length - 1) return null;
         final index = int.tryParse(parts[offset]);
         if (index == null || index < 0 || index >= list.length) return null;
         layer = list[index];
@@ -600,7 +601,10 @@ class PluginPlayerStyle {
     }
     json['layers'] = layerJson;
     json['options'] = optionJson;
-    final resolved=PluginPlayerStyle.parse(id,json);
+    // Imported/stale overrides must never make the surface fail to build.
+    PluginPlayerStyle resolved;
+    try { resolved=PluginPlayerStyle.parse(id,json); }
+    on FormatException { resolved=this; }
     final named=<String,Object>{};
     for(final field in parameterFields){
       final value=values['params.${field.key}'];

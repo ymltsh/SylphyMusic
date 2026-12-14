@@ -230,7 +230,7 @@ interface SylphyApi {
   hook(name: string, handler: SylphyHandler): void;
   /** Provider contracts are defined by the host extension point. */
   provider(name: `source.provider.${string}`, handler: (input: SylphySourceRequest) => SylphySourceResponse | Promise<SylphySourceResponse>): void;
-  provider(name: `player.component.${string}`, handler: (input: {instanceId:string;surface?:'shortcut';event:'open'|'refresh'|'trackChanged'|'action';action?:string;value?:number|boolean}) => string | SylphyPageModel | null | Promise<string | SylphyPageModel | null>): void;
+  provider(name: `player.component.${string}`, handler: (input: SylphyComponentRequest) => SylphyComponentResult | Promise<SylphyComponentResult>): void;
   provider(name: `ui.page.${string}`, handler: (event: SylphyPageEvent) => SylphyPageModel | Promise<SylphyPageModel>): void;
   /** Deterministic sort keys, one per input name in input order. */
   provider(name: "library.sortKey", handler:(input:{names:string[]})=>string[]|null|Promise<string[]|null>):void;
@@ -260,6 +260,14 @@ interface SylphyApi {
 }
 declare const sylphy: SylphyApi;
 
+
+/** Provider result must match the declared surface and visual data schema. */
+export type SylphyVisualScalar = string | number | boolean | null;
+export type SylphyVisualSnapshot = Record<string,SylphyVisualScalar|Record<string,SylphyVisualScalar>[]>;
+export type SylphyComponentRequest = {instanceId:string} & (
+  | {surface:'visual';event:'open'|'refresh'|'trackChanged';parameters?:Record<string,string|number|boolean>}
+  | {surface?:'shortcut';event:'open'|'refresh'|'trackChanged'|'action';action?:string;value?:number|boolean});
+export type SylphyComponentResult = string | SylphyPageModel | SylphyVisualSnapshot | null;
 
 /** Static manifest visual contributions (API 0.2.0). */
 export type SylphyVisualColor = number | "primary" | "secondary" | "surface" |
