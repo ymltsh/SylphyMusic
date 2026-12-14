@@ -172,7 +172,8 @@ class _DailyMixPageState extends State<DailyMixPage>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: sylphyGradientAppBar(
+    extendBodyBehindAppBar: true,
+    appBar: sylphyGradientAppBar(contentBehind: true,
       title: const Text('每日精选'),
       actions: [
         IconButton(
@@ -213,7 +214,7 @@ class _DailyMixPageState extends State<DailyMixPage>
           );
         }
         return ListView.builder(
-          padding: const EdgeInsets.only(bottom: 116),
+          padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: 116),
           itemCount: mix.items.length + 1,
           itemBuilder: (context, index) {
             if (index == 0) {

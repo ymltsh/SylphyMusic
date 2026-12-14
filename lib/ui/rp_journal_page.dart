@@ -139,14 +139,15 @@ class _RpJournalPageState extends State<RpJournalPage> {
   Widget build(BuildContext context) => widget.embedded
       ? _content()
       : Scaffold(
-          appBar: sylphyGradientAppBar(title: const Text('关于我的音乐笔友')),
+          extendBodyBehindAppBar: true,
+          appBar: sylphyGradientAppBar(contentBehind: true, title: const Text('关于我的音乐笔友')),
           body: _content(),
         );
 
   Widget _content() => FutureBuilder<RpJournalSnapshot>(
     future: _load,
     builder: (context, snapshot) => ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(16, 16 + (widget.embedded ? 0 : MediaQuery.paddingOf(context).top), 16, 16),
       children: [
         RpUserProfileCard(app: widget.app),
         const SizedBox(height: 12),

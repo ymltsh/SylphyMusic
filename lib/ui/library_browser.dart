@@ -123,6 +123,9 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
   bool get _toolbarFolded =>
       widget.compactToolbar && widget.selected == null && !widget.query.blocked;
 
+  bool get _detailBehindHeader => widget.drawBehindHeader &&
+      widget.detailHeader != null && _batchSelection?.active != true;
+
   double get _headerPadding =>
       widget.drawBehindHeader ? MediaQuery.paddingOf(context).top : 0;
 
@@ -414,7 +417,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         14;
     final position = _scrollController.position;
     final contentOffset =
-        index * extent + (_toolbarFolded ? _headerPadding : 0) +
+        index * extent + ((_toolbarFolded || _detailBehindHeader) ? _headerPadding : 0) +
         (_detailHeaderKey.currentContext?.size?.height ?? _detailHeaderExtent);
     final offset = (contentOffset - (position.viewportDimension - extent) / 2)
         .clamp(0.0, position.maxScrollExtent)
@@ -954,7 +957,8 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
             widget.selected == null &&
             !widget.query.blocked;
         final listBehindHeader =
-            _toolbarFolded && result.total > 0 && !showCoverFlow;
+            _detailBehindHeader ||
+            (_toolbarFolded && result.total > 0 && !showCoverFlow);
         final emptyMessage = widget.query.blocked
             ? '尚未屏蔽歌曲'
             : widget.query.search.isNotEmpty
@@ -965,6 +969,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
               ? widget.detailHeader == null
                 ? Center(child: Text(emptyMessage))
                 : ListView(
+                    padding: EdgeInsets.only(top: listBehindHeader ? _headerPadding : 0),
                     children: [
                       widget.detailHeader!(context, result, null, null, null),
                       Center(child: Text(emptyMessage)),
@@ -1038,6 +1043,8 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                               key: ValueKey('${widget.query.signature}:$generation:detail'),
                               controller: _scrollController,
                               slivers: [
+                                if (padding.top > 0)
+                                  SliverToBoxAdapter(child: SizedBox(height: padding.top)),
                                 SliverToBoxAdapter(
                                   child: KeyedSubtree(
                                     key: _detailHeaderKey,

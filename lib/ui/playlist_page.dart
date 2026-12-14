@@ -629,7 +629,9 @@ class _PlaylistPageState extends State<PlaylistPage> {
       },
       child: Scaffold(
         extendBody: true,
+        extendBodyBehindAppBar: true,
         appBar: sylphyGradientAppBar(
+          contentBehind: true,
           leading: _selection.active
               ? IconButton(
                   tooltip: '退出多选',
@@ -691,9 +693,11 @@ class _PlaylistPageState extends State<PlaylistPage> {
                 return const Center(child: CircularProgressIndicator());
               }
               final items = snapshot.data!.tracks;
+              final headerInset = MediaQuery.paddingOf(context).top;
               return NestedScrollView(
                 key: _scrollView,
                 headerSliverBuilder: (context, innerScrolled) => [
+                  SliverToBoxAdapter(child: SizedBox(height: headerInset)),
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),

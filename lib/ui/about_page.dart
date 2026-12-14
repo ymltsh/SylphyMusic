@@ -83,14 +83,15 @@ class _AboutPageState extends State<AboutPage> {
     final muted = scheme.onSurfaceVariant;
 
     return Scaffold(
-      appBar: sylphyGradientAppBar(title: const Text('关于风灵音乐')),
+      extendBodyBehindAppBar: true,
+    appBar: sylphyGradientAppBar(contentBehind: true,title: const Text('关于风灵音乐')),
       body: SafeArea(
         top: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              padding: EdgeInsets.fromLTRB(16, 12 + MediaQuery.paddingOf(context).top + (Theme.of(context).appBarTheme.toolbarHeight ?? kToolbarHeight), 16, 32),
               children: [
                 Card(
                   margin: EdgeInsets.zero,

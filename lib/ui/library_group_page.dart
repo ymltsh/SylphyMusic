@@ -9,6 +9,7 @@ import 'app_background.dart';
 import 'cover_art.dart';
 import 'cover_palette.dart';
 import 'design_system/iconography.dart';
+import 'design_system/adaptive_collapsing_chrome.dart';
 import 'design_system/miuix_adaptive.dart';
 import 'library_browser.dart';
 import 'route_player_bar.dart';
@@ -207,15 +208,12 @@ class _LibraryGroupPageState extends State<LibraryGroupPage> {
             data: base.copyWith(colorScheme: scheme),
             child: Scaffold(
               backgroundColor: scheme.surface,
-              appBar: AppBar(
+              appBar: sylphyGradientAppBar(
                 title: Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                backgroundColor: ambient
-                    ? Color.alphaBlend(scheme.primary.withValues(alpha: dark ? .22 : .14), scheme.surface)
-                    : scheme.surface,
-                surfaceTintColor: Colors.transparent,
-                scrolledUnderElevation: 0,
+                contentBehind: true,
               ),
               extendBody: true,
+              extendBodyBehindAppBar: true,
               bottomNavigationBar: RoutePlayerBar(app: widget.app),
               body: AppBackground(
                 appearance: appearance,
@@ -246,6 +244,7 @@ class _LibraryGroupPageState extends State<LibraryGroupPage> {
                         onAction: widget.onAction,
                         bottomPadding: 16,
                         bottomOverlayPadding: MediaQuery.paddingOf(context).bottom,
+                        drawBehindHeader: true,
                         detailHeader: _header,
                         albumDetail: widget.album,
                       ),

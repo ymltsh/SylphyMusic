@@ -90,7 +90,8 @@ class _CacheStoragePageState extends State<CacheStoragePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: sylphyGradientAppBar(
+    extendBodyBehindAppBar: true,
+    appBar: sylphyGradientAppBar(contentBehind: true,
       title: const Text('管理音乐缓存'),
       actions: [
         IconButton(
@@ -140,7 +141,7 @@ class _CacheStoragePageState extends State<CacheStoragePage> {
                   slivers: [
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                        padding: EdgeInsets.fromLTRB(20, 8 + MediaQuery.paddingOf(context).top, 20, 16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [

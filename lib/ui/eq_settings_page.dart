@@ -41,7 +41,8 @@ class EqSettingsPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: SylphyMiuixStyle.enabled(context)
           ? miuixSettingsBackground(context) : null,
-      appBar: sylphyGradientAppBar(
+      extendBodyBehindAppBar: true,
+    appBar: sylphyGradientAppBar(contentBehind: true,
         leading: settingsBackButton(context),
         title: const Text('均衡器'),
       ),
@@ -54,7 +55,7 @@ class EqSettingsPage extends StatelessWidget {
             child: ListenableBuilder(
               listenable: playback.viewState,
               builder: (context, _) => ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                padding: EdgeInsets.fromLTRB(16, 8 + MediaQuery.paddingOf(context).top, 16, 24),
                 children: [
                   SettingsGroup(
                     children: [

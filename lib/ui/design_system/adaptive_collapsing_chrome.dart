@@ -54,12 +54,16 @@ AppBar sylphyGradientAppBar({
   Widget? title,
   List<Widget>? actions,
   PreferredSizeWidget? bottom,
+  bool contentBehind = false,
 }) => AppBar(
   leading: leading,
   title: title,
   actions: actions,
   bottom: bottom,
-  flexibleSpace: const SylphyGradientHeader(),
+  forceMaterialTransparency: contentBehind,
+  backgroundColor: contentBehind ? Colors.transparent : null,
+  surfaceTintColor: Colors.transparent,
+  flexibleSpace: SylphyGradientHeader(contentBehind: contentBehind),
   scrolledUnderElevation: 0,
 );
 
