@@ -2,7 +2,9 @@ name: Build
 on:
   push:
     branches-ignore: ['feature/android-openlist-lite']
+    paths-ignore: ['**/*.md', 'version.json', 'version-beta.json', 'version-openlist.json']
   pull_request:
+    paths-ignore: ['**/*.md', 'version.json', 'version-beta.json', 'version-openlist.json']
   workflow_dispatch:
 permissions:
   contents: read
