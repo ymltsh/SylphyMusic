@@ -212,10 +212,11 @@ class SylphyApp extends ChangeNotifier {
   bool _disposed = false;
   String? message;
   DesktopControls? desktop;
-  late final assets = MediaAssetStore(db, root, quota: cache.quota);
+  late final assets = MediaAssetStore(db, root, quota: cache.quota, diagnostics: diagnostics);
   late final webDavTags = WebDavTags(
     factory,
     cache: cache,
+    diagnostics: diagnostics,
     onTags: (track, tags) async {
       if (await db.putWebDavTags(track, tags)) _scheduleCatalogRefresh();
     },
@@ -412,6 +413,7 @@ class SylphyApp extends ChangeNotifier {
       app._backgroundResumeTask = app._backgroundResume();
       unawaited(app._backgroundResumeTask!);
     }
+    diagnostics.record('app', 'bootstrap_completed');
     return app;
   }
 

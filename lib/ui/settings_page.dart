@@ -951,7 +951,7 @@ class _SettingsPageState extends State<SettingsPage> {
           key: const ValueKey('diagnostics-toggle'),
           secondary: const SettingsIcon(Icons.bug_report_outlined),
           title: const Text('记录诊断日志'),
-          subtitle: const Text('记录播放问题'),
+          subtitle: const Text('记录运行状态及原始崩溃信息，仅保存在本地'),
           value: app.diagnostics.enabled,
           onChanged: (v) => _act(() => app.setDiagnosticLogging(v)),
         ),
@@ -959,7 +959,7 @@ class _SettingsPageState extends State<SettingsPage> {
           key: const ValueKey('diagnostics-export'),
           leading: const SettingsIcon(Icons.save_alt),
           title: const Text('导出诊断日志'),
-          subtitle: const Text('保存到文件'),
+          subtitle: const Text('保存 ZIP 报告'),
           onTap: () => _act(_exportDiagnosticLogs),
         ),
         ListTile(
@@ -1052,12 +1052,12 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _exportDiagnosticLogs() async {
-    final bytes = await app.diagnostics.exportBytes();
+    final bytes = await app.diagnostics.exportReportBytes();
     final saved = await FilePicker.saveFile(
       dialogTitle: '导出诊断日志',
-      fileName: app.diagnostics.exportFileName,
+      fileName: app.diagnostics.exportReportFileName,
       bytes: bytes,
-      mimeType: 'text/plain',
+      mimeType: 'application/zip',
     );
     if (saved != null && mounted) {
       ScaffoldMessenger.of(context)
@@ -1066,16 +1066,17 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _shareDiagnosticLogs() async {
+    if (!await _confirm('报告包含原始异常和调用堆栈，可能含文件路径、服务器地址、账号或凭据。请检查内容，仅分享给可信接收方。继续分享？')) return;
     // share_plus does not support file sharing on Linux.
     if (Platform.isLinux) {
       await _exportDiagnosticLogs();
       return;
     }
-    final bytes = await app.diagnostics.exportBytes();
+    final bytes = await app.diagnostics.exportReportBytes();
     await SharePlus.instance.share(
       ShareParams(
-        files: [XFile.fromData(bytes, mimeType: 'text/plain')],
-        fileNameOverrides: [app.diagnostics.exportFileName],
+        files: [XFile.fromData(bytes, mimeType: 'application/zip')],
+        fileNameOverrides: [app.diagnostics.exportReportFileName],
         title: 'SylphyMusic 诊断日志',
       ),
     );

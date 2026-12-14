@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 
 import 'core/app_controller.dart';
 import 'services/native_lifecycle.dart';
+import 'services/crash_journal.dart';
 import 'services/native_licenses.dart';
 import 'ui/app_identity.dart';
 import 'ui/app_shell.dart';
@@ -18,6 +19,7 @@ import 'ui/design_system/miuix_theme_scope.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  CrashJournal.install();
   await recordDartStartup();
   await configureSystemBars();
   if (Platform.isAndroid) {
@@ -38,7 +40,12 @@ class _Bootstrap extends StatefulWidget {
 
 class _BootstrapState extends State<_Bootstrap> {
   final _navigator = GlobalKey<NavigatorState>();
-  late final Future<SylphyApp> ready = SylphyApp.bootstrap();
+  late final Future<SylphyApp> ready = SylphyApp.bootstrap().catchError(
+    (Object error, StackTrace stack) {
+      CrashJournal.active?.record('Bootstrap', error, stack);
+      Error.throwWithStackTrace(error, stack);
+    },
+  );
   @override
   Widget build(BuildContext context) => FutureBuilder<SylphyApp>(
     future: ready,

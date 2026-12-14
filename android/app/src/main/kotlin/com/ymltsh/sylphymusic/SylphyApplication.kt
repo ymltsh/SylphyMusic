@@ -17,6 +17,7 @@ import io.flutter.plugin.common.MethodChannel
 class SylphyApplication : Application() {
     companion object { const val ENGINE_ID = "sylphy_business_engine" }
     private val checkpointWriter = Executors.newSingleThreadExecutor()
+    private val crashJournal by lazy { CrashJournal(this) }
     private val nativeDiagnosticPrefs by lazy { getSharedPreferences("sylphy_native_diagnostics", MODE_PRIVATE) }
     private val nativeDiagnosticFile by lazy { File(filesDir, "native-playback-journal.jsonl") }
     private val nativeDiagnosticOldFile by lazy { File(filesDir, "native-playback-journal.1.jsonl") }
@@ -27,7 +28,9 @@ class SylphyApplication : Application() {
     fun playbackUiVisible(visible: Boolean) { playbackBridge?.setUiVisible(visible) }
     fun playbackStateChanged(playWhenReady: Boolean) { if (playWhenReady) playbackBridge?.observePlayback() }
     fun setNativeDiagnosticsEnabled(enabled: Boolean) {
+        val wasEnabled = nativeDiagnosticPrefs.getBoolean("enabled", false)
         nativeDiagnosticPrefs.edit().putBoolean("enabled", enabled).apply()
+        if (wasEnabled != enabled) crashJournal.markEnabled(enabled)
         if (!enabled) checkpointWriter.execute {
             nativeDiagnosticFile.delete(); nativeDiagnosticOldFile.delete()
         }
@@ -92,6 +95,7 @@ class SylphyApplication : Application() {
     }
     override fun onCreate() {
         super.onCreate()
+        crashJournal.install()
         Log.i("SylphyLifecycle", "application_created pid=${android.os.Process.myPid()}")
     }
 
@@ -187,6 +191,20 @@ class SylphyApplication : Application() {
                     }
                     "nativeClear" -> checkpointWriter.execute {
                         nativeDiagnosticOldFile.delete(); nativeDiagnosticFile.delete()
+                        android.os.Handler(mainLooper).post { result.success(null) }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        MethodChannel(engine.dartExecutor.binaryMessenger, "music.sylphy/crash_reporting")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "export" -> checkpointWriter.execute {
+                        val raw = try { crashJournal.export() } catch (_: Exception) { "" }
+                        android.os.Handler(mainLooper).post { result.success(raw) }
+                    }
+                    "clear" -> checkpointWriter.execute {
+                        try { crashJournal.clear() } catch (_: Exception) {}
                         android.os.Handler(mainLooper).post { result.success(null) }
                     }
                     else -> result.notImplemented()

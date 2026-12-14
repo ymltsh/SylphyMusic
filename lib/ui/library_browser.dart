@@ -260,6 +260,9 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
 
   void _request(int start) {
     if (!pending.add(start)) return;
+    widget.app.diagnostics.record('catalog', 'page_requested', details: {
+      'index': start, 'queued_count': pending.length,
+    });
     final requestedGeneration = generation;
     final requestedRefresh = _catalogRefreshEpoch;
     widget.app.catalog
@@ -274,6 +277,9 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
             setState(() {
               pending.remove(start);
               batches[start] = result.rows;
+              widget.app.diagnostics.record('catalog', 'page_loaded', details: {
+                'index': start, 'result_count': result.rows.length,
+              });
               widget.app.metadataEnricher.prioritize(
                 result.rows.map((row) => row.track),
               );
@@ -322,6 +328,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
   void _changed() {
     if (!mounted || revision == widget.app.catalogRevision) return;
     revision = widget.app.catalogRevision;
+    widget.app.diagnostics.record('catalog', 'refresh_requested');
     unawaited(_refreshCatalog());
   }
 
