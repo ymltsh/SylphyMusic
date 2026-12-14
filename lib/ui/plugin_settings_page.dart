@@ -811,6 +811,35 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                         ],
                       ),
                     ),
+                  if (service.hasOutdatedPlugins)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                        child: Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('旧版插件已停用',
+                                  style: Theme.of(context).textTheme.titleMedium),
+                                const SizedBox(height: 8),
+                                const Text('插件协议已升级，旧版插件不再运行。请安装兼容的新版本，并重新授权、启用。旧版配置不迁移。'),
+                                if (service.outdatedPluginNames.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  for (final name in service.outdatedPluginNames)
+                                    Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                ],
+                                TextButton(
+                                  onPressed: disabled ? null : _browseCatalog,
+                                  child: const Text('前往插件仓库'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   if (service.ready && (!enabled || installed.isEmpty))
                     SliverFillRemaining(
                       hasScrollBody: false,

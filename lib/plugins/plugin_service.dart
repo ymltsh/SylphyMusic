@@ -170,6 +170,7 @@ class PluginService extends ChangeNotifier {
 
   static const _globalKey = 'plugins.enabled.v1';
   static const _registryKey = 'plugins.registry.v2';
+  static const _legacyRegistryKey = 'plugins.registry.v1';
   static const _activationKey = 'plugins.activating.v2';
   final AppDb _db;
   final String Function() _githubMirror;
@@ -277,6 +278,8 @@ class PluginService extends ChangeNotifier {
   final _distribution = PluginDistribution();
   final _errors = <String, String>{};
   List<InstalledPlugin> _records = [];
+  Map<String,String> _legacyNames = const {};
+  bool _legacyUnreadable = false;
   bool _enabled = false;
   bool _ready = false;
   bool _closed = false;
@@ -289,6 +292,41 @@ class PluginService extends ChangeNotifier {
   bool get ready => _ready;
   String? get notice => _notice;
   List<InstalledPlugin> get installed => List.unmodifiable(_records);
+  /// Display-only names. Legacy records never become InstalledPlugin objects,
+  /// contribute capabilities, restore grants, or enter runtime activation.
+  List<String> get outdatedPluginNames => enabled ? [
+    for(final entry in _legacyNames.entries)
+      if(!_records.any((record)=>record.id==entry.key)) entry.value,
+  ] : const [];
+  bool get hasOutdatedPlugins => enabled &&
+      (_legacyUnreadable || outdatedPluginNames.isNotEmpty);
+
+  Future<void> _loadLegacyPluginNotice() async {
+    _legacyNames=const {};
+    _legacyUnreadable=false;
+    try {
+      final raw=await _db.setting(_legacyRegistryKey);
+      if(raw==null || raw.isEmpty)return;
+      if(raw.length>256*1024){_legacyUnreadable=true;return;}
+      final decoded=jsonDecode(raw);
+      if(decoded is! List){_legacyUnreadable=true;return;}
+      final names=<String,String>{};
+      for(final item in decoded){
+        final manifest=item is Map?item['manifest']:null;
+        if(manifest is! Map){_legacyUnreadable=true;continue;}
+        final id=manifest['id'],name=manifest['name'];
+        if(id is! String || id.isEmpty || id.length>96 ||
+            name is! String || name.trim().isEmpty || name.length>256){
+          _legacyUnreadable=true;continue;
+        }
+        names[id]=name;
+      }
+      _legacyNames=Map.unmodifiable(names);
+    } catch (_) {
+      // A legacy record must never block the current plugin system.
+      _legacyUnreadable=true;
+    }
+  }
   bool running(String id) => enabled && _manager.isRunning(id);
 
   /// Manifest-only styles use the existing installed registry and permission
@@ -879,6 +917,7 @@ class PluginService extends ChangeNotifier {
         final records = _store.decode(await _db.setting(_registryKey));
         if (_closed) return;
         _records = records;
+        await _loadLegacyPluginNotice();
         await _loadPlayerShortcuts();
         if(_closed)return;
         _enabled = true;
@@ -922,6 +961,8 @@ class PluginService extends ChangeNotifier {
         await _db.setSetting(_globalKey, 'false');
         final clean = await stopped;
         _records = [];
+        _legacyNames=const {};
+        _legacyUnreadable=false;
         _errors.clear();
         _manager.diagnostics.clearAll();
         _notice = clean ? null : '部分插件未正常结束，请重启应用。';
@@ -940,6 +981,7 @@ class PluginService extends ChangeNotifier {
       await _db.setSetting(_globalKey, 'true');
       if (_closed) return;
       _records = records;
+      await _loadLegacyPluginNotice();
       await _loadPlayerShortcuts();
       if(_closed)return;
       _notice = null;
