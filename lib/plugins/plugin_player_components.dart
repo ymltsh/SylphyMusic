@@ -13,6 +13,7 @@ class PluginPlayerComponent {
   final String id, label;
   final bool refreshOnTrackChange;
   String get handler => 'player.component.' + id;
+  bool get requiresProvider=>visual==null || !visual!.data.isEmpty;
   Map<String, Object?> toJson() => {
     'label': label, 'refreshOnTrackChange': refreshOnTrackChange,
     if(quickIcon!=null)'quickIcon':quickIcon,
@@ -21,6 +22,7 @@ class PluginPlayerComponent {
       'layers': visual!.layers.map((layer) => layer.toJson()).toList(),
       if (visual!.editable.isNotEmpty) 'editable': visual!.editable,
       if (visual!.state.isNotEmpty) 'state': visual!.state,
+      if(!visual!.data.isEmpty)'data':visual!.data.toJson(),
     },
   };
 }
@@ -54,13 +56,14 @@ Map<String, PluginPlayerComponent> parsePlayerComponents(
     final rawVisual = value['visual'];
     if (rawVisual != null) {
       if (rawVisual is! Map || rawVisual.keys.any((key) =>
-          key != 'layers' && key != 'editable' && key != 'state') ||
-          !canvas || refresh || quickIcon != null) {
+          key != 'layers' && key != 'editable' && key != 'state' && key != 'data') ||
+          !canvas || quickIcon != null) {
         throw const FormatException('静态视觉组件声明无效');
       }
       visual = PluginPlayerStyle.parse(id, {
         ...rawVisual, 'label': label, 'target': 'component',
       });
+      if(refresh && visual.data.isEmpty)throw const FormatException('静态组件不刷新 Provider');
       for (final node in visual.layers.expand((l)=>l.descendants)) {
         for(final gesture in node.gestures){
           final action=gesture.nativeAction;

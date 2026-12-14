@@ -643,7 +643,7 @@ class PluginService extends ChangeNotifier {
       ? List.unmodifiable(_records.where((record) =>
         record.enabled && record.manifest.playerComponents.values.any((component) =>
           _manager.canUsePlayerComponent(record.id, component.handler,
-              requiresProvider: component.visual == null))))
+              requiresProvider: component.requiresProvider))))
       : const [];
 
   PluginPlayerComponent? playerComponent(String? pluginId, String? componentId) {
@@ -652,7 +652,7 @@ class PluginService extends ChangeNotifier {
     if (record == null || !record.enabled) return null;
     final component = record.manifest.playerComponents[componentId];
     return component != null && _manager.canUsePlayerComponent(pluginId, component.handler,
-        requiresProvider: component.visual == null)
+        requiresProvider: component.requiresProvider)
         ? component : null;
   }
 
@@ -699,6 +699,32 @@ class PluginService extends ChangeNotifier {
       }
     }
     return result;
+  }
+
+  Future<Map<String,Object>?> loadVisualData({
+    required String pluginId,required String componentId,required String instanceId,
+    required String event,required bool Function() isCurrent,
+  }) async {
+    final component=playerComponent(pluginId,componentId);
+    final schema=component?.visual?.data;
+    final session=uiSession(pluginId);
+    if(component==null || schema==null || schema.isEmpty || session==null ||
+        !const {'open','refresh','trackChanged'}.contains(event) ||
+        (event=='trackChanged' && !component.refreshOnTrackChange))return null;
+    final revision=playerComponentRevision.value;
+    var expired=false;
+    bool valid()=>!expired && isCurrent() && playerComponentRevision.value==revision &&
+        identical(uiSession(pluginId),session) && identical(playerComponent(pluginId,componentId),component);
+    if(!valid())return null;
+    try{
+      final result=await _manager.request(pluginId,'provider',component.handler,
+        {'instanceId':instanceId,'event':event,'surface':'visual'},
+        executionBudget:const Duration(seconds:2),stillValid:valid).timeout(const Duration(seconds:4));
+      if(!valid() || result==null)return null;
+      return schema.snapshot(result);
+    }on FormatException{
+      _manager.diagnostics.add(pluginId,'warn','component_result_rejected');return null;
+    }catch(_){return null;}finally{expired=true;}
   }
 
   Future<PluginComponentModel?> loadPlayerComponent({
@@ -1008,7 +1034,7 @@ class PluginService extends ChangeNotifier {
       }
       for (final component in plugin.grantedPermissions.contains('player.components')
           ? plugin.manifest.playerComponents.values : const <PluginPlayerComponent>[]) {
-        if (component.visual == null &&
+        if (component.requiresProvider &&
             !_manager.hasHandler(plugin.id, 'provider', component.handler)) {
           throw const PluginException('manifest_component_missing');
         }

@@ -2,6 +2,7 @@ import 'plugin_package_archive.dart';
 import 'plugin_visual_binding.dart';
 import 'plugin_visual_animation.dart';
 import 'plugin_visual_structure.dart';
+import 'plugin_visual_data.dart';
 
 /// Static, validated visual contributions. No guest code runs in a paint or
 /// animation callback. All values are JSON and belong to the approved package.
@@ -60,7 +61,8 @@ class PluginVisualLayer {
   }
 
   factory PluginVisualLayer.parse(Object? raw, {int depth = 0,
-      Map<String,bool> scope = const {}}) {
+      Map<String,bool> scope = const {}, Set<String> textScope=const {},
+      Map<String,Map<String,String>> collections=const {}}) {
     if (depth > 16) throw const FormatException('视觉图层嵌套过深');
     final m = _object(raw);
     _keys(m, {'kind','x','y','width','height','colors','opacity','radius',
@@ -95,10 +97,16 @@ class PluginVisualLayer {
         m.containsKey('strokeColor'))) {
       throw const FormatException('非路径图层不能声明路径');
     }
-    final repeat = m['repeat'] == null ? null : VisualRepeat.parse(m['repeat'],scope);
+    final repeat = m['repeat'] == null ? null : VisualRepeat.parse(m['repeat'],scope,collections);
     if (repeat != null && kind != 'group') throw const FormatException('重复模板必须是图层组');
-    final childScope = repeat == null ? scope : <String,bool>{...scope,
-      'repeat.index':false,'repeat.count':false,'repeat.fraction':false};
+    final row=collections[repeat?.source]??const <String,String>{};
+    final childScope = repeat == null ? scope : <String,bool>{
+      for(final e in scope.entries)if(!e.key.startsWith('repeat.item.'))e.key:e.value,
+      'repeat.index':false,'repeat.count':false,'repeat.fraction':false,
+      for(final e in row.entries)if(e.value!='string')'repeat.item.${e.key}':e.value=='boolean'};
+    final childText=repeat==null?textScope:{
+      for(final key in textScope)if(!key.startsWith('repeat.item.'))key,
+      for(final e in row.entries)if(e.value=='string')'repeat.item.${e.key}'};
     final rawChildren = m['children'];
     var children = const <PluginVisualLayer>[];
     if (kind == 'group') {
@@ -106,7 +114,8 @@ class PluginVisualLayer {
         throw const FormatException('图层组缺少有效子节点');
       }
       children = List.unmodifiable(rawChildren.map(
-        (child) => PluginVisualLayer.parse(child, depth: depth + 1, scope: childScope)));
+        (child) => PluginVisualLayer.parse(child, depth: depth + 1, scope: childScope,
+          textScope:childText,collections:collections)));
     } else if (rawChildren != null) {
       throw const FormatException('非组图层不能声明子节点');
     }
@@ -116,7 +125,7 @@ class PluginVisualLayer {
       final rawText = m['text'], rawBind = m['bind'];
       if ((rawText == null) == (rawBind == null) ||
           (rawText != null && (rawText is! String || rawText.length > 4096)) ||
-          (rawBind != null && !visualTextSources.contains(rawBind))) {
+          (rawBind != null && !visualTextSources.contains(rawBind) && !textScope.contains(rawBind))) {
         throw const FormatException('文字图层内容或绑定无效');
       }
       text = rawText as String?;
@@ -306,7 +315,7 @@ class PluginPlayerStyle {
   const PluginPlayerStyle({
     required this.id, required this.label, required this.target,
     required this.layers, required this.options, required this.editable,
-    this.state = const {},
+    this.state = const {},this.data=VisualDataSchema.empty,
   });
   final String id, label;
   final PlayerStyleTarget target;
@@ -314,6 +323,7 @@ class PluginPlayerStyle {
   final Map<String, Object> options;
   final Map<String,String> editable;
   final Map<String,Object> state;
+  final VisualDataSchema data;
   String? text(String key) => options[key] as String?;
   double? number(String key) => options[key] as double?;
   Object? color(String key) => options[key];
@@ -324,11 +334,12 @@ class PluginPlayerStyle {
     if (options.isNotEmpty) 'options': options,
     if (editable.isNotEmpty) 'editable': editable,
     if (state.isNotEmpty) 'state': state,
+    if(!data.isEmpty)'data':data.toJson(),
   };
 
   factory PluginPlayerStyle.parse(String id, Object? raw) {
     final m = _object(raw);
-    _keys(m, {'label','target','layers','options','editable','state'});
+    _keys(m, {'label','target','layers','options','editable','state','data'});
     final label = m['label'];
     if (label is! String || label.trim().isEmpty || label.length > 80) {
       throw const FormatException('样式名称无效');
@@ -344,8 +355,11 @@ class PluginPlayerStyle {
     if (state.isNotEmpty && target != PlayerStyleTarget.component) {
       throw const FormatException('只有独立组件拥有实例状态');
     }
-    final scope = {for(final entry in state.entries) 'state.${entry.key}':entry.value is bool};
-    final layers = rawLayers.map((raw)=>PluginVisualLayer.parse(raw,scope:scope)).toList();
+    final data=VisualDataSchema.parse(m['data']);
+    if(!data.isEmpty && target!=PlayerStyleTarget.component)throw const FormatException('只有独立组件拥有数据 Provider');
+    final scope = {...data.numericScope,for(final entry in state.entries) 'state.${entry.key}':entry.value is bool};
+    final layers = rawLayers.map((raw)=>PluginVisualLayer.parse(raw,scope:scope,
+      textScope:data.textScope,collections:data.collections)).toList();
     final nodes = layers.expand((layer) => layer.descendants).toList();
     if (target != PlayerStyleTarget.component && nodes.any((l)=>l.gestures.isNotEmpty)) {
       throw const FormatException('原生样式不能拦截交互');
@@ -356,7 +370,7 @@ class PluginPlayerStyle {
       count++;
       paths+=layer.path.length;
       expressions+=layer.bindings.values.fold<int>(0,(n,e)=>n+e.cost)
-          +(layer.repeat?.count.cost??0)+layer.gestures.fold<int>(0,(n,g)=>n+(g.value?.cost??0));
+          +(layer.repeat?.count?.cost??0)+layer.gestures.fold<int>(0,(n,g)=>n+(g.value?.cost??0));
       frames+=layer.animation?.cost??0;
       if(count>128 || paths>4096 || expressions>4096 || frames>4096) {
         throw const FormatException('样式绘制预算不足');
@@ -425,7 +439,7 @@ class PluginPlayerStyle {
     }
     final result = PluginPlayerStyle(id:id,label:label,target:target,
       layers:List.unmodifiable(layers),options:Map.unmodifiable(options),
-      editable:Map.unmodifiable(editable),state:state);
+      editable:Map.unmodifiable(editable),state:state,data:data);
     for (final entry in editable.entries) {
       if (result._parameter(entry.key, entry.value) == null) {
         throw const FormatException('样式参数绑定无效');

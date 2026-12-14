@@ -150,7 +150,7 @@ class PlayerWidgetRegistry {
       return PluginVisualLayers(
         key: ValueKey((e.id, e.pluginId, e.componentId)),
         style: visual.resolve(e.visualValues), app: data.app, track: data.track,
-        pluginId: e.pluginId,
+        pluginId: e.pluginId,instanceId:e.id,
         preview: data.preview, playing: data.app.playbackTarget.playing,
         strength: e.visualStrength, speed: e.visualSpeed,
       );

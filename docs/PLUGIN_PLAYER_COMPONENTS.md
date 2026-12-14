@@ -156,3 +156,10 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 ### 文字绘制扩展
 
 共享文字属性新增 fontWeight（100–900，取最近的百位字重）、italic（布尔）、decoration（none/underline/lineThrough/overline）、decorationColor、decorationThickness（0.1–5 倍）、gradientColors（2–8 个颜色）、gradientAngle（度）、outlineColor、outlineWidth（0–8 dp，默认 0）。歌词 active/past/future 可覆盖上述属性，独立文字与标题/歌手/专辑/音质继续共享。渐变按文字布局框着色，阴影和描边分别绘制，不改变歌词测量、原有语义或点击。渐变与描边按当前状态切换，不承诺跨状态插值；外层布局裁切仍有效。数值及单色可沿用 editable；布尔、枚举、颜色数组尚未提供实例编辑控件。
+
+
+### 自定义数据快照与集合
+
+独立视觉组件可声明 `visual.data: {fields,collections}`，字段类型为 number/boolean/string，集合为具名字段结构。例如 `{"fields":{"title":"string"},"collections":{"items":{"label":"string","value":"number"}}}`。非空数据契约复用既有 `player.component.<id>` Provider，返回 `{title:"...",items:[{label:"...",value:0.5}]}`；请求沿用实例 ID、open/refresh/trackChanged 事件并标记 `surface: visual`。同一 `ui.invalidate` component 通知触发刷新；无定时轮询，预览、非当前路由或失效会话不请求。切歌自动刷新仍须声明 refreshOnTrackChange 和 player.read。纯静态组件不需要 Provider。
+
+数值/布尔表达式绑定 `data.<field>`，文字节点绑定字符串字段。重复组可用 `repeat:{source:"data.items",limit:16}` 替代 count，子节点读取 `repeat.item.<field>`，保留索引/数量/比例上下文。缺失值回退，空集合不展开，超出 limit 的集合只展示前 limit 项。最大展开工作量仍计入原有绘制预算。数据快照严格校验，未知字段或类型错误拒绝，单集合 128 项、快照值预算 256 KiB；无脚本、资源句柄或任意对象访问。普通刷新失败保留最后有效快照，离开或换会话清空。

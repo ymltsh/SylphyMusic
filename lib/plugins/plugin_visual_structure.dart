@@ -18,21 +18,30 @@ Map<String,Object> parseVisualState(Object? raw) {
 }
 
 class VisualRepeat {
-  const VisualRepeat(this.count,this.limit);
-  final VisualExpression count;
+  const VisualRepeat(this.count,this.limit,{this.source});
+  final VisualExpression? count;
+  final String? source;
   final int limit;
-  factory VisualRepeat.parse(Object? raw,Map<String,bool> scope) {
+  factory VisualRepeat.parse(Object? raw,Map<String,bool> scope,
+      Map<String,Map<String,String>> collections) {
     if (raw is! Map || raw.length != 2 || raw['limit'] is! int) {
       throw const FormatException('重复节点声明无效');
     }
     final limit=raw['limit'] as int;
+    final source=raw['source'];
+    if(source!=null){
+      if(source is! String || !collections.containsKey(source) || limit<1 || limit>128){
+        throw const FormatException('重复集合来源无效');
+      }
+      return VisualRepeat(null,limit,source:source);
+    }
     final count=VisualExpression.parse(raw['count'],scope:scope);
     if (limit<1 || limit>128 || count.isBoolean) {
       throw const FormatException('重复节点数量无效');
     }
     return VisualRepeat(count,limit);
   }
-  Map<String,Object> toJson()=>{'count':count.toJson(),'limit':limit};
+  Map<String,Object> toJson()=>{if(source!=null)'source':source! else 'count':count!.toJson(),'limit':limit};
 }
 
 const visualGestureScope = {'gesture.x':false,'gesture.y':false};

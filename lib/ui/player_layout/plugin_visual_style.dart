@@ -85,10 +85,10 @@ class PluginVisualLayers extends StatefulWidget {
   const PluginVisualLayers({
     super.key, required this.style, required this.app, required this.track,
     required this.preview, required this.playing, this.motion = true,
-    this.strength = 1, this.speed = 1, this.pluginId,
+    this.strength = 1, this.speed = 1, this.pluginId,this.instanceId,
   });
   final PluginPlayerStyle style;
-  final String? pluginId;
+  final String? pluginId,instanceId;
   final SylphyApp app;
   final Track? track;
   final bool preview, playing, motion;
@@ -100,6 +100,62 @@ class PluginVisualLayers extends StatefulWidget {
 class _PluginVisualLayersState extends State<PluginVisualLayers> {
   Map<String,Object> _values={};
   Object? _session;
+  Map<String,Object> _data={};
+  bool _visible=false,_busy=false,_queued=false,_pending=false;
+  int _generation=0;
+  String _event='open';
+  void _listen(SylphyApp app,bool add){
+    if(add){
+      app.plugins.playerComponentRevision.addListener(_changed);
+      app.plugins.uiInvalidations.addListener(_invalidated);
+    }else{
+      app.plugins.playerComponentRevision.removeListener(_changed);
+      app.plugins.uiInvalidations.removeListener(_invalidated);
+    }
+  }
+  void _changed(){
+    if(!mounted || widget.style.data.isEmpty)return;
+    setState(()=>_schedule('open'));
+  }
+  void _invalidated(){
+    final id=widget.pluginId;
+    final update=widget.app.plugins.uiInvalidations.latest;
+    if(!mounted || !_visible || widget.preview || widget.style.data.isEmpty ||
+        id==null || update?.matches(id,_currentSession,'component',widget.style.id)!=true)return;
+    if(_busy){_pending=true;return;}
+    _schedule('refresh');
+  }
+  void _schedule(String event){
+    _generation++;_busy=false;_pending=false;_event=event;
+    if(event!='refresh')_data={};
+    if(!_visible || widget.preview || widget.style.data.isEmpty || _queued)return;
+    _queued=true;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      _queued=false;
+      if(mounted && _visible && !widget.preview)unawaited(_load());
+    });
+  }
+  Future<void> _load()async{
+    final id=widget.pluginId,instance=widget.instanceId,session=_currentSession;
+    if(id==null || instance==null || session==null || _busy || widget.style.data.isEmpty)return;
+    final generation=++_generation;
+    _busy=true;
+    bool valid()=>mounted && _visible && !widget.preview && generation==_generation &&
+        identical(session,_currentSession);
+    final data=await widget.app.plugins.loadVisualData(pluginId:id,componentId:widget.style.id,
+      instanceId:instance,event:_event,isCurrent:valid);
+    if(!valid())return;
+    setState((){_busy=false;if(data!=null)_data=data;});
+    if(_pending)_schedule('refresh');
+  }
+  @override
+  void didChangeDependencies(){
+    super.didChangeDependencies();
+    final visible=ModalRoute.isCurrentOf(context)??true;
+    if(_visible!=visible){_visible=visible;_schedule('open');}
+  }
+  @override
+  void dispose(){_generation++;_listen(widget.app,false);super.dispose();}
   Object? get _currentSession=>widget.pluginId==null?null:
       widget.app.plugins.uiSession(widget.pluginId!);
   void _reset() {
@@ -107,23 +163,27 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
     _session=_currentSession;
   }
   @override
-  void initState(){super.initState();_reset();}
+  void initState(){super.initState();_reset();_listen(widget.app,true);}
   @override
   void didUpdateWidget(covariant PluginVisualLayers old){
     super.didUpdateWidget(old);
+    if(!identical(old.app,widget.app)){_listen(old.app,false);_listen(widget.app,true);}
     if(old.pluginId!=widget.pluginId || old.style.id!=widget.style.id ||
         !identical(old.app,widget.app) || !mapEquals(old.style.state,widget.style.state) ||
-        !identical(_session,_currentSession)) _reset();
+        !identical(_session,_currentSession)){_reset();_schedule('open');}
+    else if(old.preview!=widget.preview || old.instanceId!=widget.instanceId)_schedule('open');
+    else if(old.track?.libraryRef!=widget.track?.libraryRef &&
+        widget.app.plugins.playerComponent(widget.pluginId,widget.style.id)?.refreshOnTrackChange==true)_schedule('trackChanged');
   }
   @override
   Widget build(BuildContext context){
-    if(!identical(_session,_currentSession)) _reset();
+    if(!identical(_session,_currentSession)){_reset();_schedule('open');}
     final session=_session;
     return _PluginVisualRenderer(
       style:widget.style,app:widget.app,track:widget.track,preview:widget.preview,
       playing:widget.playing,motion:widget.motion,strength:widget.strength,
       speed:widget.speed,pluginId:widget.pluginId,session:session,
-      values:Map.unmodifiable(_values),
+      values:Map.unmodifiable(_values),data:Map.unmodifiable(_data),
       setValue:(key,value){
         if(!mounted || widget.preview || session==null ||
             !identical(session,_currentSession) || !identical(session,_session) ||
@@ -139,7 +199,7 @@ class _PluginVisualRenderer extends StatelessWidget {
   const _PluginVisualRenderer({required this.style,required this.app,required this.track,
     required this.preview,required this.playing,required this.motion,required this.strength,
     required this.speed,required this.pluginId,required this.session,
-    required this.values,required this.setValue});
+    required this.values,required this.setValue,required this.data});
   final PluginPlayerStyle style;
   final SylphyApp app;
   final Track? track;
@@ -147,7 +207,7 @@ class _PluginVisualRenderer extends StatelessWidget {
   final Object? session;
   final bool preview,playing,motion;
   final double strength,speed;
-  final Map<String,Object> values;
+  final Map<String,Object> values,data;
   final void Function(String,Object) setValue;
   bool get interactive=>style.target==PlayerStyleTarget.component && !preview && session!=null;
   @override
@@ -161,7 +221,7 @@ class _PluginVisualRenderer extends StatelessWidget {
       final animate = motion && !preview && !MediaQuery.disableAnimationsOf(context) &&
           (ModalRoute.isCurrentOf(context) ?? true);
       return _layers(context, style.layers, width, height, animate,
-        {for(final entry in values.entries) 'state.${entry.key}':entry.value},clip: Clip.hardEdge);
+        {...data,for(final entry in values.entries) 'state.${entry.key}':entry.value},clip: Clip.hardEdge);
     }),
   );
 
@@ -229,18 +289,21 @@ class _PluginVisualRenderer extends StatelessWidget {
       final repeat=l.repeat;
       Widget copies(){
         if(repeat==null)return _layers(context,l.children,w,h,animate,scope);
-        final raw=repeat.count.evaluate((name)=>_lookup(name,w,h,scope));
+        final rows=repeat.source==null?null:scope[repeat.source] as List<Map<String,Object>>?;
+        final raw=repeat.source!=null?(rows?.length??0):repeat.count!.evaluate((name)=>_lookup(name,w,h,scope));
         final count=raw is num && raw.isFinite
             ? raw.clamp(0,repeat.limit).floor() : 0;
         return Stack(fit:StackFit.expand,clipBehavior:Clip.none,children:[
           for(var i=0;i<count;i++) KeyedSubtree(key:ValueKey(i),
             child:_layers(context,l.children,w,h,animate,{
-              ...scope,'repeat.index':i,'repeat.count':count,
+              for(final e in scope.entries)if(!e.key.startsWith('repeat.item.'))e.key:e.value,
+              if(rows!=null)for(final e in rows[i].entries)'repeat.item.${e.key}':e.value,
+              'repeat.index':i,'repeat.count':count,
               'repeat.fraction':count<=1?0.0:i/(count-1),
             })),
         ]);
       }
-      final content=repeat?.count.usesPlayback==true && !preview &&
+      final content=repeat?.count?.usesPlayback==true && !preview &&
               (ModalRoute.isCurrentOf(context)??true)
           ? ListenableBuilder(listenable:app.playbackTarget,builder:(_,_)=>copies())
           : copies();
@@ -264,7 +327,7 @@ class _PluginVisualRenderer extends StatelessWidget {
         'playback.positionText' => _time(app.playbackTarget.position),
         'playback.durationText' => app.playbackTarget.duration > Duration.zero
             ? _time(app.playbackTarget.duration) : '—',
-        _ => l.text ?? '',
+        _ => (scope[l.bind] as String?) ?? l.text ?? '',
       };
       final align = switch (l.textAlign) {
         'left' => TextAlign.left, 'right' => TextAlign.right,
