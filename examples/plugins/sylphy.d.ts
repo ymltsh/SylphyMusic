@@ -258,7 +258,9 @@ interface SylphyApi {
   call(method: "sources.endpoint.list", args?: Record<string, never>): Promise<SylphyEndpointGrant[]>;
   call(method: "sources.endpoint.probe", args: {sourceId: string; url: string}): Promise<SylphyProbeResult>;
 }
-declare const sylphy: SylphyApi;
+declare global {
+  const sylphy: SylphyApi;
+}
 
 
 /** Provider result must match the declared surface and visual data schema. */

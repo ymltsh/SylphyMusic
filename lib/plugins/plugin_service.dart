@@ -701,6 +701,12 @@ class PluginService extends ChangeNotifier {
     return result;
   }
 
+  bool canRefreshComponentOnTrack(String? id,String? componentId){
+    if(id==null)return false;
+    final component=playerComponent(id,componentId),session=uiSession(id);
+    return component!=null && session!=null && _canRefreshComponentOnTrack(id,session,component);
+  }
+
   bool _canRefreshComponentOnTrack(String id,Object session,PluginPlayerComponent component) =>
       component.refreshOnTrackChange &&
       _manager.activeSession(id,session)?.permissions.contains('player.read')==true;

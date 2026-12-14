@@ -104,17 +104,19 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
   Map<String,Object> _data={};
   Object? _dragOwner;
   Map<String,Object> _drag={};
-  void _dragChanged(Object owner,Map<String,Object>? values){
-    if(!mounted)return;
+  bool _dragChanged(Object owner,Map<String,Object>? values){
+    if(!mounted)return false;
     if(values==null){
-      if(!identical(_dragOwner,owner))return;
+      if(!identical(_dragOwner,owner))return false;
       setState((){_dragOwner=null;_drag={};});
-      return;
+      return true;
     }
-    if(widget.preview || !_visible || _session==null || !identical(_session,_currentSession))return;
-    if(_dragOwner!=null && !identical(_dragOwner,owner))return;
-    if(mapEquals(_drag,values))return;
-    setState((){_dragOwner=owner;_drag=values;});
+    if(widget.preview || !_visible || _session==null || !identical(_session,_currentSession))return false;
+    if(_dragOwner!=null && !identical(_dragOwner,owner))return false;
+    if(!identical(_dragOwner,owner) || !mapEquals(_drag,values)){
+      setState((){_dragOwner=owner;_drag=values;});
+    }
+    return true;
   }
   bool _visible=false,_busy=false,_queued=false,_pending=false;
   Object? _declaration;
@@ -205,7 +207,7 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
         !identical(_session,_currentSession)){_reset();_schedule('open');}
     else if(old.preview!=widget.preview || old.instanceId!=widget.instanceId){_dragOwner=null;_drag={};_schedule('open');}
     else if(old.track?.ref!=widget.track?.ref &&
-        widget.app.plugins.playerComponent(widget.pluginId,widget.style.id)?.refreshOnTrackChange==true)_schedule('trackChanged');
+        widget.app.plugins.canRefreshComponentOnTrack(widget.pluginId,widget.style.id))_schedule('trackChanged');
     else if(!mapEquals(old.style.parameterValues,widget.style.parameterValues))_schedule('refresh');
   }
   @override
@@ -243,7 +245,7 @@ class _PluginVisualRenderer extends StatelessWidget {
   final bool preview,playing,motion;
   final double strength,speed;
   final Map<String,Object> values,data,drag;
-  final void Function(Object,Map<String,Object>?) dragChanged;
+  final bool Function(Object,Map<String,Object>?) dragChanged;
   final void Function(String,Object) setValue;
   bool get interactive=>style.target==PlayerStyleTarget.component && !preview && session!=null;
   @override
@@ -557,7 +559,7 @@ class _VisualGestureSurface extends StatefulWidget {
   final String axis;
   final bool enabled;
   final Map<String,Object>? Function(Offset) previewAt;
-  final void Function(Object,Map<String,Object>?) previewChanged;
+  final bool Function(Object,Map<String,Object>?) previewChanged;
   final void Function(Offset)? onCommit;
   final GestureTapUpCallback? onTapUp;
   final GestureLongPressStartCallback? onLongPressStart;
@@ -600,10 +602,11 @@ class _VisualGestureSurfaceState extends State<_VisualGestureSurface>{
     if(!_valid()){_cancel();return;}
     final data=widget.previewAt(point);
     if(data==null){_cancel();return;}
-    widget.previewChanged(_owner!,data);
+    if(!widget.previewChanged(_owner!,data))_cancel();
   }
   void _end(DragEndDetails details){
-    if(_valid() && widget.previewAt(details.localPosition)!=null){
+    final data=_valid()?widget.previewAt(details.localPosition):null;
+    if(data!=null && widget.previewChanged(_owner!,data)){
       widget.onCommit?.call(details.localPosition);
     }
     _cancel();

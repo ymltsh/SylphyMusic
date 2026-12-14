@@ -71,8 +71,8 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
         oldWidget.preview != widget.preview || oldWidget.shortcut!=widget.shortcut) {
       _schedule('open');
     } else if (oldWidget.track != widget.track &&
-        widget.service.playerComponent(widget.element.pluginId,
-            widget.element.componentId)?.refreshOnTrackChange == true) {
+        widget.service.canRefreshComponentOnTrack(widget.element.pluginId,
+            widget.element.componentId)) {
       _schedule('trackChanged');
     }
   }
