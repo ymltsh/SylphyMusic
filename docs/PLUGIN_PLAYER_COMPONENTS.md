@@ -71,7 +71,7 @@ Provider 可继续返回文本，或返回 [声明式布局树](PLUGIN_UI.md#ui-
 }
 ```
 
-目标 cover/background/decoration 与独立视觉组件共用图层协议：kind rect/ellipse/ring/artwork/image/path/group；
+目标 cover/background/decoration 与独立视觉组件共用图层协议：kind rect/ellipse/ring/artwork/image/path/group/text；
 坐标 x/y/width/height 为 0–1，图层不得超出画布。colors 为 ARGB 整数或主题语义色
 primary/secondary/surface/onSurface/primaryContainer/secondaryContainer/onPrimary/transparent。
 渐变由 2–8 个颜色定义，radial 选择径向渐变；angle 为线性渐变角度（度）。
@@ -118,3 +118,10 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 ### 图层组合
 
 `kind: group` 包含 `children` 数组；子节点坐标相对组尺寸，继承父组变换。所有节点可指定 `anchorX`/`anchorY`（0–1，默认中心）、`scaleX`/`scaleY`（默认 1）、静态旋转及已有动画。组可圆形或圆角裁切，根组件仍裁切画布。组不重复应用全局效果浓度。参数绑定路径可嵌套，例如 `layers.0.children.1.period`，并支持锚点、缩放及路径描边色。活动样式暂以 128 个节点、深度 16、合计 4096 路径段保护实际绘制成本。允许多层封面；cover 样式仍需至少一个封面节点。`A` 路径指令为 `["A",rx,ry,rotation,largeArc,clockwise,x,y]`，半径与坐标归一化，两个方向参数使用 0/1。
+
+
+### 共享文字视觉（API 0.2.0）
+
+`playerStyles` 的 `target: text` 适用于播放页标题、歌手/专辑、音质文字及歌词预览。`options` 支持 `color`、`opacity`、`fontSize`、`lineHeight`、`letterSpacing`、`wordSpacing`、`shadowColor`、`shadowBlur`、`shadowOffsetX/Y`。歌词 active/past/future 状态可覆盖同名属性，例如 `activeShadowBlur`、`pastOpacity`、`futureColor`；未指定时使用通用属性或原生默认。`transitionMs` 设置歌词状态过渡时间（0–2000 ms），尊重系统减少动画设置。歌词时序、行定位及点击仍由宿主控制。通过 `editable: {"options.activeShadowBlur":"高亮光晕"}` 暴露声明的数值与颜色。
+
+独立图层 `kind: text` 选择静态 `text` 或 `bind: track.title/track.artist/track.album`，二者互斥；支持 `textAlign`、`maxLines` 和 `textStyle`（共用上述普通文字属性，不含状态前缀及 transitionMs）。属性绑定例如 `layers.0.textStyle.color`。绑定由宿主绘制，未向 JS 扩大播放器数据授权。完整歌词页、逐字歌词、文字渐变与描边尚不在本轮接入范围。

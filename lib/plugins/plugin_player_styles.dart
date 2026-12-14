@@ -2,7 +2,7 @@ import 'plugin_package_archive.dart';
 
 /// Static, validated visual contributions. No guest code runs in a paint or
 /// animation callback. All values are JSON and belong to the approved package.
-enum PlayerStyleTarget { cover, background, progress, controls, decoration, component }
+enum PlayerStyleTarget { cover, background, progress, controls, decoration, component, text }
 
 class PluginVisualLayer {
   const PluginVisualLayer({
@@ -16,6 +16,8 @@ class PluginVisualLayer {
     this.pathPaint = 'fill', this.strokeColor,
     this.children = const [], this.anchorX = .5, this.anchorY = .5,
     this.scaleX = 1, this.scaleY = 1,
+    this.text, this.bind, this.textStyle = const {},
+    this.textAlign = 'center', this.maxLines = 2,
   });
   final String kind, motion;
   final double x, y, width, height, opacity, radius, stroke, angle, period, rotation;
@@ -27,6 +29,10 @@ class PluginVisualLayer {
   final Object? strokeColor;
   final List<PluginVisualLayer> children;
   final double anchorX, anchorY, scaleX, scaleY;
+  final String? text, bind;
+  final Map<String,Object> textStyle;
+  final String textAlign;
+  final int maxLines;
   Iterable<PluginVisualLayer> get descendants sync* {
     yield this;
     for (final child in children) {
@@ -39,8 +45,9 @@ class PluginVisualLayer {
     final m = _object(raw);
     _keys(m, {'kind','x','y','width','height','colors','opacity','radius',
       'stroke','angle','motion','period','radial','circular','rotation',
-      'asset','fit','path','pathPaint','strokeColor','children','anchorX','anchorY','scaleX','scaleY'});
-    final kind = _choice(m['kind'], {'rect','ellipse','ring','artwork','image','path','group'}, 'rect');
+      'asset','fit','path','pathPaint','strokeColor','children','anchorX','anchorY','scaleX','scaleY',
+      'text','bind','textStyle','textAlign','maxLines'});
+    final kind = _choice(m['kind'], {'rect','ellipse','ring','artwork','image','path','group','text'}, 'rect');
     final x = _number(m['x'], 0, 1, 0);
     final y = _number(m['y'], 0, 1, 0);
     final w = _number(m['width'], .001, 1, 1);
@@ -79,7 +86,29 @@ class PluginVisualLayer {
     } else if (rawChildren != null) {
       throw const FormatException('非组图层不能声明子节点');
     }
+    String? text, bind;
+    var textStyle = const <String,Object>{};
+    if (kind == 'text') {
+      final rawText = m['text'], rawBind = m['bind'];
+      if ((rawText == null) == (rawBind == null) ||
+          (rawText != null && (rawText is! String || rawText.length > 4096)) ||
+          (rawBind != null && !const {'track.title','track.artist','track.album'}.contains(rawBind))) {
+        throw const FormatException('文字图层内容或绑定无效');
+      }
+      text = rawText as String?;
+      bind = rawBind as String?;
+      textStyle = _parseTextOptions(m['textStyle'] ?? const {}, states: false);
+    } else if (['text','bind','textStyle','textAlign','maxLines'].any(m.containsKey)) {
+      throw const FormatException('非文字图层不能声明文字属性');
+    }
+    final rawMaxLines = m['maxLines'] ?? 2;
+    if (rawMaxLines is! int || rawMaxLines < 1 || rawMaxLines > 20) {
+      throw const FormatException('文字行数无效');
+    }
     return PluginVisualLayer(
+      text: text, bind: bind, textStyle: textStyle,
+      textAlign: _choice(m['textAlign'], {'left','center','right','start','end'}, 'center'),
+      maxLines: rawMaxLines,
       asset: asset, fit: _choice(m['fit'], {'contain','cover','fill'}, 'contain'),
       path: commands, pathPaint: _choice(m['pathPaint'], {'fill','stroke','both'}, 'fill'),
       strokeColor: m['strokeColor'] == null ? null : _color(m['strokeColor']),
@@ -112,6 +141,11 @@ class PluginVisualLayer {
     if (kind == 'path') ...{'path': path, 'pathPaint': pathPaint,
       if (strokeColor != null) 'strokeColor': strokeColor},
     if (kind == 'group') 'children': children.map((child) => child.toJson()).toList(),
+    if (kind == 'text') ...{
+      if (text != null) 'text': text, if (bind != null) 'bind': bind,
+      if (textStyle.isNotEmpty) 'textStyle': textStyle,
+      'textAlign': textAlign, 'maxLines': maxLines,
+    },
   };
 }
 
@@ -166,6 +200,41 @@ const _optionRanges = <String,(double,double)>{
 };
 const _optionColors = {'activeColor','inactiveColor','thumbColor','fill','foreground'};
 
+/// Shared text properties with optional state overrides.
+const _textRanges = <String,(double,double)>{
+  'fontSize': (6,160), 'lineHeight': (.8,3), 'letterSpacing': (-4,20),
+  'wordSpacing': (-4,30), 'opacity': (0,1), 'shadowBlur': (0,40),
+  'shadowOffsetX': (-32,32), 'shadowOffsetY': (-32,32),
+};
+const _textColors = {'color','shadowColor'};
+const _textStates = ['active','past','future'];
+String _stateKey(String state, String key) =>
+    state + key[0].toUpperCase() + key.substring(1);
+final _textStateRanges = <String,(double,double)>{
+  ..._textRanges,
+  'transitionMs': (0,2000),
+  for (final state in _textStates)
+    for (final entry in _textRanges.entries) _stateKey(state, entry.key): entry.value,
+};
+final _textStateColors = <String>{
+  ..._textColors,
+  for (final state in _textStates)
+    for (final key in _textColors) _stateKey(state, key),
+};
+Map<String,Object> _parseTextOptions(Object? raw, {required bool states}) {
+  final input = _object(raw);
+  final ranges = states ? _textStateRanges : _textRanges;
+  final colors = states ? _textStateColors : _textColors;
+  _keys(input, {...ranges.keys, ...colors});
+  return Map.unmodifiable({
+    for (final entry in ranges.entries)
+      if (input.containsKey(entry.key))
+        entry.key: _number(input[entry.key], entry.value.$1, entry.value.$2, entry.value.$1),
+    for (final key in colors)
+      if (input.containsKey(key)) key: _color(input[key]),
+  });
+}
+
 class PluginPlayerStyle {
   const PluginPlayerStyle({
     required this.id, required this.label, required this.target,
@@ -217,7 +286,8 @@ class PluginPlayerStyle {
         !nodes.any((l) => l.kind == 'artwork')) {
       throw const FormatException('封面样式缺少封面图层');
     }
-    if (target == PlayerStyleTarget.progress || target == PlayerStyleTarget.controls) {
+    if (target == PlayerStyleTarget.progress || target == PlayerStyleTarget.controls ||
+        target == PlayerStyleTarget.text) {
       if (layers.isNotEmpty) throw const FormatException('控件样式使用原生绘制参数');
     }
     final input = _object(m['options'] ?? const <String,Object?>{});
@@ -247,6 +317,8 @@ class PluginPlayerStyle {
         if (input.containsKey('iconScale')) options['iconScale'] = _number(input['iconScale'],.3,.8,.56);
         if (input.containsKey('icons')) options['icons'] = _choice(input['icons'],
           {'rounded','outlined','sharp'}, 'rounded');
+      case PlayerStyleTarget.text:
+        options.addAll(_parseTextOptions(input, states: true));
       case PlayerStyleTarget.cover:
       case PlayerStyleTarget.background:
       case PlayerStyleTarget.decoration:
@@ -277,9 +349,13 @@ class PluginPlayerStyle {
     if (parts.length == 2 && parts[0] == 'options') {
       final value = options[parts[1]];
       if (value == null) return null;
-      final range = _optionRanges[parts[1]];
+      final range = _optionRanges[parts[1]] ??
+          (target == PlayerStyleTarget.text ? _textStateRanges[parts[1]] : null);
       if (range != null) return PluginStyleParameter(path,label,value,min:range.$1,max:range.$2);
-      if (_optionColors.contains(parts[1])) return PluginStyleParameter(path,label,value);
+      if (_optionColors.contains(parts[1]) ||
+          (target == PlayerStyleTarget.text && _textStateColors.contains(parts[1]))) {
+        return PluginStyleParameter(path,label,value);
+      }
     }
     if (parts.length >= 3 && parts[0] == 'layers') {
       var list = layers;
@@ -304,6 +380,13 @@ class PluginPlayerStyle {
         if (parts[offset] == 'strokeColor' && value != null) {
           return PluginStyleParameter(path,label,value);
         }
+      } else if (parts.length == offset + 2 && parts[offset] == 'textStyle' && layer.kind == 'text') {
+        final key = parts[offset + 1];
+        final value = layer.textStyle[key];
+        if (value == null) return null;
+        final range = _textRanges[key];
+        if (range != null) return PluginStyleParameter(path,label,value,min:range.$1,max:range.$2);
+        if (_textColors.contains(key)) return PluginStyleParameter(path,label,value);
       } else if (parts.length == offset + 2 && parts[offset] == 'colors') {
         final i = int.tryParse(parts[offset + 1]);
         if (i != null && i >= 0 && i < layer.colors.length) {
@@ -323,6 +406,7 @@ class PluginPlayerStyle {
     Map<String,Object?> mutableLayer(PluginVisualLayer layer) {
       final json = layer.toJson();
       json['colors'] = List<Object>.of(layer.colors);
+      if (layer.textStyle.isNotEmpty) json['textStyle'] = Map<String,Object>.of(layer.textStyle);
       if (layer.children.isNotEmpty) {
         json['children'] = layer.children.map(mutableLayer).toList();
       }
@@ -352,6 +436,8 @@ class PluginPlayerStyle {
         }
         if (parts[offset] == 'colors') {
           (layer['colors'] as List<Object>)[int.parse(parts[offset + 1])] = checked;
+        } else if (parts[offset] == 'textStyle') {
+          (layer['textStyle'] as Map<String,Object>)[parts[offset + 1]] = checked;
         } else {
           layer[parts[offset]] = checked;
         }

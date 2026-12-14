@@ -21,6 +21,32 @@ Color visualColor(BuildContext context, Object? value, Color fallback) {
   };
 }
 
+/// Apply shared text properties while keeping the semantic content and actions.
+TextStyle applyPluginTextStyle(BuildContext context, TextStyle base,
+    Map<String,Object> options, {String? state}) {
+  Object? value(String key) {
+    if (state != null) {
+      final override = options[state + key[0].toUpperCase() + key.substring(1)];
+      if (override != null) return override;
+    }
+    return options[key];
+  }
+  double? number(String key) => (value(key) as num?)?.toDouble();
+  final fallback = base.color ?? Theme.of(context).colorScheme.onSurface;
+  final color = visualColor(context, value('color'), fallback);
+  final opacity = number('opacity');
+  final shadow = value('shadowColor'), blur = number('shadowBlur'),
+      dx = number('shadowOffsetX'), dy = number('shadowOffsetY');
+  return base.copyWith(
+    color: opacity == null ? color : color.withValues(alpha: color.a * opacity),
+    fontSize: number('fontSize'), height: number('lineHeight'),
+    letterSpacing: number('letterSpacing'), wordSpacing: number('wordSpacing'),
+    shadows: shadow == null && blur == null && dx == null && dy == null
+        ? null : [Shadow(color: visualColor(context, shadow, color),
+            blurRadius: blur ?? 0, offset: Offset(dx ?? 0, dy ?? 0))],
+  );
+}
+
 /// Shared layer renderer for cover, background and decoration. It owns no
 /// playback action and never calls guest code. The native ticker is scoped to
 /// a visible layer and paused when playback stops.
@@ -88,6 +114,27 @@ class PluginVisualLayers extends StatelessWidget {
                 child: CoverArt(app:app,track:current,size:math.max(w,h),borderRadius:0)));
       child = l.circular ? ClipOval(child: art)
           : ClipRRect(borderRadius: radius, child: art);
+    } else if (l.kind == 'text') {
+      final value = switch (l.bind) {
+        'track.title' => track?.title ?? '',
+        'track.artist' => track?.artist ?? '',
+        'track.album' => track?.album ?? '',
+        _ => l.text ?? '',
+      };
+      final align = switch (l.textAlign) {
+        'left' => TextAlign.left, 'right' => TextAlign.right,
+        'start' => TextAlign.start, 'end' => TextAlign.end, _ => TextAlign.center,
+      };
+      final alignment = switch (align) {
+        TextAlign.left => Alignment.centerLeft,
+        TextAlign.right => Alignment.centerRight,
+        TextAlign.start => AlignmentDirectional.centerStart,
+        TextAlign.end => AlignmentDirectional.centerEnd,
+        _ => Alignment.center,
+      };
+      child = Align(alignment: alignment, child: Text(value,
+        style: applyPluginTextStyle(context, TextStyle(fontSize: 20, color: colors.first), l.textStyle),
+        textAlign: align, maxLines: l.maxLines, overflow: TextOverflow.ellipsis));
     } else if (l.kind == 'image') {
       final id = pluginId;
       final session = id == null ? null : app.plugins.uiSession(id);

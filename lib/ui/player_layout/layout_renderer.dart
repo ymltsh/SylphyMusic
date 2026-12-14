@@ -72,29 +72,8 @@ class PlayerWidgetRegistry {
     ),
     PlayerPart.title: (context, e, data) =>
         _text(context, e, data.track?.title ?? '风穿过森林', bold: true),
-    PlayerPart.artist: (context, e, data) => PlayerMetadataLinks(
-      app: data.app,
-      track: data.track,
-      preview: data.preview,
-      textAlign: e.align == 'left'
-          ? TextAlign.left
-          : e.align == 'right'
-          ? TextAlign.right
-          : TextAlign.center,
-      style: TextStyle(
-        fontSize: e.fontSize,
-        fontWeight: e.lyricFontWeight ?? FontWeight.w400,
-        color: elementColor(context, e) ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: .68),
-      ),
-    ),
-    PlayerPart.audioInfo: (context, e, data) {
-      final label = SongInfoSheet.audioQualityLabel(data.track);
-      if (label.isEmpty && !data.preview) return const SizedBox.shrink();
-      return _text(
-        context, e,
-        label.isEmpty ? 'FLAC · 44.1 kHz / 24-bit · 1705 kbps' : label,
-      );
-    },
+    PlayerPart.artist: (context, e, data) => _artist(context, e, data),
+    PlayerPart.audioInfo: (context, e, data) => _audioInfo(context, e, data),
     PlayerPart.lyrics: (context, e, data) => _lyrics(context, e, data),
     PlayerPart.progress: (context, e, data) => Center(
       child: ConstrainedBox(
@@ -204,6 +183,7 @@ class PlayerWidgetRegistry {
       PlayerPart.progress => PlayerStyleTarget.progress,
       PlayerPart.controls => PlayerStyleTarget.controls,
       PlayerPart.decoration => PlayerStyleTarget.decoration,
+      PlayerPart.title || PlayerPart.artist || PlayerPart.audioInfo || PlayerPart.lyrics => PlayerStyleTarget.text,
       _ => null,
     };
     final style = target == null ? null : data.app.plugins.playerStyle(element.visualStyle, target)?.resolve(element.visualValues);
@@ -223,6 +203,16 @@ class PlayerWidgetRegistry {
   static Widget _styled(BuildContext context, PlayerElement e,
       PlayerWidgetContext data, PluginPlayerStyle style) {
     final scheme = Theme.of(context).colorScheme;
+    if (style.target == PlayerStyleTarget.text) {
+      return switch (e.type) {
+        PlayerPart.title => _text(context, e, data.track?.title ?? '风穿过森林',
+            bold: true, visual: style),
+        PlayerPart.artist => _artist(context, e, data, visual: style),
+        PlayerPart.lyrics => _lyrics(context, e, data, visual: style),
+        PlayerPart.audioInfo => _audioInfo(context, e, data, visual: style),
+        _ => builders[e.type]!(context, e, data),
+      };
+    }
     if (style.target == PlayerStyleTarget.progress) {
       final mode = PlayerProgressStyle.values.where((v) => v.name == style.text('track')).firstOrNull;
       return Center(child: PlayerProgress(
@@ -277,10 +267,16 @@ class PlayerWidgetRegistry {
   static Widget _lyrics(
     BuildContext context,
     PlayerElement e,
-    PlayerWidgetContext data,
-  ) {
+    PlayerWidgetContext data, {
+    PluginPlayerStyle? visual,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     final highlightColor = lyricHighlightColor(context, e);
+    TextStyle? lineVisual(String state, Color color) => visual == null ? null
+        : applyPluginTextStyle(context, TextStyle(color: color), visual.options, state: state);
+    final activeVisual = lineVisual('active', highlightColor ?? scheme.primary);
+    final pastVisual = lineVisual('past', scheme.onSurface.withValues(alpha: .42));
+    final futureVisual = lineVisual('future', scheme.onSurface.withValues(alpha: .42));
     Widget message(String text) => Center(
       child: Text(
         text,
@@ -335,6 +331,8 @@ class PlayerWidgetRegistry {
                     _ => TextAlign.center,
                   },
                   highlightColor: highlightColor,
+                  activeVisual: activeVisual, pastVisual: pastVisual, futureVisual: futureVisual,
+                  transitionDuration: Duration(milliseconds: (visual?.number('transitionMs') ?? 320).round()),
                 ),
               );
             },
@@ -350,11 +348,37 @@ class PlayerWidgetRegistry {
     );
   }
 
+  static TextStyle _metadataVisual(BuildContext context, PlayerElement e,
+      {bool bold = false, PluginPlayerStyle? visual}) {
+    final base = TextStyle(
+      fontSize: e.fontSize,
+      fontWeight: e.lyricFontWeight ?? (bold ? FontWeight.w700 : FontWeight.w400),
+      color: elementColor(context,e) ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: bold ? 1 : .68),
+    );
+    return visual == null ? base : applyPluginTextStyle(context, base, visual.options);
+  }
+
+  static Widget _artist(BuildContext context, PlayerElement e, PlayerWidgetContext data,
+      {PluginPlayerStyle? visual}) => PlayerMetadataLinks(
+    app: data.app, track: data.track, preview: data.preview,
+    textAlign: e.align == 'left' ? TextAlign.left
+        : e.align == 'right' ? TextAlign.right : TextAlign.center,
+    style: _metadataVisual(context, e, visual: visual),
+  );
+
+  static Widget _audioInfo(BuildContext context, PlayerElement e, PlayerWidgetContext data,
+      {PluginPlayerStyle? visual}) {
+    final label = SongInfoSheet.audioQualityLabel(data.track);
+    if (label.isEmpty && !data.preview) return const SizedBox.shrink();
+    return _text(context, e, label.isEmpty ? 'FLAC · 44.1 kHz / 24-bit · 1705 kbps' : label, visual: visual);
+  }
+
   static Widget _text(
     BuildContext context,
     PlayerElement e,
     String text, {
     bool bold = false,
+    PluginPlayerStyle? visual,
   }) => PlayerMetadataText(
     text: text,
     maxLines: bold ? 2 : 1,
@@ -375,11 +399,7 @@ class PlayerWidgetRegistry {
         : e.align == 'right'
         ? TextAlign.right
         : TextAlign.center,
-    style: TextStyle(
-      fontSize: e.fontSize,
-      fontWeight: e.lyricFontWeight ?? (bold ? FontWeight.w700 : FontWeight.w400),
-      color: elementColor(context,e) ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: bold ? 1 : .68),
-    ),
+    style: _metadataVisual(context, e, bold: bold, visual: visual),
   );
 }
 

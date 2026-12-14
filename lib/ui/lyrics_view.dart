@@ -455,6 +455,8 @@ class LyricsPreview extends StatefulWidget {
     this.fontWeight,
     this.textAlign = TextAlign.center,
     this.highlightColor,
+    this.activeVisual, this.pastVisual, this.futureVisual,
+    this.transitionDuration = const Duration(milliseconds: 320),
   });
   final String text;
   final Duration position;
@@ -463,6 +465,8 @@ class LyricsPreview extends StatefulWidget {
   final FontWeight? fontWeight;
   final TextAlign textAlign;
   final Color? highlightColor;
+  final TextStyle? activeVisual, pastVisual, futureVisual;
+  final Duration transitionDuration;
 
   @override
   State<LyricsPreview> createState() => _LyricsPreviewState();
@@ -547,6 +551,7 @@ class _LyricsPreviewState extends State<LyricsPreview> {
           widget.fontWeight,
           textAlign,
           highlightColor,
+          (widget.activeVisual, widget.pastVisual, widget.futureVisual, widget.transitionDuration),
           Directionality.of(context),
           DefaultTextStyle.of(context).style,
           MediaQuery.disableAnimationsOf(context),
@@ -562,7 +567,8 @@ class _LyricsPreviewState extends State<LyricsPreview> {
                 color: index == current
                     ? highlightColor ?? scheme.primary
                     : scheme.onSurface.withValues(alpha: .42),
-              ),
+              ).merge(index == current ? widget.activeVisual
+                  : index < current ? widget.pastVisual : widget.futureVisual),
             );
         final heights = <int, double>{};
         double heightAt(int index) => heights.putIfAbsent(index, () {
@@ -601,7 +607,7 @@ class _LyricsPreviewState extends State<LyricsPreview> {
         }
         final duration = MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
-            : const Duration(milliseconds: 320);
+            : widget.transitionDuration;
         final windowKey = ValueKey((text, start, count));
         final windowHeight = List.generate(
           count,

@@ -680,6 +680,7 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
     PlayerPart.progress => PlayerStyleTarget.progress,
     PlayerPart.controls => PlayerStyleTarget.controls,
     PlayerPart.decoration => PlayerStyleTarget.decoration,
+    PlayerPart.title || PlayerPart.artist || PlayerPart.audioInfo || PlayerPart.lyrics => PlayerStyleTarget.text,
     _ => null,
   };
 

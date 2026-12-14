@@ -285,7 +285,8 @@ class PlayerElement {
     final visual = json['visualStyle'];
     if (visual != null) {
       if (!const {PlayerPart.cover, PlayerPart.progress, PlayerPart.controls,
-          PlayerPart.decoration}.contains(type)) {
+          PlayerPart.decoration, PlayerPart.title, PlayerPart.artist,
+          PlayerPart.audioInfo, PlayerPart.lyrics}.contains(type)) {
         throw const FormatException('此组件不支持插件样式');
       }
       final v = _map(visual);
