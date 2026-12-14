@@ -14,6 +14,7 @@ import '../cover_art.dart';
 import '../plugin_resource_image.dart';
 import '../rotating_cover.dart';
 import '../plugin_native_actions.dart';
+import '../plugin_visual_text.dart';
 
 Color visualColor(BuildContext context, Object? value, Color fallback) {
   if (value is int) return Color(value);
@@ -28,16 +29,31 @@ Color visualColor(BuildContext context, Object? value, Color fallback) {
   };
 }
 
+Object? _textValue(Map<String,Object> options,String key,String? state){
+  if(state!=null){
+    final override=options[state+key[0].toUpperCase()+key.substring(1)];
+    if(override!=null)return override;
+  }
+  return options[key];
+}
+
+PluginTextEffects? pluginTextEffects(BuildContext context,Map<String,Object>? options,{String? state}){
+  if(options==null)return null;
+  Object? value(String key)=>_textValue(options,key,state);
+  final raw=value('gradientColors');
+  final width=(value('outlineWidth') as num?)?.toDouble()??0;
+  if(raw is! List && width<=0)return null;
+  final scheme=Theme.of(context).colorScheme;
+  return PluginTextEffects(
+    gradientColors:raw is List?List<Color>.unmodifiable(raw.map((c)=>visualColor(context,c,scheme.primary))):const [],
+    angle:((value('gradientAngle') as num?)?.toDouble()??0)*math.pi/180,
+    outlineWidth:width,outlineColor:visualColor(context,value('outlineColor'),scheme.surface));
+}
+
 /// Apply shared text properties while keeping the semantic content and actions.
 TextStyle applyPluginTextStyle(BuildContext context, TextStyle base,
     Map<String,Object> options, {String? state}) {
-  Object? value(String key) {
-    if (state != null) {
-      final override = options[state + key[0].toUpperCase() + key.substring(1)];
-      if (override != null) return override;
-    }
-    return options[key];
-  }
+  Object? value(String key)=>_textValue(options,key,state);
   double? number(String key) => (value(key) as num?)?.toDouble();
   final fallback = base.color ?? Theme.of(context).colorScheme.onSurface;
   final color = visualColor(context, value('color'), fallback);
@@ -48,6 +64,14 @@ TextStyle applyPluginTextStyle(BuildContext context, TextStyle base,
     color: opacity == null ? color : color.withValues(alpha: color.a * opacity),
     fontSize: number('fontSize'), height: number('lineHeight'),
     letterSpacing: number('letterSpacing'), wordSpacing: number('wordSpacing'),
+    fontWeight: number('fontWeight')==null?null:FontWeight.values[(number('fontWeight')!/100).round().clamp(1,9).toInt()-1],
+    fontStyle: value('italic')==null?null:value('italic')==true?FontStyle.italic:FontStyle.normal,
+    decoration: switch(value('decoration')){
+      'none'=>TextDecoration.none,'underline'=>TextDecoration.underline,
+      'lineThrough'=>TextDecoration.lineThrough,'overline'=>TextDecoration.overline,_=>null,
+    },
+    decorationColor:value('decorationColor')==null?null:visualColor(context,value('decorationColor'),color),
+    decorationThickness:number('decorationThickness'),
     shadows: shadow == null && blur == null && dx == null && dy == null
         ? null : [Shadow(color: visualColor(context, shadow, color),
             blurRadius: blur ?? 0, offset: Offset(dx ?? 0, dy ?? 0))],
@@ -253,7 +277,8 @@ class _PluginVisualRenderer extends StatelessWidget {
         TextAlign.end => AlignmentDirectional.centerEnd,
         _ => Alignment.center,
       };
-      Widget label() => Align(alignment: alignment, child: Text(value(),
+      Widget label() => Align(alignment: alignment, child: PluginVisualText(value(),
+        effects:pluginTextEffects(context,l.textStyle),
         style: applyPluginTextStyle(context, TextStyle(fontSize: 20, color: colors.first), l.textStyle),
         textAlign: align, maxLines: l.maxLines, overflow: TextOverflow.ellipsis));
       child = (l.bind?.startsWith('playback.') ?? false) && !preview &&

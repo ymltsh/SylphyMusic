@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../plugin_visual_text.dart';
 
 /// Fits complete lines inside the frame shared by playback and the editor.
 class PlayerMetadataText extends StatelessWidget {
@@ -8,7 +9,7 @@ class PlayerMetadataText extends StatelessWidget {
     required this.style,
     required this.alignment,
     required this.textAlign,
-    this.maxLines = 1,
+    this.maxLines = 1,this.effects,
   });
 
   final String text;
@@ -16,6 +17,7 @@ class PlayerMetadataText extends StatelessWidget {
   final Alignment alignment;
   final TextAlign textAlign;
   final int maxLines;
+  final PluginTextEffects? effects;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -53,8 +55,8 @@ class PlayerMetadataText extends StatelessWidget {
               alignment: alignment,
               child: SizedBox(
                 width: constraints.maxWidth,
-                child: Text(
-                  text,
+                child: PluginVisualText(
+                  text,effects:effects,
                   maxLines: lines,
                   overflow: TextOverflow.ellipsis,
                   textAlign: textAlign,

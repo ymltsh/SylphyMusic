@@ -258,8 +258,11 @@ const _textRanges = <String,(double,double)>{
   'fontSize': (6,160), 'lineHeight': (.8,3), 'letterSpacing': (-4,20),
   'wordSpacing': (-4,30), 'opacity': (0,1), 'shadowBlur': (0,40),
   'shadowOffsetX': (-32,32), 'shadowOffsetY': (-32,32),
+  'fontWeight': (100,900), 'decorationThickness': (.1,5),
+  'gradientAngle': (-360,360), 'outlineWidth': (0,8),
 };
-const _textColors = {'color','shadowColor'};
+const _textColors = {'color','shadowColor','decorationColor','outlineColor'};
+const _textOther = {'italic','decoration','gradientColors'};
 const _textStates = ['active','past','future'];
 String _stateKey(String state, String key) =>
     state + key[0].toUpperCase() + key.substring(1);
@@ -278,13 +281,24 @@ Map<String,Object> _parseTextOptions(Object? raw, {required bool states}) {
   final input = _object(raw);
   final ranges = states ? _textStateRanges : _textRanges;
   final colors = states ? _textStateColors : _textColors;
-  _keys(input, {...ranges.keys, ...colors});
+  final other={..._textOther,if(states) for(final state in _textStates)
+    for(final key in _textOther)_stateKey(state,key)};
+  _keys(input, {...ranges.keys, ...colors,...other});
+  Object extra(String key,Object? raw){
+    if(key=='italic'||key.endsWith('Italic'))return _bool(raw,false);
+    if(key=='decoration'||key.endsWith('Decoration'))return _choice(raw,
+      {'none','underline','lineThrough','overline'},'none');
+    if(raw is! List || raw.length<2 || raw.length>8)throw const FormatException('文字渐变颜色无效');
+    return List<Object>.unmodifiable(raw.map(_color));
+  }
   return Map.unmodifiable({
     for (final entry in ranges.entries)
       if (input.containsKey(entry.key))
         entry.key: _number(input[entry.key], entry.value.$1, entry.value.$2, entry.value.$1),
     for (final key in colors)
       if (input.containsKey(key)) key: _color(input[key]),
+    for(final key in other)
+      if(input.containsKey(key)) key:extra(key,input[key]),
   });
 }
 

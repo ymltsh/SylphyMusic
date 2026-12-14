@@ -268,6 +268,10 @@ export interface SylphyTextVisual {
   color?:SylphyVisualColor; opacity?:number; fontSize?:number; lineHeight?:number;
   letterSpacing?:number; wordSpacing?:number; shadowColor?:SylphyVisualColor;
   shadowBlur?:number; shadowOffsetX?:number; shadowOffsetY?:number;
+  fontWeight?:number; italic?:boolean; decoration?:"none"|"underline"|"lineThrough"|"overline";
+  decorationColor?:SylphyVisualColor; decorationThickness?:number;
+  gradientColors?:SylphyVisualColor[]; gradientAngle?:number;
+  outlineColor?:SylphyVisualColor; outlineWidth?:number;
 }
 export type SylphyTextStateVisual = SylphyTextVisual & {transitionMs?:number} & {
   [K in keyof SylphyTextVisual as K extends string

@@ -6,6 +6,7 @@ import '../../data/library_catalog.dart';
 import '../library_group_page.dart';
 import '../track_actions.dart';
 import 'metadata_text.dart';
+import '../plugin_visual_text.dart';
 
 class PlayerMetadataLinks extends StatelessWidget {
   const PlayerMetadataLinks({
@@ -14,7 +15,7 @@ class PlayerMetadataLinks extends StatelessWidget {
     required this.track,
     required this.style,
     required this.textAlign,
-    this.preview = false,
+    this.preview = false,this.effects,
   });
 
   final SylphyApp app;
@@ -22,6 +23,7 @@ class PlayerMetadataLinks extends StatelessWidget {
   final TextStyle style;
   final TextAlign textAlign;
   final bool preview;
+  final PluginTextEffects? effects;
 
   void _open(BuildContext context, bool album) {
     final t = track!;
@@ -74,7 +76,7 @@ class PlayerMetadataLinks extends StatelessWidget {
                 : () => _open(context, isAlbum),
             child: PlayerMetadataText(
               text: text.isEmpty ? (isAlbum ? '未知专辑' : '未知艺术家') : text,
-              style: style,
+              style: style,effects:effects,
               alignment: alignment,
               textAlign: textAlign,
             ),
@@ -115,7 +117,7 @@ class PlayerMetadataLinks extends StatelessWidget {
                 width: separatorWidth,
                 child: PlayerMetadataText(
                   text: ' · ',
-                  style: style,
+                  style: style,effects:effects,
                   alignment: alignment,
                   textAlign: TextAlign.center,
                 ),

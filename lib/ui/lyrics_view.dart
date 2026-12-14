@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'design_system/material_popup_menu.dart';
 import '../core/appearance.dart';
 import 'lyric_theme_visuals.dart';
+import 'plugin_visual_text.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
@@ -456,6 +457,7 @@ class LyricsPreview extends StatefulWidget {
     this.textAlign = TextAlign.center,
     this.highlightColor,
     this.activeVisual, this.pastVisual, this.futureVisual,
+    this.activeEffects,this.pastEffects,this.futureEffects,
     this.transitionDuration = const Duration(milliseconds: 320),
   });
   final String text;
@@ -466,6 +468,7 @@ class LyricsPreview extends StatefulWidget {
   final TextAlign textAlign;
   final Color? highlightColor;
   final TextStyle? activeVisual, pastVisual, futureVisual;
+  final PluginTextEffects? activeEffects,pastEffects,futureEffects;
   final Duration transitionDuration;
 
   @override
@@ -552,6 +555,7 @@ class _LyricsPreviewState extends State<LyricsPreview> {
           textAlign,
           highlightColor,
           (widget.activeVisual, widget.pastVisual, widget.futureVisual, widget.transitionDuration),
+          (widget.activeEffects,widget.pastEffects,widget.futureEffects),
           Directionality.of(context),
           DefaultTextStyle.of(context).style,
           MediaQuery.disableAnimationsOf(context),
@@ -575,7 +579,7 @@ class _LyricsPreviewState extends State<LyricsPreview> {
           final painter = TextPainter(
             text: TextSpan(
               text: lines[index],
-              style: styleFor(index).copyWith(fontWeight: emphasisWeight),
+              style: styleFor(index).copyWith(fontWeight: (index==current?widget.activeVisual:index<current?widget.pastVisual:widget.futureVisual)?.fontWeight??emphasisWeight),
             ),
             textDirection: Directionality.of(context),
             textAlign: textAlign,
@@ -653,8 +657,8 @@ class _LyricsPreviewState extends State<LyricsPreview> {
                               duration: duration,
                               curve: Curves.easeInOutCubic,
                               style: styleFor(index),
-                              child: Text(
-                                lines[index],
+                              child: PluginVisualText(
+                                lines[index],effects:index==current?widget.activeEffects:index<current?widget.pastEffects:widget.futureEffects,
                                 maxLines: 2,
                                 softWrap: true,
                                 overflow: TextOverflow.ellipsis,

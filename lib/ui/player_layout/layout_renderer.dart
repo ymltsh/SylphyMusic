@@ -332,6 +332,9 @@ class PlayerWidgetRegistry {
                   },
                   highlightColor: highlightColor,
                   activeVisual: activeVisual, pastVisual: pastVisual, futureVisual: futureVisual,
+                  activeEffects:pluginTextEffects(context,visual?.options,state:'active'),
+                  pastEffects:pluginTextEffects(context,visual?.options,state:'past'),
+                  futureEffects:pluginTextEffects(context,visual?.options,state:'future'),
                   transitionDuration: Duration(milliseconds: (visual?.number('transitionMs') ?? 320).round()),
                 ),
               );
@@ -364,6 +367,7 @@ class PlayerWidgetRegistry {
     textAlign: e.align == 'left' ? TextAlign.left
         : e.align == 'right' ? TextAlign.right : TextAlign.center,
     style: _metadataVisual(context, e, visual: visual),
+    effects:pluginTextEffects(context,visual?.options),
   );
 
   static Widget _audioInfo(BuildContext context, PlayerElement e, PlayerWidgetContext data,
@@ -400,6 +404,7 @@ class PlayerWidgetRegistry {
         ? TextAlign.right
         : TextAlign.center,
     style: _metadataVisual(context, e, bold: bold, visual: visual),
+    effects:pluginTextEffects(context,visual?.options),
   );
 }
 

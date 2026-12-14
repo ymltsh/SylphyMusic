@@ -151,3 +151,8 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 ### 手势坐标与数值动作
 
 独立图层的 `onTap`、`onLongPress`、`onDrag` 共用 `{label,set,value}` 或 `{label,nativeAction}`；`onDrag` 可设 `dragAxis: horizontal/vertical`（默认 horizontal）。手势表达式额外可用 `gesture.x/y`（相对变换后的图层本地坐标 0–1，边缘裁剪）。长按在识别成功时触发，拖动仅在释放时提交一次，取消不提交；无障碍点击及长按使用中心坐标。原生 seek/volume 可声明固定 `nativeAction.value`，或声明 `{label,nativeAction:{type:'player.seek'},value:{bind:'gesture.x'}}` 在手势时计算；结果裁剪至 0–1，未知值不执行。会话和权限在操作时再次核验。不提供持续远程拖动命令或逐帧 JS，暂不支持拖动预览反馈与无障碍增减操作。
+
+
+### 文字绘制扩展
+
+共享文字属性新增 fontWeight（100–900，取最近的百位字重）、italic（布尔）、decoration（none/underline/lineThrough/overline）、decorationColor、decorationThickness（0.1–5 倍）、gradientColors（2–8 个颜色）、gradientAngle（度）、outlineColor、outlineWidth（0–8 dp，默认 0）。歌词 active/past/future 可覆盖上述属性，独立文字与标题/歌手/专辑/音质继续共享。渐变按文字布局框着色，阴影和描边分别绘制，不改变歌词测量、原有语义或点击。渐变与描边按当前状态切换，不承诺跨状态插值；外层布局裁切仍有效。数值及单色可沿用 editable；布尔、枚举、颜色数组尚未提供实例编辑控件。
