@@ -47,7 +47,7 @@ type SylphyUiBlock =
   | {type: "keyValue"; label: string; value: string}
   | {type: "progress"; label: string; progress: number}
   | {type: "divider"};
-type SylphyNativeAction = {type:'files.pick'}|{type:'files.save';id?:string}|{type:'player.target.select'}|{type:'player.target.local'}|{type:'player.play'|'player.pause'|'player.toggle'|'player.next'|'player.previous'};
+type SylphyNativeAction = {type:'files.pick'}|{type:'files.save';id?:string}|{type:'player.target.select'}|{type:'player.target.local'}|{type:'player.play'|'player.pause'|'player.toggle'|'player.next'|'player.previous'}|{type:'player.seek'|'player.volume';value:number};
 type SylphyUiNode = {flex?:number;anchor?:'topStart'|'topCenter'|'topEnd'|'centerStart'|'center'|'centerEnd'|'bottomStart'|'bottomCenter'|'bottomEnd'} & (
   | {type:'row'|'wrap';children:SylphyUiNode[];gap?:number;align?:'start'|'center'|'end'}
   | {type:'column';children:SylphyUiNode[];gap?:number;align?:'start'|'center'|'end'|'stretch'}
@@ -279,7 +279,7 @@ export type SylphyPathCommand =
   ["A",number,number,number,0|1,0|1,number,number] | ["Z"];
 export type SylphyVisualSource = "playback.progress"|"playback.positionMs"|"playback.durationMs"|
   "playback.speed"|"playback.volume"|"playback.playing"|"playback.hasDuration"|"layout.width"|"layout.height"|
-  "repeat.index"|"repeat.count"|"repeat.fraction"|`state.${string}`;
+  "repeat.index"|"repeat.count"|"repeat.fraction"|`state.${string}`|"gesture.x"|"gesture.y";
 export type SylphyVisualExpression = number | boolean | {bind:SylphyVisualSource} |
   {op:"abs"|"neg"|"not"|"clamp"|"lerp"|"if"|"add"|"sub"|"mul"|"div"|"mod"|
       "min"|"max"|"lt"|"lte"|"gt"|"gte"|"eq"|"and"|"or";args:SylphyVisualExpression[]};
@@ -289,6 +289,7 @@ export interface SylphyVisualAnimation {
   repeat?:"once"|"loop"|"pingPong"; trigger?:"playing"|"visible";
   tracks:Partial<Record<SylphyAnimatedProperty,{at:number;value:number}[]>>;
 }
+export type SylphyVisualGesture = {label:string} & ({set:string;value:SylphyVisualExpression}|{nativeAction:SylphyNativeAction}|{nativeAction:{type:'player.seek'|'player.volume'};value:SylphyVisualExpression});
 export interface SylphyVisualBase {
   x?:number; y?:number; width?:number; height?:number;
   colors?:SylphyVisualColor[]; opacity?:number; radius?:number;
@@ -298,7 +299,8 @@ export interface SylphyVisualBase {
   translateX?:number; translateY?:number;
   bindings?:Partial<Record<"visible"|SylphyAnimatedProperty,SylphyVisualExpression>>;
   animation?:SylphyVisualAnimation;
-  onTap?:{label:string} & ({set:string;value:SylphyVisualExpression}|{nativeAction:SylphyNativeAction});
+  onTap?:SylphyVisualGesture; onLongPress?:SylphyVisualGesture;
+  onDrag?:SylphyVisualGesture; dragAxis?:"horizontal"|"vertical";
 }
 export type SylphyVisualLayer = SylphyVisualBase & (
   | {kind:"rect"|"ellipse"|"artwork"}

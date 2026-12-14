@@ -22,7 +22,8 @@ class PluginVisualLayer {
     this.text, this.bind, this.textStyle = const {},
     this.textAlign = 'center', this.maxLines = 2,
     this.bindings = const {}, this.translateX = 0, this.translateY = 0, this.progress = 1,
-    this.animation, this.repeat, this.onTap,
+    this.animation, this.repeat, this.onTap, this.onLongPress, this.onDrag,
+    this.dragAxis='horizontal',
   });
   final String kind, motion;
   final double x, y, width, height, opacity, radius, stroke, angle, period, rotation;
@@ -41,7 +42,13 @@ class PluginVisualLayer {
   final Map<String,VisualExpression> bindings;
   final VisualAnimation? animation;
   final VisualRepeat? repeat;
-  final VisualTap? onTap;
+  final VisualTap? onTap,onLongPress,onDrag;
+  final String dragAxis;
+  Iterable<VisualTap> get gestures sync* {
+    if(onTap!=null)yield onTap!;
+    if(onLongPress!=null)yield onLongPress!;
+    if(onDrag!=null)yield onDrag!;
+  }
   final double translateX, translateY, progress;
   bool get usesPlayback => bindings.values.any((e) => e.usesPlayback) ||
       (bind?.startsWith('playback.') ?? false);
@@ -59,7 +66,7 @@ class PluginVisualLayer {
     _keys(m, {'kind','x','y','width','height','colors','opacity','radius',
       'stroke','angle','motion','period','radial','circular','rotation',
       'asset','fit','path','pathPaint','strokeColor','children','anchorX','anchorY','scaleX','scaleY',
-      'text','bind','textStyle','textAlign','maxLines','bindings','translateX','translateY','progress','animation','repeat','onTap'});
+      'text','bind','textStyle','textAlign','maxLines','bindings','translateX','translateY','progress','animation','repeat','onTap','onLongPress','onDrag','dragAxis'});
     final kind = _choice(m['kind'], {'rect','ellipse','ring','artwork','image','path','group','text'}, 'rect');
     final x = _number(m['x'], 0, 1, 0);
     final y = _number(m['y'], 0, 1, 0);
@@ -127,6 +134,10 @@ class PluginVisualLayer {
     }
     final bindings = parseVisualBindings(m['bindings'], kind, scope: scope);
     final onTap = m['onTap'] == null ? null : VisualTap.parse(m['onTap'],scope);
+    final onLongPress=m['onLongPress']==null?null:VisualTap.parse(m['onLongPress'],scope);
+    final onDrag=m['onDrag']==null?null:VisualTap.parse(m['onDrag'],scope);
+    final dragAxis=_choice(m['dragAxis'],{'horizontal','vertical'},'horizontal');
+    if(onDrag==null && m.containsKey('dragAxis'))throw const FormatException('缺少拖动动作');
     final animation = m['animation'] == null ? null : VisualAnimation.parse(m['animation'],kind);
     final motion = _choice(m['motion'], {'none','rotate','pulse'}, 'none');
     if (animation != null && (motion != 'none' ||
@@ -135,6 +146,7 @@ class PluginVisualLayer {
     }
     return PluginVisualLayer(
       animation: animation, bindings: bindings, repeat: repeat, onTap: onTap,
+      onLongPress:onLongPress,onDrag:onDrag,dragAxis:dragAxis,
       translateX: _number(m['translateX'], -4, 4, 0),
       translateY: _number(m['translateY'], -4, 4, 0),
       progress: _number(m['progress'], 0, 1, 1),
@@ -175,6 +187,8 @@ class PluginVisualLayer {
     if (animation != null) 'animation': animation!.toJson(),
     if (repeat != null) 'repeat': repeat!.toJson(),
     if (onTap != null) 'onTap': onTap!.toJson(),
+    if(onLongPress!=null)'onLongPress':onLongPress!.toJson(),
+    if(onDrag!=null)...{'onDrag':onDrag!.toJson(),'dragAxis':dragAxis},
     if (asset != null) ...{'asset': asset, 'fit': fit},
     if (kind == 'path') ...{'path': path, 'pathPaint': pathPaint,
       if (strokeColor != null) 'strokeColor': strokeColor},
@@ -319,7 +333,7 @@ class PluginPlayerStyle {
     final scope = {for(final entry in state.entries) 'state.${entry.key}':entry.value is bool};
     final layers = rawLayers.map((raw)=>PluginVisualLayer.parse(raw,scope:scope)).toList();
     final nodes = layers.expand((layer) => layer.descendants).toList();
-    if (target != PlayerStyleTarget.component && nodes.any((l)=>l.onTap!=null)) {
+    if (target != PlayerStyleTarget.component && nodes.any((l)=>l.gestures.isNotEmpty)) {
       throw const FormatException('原生样式不能拦截交互');
     }
     // Count the maximum expanded workload, not merely the templates.
@@ -328,7 +342,7 @@ class PluginPlayerStyle {
       count++;
       paths+=layer.path.length;
       expressions+=layer.bindings.values.fold<int>(0,(n,e)=>n+e.cost)
-          +(layer.repeat?.count.cost??0)+(layer.onTap?.value?.cost??0);
+          +(layer.repeat?.count.cost??0)+layer.gestures.fold<int>(0,(n,g)=>n+(g.value?.cost??0));
       frames+=layer.animation?.cost??0;
       if(count>128 || paths>4096 || expressions>4096 || frames>4096) {
         throw const FormatException('样式绘制预算不足');

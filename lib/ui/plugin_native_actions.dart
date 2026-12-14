@@ -13,7 +13,7 @@ class PluginNativeActions {
     bool active()=>service.canNativeAction(pluginId,session,action);
     if(!context.mounted || !active())return;
     if(action.kind.isPlaybackControl){
-      try{await service.runPlaybackControlAction(pluginId,session,action.kind);}
+      try{await service.runPlaybackControlAction(pluginId,session,action);}
       catch(_){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('播放操作失败，请重试。')));}
       return;
     }
@@ -28,6 +28,8 @@ class PluginNativeActions {
         case PluginNativeActionKind.toggle:
         case PluginNativeActionKind.next:
         case PluginNativeActionKind.previous:
+        case PluginNativeActionKind.seek:
+        case PluginNativeActionKind.volume:
           break; // Handled before file-dialog serialization.
         case PluginNativeActionKind.selectPlaybackTarget:
           await service.runPlaybackTargetAction(pluginId,session,local:false);

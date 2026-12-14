@@ -35,6 +35,8 @@ class VisualRepeat {
   Map<String,Object> toJson()=>{'count':count.toJson(),'limit':limit};
 }
 
+const visualGestureScope = {'gesture.x':false,'gesture.y':false};
+
 class VisualTap {
   const VisualTap(this.label,{this.key,this.value,this.nativeAction});
   final String label;
@@ -47,14 +49,20 @@ class VisualTap {
       throw const FormatException('视觉点击动作缺少有效名称');
     }
     final label=raw['label'] as String;
-    if (raw.length==2 && raw.containsKey('nativeAction')) {
-      return VisualTap(label,nativeAction:PluginNativeAction.parse(raw['nativeAction']));
+    final eventScope={...scope,...visualGestureScope};
+    if (raw.containsKey('nativeAction') &&
+        (raw.length==2 || (raw.length==3 && raw.containsKey('value')))) {
+      final deferred=raw.containsKey('value');
+      final action=PluginNativeAction.parse(raw['nativeAction'],deferredValue:deferred);
+      final expression=deferred?VisualExpression.parse(raw['value'],scope:eventScope):null;
+      if(expression?.isBoolean==true)throw const FormatException('视觉动作数值无效');
+      return VisualTap(label,nativeAction:action,value:expression);
     }
     final key=raw['set'];
     if (raw.length!=3 || key is! String || !scope.containsKey('state.$key')) {
       throw const FormatException('视觉点击动作状态无效');
     }
-    final expression=VisualExpression.parse(raw['value'],scope:scope);
+    final expression=VisualExpression.parse(raw['value'],scope:eventScope);
     if (expression.isBoolean!=scope['state.$key']) {
       throw const FormatException('视觉点击动作类型不匹配');
     }
@@ -63,6 +71,8 @@ class VisualTap {
   Map<String,Object> toJson()=>{'label':label,
     if(key!=null)...{'set':key!,'value':value!.toJson()},
     if(nativeAction!=null)'nativeAction':{'type':nativeAction!.kind.wire,
-      if(nativeAction!.id!=null)'id':nativeAction!.id!},
+      if(nativeAction!.id!=null)'id':nativeAction!.id!,
+      if(nativeAction!.value!=null)'value':nativeAction!.value!},
+    if(nativeAction!=null && value!=null)'value':value!.toJson(),
   };
 }

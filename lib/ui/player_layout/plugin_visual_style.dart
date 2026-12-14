@@ -8,6 +8,8 @@ import '../../core/models.dart';
 import '../../plugins/plugin_player_styles.dart';
 import '../../plugins/plugin_visual_binding.dart';
 import '../../plugins/plugin_visual_animation.dart';
+import '../../plugins/plugin_visual_structure.dart';
+import '../../plugins/plugin_native_action.dart';
 import '../cover_art.dart';
 import '../plugin_resource_image.dart';
 import '../rotating_cover.dart';
@@ -288,24 +290,48 @@ class _PluginVisualRenderer extends StatelessWidget {
     final content = child;
     final live = !preview && (ModalRoute.isCurrentOf(context) ?? true);
     Widget hitTarget(Widget content){
-      final tap=l.onTap;
       Widget passive()=>l.kind=='group'?content:IgnorePointer(child:content);
-      if(tap==null || !interactive || !live)return passive();
+      if(l.gestures.isEmpty || !interactive || !live)return passive();
       final id=pluginId,owner=session;
       if(id==null || owner==null)return passive();
-      final action=tap.nativeAction;
-      if(action!=null && !app.plugins.canNativeAction(id,owner,action))return passive();
-      return Semantics(button:true,label:tap.label,child:GestureDetector(
-        behavior:HitTestBehavior.opaque,onTap:(){
-          if(!context.mounted || !(ModalRoute.isCurrentOf(context)??true) ||
-              !identical(app.plugins.uiSession(id),owner))return;
-          if(action!=null){
-            unawaited(PluginNativeActions.run(context,app.plugins,id,owner,action));
-          }else{
-            final value=tap.value!.evaluate((name)=>_lookup(name,w,h,scope));
-            if(value!=null)setValue(tap.key!,value);
-          }
-        },child:content));
+      VisualTap? allowed(VisualTap? gesture){
+        final action=gesture?.nativeAction;
+        return action==null || app.plugins.canNativeAction(id,owner,action)?gesture:null;
+      }
+      final tap=allowed(l.onTap),long=allowed(l.onLongPress),drag=allowed(l.onDrag);
+      if(tap==null && long==null && drag==null)return passive();
+      void run(VisualTap gesture,Offset position){
+        if(!context.mounted || !(ModalRoute.isCurrentOf(context)??true) ||
+            !identical(app.plugins.uiSession(id),owner))return;
+        final eventScope={...scope,
+          'gesture.x':(position.dx/w).clamp(0.0,1.0),
+          'gesture.y':(position.dy/h).clamp(0.0,1.0),
+        };
+        final value=gesture.value?.evaluate((name)=>_lookup(name,w,h,eventScope));
+        final action=gesture.nativeAction;
+        if(action!=null){
+          if(!app.plugins.canNativeAction(id,owner,action))return;
+          if(gesture.value!=null && (value is! num || !value.isFinite))return;
+          final request=gesture.value==null?action:PluginNativeAction(action.kind,action.id,
+              value:(value as num).clamp(0.0,1.0).toDouble());
+          unawaited(PluginNativeActions.run(context,app.plugins,id,owner,request));
+        }else if(value!=null){
+          setValue(gesture.key!,value);
+        }
+      }
+      final center=Offset(w/2,h/2);
+      return Semantics(
+        button:tap!=null,label:tap?.label??long?.label??drag?.label,
+        onTap:tap==null?null:()=>run(tap,center),
+        onLongPress:long==null?null:()=>run(long,center),
+        child:GestureDetector(excludeFromSemantics:true,behavior:HitTestBehavior.opaque,
+          onTapUp:tap==null?null:(details)=>run(tap,details.localPosition),
+          onLongPressStart:long==null?null:(details)=>run(long,details.localPosition),
+          onHorizontalDragEnd:drag==null || l.dragAxis!='horizontal'?null:
+              (details)=>run(drag,details.localPosition),
+          onVerticalDragEnd:drag==null || l.dragAxis!='vertical'?null:
+              (details)=>run(drag,details.localPosition),
+          child:content));
     }
 
     Widget decorated(Widget content, {double? phase}) {

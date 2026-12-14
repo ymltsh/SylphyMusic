@@ -125,3 +125,5 @@ NativeAction 另支持 `player.target.select`、`player.target.local`（player.d
 遵循 [插件平台设计哲学](PLUGIN_DESIGN_PRINCIPLES.md)。平台提供交互能力，插件负责具体业务内容和策略。
 
 原生动作另支持 `player.play`、`player.pause`、`player.toggle`、`player.next`、`player.previous`，复用 `player.control` 权限及当前播放目标路由。可由 UI Tree 的 button/iconButton 或独立视觉组件真实点击调用；无新增 JS 入口。播放命令不占用文件对话框互斥锁。
+
+`player.seek`、`player.volume` 支持 `value` 归一化数值 0–1，复用 `player.control`；分别映射当前目标时长、0–100 音量。未知时长时 seek 不执行并提示操作失败。独立视觉组件可在真实手势中计算该值。

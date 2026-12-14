@@ -62,9 +62,11 @@ Map<String, PluginPlayerComponent> parsePlayerComponents(
         ...rawVisual, 'label': label, 'target': 'component',
       });
       for (final node in visual.layers.expand((l)=>l.descendants)) {
-        final action=node.onTap?.nativeAction;
-        if(action!=null && !permissions.contains(action.kind.permission)) {
-          throw const FormatException('视觉点击动作缺少相应权限');
+        for(final gesture in node.gestures){
+          final action=gesture.nativeAction;
+          if(action!=null && !permissions.contains(action.kind.permission)){
+            throw const FormatException('视觉手势缺少相应权限');
+          }
         }
       }
     }

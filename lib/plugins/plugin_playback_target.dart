@@ -179,12 +179,16 @@ class PluginPlaybackTarget extends ChangeNotifier {
   bool get showPicker => pickerCandidates.isNotEmpty;
 
   void register(PluginHost host) {
-    plugins.playbackControlAction=(kind)=>switch(kind){
+    plugins.playbackControlAction=(action)=>switch(action.kind){
       PluginNativeActionKind.play=>play(),
       PluginNativeActionKind.pause=>pause(),
       PluginNativeActionKind.toggle=>toggle(),
       PluginNativeActionKind.next=>next(),
       PluginNativeActionKind.previous=>previous(),
+      PluginNativeActionKind.seek=>duration>Duration.zero
+          ? seek(Duration(milliseconds:(duration.inMilliseconds*action.value!).round()))
+          : Future<void>.error(const PluginException('target_unavailable')),
+      PluginNativeActionKind.volume=>setVolume(action.value!*100),
       _=>Future<void>.error(const PluginException('invalid_argument')),
     };
     plugins.canPlaybackTargetAction=(id,session,local)=>_owns(id,session) &&

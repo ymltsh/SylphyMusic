@@ -146,3 +146,8 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 独立组件 `visual.state` 声明数值或布尔初值，例如 `{"expanded":false}`，表达式读取 `state.expanded`。每个挂载实例独立；离开/移除、声明初值变化或会话变化重置，不写入插件存储或布局。`onTap: {label,set,value}` 在真实点击时计算 value 并更新已声明状态，例如 `{"label":"切换","set":"expanded","value":{"op":"not","args":[{"bind":"state.expanded"}]}}`。也可用 `{label,nativeAction}` 复用原有原生动作及权限；必须在安装清单申请动作所需权限。预览、隐藏、非当前路由或失效会话不能执行。原生组件样式不可拦截点击；无动作叶子不捕获指针。当前不提供逐帧 JS、通用集合 Provider、拖动手势或持久实例状态。
 
 原生点击动作示例 `{"label":"播放或暂停","nativeAction":{"type":"player.toggle"}}`，另需 `player.control`。play/pause/next/previous 同样由现有当前播放目标执行，既支持本机也支持远程播放；原生视觉样式不可使用这些动作。点击区域随图层的空间变换和动画移动。实例临时状态随组件卸载重置，路由覆盖但仍挂载时保持状态。
+
+
+### 手势坐标与数值动作
+
+独立图层的 `onTap`、`onLongPress`、`onDrag` 共用 `{label,set,value}` 或 `{label,nativeAction}`；`onDrag` 可设 `dragAxis: horizontal/vertical`（默认 horizontal）。手势表达式额外可用 `gesture.x/y`（相对变换后的图层本地坐标 0–1，边缘裁剪）。长按在识别成功时触发，拖动仅在释放时提交一次，取消不提交；无障碍点击及长按使用中心坐标。原生 seek/volume 可声明固定 `nativeAction.value`，或声明 `{label,nativeAction:{type:'player.seek'},value:{bind:'gesture.x'}}` 在手势时计算；结果裁剪至 0–1，未知值不执行。会话和权限在操作时再次核验。不提供持续远程拖动命令或逐帧 JS，暂不支持拖动预览反馈与无障碍增减操作。
