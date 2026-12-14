@@ -1,18 +1,34 @@
 {
   "latest": {
-    "version": "1.0.13-beta",
-    "build": 25,
-    "name": "风灵音乐 1.0.13-beta（AudioTrack 验证版）",
-    "date": "2026-10-30",
-    "notes": "Android 音频输出验证版：尝试优先使用 AudioTrack，并记录实际音频输出后端，用于排查切换应用时的爆音。\n此版本为实验性更新，改善效果需真机对比确认。请在设置中开启诊断日志，使用完整缓存的同一首歌曲对比。",
+    "version": "1.1.21-beta",
+    "build": 135,
+    "name": "风灵音乐 v1.1.21-beta",
+    "date": "2026-12-14",
+    "notes": "### 顶部模糊测试版\n\n- 调整顶部栏的背景模糊，使滚动内容从强模糊自然过渡到清晰，不再使用横向分段。\n- 修正可能导致重复文字轮廓和纹理方向异常的问题，保留清晰的标题和操作按钮。\n- Windows 恢复 Flutter 默认的 Impeller 渲染器。如遇到图形异常或内存异常，可使用 `sylphy_music.exe --sylphy-skia` 启动。\n\n此版本仅在测试频道提供，请留意滚动时的模糊效果及 Windows 播放页内存表现。",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.13-beta%2B25/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.13-beta%2B25/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.13-beta%2B25/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.13-beta%2B25/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.13-beta%2B25/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.21-beta%2B135/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.21-beta%2B135/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.21-beta%2B135/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.21-beta%2B135/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.21-beta%2B135/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.13-beta+25"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.21-beta%2B135"
   },
-  "history": []
+  "history": [
+    {
+      "version": "1.0.13-beta",
+      "build": 25,
+      "name": "风灵音乐 1.0.13-beta（AudioTrack 验证版）",
+      "date": "2026-10-30",
+      "notes": "Android 音频输出验证版：尝试优先使用 AudioTrack，并记录实际音频输出后端，用于排查切换应用时的爆音。\n此版本为实验性更新，改善效果需真机对比确认。请在设置中开启诊断日志，使用完整缓存的同一首歌曲对比。",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.13-beta%2B25/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.13-beta%2B25/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.13-beta%2B25/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.13-beta%2B25/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.0.13-beta%2B25/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.0.13-beta+25"
+    }
+  ]
 }
