@@ -1,0 +1,187 @@
+{
+  "id": "org.sylphy.lyric_preview_themes",
+  "name": "歌词预览主题精选",
+  "version": "0.1.0",
+  "apiVersion": "0.2.0",
+  "permissions": [
+    "player.styles"
+  ],
+  "playerStyles": {
+    "focus": {
+      "label": "歌词 · 极简聚焦",
+      "target": "text",
+      "options": {
+        "pastColor": "onSurface",
+        "futureColor": "onSurface",
+        "pastOpacity": 0.28,
+        "futureOpacity": 0.46,
+        "pastFontWeight": 400,
+        "futureFontWeight": 400,
+        "activeOpacity": 1,
+        "transitionMs": 280,
+        "activeColor": "onSurface",
+        "activeFontWeight": 800
+      },
+      "editable": {
+        "options.pastOpacity": "已唱歌词透明度",
+        "options.futureOpacity": "待唱歌词透明度",
+        "options.activeFontWeight": "高亮字重",
+        "options.transitionMs": "行切换时长",
+        "options.activeColor": "高亮颜色"
+      }
+    },
+    "aurora": {
+      "label": "歌词 · 极光渐变",
+      "target": "text",
+      "options": {
+        "pastColor": "onSurface",
+        "futureColor": "onSurface",
+        "pastOpacity": 0.4,
+        "futureOpacity": 0.56,
+        "pastFontWeight": 400,
+        "futureFontWeight": 400,
+        "activeOpacity": 1,
+        "transitionMs": 320,
+        "activeColor": "onSurface",
+        "activeFontWeight": 800,
+        "activeGradientColors": [
+          4278747070,
+          4287514569,
+          4290984069
+        ],
+        "activeGradientAngle": 0,
+        "activeOutlineColor": "surface",
+        "activeOutlineWidth": 0.65
+      },
+      "editable": {
+        "options.pastOpacity": "已唱歌词透明度",
+        "options.futureOpacity": "待唱歌词透明度",
+        "options.activeFontWeight": "高亮字重",
+        "options.transitionMs": "行切换时长",
+        "options.activeGradientColors.0": "渐变起始色",
+        "options.activeGradientColors.1": "渐变中间色",
+        "options.activeGradientColors.2": "渐变结束色",
+        "options.activeGradientAngle": "渐变方向",
+        "options.activeOutlineWidth": "描边宽度"
+      }
+    },
+    "neon": {
+      "label": "歌词 · 霓虹微光",
+      "target": "text",
+      "options": {
+        "pastColor": "onSurface",
+        "futureColor": "onSurface",
+        "pastOpacity": 0.4,
+        "futureOpacity": 0.56,
+        "pastFontWeight": 400,
+        "futureFontWeight": 400,
+        "activeOpacity": 1,
+        "transitionMs": 380,
+        "activeColor": 4278689425,
+        "activeFontWeight": 800,
+        "activeShadowColor": 2566969547,
+        "activeShadowBlur": 9,
+        "activeShadowOffsetX": 0,
+        "activeShadowOffsetY": 0,
+        "activeOutlineColor": "surface",
+        "activeOutlineWidth": 0.45
+      },
+      "editable": {
+        "options.pastOpacity": "已唱歌词透明度",
+        "options.futureOpacity": "待唱歌词透明度",
+        "options.activeFontWeight": "高亮字重",
+        "options.transitionMs": "行切换时长",
+        "options.activeColor": "发光文字颜色",
+        "options.activeShadowColor": "光晕颜色",
+        "options.activeShadowBlur": "光晕强度"
+      }
+    },
+    "cinema": {
+      "label": "歌词 · 电影描边",
+      "target": "text",
+      "options": {
+        "pastColor": "onSurface",
+        "futureColor": "onSurface",
+        "pastOpacity": 0.36,
+        "futureOpacity": 0.55,
+        "pastFontWeight": 400,
+        "futureFontWeight": 400,
+        "activeOpacity": 1,
+        "transitionMs": 320,
+        "activeColor": "surface",
+        "activeFontWeight": 800,
+        "activeOutlineColor": "onSurface",
+        "activeOutlineWidth": 2.2,
+        "activeShadowColor": 1157627904,
+        "activeShadowBlur": 3,
+        "activeShadowOffsetX": 0,
+        "activeShadowOffsetY": 1.5
+      },
+      "editable": {
+        "options.pastOpacity": "已唱歌词透明度",
+        "options.futureOpacity": "待唱歌词透明度",
+        "options.activeFontWeight": "高亮字重",
+        "options.transitionMs": "行切换时长",
+        "options.activeColor": "文字填充色",
+        "options.activeOutlineColor": "描边颜色",
+        "options.activeOutlineWidth": "描边宽度"
+      }
+    },
+    "beat": {
+      "label": "歌词 · 节奏下划线",
+      "target": "text",
+      "options": {
+        "pastColor": "onSurface",
+        "futureColor": "onSurface",
+        "pastOpacity": 0.4,
+        "futureOpacity": 0.56,
+        "pastFontWeight": 400,
+        "futureFontWeight": 400,
+        "activeOpacity": 1,
+        "transitionMs": 220,
+        "activeColor": "primary",
+        "activeFontWeight": 700,
+        "activeDecoration": "underline",
+        "activeDecorationColor": "primary",
+        "activeDecorationThickness": 2
+      },
+      "editable": {
+        "options.pastOpacity": "已唱歌词透明度",
+        "options.futureOpacity": "待唱歌词透明度",
+        "options.activeFontWeight": "高亮字重",
+        "options.transitionMs": "行切换时长",
+        "options.activeColor": "高亮颜色",
+        "options.activeDecorationColor": "下划线颜色",
+        "options.activeDecorationThickness": "下划线粗细"
+      }
+    },
+    "soft": {
+      "label": "歌词 · 轻柔斜体",
+      "target": "text",
+      "options": {
+        "pastColor": "onSurface",
+        "futureColor": "onSurface",
+        "pastOpacity": 0.34,
+        "futureOpacity": 0.54,
+        "pastFontWeight": 400,
+        "futureFontWeight": 400,
+        "activeOpacity": 1,
+        "transitionMs": 460,
+        "activeColor": "primary",
+        "activeFontWeight": 600,
+        "activeItalic": true,
+        "pastItalic": true,
+        "futureItalic": true,
+        "activeLetterSpacing": 0.6
+      },
+      "editable": {
+        "options.pastOpacity": "已唱歌词透明度",
+        "options.futureOpacity": "待唱歌词透明度",
+        "options.activeFontWeight": "高亮字重",
+        "options.transitionMs": "行切换时长",
+        "options.activeColor": "高亮颜色",
+        "options.activeLetterSpacing": "高亮字距"
+      }
+    }
+  }
+}
