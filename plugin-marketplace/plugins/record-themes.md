@@ -1,4 +1,4 @@
-# 唱片主题精选 0.4.0
+# 唱片主题精选 0.5.0
 
 参考维护者提供的唱片造型，恢复简洁白色弯唱臂、低反光黑胶盘面与较大的圆形专辑封面。唱臂以顶部中央支点旋转，播放时向盘面移动 32°，暂停或停止时回到右侧停靠位置。底座始终静止。
 
@@ -6,6 +6,8 @@
 
 重新打包：
 
-    node tool/plugins/pack.mjs plugin-marketplace/plugins/record-themes-0.4.0.manifest.json plugin-marketplace/plugins/record-themes-0.4.0.js <新输出文件>
+    node tool/plugins/pack.mjs plugin-marketplace/plugins/record-themes-0.5.0.manifest.json plugin-marketplace/plugins/record-themes-0.5.0.js <新输出文件>
 
-安装包 9163 字节，SHA-256：`155a77edf06bf52f7e0b6aded68a0dfa843b07c01771f4199d6d4db7d9608b2b`。
+安装包 9211 字节，SHA-256：`6b1c341801490ca5c8a59b6bd553c577e27cc60f8d7a045be76628a5b9ad6d71`。
+
+三款唱片组件均声明 `aspectRatio: 1`，支持该契约的宿主在调整尺寸、网格吸附及播放页显示时保持正方形，已有拉伸布局自动等比显示。旧宿主忽略此声明；需升级宿主以生效。
