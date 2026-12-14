@@ -1,7 +1,7 @@
 name: sylphy_music
 description: 风灵音乐 / Sylphy Music - multi-source music player
 publish_to: none
-version: 1.1.20+134
+version: 1.1.21-beta+135
 environment:
   sdk: '>=3.13.0 <4.0.0'
 dependencies:
@@ -44,6 +44,8 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 flutter:
   uses-material-design: true
+  shaders:
+    - shaders/progressive_header_blur.frag
   assets:
     - assets/icon.png
     - assets/about.png

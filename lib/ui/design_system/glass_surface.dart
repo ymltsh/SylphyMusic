@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_miuix/miuix.dart';
 
 import '../../core/appearance.dart';
@@ -29,53 +30,162 @@ class SylphyNeutralBlur extends StatelessWidget {
   );
 }
 
-/// Native, untinted progressive approximation. Avoid sparse custom shader
-/// samples (repeated edges on high-density screens), intermediate textures
-/// and alpha masks that can lose the backdrop on Impeller.
-class SylphyProgressiveHeaderBlur extends StatelessWidget {
+/// Untinted live progressive blur. The renderer supplies the backdrop texture;
+/// no screenshots, overlapping strips, or theme-color masks are involved.
+class SylphyProgressiveHeaderBlur extends StatefulWidget {
   const SylphyProgressiveHeaderBlur({super.key});
 
-  // Broad strong region, then gradually smaller native Gaussian radii.
-  // Paint weak bands first so they never sample the strong filtered band.
-  static final _bands = [
-    for (final (start, end, sigma) in const [
-      (.91, .98, 1.0),
-      (.84, .91, 2.5),
-      (.76, .84, 5.0),
-      (.66, .76, 8.0),
-      (.55, .66, 12.0),
-      (.43, .55, 16.0),
-      (.30, .43, 20.0),
-      (0.0, .30, 24.0),
-    ])
-      (start, end, ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma)),
-  ];
+  @override
+  State<SylphyProgressiveHeaderBlur> createState() =>
+      _SylphyProgressiveHeaderBlurState();
+}
+
+class _SylphyProgressiveHeaderBlurState
+    extends State<SylphyProgressiveHeaderBlur> {
+  static Future<ui.FragmentProgram>? _loading;
+  static final _fallback = ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12);
+  ui.FragmentProgram? _program;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final height = constraints.maxHeight;
-      if (!height.isFinite || height <= 0) return const SizedBox.shrink();
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          for (final (start, end, filter) in _bands)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: height * start,
-              height: height * (end - start),
-              child: ClipRect(
-                child: BackdropFilter(
-                  filter: filter,
-                  child: const SizedBox.expand(),
-                ),
-              ),
+  void initState() {
+    super.initState();
+    if (ui.ImageFilter.isShaderFilterSupported) _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final program = await (_loading ??= ui.FragmentProgram.fromAsset(
+        'shaders/progressive_header_blur.frag',
+      ));
+      if (mounted) setState(() => _program = program);
+    } catch (error) {
+      _loading = null;
+      debugPrint('Progressive header blur unavailable: $error');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final program = _program;
+    return ClipRect(
+      child: program == null
+          ? BackdropFilter(
+              filter: _fallback,
+              child: const SizedBox.expand(),
+            )
+          : _ProgressiveHeaderFilter(
+              program: program,
+              devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+              child: const SizedBox.expand(),
             ),
-        ],
+    );
+  }
+}
+
+class _ProgressiveHeaderFilter extends SingleChildRenderObjectWidget {
+  const _ProgressiveHeaderFilter({
+    required this.program,
+    required this.devicePixelRatio,
+    required super.child,
+  });
+
+  final ui.FragmentProgram program;
+  final double devicePixelRatio;
+
+  @override
+  _RenderProgressiveHeaderFilter createRenderObject(BuildContext context) =>
+      _RenderProgressiveHeaderFilter(program, devicePixelRatio);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderProgressiveHeaderFilter renderObject,
+  ) {
+    renderObject.devicePixelRatio = devicePixelRatio;
+  }
+}
+
+/// Resolve the header in physical backdrop coordinates at paint time, not
+/// from LayoutBuilder's logical height alone. A new filter is needed only
+/// when the actual rectangle or device scale changes.
+class _RenderProgressiveHeaderFilter extends RenderProxyBox {
+  _RenderProgressiveHeaderFilter(ui.FragmentProgram program, this._ratio)
+    : _horizontal = program.fragmentShader(),
+      _vertical = program.fragmentShader();
+
+  final ui.FragmentShader _horizontal, _vertical;
+  double _ratio;
+  Rect? _lastRect;
+  ui.ImageFilter? _filter;
+
+  set devicePixelRatio(double value) {
+    if (value == _ratio) return;
+    _ratio = value;
+    _lastRect = null;
+    markNeedsPaint();
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => true;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null || size.isEmpty) {
+      layer = null;
+      return;
+    }
+    final logical = MatrixUtils.transformRect(
+      getTransformTo(null),
+      Offset.zero & size,
+    );
+    final rect = Rect.fromLTRB(
+      logical.left * _ratio,
+      logical.top * _ratio,
+      logical.right * _ratio,
+      logical.bottom * _ratio,
+    );
+    if (rect != _lastRect || _filter == null) {
+      // Limit the kernel to 48 physical pixels of sigma (144px support).
+      // This bounds fragment work on high-DPR screens without sparse taps.
+      final sigma = (24.0 * _ratio).clamp(0.0, 48.0).toDouble();
+      for (final (shader, axis) in [
+        (_horizontal, 0.0),
+        (_vertical, 1.0),
+      ]) {
+        // Indices 0 and 1, and sampler 0, are set by Flutter.
+        shader
+          ..setFloat(2, rect.top)
+          ..setFloat(3, rect.height)
+          ..setFloat(4, sigma)
+          ..setFloat(5, axis);
+      }
+      // For a Y-dependent radius, the vertical pass goes first so the
+      // following horizontal pass uses the same radius along each row.
+      _filter = ui.ImageFilter.compose(
+        inner: ui.ImageFilter.shader(
+          _vertical,
+          filterQuality: ui.FilterQuality.low,
+        ),
+        outer: ui.ImageFilter.shader(
+          _horizontal,
+          filterQuality: ui.FilterQuality.low,
+        ),
       );
-    },
-  );
+      _lastRect = rect;
+    }
+    final backdrop = (layer ??= BackdropFilterLayer()) as BackdropFilterLayer;
+    backdrop.filter = _filter;
+    context.pushLayer(backdrop, super.paint, offset);
+  }
+
+  @override
+  void dispose() {
+    layer = null;
+    _filter = null;
+    _horizontal.dispose();
+    _vertical.dispose();
+    super.dispose();
+  }
 }
 
 /// A shared surface for floating chrome. A sampled OS4 surface must always

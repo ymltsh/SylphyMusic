@@ -22,7 +22,7 @@ App 启动不主动检查；用户在“设置 → 关于风灵音乐 → 检查
 ### 选择发布方式（普通版）
 
 - **本地**：在具备现有 Android 正式签名、Flutter、Android SDK / JDK、Visual Studio C++ 和 Inno Setup 6 的 Windows 工作区运行 `release.py`。不想将正式签名材料交给 CI 时，选这个方式。
-- **GitHub Actions**：将新版本号写入并提交到 `main` 的 `pubspec.yaml`，并提交 `docs/releases/<版本>.md` 用户更新说明。到仓库 **Actions → Publish standard release → Run workflow**，选择 `main`。默认 `build_only` 只生成已验签的安装包；选 `publish` 才会发布正式 Release 并推送 `version.json`。可选 `include_linux_deb` 附带实验性 Linux amd64 `.deb`，不写入 Linux 应用内更新入口。macOS 实验包不属于正式发布流程。本地方式仍支持 OpenList 及测试频道；OpenList 云端发布由特性分支构建、main 统一发布。
+- **GitHub Actions**：将新版本号写入并提交到 `main` 的 `pubspec.yaml`，并提交 `docs/releases/<版本>.md` 用户更新说明。到仓库 **Actions → Publish standard release → Run workflow**，选择 `main`。默认 `build_only` 只生成已验签的安装包；选 `publish` 才会发布 Release 并推送对应清单：正式版本使用 `version.json`，`x.y.z-beta` 使用预发布及 `version-beta.json`。测试版云端构建仅包含 Android 和 Windows，不修改正式 Latest。可选 `include_linux_deb` 附带实验性 Linux amd64 `.deb`，不写入 Linux 应用内更新入口。macOS 实验包不属于正式发布流程。本地方式仍支持 OpenList 及测试频道；OpenList 云端发布由特性分支构建、main 统一发布。
 
 Actions 签名由维护者在 GitHub **Settings → Environments** 创建 `android-release`，限制部署分支为 `main`，建议启用环境审核。在该环境添加以下加密 Secrets：
 
