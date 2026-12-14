@@ -171,6 +171,7 @@ class PlayerWidgetRegistry {
       return PluginVisualLayers(
         key: ValueKey((e.id, e.pluginId, e.componentId)),
         style: visual.resolve(e.visualValues), app: data.app, track: data.track,
+        pluginId: e.pluginId,
         preview: data.preview, playing: data.app.playbackTarget.playing,
         strength: e.visualStrength, speed: e.visualSpeed,
       );
@@ -256,6 +257,7 @@ class PlayerWidgetRegistry {
     }
     return PluginVisualLayers(
       style:style,app:data.app,track:data.track,preview:data.preview,
+      pluginId: e.visualStyle?.split('/').first,
       playing:data.app.playbackTarget.playing,
       motion:e.type != PlayerPart.cover || e.coverRotation,
       strength:e.visualStrength,speed:e.visualSpeed,
@@ -410,6 +412,7 @@ class PlayerLayoutBackground extends StatelessWidget {
         return Stack(fit:StackFit.expand,children:[
           ColoredBox(color:Theme.of(context).colorScheme.surface),
           PluginVisualLayers(style:style,app:data.app,track:data.track,
+            pluginId: layout.backgroundVisualStyle?.split('/').first,
             preview:data.preview,playing:data.app.playbackTarget.playing,
             strength:layout.backgroundOpacity,speed:layout.backgroundVisualSpeed),
         ]);

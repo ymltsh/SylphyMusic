@@ -106,3 +106,10 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 `playerComponents.<id>.visual` 声明 `layers` 和可选 `editable`，复用上文视觉图层及参数绑定。该组件需要 `player.components` 授权，不注册 Provider，不声明 `quickIcon` 或切歌刷新。宿主直接绑定当前封面和播放状态，不向脚本新增数据访问权限。独立元素由用户在添加列表选择，预览直接绘制，实例保存浓度、动画速度及参数覆盖；缺失插件保留占位。原生封面样式仍由 `playerStyles` 负责。此轮布局升级至 v6，不迁移旧布局。
 
 例：`{"label":"视觉示例","visual":{"layers":[{"kind":"artwork","circular":true,"motion":"rotate","period":22}],"editable":{"layers.0.period":"周期"}}}`。该声明是通用契约示例，不提供具体主题插件。
+
+
+### 包内位图与矢量路径（API 0.2.0）
+
+`kind: image` 引用 `asset: assets/...`，支持 PNG/JPEG/WebP 与 `fit: contain/cover/fill`，使用同一图层坐标、裁切、透明度和动画。资源必须在批准的 ZIP 包中；不访问外部路径或网络，不执行脚本。独立组件与原生视觉样式使用同一渲染器。
+
+`kind: path` 的 `path` 为指令数组，例如 `[["M",0,0.5],["Q",0.5,0,1,0.5],["L",1,1],["Z"]]`，支持 M/L/Q/C/Z，坐标相对图层宽高。`pathPaint` 取 fill/stroke/both；`strokeColor` 可选，`stroke` 为相对短边宽度。填充复用纯色和渐变。每个实时样式路径段合计暂以 4096 为绘制预算。原始 SVG 文件可以存入 ZIP，但本次尚不提供 SVG 解码或渲染，后续接入经评估的原生 SVG 库，不另写完整 SVG 引擎。

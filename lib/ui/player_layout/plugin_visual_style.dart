@@ -5,6 +5,7 @@ import '../../core/app_controller.dart';
 import '../../core/models.dart';
 import '../../plugins/plugin_player_styles.dart';
 import '../cover_art.dart';
+import '../plugin_resource_image.dart';
 import '../rotating_cover.dart';
 
 Color visualColor(BuildContext context, Object? value, Color fallback) {
@@ -27,9 +28,10 @@ class PluginVisualLayers extends StatelessWidget {
   const PluginVisualLayers({
     super.key, required this.style, required this.app, required this.track,
     required this.preview, required this.playing, this.motion = true,
-    this.strength = 1, this.speed = 1,
+    this.strength = 1, this.speed = 1, this.pluginId,
   });
   final PluginPlayerStyle style;
+  final String? pluginId;
   final SylphyApp app;
   final Track? track;
   final bool preview, playing, motion;
@@ -80,6 +82,23 @@ class PluginVisualLayers extends StatelessWidget {
                 child: CoverArt(app:app,track:current,size:math.max(w,h),borderRadius:0)));
       child = l.circular ? ClipOval(child: art)
           : ClipRRect(borderRadius: radius, child: art);
+    } else if (l.kind == 'image') {
+      final id = pluginId;
+      final session = id == null ? null : app.plugins.uiSession(id);
+      final pixels = math.max(w, h) * MediaQuery.devicePixelRatioOf(context);
+      final decodeSide = pixels <= 256 ? 256 : pixels <= 512 ? 512 : pixels <= 1024 ? 1024 : 2048;
+      final fit = switch (l.fit) {
+        'cover' => BoxFit.cover, 'fill' => BoxFit.fill, _ => BoxFit.contain,
+      };
+      final image = id == null || session == null || l.asset == null
+          ? const SizedBox.expand()
+          : PluginResourceImage.asset(service: app.plugins, pluginId: id,
+              session: session, assetPath: l.asset!, width: w, height: h,
+              fit: fit, decodeSide: decodeSide);
+      child = l.circular ? ClipOval(child: image) : ClipRRect(borderRadius: radius, child: image);
+    } else if (l.kind == 'path') {
+      child = CustomPaint(painter: _VisualPathPainter(l, colors, gradient,
+          visualColor(context, l.strokeColor, colors.first)));
     } else if (l.kind == 'ring') {
       child = CustomPaint(painter: _RingPainter(colors.first, l.stroke));
     } else {
@@ -103,6 +122,50 @@ class PluginVisualLayers extends StatelessWidget {
     }
     return child;
   }
+}
+
+class _VisualPathPainter extends CustomPainter {
+  const _VisualPathPainter(this.layer, this.colors, this.gradient, this.strokeColor);
+  final PluginVisualLayer layer;
+  final List<Color> colors;
+  final Gradient? gradient;
+  final Color strokeColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path();
+    for (final command in layer.path) {
+      double x(int i) => (command[i] as double) * size.width;
+      double y(int i) => (command[i] as double) * size.height;
+      switch (command.first) {
+        case 'M': path.moveTo(x(1), y(2));
+        case 'L': path.lineTo(x(1), y(2));
+        case 'Q': path.quadraticBezierTo(x(1), y(2), x(3), y(4));
+        case 'C': path.cubicTo(x(1), y(2), x(3), y(4), x(5), y(6));
+        case 'Z': path.close();
+      }
+    }
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    if (layer.pathPaint != 'stroke') {
+      final fill = Paint()..color = colors.first;
+      if (gradient != null) fill.shader = gradient!.createShader(Offset.zero & size);
+      canvas.drawPath(path, fill);
+    }
+    if (layer.pathPaint != 'fill') {
+      canvas.drawPath(path, Paint()..color = strokeColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = layer.stroke * size.shortestSide
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_VisualPathPainter oldDelegate) =>
+      oldDelegate.layer != layer || oldDelegate.gradient != gradient ||
+      oldDelegate.strokeColor != strokeColor || oldDelegate.colors.first != colors.first;
 }
 
 class _RingPainter extends CustomPainter {

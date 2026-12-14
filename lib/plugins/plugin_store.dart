@@ -254,6 +254,18 @@ PluginPackage _parsePackage(Uint8List input) {
     throw const FormatException('插件清单或脚本无效');
   }
   final manifest = PluginManifest.parse(jsonDecode(utf8.decode(manifestBytes)));
+  final styles = <PluginPlayerStyle>[
+    ...manifest.playerStyles.values,
+    for (final component in manifest.playerComponents.values)
+      if (component.visual != null) component.visual!,
+  ];
+  for (final style in styles) {
+    for (final layer in style.layers) {
+      if (layer.asset != null && !entries.containsKey(layer.asset)) {
+        throw const FormatException('视觉样式引用了不存在的包内资源');
+      }
+    }
+  }
   final script = utf8.decode(scriptBytes);
   if (script.trim().isEmpty) throw const FormatException('插件脚本无效');
   return PluginPackage._(manifest, script, sha256.convert(bytes).toString(),
