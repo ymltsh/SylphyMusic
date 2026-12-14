@@ -1,6 +1,6 @@
-# 第三方播放页组件（实验 API 0.1.0）
+# 第三方播放页组件（实验 API 0.2.0）
 
-建立在播放页 v5 统一组件属性和画布基础上。核心只提供通用声明、生命周期、内容协议及渲染，不开发具体业务插件。插件默认关闭。
+建立在播放页 v6 统一组件属性和画布基础上。核心只提供通用声明、生命周期、内容协议及渲染，不开发具体业务插件。插件默认关闭。
 
 ## 清单与注册
 
@@ -11,7 +11,7 @@
       "greeting": {"label":"示例文本","refreshOnTrackChange":false}
     }
 
-每个插件组件清单不设固定数量上限声明，ID 为 1–64 字符（字母数字、点、下划线、连字符），label 为 1–80 字符。需要 player.components 独立权限；refreshOnTrackChange 默认 false，为 true 时还必须声明并获得 player.read。同步注册对应 Provider，否则插件启动失败。
+每个插件组件清单不设固定数量上限声明，ID 为 1–64 字符（字母数字、点、下划线、连字符），label 为 1–80 字符。需要 player.components 独立权限；refreshOnTrackChange 默认 false，为 true 时还必须声明并获得 player.read。动态组件同步注册对应 Provider，否则插件启动失败；静态视觉组件不要求 Provider。
 
     sylphy.provider("player.component.greeting", ({instanceId,event}) => {
       return event === "refresh" ? "Hello again" : "Hello, Sylphy";
@@ -21,9 +21,9 @@ instanceId 是该布局元素 ID；event 为 open、refresh 或 trackChanged。�
 
 ## 用户使用
 
-安装时展示组件及权限，手动启用插件，在播放页编辑器的添加列表中选择组件。统一控制竖屏/宽屏位置、尺寸、图层、锁定、隐藏、颜色、透明度、圆角裁切、字号、字重、对齐及行距。编辑与预览模式均显示静态组件名，不执行 Provider。支持同一组件多个实例，仍受布局最多 33 个元素限制。
+安装时展示组件及权限，手动启用插件，在播放页编辑器的添加列表中选择组件。统一控制竖屏/宽屏位置、尺寸、图层、锁定、隐藏、颜色、透明度、圆角裁切、字号、字重、对齐及行距。动态组件在编辑与预览模式显示静态组件名，不执行 Provider；静态视觉组件直接预览。支持同一组件多个实例，仍受布局最多 33 个元素限制。
 
-布局 v5 新增 type: "plugin" 及 pluginId/componentId 字段；原生 v5 模板不变，不升级存储键。布局只保存标识与宿主样式，不包含脚本、凭据、插件配置或运行结果。缺失、停用、卸载或关闭插件系统时显示不可用占位，仍可编辑或删除；不会覆盖原生布局。导入模板不会安装、启用或额外授权插件，但已启用且拥有相应权限的匹配组件可在实际显示时运行。授权并启用同 ID 的新版本或重新安装后，稳定 ID 引用恢复；安装确认页说明该行为，不把旧组件结果当作新版本内容。
+布局 v6 使用 type: "plugin"、pluginId/componentId 及可选 componentVisual 字段；旧模板不迁移，启用新版默认布局。布局只保存标识与宿主样式，不包含脚本、凭据、插件配置或运行结果。缺失、停用、卸载或关闭插件系统时显示不可用占位，仍可编辑或删除；不会覆盖原生布局。导入模板不会安装、启用或额外授权插件，但已启用且拥有相应权限的匹配组件可在实际显示时运行。授权并启用同 ID 的新版本或重新安装后，稳定 ID 引用恢复；安装确认页说明该行为，不把旧组件结果当作新版本内容。
 
 ## 运行及资源边界
 
@@ -31,7 +31,7 @@ instanceId 是该布局元素 ID；event 为 open、refresh 或 trackChanged。�
 
 全局关闭不请求内容、不加载 JS 动态库、不新增业务查询；已有组件的静态占位不需要插件运行。此轮不接入更自由的复杂页面渲染或具体插件业务，不改变音源、播放引擎、缓存和数据库表。
 
-示例：[player-component-demo.sylphyplugin](../examples/plugins/player-component-demo.sylphyplugin)。SDK：[sylphy.d.ts](../examples/plugins/sylphy.d.ts)。源码待 GitHub Actions 编译确认；未执行额外测试和设备验收。
+旧版示例安装包留待维护者移植，不作为 API 0.2.0 可安装示例。SDK：[sylphy.d.ts](../examples/plugins/sylphy.d.ts)。源码待 GitHub Actions 编译确认；未执行额外测试和设备验收。
 
 ## 可交互组件与独立快捷按钮
 
@@ -41,13 +41,13 @@ Provider 可继续返回文本，或返回 [声明式布局树](PLUGIN_UI.md#ui-
 
 <a id="visual-styles"></a>
 
-## 播放页视觉样式贡献（实验 API 0.1.0）
+## 播放页视觉样式贡献（实验 API 0.2.0）
 
-从支持 player.styles 的客户端（1.1.13+127）开始，清单可声明 playerStyles。
-这是一套静态声明而非逐帧 Provider。需要独立 player.styles 权限，用户在原有 v5
+API 0.2.0 清单可声明 playerStyles。
+这是一套静态声明而非逐帧 Provider。需要独立 player.styles 权限，用户在 v6
 编辑器中选择。未选择、撤权、停用、卸载或目标不匹配时，原生样式保留并回退。
 模板仅保存插件/样式稳定 ID、效果浓度及动画速度；不会安装插件或授予权限。
-既有 v5 布局无新增必填字段。
+布局实例保存稳定引用与可编辑参数覆盖。
 
 示例清单片段：
 

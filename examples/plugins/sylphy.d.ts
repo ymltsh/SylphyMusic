@@ -261,18 +261,42 @@ interface SylphyApi {
 declare const sylphy: SylphyApi;
 
 
-/** Static manifest visual style contributions (host 1.1.13+127 and later). */
+/** Static manifest visual contributions (API 0.2.0). */
 export type SylphyVisualColor = number | "primary" | "secondary" | "surface" |
   "onSurface" | "primaryContainer" | "secondaryContainer" | "onPrimary" | "transparent";
-export interface SylphyVisualLayer {
-  kind: "rect" | "ellipse" | "ring" | "artwork";
+export interface SylphyTextVisual {
+  color?:SylphyVisualColor; opacity?:number; fontSize?:number; lineHeight?:number;
+  letterSpacing?:number; wordSpacing?:number; shadowColor?:SylphyVisualColor;
+  shadowBlur?:number; shadowOffsetX?:number; shadowOffsetY?:number;
+}
+export type SylphyTextStateVisual = SylphyTextVisual & {transitionMs?:number} & {
+  [K in keyof SylphyTextVisual as K extends string
+    ? `${"active"|"past"|"future"}${Capitalize<K>}` : never]?:SylphyTextVisual[K];
+};
+export type SylphyPathCommand =
+  ["M"|"L",number,number] | ["Q",number,number,number,number] |
+  ["C",number,number,number,number,number,number] |
+  ["A",number,number,number,0|1,0|1,number,number] | ["Z"];
+export interface SylphyVisualBase {
   x?:number; y?:number; width?:number; height?:number;
   colors?:SylphyVisualColor[]; opacity?:number; radius?:number;
   stroke?:number; angle?:number; rotation?:number; radial?:boolean; circular?:boolean;
   motion?:"none"|"rotate"|"pulse"; period?:number;
+  anchorX?:number; anchorY?:number; scaleX?:number; scaleY?:number;
 }
+export type SylphyVisualLayer = SylphyVisualBase & (
+  | {kind:"rect"|"ellipse"|"ring"|"artwork"}
+  | {kind:"image";asset:`assets/${string}`;fit?:"contain"|"cover"|"fill"}
+  | {kind:"path";path:SylphyPathCommand[];pathPaint?:"fill"|"stroke"|"both";strokeColor?:SylphyVisualColor}
+  | {kind:"group";children:SylphyVisualLayer[]}
+  | ({kind:"text";textStyle?:SylphyTextVisual;textAlign?:"left"|"right"|"center"|"start"|"end";maxLines?:number} &
+      ({text:string;bind?:never}|{bind:"track.title"|"track.artist"|"track.album";text?:never})));
+export type SylphyPlayerComponent = {label:string} & (
+  | {visual:{layers:SylphyVisualLayer[];editable?:Record<string,string>};canvas?:true;refreshOnTrackChange?:false;quickIcon?:never}
+  | {visual?:never;canvas?:boolean;refreshOnTrackChange?:boolean;quickIcon?:string});
 export type SylphyPlayerStyle = {editable?:Record<string,string>} & (
   | {label:string;target:"cover"|"background"|"decoration";layers:SylphyVisualLayer[]}
+  | {label:string;target:"text";options?:SylphyTextStateVisual}
   | {label:string;target:"progress";options?:{
     track?:"classic"|"wave"|"segmented"|"one"|"hyper";activeColor?:SylphyVisualColor;
     inactiveColor?:SylphyVisualColor;thumbColor?:SylphyVisualColor;thickness?:number;
