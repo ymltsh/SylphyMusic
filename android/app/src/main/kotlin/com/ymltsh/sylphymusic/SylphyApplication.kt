@@ -30,7 +30,9 @@ class SylphyApplication : Application() {
     fun setNativeDiagnosticsEnabled(enabled: Boolean) {
         val wasEnabled = nativeDiagnosticPrefs.getBoolean("enabled", false)
         nativeDiagnosticPrefs.edit().putBoolean("enabled", enabled).apply()
-        if (wasEnabled != enabled) crashJournal.markEnabled(enabled)
+        if (wasEnabled != enabled) {
+            try { crashJournal.markEnabled(enabled) } catch (_: Exception) {}
+        }
         if (!enabled) checkpointWriter.execute {
             nativeDiagnosticFile.delete(); nativeDiagnosticOldFile.delete()
         }
@@ -95,7 +97,9 @@ class SylphyApplication : Application() {
     }
     override fun onCreate() {
         super.onCreate()
-        crashJournal.install()
+        try { crashJournal.install(checkpointWriter) } catch (_: Exception) {
+            // Diagnostic setup must never prevent application startup.
+        }
         Log.i("SylphyLifecycle", "application_created pid=${android.os.Process.myPid()}")
     }
 

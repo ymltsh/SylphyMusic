@@ -87,6 +87,7 @@ class WebDavTags {
         }
         return tags;
       } catch (_) {
+        diagnostics?.record('webdav', 'tags_failed');
         return const EmbeddedTags(); // Sidecars/complete local audio remain usable.
       } finally {
         _pending.remove(key);

@@ -390,6 +390,11 @@ class MediaAssetStore extends ChangeNotifier {
         diagnostics?.record('artwork', 'image_validation_completed', details: {
           'request_id': requestId,
         });
+      } catch (_) {
+        diagnostics?.record('artwork', 'image_validation_failed', details: {
+          'request_id': requestId,
+        });
+        rethrow;
       } finally {
         _activeValidations--;
         diagnostics?.record('artwork', 'image_validation_finished', details: {

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/painting.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'crash_journal.dart';
@@ -33,6 +34,7 @@ class DiagnosticLogs {
   // Monotonic Dart sequence and elapsed time survive wall-clock adjustments.
   final Stopwatch _elapsed = Stopwatch()..start();
   int _sequence = 0;
+  int _lastMemorySampleMs = -1000;
 
   static final RegExp _safeToken = RegExp(r'^[A-Za-z][A-Za-z0-9_]{0,47}$');
   // Only for allowlisted OS-build fields, not arbitrary event details.
@@ -68,6 +70,10 @@ class DiagnosticLogs {
   );
   static const Set<String> _detailKeys = {
     'rss_bytes',
+    'image_cache_bytes',
+    'image_cache_count',
+    'image_pending_count',
+    'image_live_count',
     'queued_count',
     'active_count',
     'cover_bytes',
@@ -266,6 +272,9 @@ class DiagnosticLogs {
   }) {
     if (_closed || !enabled) return;
     if (!_safeToken.hasMatch(scope) || !_safeToken.hasMatch(event)) return;
+    if (scope == 'catalog' || scope == 'webdav' || scope == 'artwork') {
+      _sampleMemory();
+    }
     final safeDetails = _sanitizeDetails(scope, event, details);
     final line =
         '${jsonEncode({'utc': DateTime.now().toUtc().toIso8601String(), 'seq': ++_sequence, 'pid': pid, 'uptime_ms': _elapsed.elapsedMilliseconds, 'scope': scope, 'event': event, ...safeDetails})}\n';
@@ -275,6 +284,29 @@ class DiagnosticLogs {
         // Diagnostics must not interrupt music or crash the application.
       }),
     );
+  }
+
+  // Sample only during relevant work, at most once per second. No new timer.
+  void _sampleMemory() {
+    final now = _elapsed.elapsedMilliseconds;
+    if (now - _lastMemorySampleMs < 1000) return;
+    _lastMemorySampleMs = now;
+    final details = <String, Object?>{};
+    try {
+      details['rss_bytes'] = ProcessInfo.currentRss;
+    } catch (_) {}
+    try {
+      final images = PaintingBinding.instance.imageCache;
+      details.addAll({
+        'image_cache_bytes': images.currentSizeBytes,
+        'image_cache_count': images.currentSize,
+        'image_pending_count': images.pendingImageCount,
+        'image_live_count': images.liveImageCount,
+      });
+    } catch (_) {}
+    if (details.isNotEmpty) {
+      record('performance', 'memory_snapshot', details: details);
+    }
   }
 
   Future<T> _serialize<T>(Future<T> Function() action) {

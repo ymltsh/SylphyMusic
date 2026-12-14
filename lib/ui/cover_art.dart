@@ -104,7 +104,10 @@ class _CoverArtState extends State<CoverArt> {
                       (widget.size * MediaQuery.devicePixelRatioOf(context))
                           .round()
                           .clamp(1, 1000),
-                  errorBuilder: (_, _, _) => fallback,
+                  errorBuilder: (_, _, _) {
+                    widget.app.diagnostics.record('artwork', 'image_display_failed');
+                    return fallback;
+                  },
                 );
         },
       ),

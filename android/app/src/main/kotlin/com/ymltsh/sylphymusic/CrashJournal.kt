@@ -7,6 +7,7 @@ import android.os.Process
 import java.io.File
 import java.io.FileOutputStream
 import java.io.PrintWriter
+import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Best effort local raw crash capture; no work on the normal rendering path. */
@@ -16,7 +17,7 @@ internal class CrashJournal(private val context: Context) {
     private val exitFile = File(context.filesDir, "raw-process-exits.txt")
     private val capturing = AtomicBoolean(false)
 
-    fun install() {
+    fun install(recoveryExecutor: Executor) {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
@@ -46,7 +47,7 @@ internal class CrashJournal(private val context: Context) {
             val started = prefs.getLong("crash_started", 0L)
             markEnabled(true)
             if (oldPid > 0 && oldPid != Process.myPid()) {
-                Thread({ recover(oldPid, started) }, "sylphy-crash-recovery").start()
+                recoveryExecutor.execute { recover(oldPid, started) }
             }
         }
     }
