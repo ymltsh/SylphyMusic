@@ -400,6 +400,8 @@ class PluginStore {
   PluginStore(this.root);
   final Directory root;
 
+  final _assetReads = <String, Future<PluginPackage>>{};
+
   File _package(InstalledPlugin plugin) =>
       File(p.join(root.path, plugin.id, plugin.digest + '.sylphyplugin'));
 
@@ -460,7 +462,18 @@ class PluginStore {
 
   Future<Uint8List?> verifiedAsset(InstalledPlugin plugin, String path) async {
     if (!isPluginAssetPath(path)) return null;
-    return (await _verifiedPackage(plugin)).asset(path);
+    final key = _package(plugin).path;
+    final pending = _assetReads.putIfAbsent(key, () => _verifiedPackage(plugin));
+    try {
+      final package = await pending;
+      // Validate the requested registry declaration even when sharing a read.
+      if (jsonEncode(package.manifest.toJson()) != jsonEncode(plugin.manifest.toJson())) {
+        throw const FormatException('插件内容已改变，请重新安装');
+      }
+      return package.asset(path);
+    } finally {
+      if (identical(_assetReads[key], pending)) _assetReads.remove(key);
+    }
   }
 
   Future<void> remove(InstalledPlugin plugin) async {

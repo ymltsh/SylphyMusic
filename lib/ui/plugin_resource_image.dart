@@ -38,10 +38,23 @@ class PluginResourceImage extends StatefulWidget {
   State<PluginResourceImage> createState() => _PluginResourceImageState();
 }
 
-class _PluginResourceImageState extends State<PluginResourceImage> {
+/// A lease exists only while a consumer is mounted. The key includes the
+/// plugin session and decode size; dynamic guest handles are never shared.
+class _BitmapEntry {
+  _BitmapEntry(this.key);
+  final Object key;
+  int references = 0;
+  ui.Image? image;
+  int bytes = 0;
+  late Future<void> ready;
+}
+
+class _PluginBitmapPool {
   static const _memoryBudget = 64 * 1024 * 1024;
   static int _activeDecodes = 0, _liveBytes = 0, _reservedBytes = 0;
   static final _waiting = Queue<Completer<void>>();
+  static final _entries = <Object, _BitmapEntry>{};
+
   static Future<void> _acquire() async {
     if (_activeDecodes < 4) {
       _activeDecodes++;
@@ -51,6 +64,7 @@ class _PluginResourceImageState extends State<PluginResourceImage> {
     _waiting.add(waiter);
     await waiter.future;
   }
+
   static void _releaseSlot() {
     if (_waiting.isNotEmpty) {
       _waiting.removeFirst().complete();
@@ -59,37 +73,32 @@ class _PluginResourceImageState extends State<PluginResourceImage> {
     }
   }
 
-  ui.Image? _image;
-  int _imageBytes = 0;
-  int _generation = 0;
-  bool _decoding = false, _pending = false;
-
-  void _release() {
-    if (_image == null) return;
-    _image!.dispose();
-    _image = null;
-    _liveBytes -= _imageBytes;
-    _imageBytes = 0;
-  }
-  @override
-  void initState() { super.initState(); unawaited(_load()); }
-  @override
-  void didUpdateWidget(covariant PluginResourceImage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.resource != widget.resource ||
-        oldWidget.assetPath != widget.assetPath ||
-        oldWidget.decodeSide != widget.decodeSide ||
-        !identical(oldWidget.session, widget.session) ||
-        oldWidget.pluginId != widget.pluginId ||
-        !identical(oldWidget.service, widget.service)) {
-      _generation++;
-      _release();
-      unawaited(_load());
+  static _BitmapEntry acquire(PluginResourceImage request) {
+    final key = request.assetPath == null
+        ? Object()
+        : (request.service, request.pluginId, request.session,
+            request.assetPath, request.decodeSide);
+    final existing = _entries[key];
+    if (existing != null) {
+      existing.references++;
+      return existing;
     }
+    final entry = _BitmapEntry(key)..references = 1;
+    _entries[key] = entry;
+    entry.ready = _decode(entry, request);
+    return entry;
   }
-  bool _current(int generation) => mounted && generation == _generation &&
-      identical(widget.service.uiSession(widget.pluginId), widget.session);
-  bool _supported(Uint8List bytes) {
+
+  static void release(_BitmapEntry entry) {
+    if (--entry.references != 0) return;
+    if (identical(_entries[entry.key], entry)) _entries.remove(entry.key);
+    entry.image?.dispose();
+    entry.image = null;
+    _liveBytes -= entry.bytes;
+    entry.bytes = 0;
+  }
+
+  static bool _supported(Uint8List bytes) {
     final png = bytes.length >= 8 && bytes[0] == 137 && bytes[1] == 80 &&
         bytes[2] == 78 && bytes[3] == 71 && bytes[4] == 13 &&
         bytes[5] == 10 && bytes[6] == 26 && bytes[7] == 10;
@@ -99,10 +108,10 @@ class _PluginResourceImageState extends State<PluginResourceImage> {
     return png || jpeg || webp;
   }
 
-  Future<void> _load() async {
-    if (_decoding) { _pending = true; return; }
-    _decoding = true;
-    final generation = ++_generation;
+  static Future<void> _decode(_BitmapEntry entry, PluginResourceImage request) async {
+    bool current() => entry.references > 0 &&
+        identical(_entries[entry.key], entry) &&
+        identical(request.service.uiSession(request.pluginId), request.session);
     await _acquire();
     ui.ImmutableBuffer? buffer;
     ui.ImageDescriptor? descriptor;
@@ -110,20 +119,20 @@ class _PluginResourceImageState extends State<PluginResourceImage> {
     ui.Image? decoded;
     var reserved = 0;
     try {
-      if (!_current(generation)) return;
-      final path = widget.assetPath;
+      if (!current()) return;
+      final path = request.assetPath;
       final bytes = path == null
-          ? await widget.service.uiImage(widget.pluginId, widget.session, widget.resource)
-          : await widget.service.uiPackageAsset(widget.pluginId, widget.session, path);
-      if (!_current(generation) || bytes == null || !_supported(bytes)) return;
+          ? await request.service.uiImage(request.pluginId, request.session, request.resource)
+          : await request.service.uiPackageAsset(request.pluginId, request.session, path);
+      if (!current() || bytes == null || !_supported(bytes)) return;
       buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-      if (!_current(generation)) return;
+      if (!current()) return;
       descriptor = await ui.ImageDescriptor.encoded(buffer);
       final maxSide = path == null ? 4096 : 8192;
       final maxPixels = path == null ? 4 * 1024 * 1024 : 16 * 1024 * 1024;
-      if (!_current(generation) || descriptor.width > maxSide ||
+      if (!current() || descriptor.width > maxSide ||
           descriptor.height > maxSide || descriptor.width * descriptor.height > maxPixels) return;
-      final side = widget.decodeSide.clamp(1, 2048).toInt();
+      final side = request.decodeSide.clamp(1, 2048).toInt();
       final scale = (side / (descriptor.width > descriptor.height
           ? descriptor.width : descriptor.height)).clamp(0.0, 1.0);
       final width = (descriptor.width * scale).round().clamp(1, side).toInt();
@@ -133,35 +142,76 @@ class _PluginResourceImageState extends State<PluginResourceImage> {
       reserved = cost;
       _reservedBytes += reserved;
       codec = await descriptor.instantiateCodec(targetWidth: width, targetHeight: height);
-      if (!_current(generation)) return;
+      if (!current()) return;
       final image = (await codec.getNextFrame()).image;
       decoded = image;
-      if (!_current(generation)) return;
+      if (!current()) return;
       final actual = image.width * image.height * 4;
       if (_liveBytes + _reservedBytes - reserved + actual > _memoryBudget) return;
-      setState(() {
-        _release();
-        _image = image;
-        decoded = null;
-        _imageBytes = actual;
-        _liveBytes += actual;
-      });
+      entry.image = image;
+      entry.bytes = actual;
+      _liveBytes += actual;
+      decoded = null;
     } catch (_) {
       // An unavailable or malformed image stays a placeholder.
     } finally {
       decoded?.dispose(); codec?.dispose(); descriptor?.dispose(); buffer?.dispose();
       _reservedBytes -= reserved;
       _releaseSlot();
-      _decoding = false;
-      if (mounted && _pending) { _pending = false; unawaited(_load()); }
+    }
+  }
+}
+
+class _PluginResourceImageState extends State<PluginResourceImage> {
+  _BitmapEntry? _entry;
+
+  void _attach() {
+    final entry = _PluginBitmapPool.acquire(widget);
+    _entry = entry;
+    unawaited(entry.ready.then((_) {
+      if (mounted && identical(_entry, entry)) setState(() {});
+    }));
+  }
+
+  void _detach() {
+    final entry = _entry;
+    _entry = null;
+    if (entry != null) _PluginBitmapPool.release(entry);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _attach();
+  }
+
+  @override
+  void didUpdateWidget(covariant PluginResourceImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.resource != widget.resource ||
+        oldWidget.assetPath != widget.assetPath ||
+        oldWidget.decodeSide != widget.decodeSide ||
+        !identical(oldWidget.session, widget.session) ||
+        oldWidget.pluginId != widget.pluginId ||
+        !identical(oldWidget.service, widget.service)) {
+      _detach();
+      _attach();
     }
   }
 
   @override
-  void dispose() { _generation++; _release(); super.dispose(); }
+  void dispose() {
+    _detach();
+    super.dispose();
+  }
+
   @override
-  Widget build(BuildContext context) => SizedBox(width: widget.width, height: widget.height,
-      child: Semantics(label: widget.node?.props['label'] as String?, image: true,
-        child: _image == null ? const Icon(Icons.image_outlined)
-          : RawImage(image: _image, fit: widget.fit)));
+  Widget build(BuildContext context) {
+    final current = identical(widget.service.uiSession(widget.pluginId), widget.session);
+    final image = current ? _entry?.image : null;
+    return SizedBox(width: widget.width, height: widget.height,
+        child: Semantics(label: widget.node?.props['label'] as String?, image: true,
+          child: image == null ? const Icon(Icons.image_outlined)
+            : RawImage(image: image, fit: widget.fit)));
+  }
 }

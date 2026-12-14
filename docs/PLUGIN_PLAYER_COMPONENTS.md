@@ -71,15 +71,15 @@ Provider 可继续返回文本，或返回 [声明式布局树](PLUGIN_UI.md#ui-
 }
 ```
 
-目标 cover/background/decoration 共用图层协议：kind rect/ellipse/ring/artwork；
+目标 cover/background/decoration 与独立视觉组件共用图层协议：kind rect/ellipse/ring/artwork/image/path/group；
 坐标 x/y/width/height 为 0–1，图层不得超出画布。colors 为 ARGB 整数或主题语义色
 primary/secondary/surface/onSurface/primaryContainer/secondaryContainer/onPrimary/transparent。
 渐变由 2–8 个颜色定义，radial 选择径向渐变；angle 为线性渐变角度（度）。
 radius 为短边比例 0–0.5；stroke 为短边比例 0.001–0.5；opacity 0–1；
-artwork 使用宿主当前曲目封面，可 circular 裁切，最多一层，cover 必须包含该层。
+artwork 使用宿主当前曲目封面，可 circular 裁切，cover 必须包含至少一层。
 motion none/rotate/pulse，period 1–120 秒；用户可调速度 0.25–4 倍；
-预览、系统减少动画、暂停或不可见时不持续动画。图层最多 24，保护实际渲染和动画成本。
-目前不读取任意图片 URL、外部纹理、SVG 或 Shader；可用形状及渐变组合材质。
+预览、系统减少动画、暂停或不可见时不持续动画。图层树的活动节点和路径预算见下文。
+不读取任意图片 URL 或外部纹理；使用包内位图及原生绘制原语。
 
 progress 通过原生 Slider 参数扩展：track classic/wave/segmented/one/hyper，
 activeColor/inactiveColor/thumbColor，thickness 1–12、thumbRadius 0–12、
@@ -112,7 +112,7 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 
 `kind: image` 引用 `asset: assets/...`，支持 PNG/JPEG/WebP 与 `fit: contain/cover/fill`，使用同一图层坐标、裁切、透明度和动画。资源必须在批准的 ZIP 包中；不访问外部路径或网络，不执行脚本。独立组件与原生视觉样式使用同一渲染器。
 
-`kind: path` 的 `path` 为指令数组，例如 `[["M",0,0.5],["Q",0.5,0,1,0.5],["L",1,1],["Z"]]`，支持 M/L/Q/C/Z，坐标相对图层宽高。`pathPaint` 取 fill/stroke/both；`strokeColor` 可选，`stroke` 为相对短边宽度。填充复用纯色和渐变。每个实时样式路径段合计暂以 4096 为绘制预算。原始 SVG 文件可以存入 ZIP，但本次尚不提供 SVG 解码或渲染，后续接入经评估的原生 SVG 库，不另写完整 SVG 引擎。
+`kind: path` 的 `path` 为指令数组，例如 `[["M",0,0.5],["Q",0.5,0,1,0.5],["L",1,1],["Z"]]`，支持 M/L/Q/C/A/Z，坐标相对图层宽高。`pathPaint` 取 fill/stroke/both；`strokeColor` 可选，`stroke` 为相对短边宽度。填充复用纯色和渐变。每个实时样式路径段合计暂以 4096 为绘制预算。
 
 
 ### 图层组合
