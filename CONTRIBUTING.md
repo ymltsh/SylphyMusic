@@ -17,7 +17,7 @@
 
 ## 环境
 
-构建固定 Flutter 3.50.3 stable / Dart 3.14.3（设备验证由维护者负责）。Android 使用 JDK 17、Gradle 9.3.1、AGP 9.1.0 与内建 Kotlin；Windows 需要 Visual Studio C++ 工具；Linux 需要 GTK3、libsecret、libmpv 及 Flutter 的桌面构建依赖。以锁文件和构建配置为准。
+构建固定 Flutter 3.50.3 stable / Dart 3.14.3（设备验证由维护者负责）。Android 使用 JDK 17、Gradle 9.3.1、AGP 9.1.1 与内建 Kotlin；Windows 需要 Visual Studio C++ 工具；Linux 需要 GTK3、libsecret、libmpv 及 Flutter 的桌面构建依赖。以锁文件和构建配置为准。
 
 Android、Windows、Linux 三个平台的 Runner 已包含自定义媒体会话、托盘和缓存服务，**不要运行 `flutter create` 覆盖它们**；`tool/bootstrap_platforms.py` 只检查必要文件是否齐全，不生成 Runner。`pubspec.lock` 与 CI 固定构建输入；有意更新依赖时同步修改锁文件并说明原因，不为消除升级提示无差别更新。
 
