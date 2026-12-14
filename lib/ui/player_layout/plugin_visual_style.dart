@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/app_controller.dart';
 import '../../core/models.dart';
 import '../../plugins/plugin_player_styles.dart';
+import '../../plugins/plugin_visual_binding.dart';
 import '../cover_art.dart';
 import '../plugin_resource_image.dart';
 import '../rotating_cover.dart';
@@ -91,6 +92,38 @@ class PluginVisualLayers extends StatelessWidget {
     ],
   );
 
+  Object? _lookup(String name, double w, double h) {
+    final target = app.playbackTarget;
+    final duration = target.duration.inMilliseconds;
+    return switch (name) {
+      'playback.playing' => target.playing,
+      'playback.hasDuration' => duration > 0,
+      'playback.positionMs' => target.position.inMilliseconds,
+      'playback.durationMs' => duration > 0 ? duration : null,
+      'playback.progress' => duration > 0
+          ? (target.position.inMilliseconds / duration).clamp(0.0, 1.0) : null,
+      'playback.speed' => target.speed,
+      'playback.volume' => target.volume,
+      'layout.width' => w, 'layout.height' => h,
+      _ => null,
+    };
+  }
+
+  double _bound(PluginVisualLayer l, String key, double fallback, double w, double h) {
+    final value = l.bindings[key]?.evaluate((name) => _lookup(name,w,h));
+    if (value is! num || !value.isFinite) return fallback;
+    final range = visualBoundRanges[key]!;
+    return value.clamp(range.$1,range.$2).toDouble();
+  }
+
+  String _time(Duration value) {
+    final seconds = math.max(0,value.inSeconds);
+    final hours = seconds ~/ 3600;
+    final minutes = (seconds ~/ 60) % 60;
+    final tail = (seconds % 60).toString().padLeft(2,'0');
+    return hours > 0 ? '$hours:${minutes.toString().padLeft(2,'0')}:$tail' : '$minutes:$tail';
+  }
+
   Widget _layer(BuildContext context, PluginVisualLayer l, double w, double h, bool animate) {
     final side = math.min(w,h);
     final colors = l.colors.map((v) => visualColor(context,v,Colors.transparent)).toList();
@@ -115,10 +148,13 @@ class PluginVisualLayers extends StatelessWidget {
       child = l.circular ? ClipOval(child: art)
           : ClipRRect(borderRadius: radius, child: art);
     } else if (l.kind == 'text') {
-      final value = switch (l.bind) {
+      String value() => switch (l.bind) {
         'track.title' => track?.title ?? '',
         'track.artist' => track?.artist ?? '',
         'track.album' => track?.album ?? '',
+        'playback.positionText' => _time(app.playbackTarget.position),
+        'playback.durationText' => app.playbackTarget.duration > Duration.zero
+            ? _time(app.playbackTarget.duration) : '—',
         _ => l.text ?? '',
       };
       final align = switch (l.textAlign) {
@@ -132,9 +168,13 @@ class PluginVisualLayers extends StatelessWidget {
         TextAlign.end => AlignmentDirectional.centerEnd,
         _ => Alignment.center,
       };
-      child = Align(alignment: alignment, child: Text(value,
+      Widget label() => Align(alignment: alignment, child: Text(value(),
         style: applyPluginTextStyle(context, TextStyle(fontSize: 20, color: colors.first), l.textStyle),
         textAlign: align, maxLines: l.maxLines, overflow: TextOverflow.ellipsis));
+      child = (l.bind?.startsWith('playback.') ?? false) && !preview &&
+              (ModalRoute.isCurrentOf(context) ?? true)
+          ? ListenableBuilder(listenable: app.playbackTarget, builder: (_, _) => label())
+          : label();
     } else if (l.kind == 'image') {
       final id = pluginId;
       final session = id == null ? null : app.plugins.uiSession(id);
@@ -153,7 +193,7 @@ class PluginVisualLayers extends StatelessWidget {
       child = CustomPaint(painter: _VisualPathPainter(l, colors, gradient,
           visualColor(context, l.strokeColor, colors.first)));
     } else if (l.kind == 'ring') {
-      child = CustomPaint(painter: _RingPainter(colors.first, l.stroke));
+      child = const SizedBox.expand(); // ring painter receives the resolved progress below
     } else {
       child = DecoratedBox(decoration: BoxDecoration(
         shape: shape ? BoxShape.circle : BoxShape.rectangle,
@@ -162,24 +202,48 @@ class PluginVisualLayers extends StatelessWidget {
         gradient: gradient,
       ));
     }
-    // artwork remains visible even when decorative strength is zero.
-    final alpha = l.kind == 'group' || (l.kind == 'artwork' && style.target == PlayerStyleTarget.cover)
-        ? l.opacity : l.opacity * strength;
-    child = Opacity(opacity: alpha.clamp(0.0,1.0).toDouble(), child: child);
-    final anchor = Alignment(l.anchorX * 2 - 1, l.anchorY * 2 - 1);
-    if (l.scaleX != 1 || l.scaleY != 1) {
-      child = Transform.scale(scaleX: l.scaleX, scaleY: l.scaleY, alignment: anchor, child: child);
+    final content = child;
+    Widget decorated(Widget content) {
+      final visible = l.bindings['visible']?.evaluate((name) => _lookup(name,w,h));
+      if (visible == false) return const SizedBox.shrink();
+      if (l.kind == 'ring') {
+        content = CustomPaint(painter: _RingPainter(colors.first, l.stroke,
+            _bound(l,'progress',l.progress,w,h)));
+      }
+      final opacity = _bound(l,'opacity',l.opacity,w,h);
+      // Apply global strength only at leaves.
+      final alpha = l.kind == 'group' || (l.kind == 'artwork' && style.target == PlayerStyleTarget.cover)
+          ? opacity : opacity * strength;
+      content = Opacity(opacity: alpha.clamp(0.0,1.0).toDouble(), child: content);
+      final anchor = Alignment(l.anchorX * 2 - 1, l.anchorY * 2 - 1);
+      final sx = _bound(l,'scaleX',l.scaleX,w,h), sy = _bound(l,'scaleY',l.scaleY,w,h);
+      if (sx != 1 || sy != 1) {
+        content = Transform.scale(scaleX: sx, scaleY: sy, alignment: anchor, child: content);
+      }
+      final rotation = _bound(l,'rotation',l.rotation,w,h);
+      if (rotation != 0) {
+        content = Transform.rotate(angle: rotation * math.pi / 180, alignment: anchor, child: content);
+      }
+      final tx = _bound(l,'translateX',l.translateX,w,h), ty = _bound(l,'translateY',l.translateY,w,h);
+      if (tx != 0 || ty != 0) {
+        content = Transform.translate(offset: Offset(tx*w,ty*h), child: content);
+      }
+      final period = Duration(milliseconds: (l.period * 1000 / speed).round());
+      final isPlaying = app.playbackTarget.playing;
+      if (l.motion == 'rotate') {
+        content = RotatingCover(enabled: animate, playing: isPlaying, period: period, alignment: anchor, child: content);
+      } else if (l.motion == 'pulse') {
+        content = _PulseLayer(enabled: animate && isPlaying, period: period, child: content);
+      }
+      return content;
     }
-    if (l.rotation != 0) {
-      child = Transform.rotate(angle: l.rotation * math.pi / 180, alignment: anchor, child: child);
-    }
-    final period = Duration(milliseconds: (l.period * 1000 / speed).round());
-    if (l.motion == 'rotate') {
-      child = RotatingCover(enabled: animate, playing: playing, period: period, alignment: anchor, child: child);
-    } else if (l.motion == 'pulse') {
-      child = _PulseLayer(enabled: animate && playing, period: period, child: child);
-    }
-    return child;
+    // Only dependent nodes subscribe, and retain the static child (including
+    // bitmap leases). Do not tick the entire declaration tree.
+    final live = !preview && (ModalRoute.isCurrentOf(context) ?? true);
+    return live && (l.bindings.values.any((e) => e.usesPlayback) || l.motion != 'none')
+        ? ListenableBuilder(listenable: app.playbackTarget, child: content,
+            builder: (_, child) => decorated(child!))
+        : decorated(content);
   }
 }
 
@@ -231,18 +295,20 @@ class _VisualPathPainter extends CustomPainter {
 }
 
 class _RingPainter extends CustomPainter {
-  const _RingPainter(this.color,this.stroke);
+  const _RingPainter(this.color,this.stroke,this.progress);
   final Color color;
-  final double stroke;
+  final double stroke, progress;
   @override
   void paint(Canvas canvas, Size size) {
     final width = size.shortestSide * stroke;
     if (width <= 0) return;
-    canvas.drawOval((Offset.zero & size).deflate(width/2),
-      Paint()..color=color..style=PaintingStyle.stroke..strokeWidth=width);
+    final bounds = (Offset.zero & size).deflate(width/2);
+    final paint = Paint()..color=color..style=PaintingStyle.stroke..strokeWidth=width;
+    if (progress >= 1) { canvas.drawOval(bounds,paint); }
+    else if (progress > 0) { canvas.drawArc(bounds,-math.pi/2,2*math.pi*progress,false,paint); }
   }
   @override
-  bool shouldRepaint(_RingPainter old) => old.color != color || old.stroke != stroke;
+  bool shouldRepaint(_RingPainter old) => old.color != color || old.stroke != stroke || old.progress != progress;
 }
 
 class _PulseLayer extends StatefulWidget {

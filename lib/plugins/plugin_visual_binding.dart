@@ -1,0 +1,145 @@
+/// Typed, pure expression tree. Compiled once from manifest JSON, evaluated
+/// only for a native visual consumer. Never executes guest code.
+const visualNumericSources = {
+  'playback.progress', 'playback.positionMs', 'playback.durationMs',
+  'playback.speed', 'playback.volume', 'layout.width', 'layout.height',
+};
+const visualBooleanSources = {'playback.playing', 'playback.hasDuration'};
+const visualTextSources = {
+  'track.title', 'track.artist', 'track.album',
+  'playback.positionText', 'playback.durationText',
+};
+
+class VisualExpression {
+  const VisualExpression._(this.kind, this.value, this.args, this.isBoolean);
+  final String kind;
+  final Object value;
+  final List<VisualExpression> args;
+  final bool isBoolean;
+  int get cost => 1 + args.fold<int>(0, (n, a) => n + a.cost);
+  bool get usesPlayback => kind == 'bind' && (value as String).startsWith('playback.') ||
+      args.any((a) => a.usesPlayback);
+
+  static Never _invalid() => throw const FormatException('视觉表达式类型或结构无效');
+
+  factory VisualExpression.parse(Object? raw, {int depth = 0}) {
+    if (depth > 16) _invalid();
+    if (raw is bool) return VisualExpression._('literal', raw, const [], true);
+    if (raw is num && raw.isFinite) {
+      return VisualExpression._('literal', raw.toDouble(), const [], false);
+    }
+    if (raw is! Map) _invalid();
+    if (raw.length == 1 && raw['bind'] is String) {
+      final name = raw['bind'] as String;
+      if (!visualNumericSources.contains(name) && !visualBooleanSources.contains(name)) _invalid();
+      return VisualExpression._('bind', name, const [], visualBooleanSources.contains(name));
+    }
+    if (raw.length != 2 || raw['op'] is! String || raw['args'] is! List) _invalid();
+    final op = raw['op'] as String;
+    final input = raw['args'] as List;
+    final arity = switch (op) {
+      'abs' || 'neg' || 'not' => 1,
+      'clamp' || 'lerp' || 'if' => 3,
+      'add' || 'sub' || 'mul' || 'div' || 'mod' || 'min' || 'max' ||
+      'lt' || 'lte' || 'gt' || 'gte' || 'eq' || 'and' || 'or' => 2,
+      _ => -1,
+    };
+    if (input.length != arity) _invalid();
+    final args = input.map((a) => VisualExpression.parse(a, depth: depth + 1)).toList();
+    final bool boolean;
+    if (op == 'if') {
+      if (!args[0].isBoolean || args[1].isBoolean != args[2].isBoolean) _invalid();
+      boolean = args[1].isBoolean;
+    } else if (op == 'and' || op == 'or' || op == 'not') {
+      if (args.any((a) => !a.isBoolean)) _invalid();
+      boolean = true;
+    } else if (op == 'eq') {
+      if (args[0].isBoolean != args[1].isBoolean) _invalid();
+      boolean = true;
+    } else {
+      if (args.any((a) => a.isBoolean)) _invalid();
+      boolean = const {'lt','lte','gt','gte'}.contains(op);
+    }
+    return VisualExpression._('op', op, List.unmodifiable(args), boolean);
+  }
+
+  Object toJson() => switch (kind) {
+    'literal' => value,
+    'bind' => {'bind': value},
+    _ => {'op': value, 'args': args.map((a) => a.toJson()).toList()},
+  };
+
+  /// Missing data, zero divisors and nonfinite results propagate as null.
+  /// Conditional and boolean operators short-circuit.
+  Object? evaluate(Object? Function(String) lookup) {
+    if (kind == 'literal') return value;
+    if (kind == 'bind') {
+      final v = lookup(value as String);
+      if (isBoolean) return v is bool ? v : null;
+      return v is num && v.isFinite ? v.toDouble() : null;
+    }
+    final a = args[0].evaluate(lookup);
+    if (a == null) return null;
+    if (value == 'if') return args[a == true ? 1 : 2].evaluate(lookup);
+    if (value == 'not') return a != true;
+    if (value == 'and' && a == false) return false;
+    if (value == 'or' && a == true) return true;
+    if (value == 'abs') return (a as double).abs();
+    if (value == 'neg') return -(a as double);
+    final b = args[1].evaluate(lookup);
+    if (b == null) return null;
+    if (value == 'eq') return a == b;
+    if (value == 'and' || value == 'or') return b;
+    final x = a as double, y = b as double;
+    if (value == 'lt') return x < y;
+    if (value == 'lte') return x <= y;
+    if (value == 'gt') return x > y;
+    if (value == 'gte') return x >= y;
+    double? result;
+    switch (value) {
+      case 'add': result = x + y;
+      case 'sub': result = x - y;
+      case 'mul': result = x * y;
+      case 'div': result = y == 0 ? null : x / y;
+      case 'mod': result = y == 0 ? null : x % y;
+      case 'min': result = x < y ? x : y;
+      case 'max': result = x > y ? x : y;
+      case 'clamp':
+      case 'lerp':
+        final z = args[2].evaluate(lookup) as double?;
+        if (z == null) return null;
+        result = value == 'clamp'
+            ? (y <= z ? x.clamp(y, z).toDouble() : null)
+            : x + (y - x) * z;
+    }
+    return result != null && result.isFinite ? result : null;
+  }
+}
+
+const visualBoundRanges = <String,(double,double)>{
+  'opacity': (0,1), 'rotation': (-36000,36000),
+  'scaleX': (.01,4), 'scaleY': (.01,4),
+  'translateX': (-4,4), 'translateY': (-4,4),
+  'progress': (0,1),
+};
+
+Map<String,VisualExpression> parseVisualBindings(Object? raw, String kind) {
+  if (raw == null) return const {};
+  if (raw is! Map || raw.keys.any((key) => key is! String)) {
+    throw const FormatException('视觉属性绑定无效');
+  }
+  final result = <String,VisualExpression>{};
+  for (final entry in raw.entries) {
+    final key = entry.key as String;
+    if ((key != 'visible' && !visualBoundRanges.containsKey(key)) ||
+        (key == 'progress' && kind != 'ring')) {
+      throw const FormatException('不支持的视觉绑定属性');
+    }
+    final expression = VisualExpression.parse(entry.value);
+    if (expression.isBoolean != (key == 'visible')) {
+      throw const FormatException('视觉属性绑定类型不匹配');
+    }
+    result[key] = expression;
+  }
+  return Map.unmodifiable(result);
+}

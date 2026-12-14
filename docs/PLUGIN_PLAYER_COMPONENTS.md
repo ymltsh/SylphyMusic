@@ -125,3 +125,10 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 `playerStyles` 的 `target: text` 适用于播放页标题、歌手/专辑、音质文字及歌词预览。`options` 支持 `color`、`opacity`、`fontSize`、`lineHeight`、`letterSpacing`、`wordSpacing`、`shadowColor`、`shadowBlur`、`shadowOffsetX/Y`。歌词 active/past/future 状态可覆盖同名属性，例如 `activeShadowBlur`、`pastOpacity`、`futureColor`；未指定时使用通用属性或原生默认。`transitionMs` 设置歌词状态过渡时间（0–2000 ms），尊重系统减少动画设置。歌词时序、行定位及点击仍由宿主控制。通过 `editable: {"options.activeShadowBlur":"高亮光晕"}` 暴露声明的数值与颜色。
 
 独立图层 `kind: text` 选择静态 `text` 或 `bind: track.title/track.artist/track.album`，二者互斥；支持 `textAlign`、`maxLines` 和 `textStyle`（共用上述普通文字属性，不含状态前缀及 transitionMs）。属性绑定例如 `layers.0.textStyle.color`。绑定由宿主绘制，未向 JS 扩大播放器数据授权。完整歌词页、逐字歌词、文字渐变与描边尚不在本轮接入范围。
+
+
+### 实时属性绑定
+
+图层 `bindings` 将数值表达式绑定到 opacity、rotation、scaleX/Y、translateX/Y（相对本图层宽高）、圆环 progress（0–1），或将布尔表达式绑定到 visible。静态同名属性是缺失值/无效运算的回退值；结果按属性边界裁剪。`visible` 缺失回退显示。例：`{"kind":"ring","bindings":{"progress":{"bind":"playback.progress"}}}`；`{"rotation":{"op":"add","args":[15,{"op":"mul","args":[25,{"bind":"playback.progress"}]}]}}` 可作为 bindings。绑定由原生当前播放目标提供，不新增 JS 权限或轮询。数值源 playback.progress/positionMs/durationMs/speed/volume、layout.width/height（节点 dp）；布尔源 playback.playing/hasDuration。未知时长的进度与时长为缺失，文字节点可绑定 playback.positionText/durationText（未知时长显示 —）。
+
+表达式为 JSON AST：数值/布尔常量、`{bind:source}`、`{op,args}`。支持 add/sub/mul/div/mod/min/max、abs/neg、clamp(value,min,max)、lerp(from,to,t)、lt/lte/gt/gte/eq、and/or/not、if(condition,yes,no)。安装时校验类型与元数；不执行任意字符串或 guest。缺失值、零除、非有限值回退；条件和布尔短路。深度 16、每样式合计 4096 表达式节点暂作实时计算预算。仅依赖播放数据的活动图层订阅播放目标，静态内容保持，预览与非当前路由不持续订阅。

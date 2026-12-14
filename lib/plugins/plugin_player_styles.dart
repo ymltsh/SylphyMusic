@@ -1,4 +1,5 @@
 import 'plugin_package_archive.dart';
+import 'plugin_visual_binding.dart';
 
 /// Static, validated visual contributions. No guest code runs in a paint or
 /// animation callback. All values are JSON and belong to the approved package.
@@ -18,6 +19,7 @@ class PluginVisualLayer {
     this.scaleX = 1, this.scaleY = 1,
     this.text, this.bind, this.textStyle = const {},
     this.textAlign = 'center', this.maxLines = 2,
+    this.bindings = const {}, this.translateX = 0, this.translateY = 0, this.progress = 1,
   });
   final String kind, motion;
   final double x, y, width, height, opacity, radius, stroke, angle, period, rotation;
@@ -33,6 +35,10 @@ class PluginVisualLayer {
   final Map<String,Object> textStyle;
   final String textAlign;
   final int maxLines;
+  final Map<String,VisualExpression> bindings;
+  final double translateX, translateY, progress;
+  bool get usesPlayback => bindings.values.any((e) => e.usesPlayback) ||
+      (bind?.startsWith('playback.') ?? false);
   Iterable<PluginVisualLayer> get descendants sync* {
     yield this;
     for (final child in children) {
@@ -46,7 +52,7 @@ class PluginVisualLayer {
     _keys(m, {'kind','x','y','width','height','colors','opacity','radius',
       'stroke','angle','motion','period','radial','circular','rotation',
       'asset','fit','path','pathPaint','strokeColor','children','anchorX','anchorY','scaleX','scaleY',
-      'text','bind','textStyle','textAlign','maxLines'});
+      'text','bind','textStyle','textAlign','maxLines','bindings','translateX','translateY','progress'});
     final kind = _choice(m['kind'], {'rect','ellipse','ring','artwork','image','path','group','text'}, 'rect');
     final x = _number(m['x'], 0, 1, 0);
     final y = _number(m['y'], 0, 1, 0);
@@ -92,7 +98,7 @@ class PluginVisualLayer {
       final rawText = m['text'], rawBind = m['bind'];
       if ((rawText == null) == (rawBind == null) ||
           (rawText != null && (rawText is! String || rawText.length > 4096)) ||
-          (rawBind != null && !const {'track.title','track.artist','track.album'}.contains(rawBind))) {
+          (rawBind != null && !visualTextSources.contains(rawBind))) {
         throw const FormatException('文字图层内容或绑定无效');
       }
       text = rawText as String?;
@@ -105,7 +111,14 @@ class PluginVisualLayer {
     if (rawMaxLines is! int || rawMaxLines < 1 || rawMaxLines > 20) {
       throw const FormatException('文字行数无效');
     }
+    if (kind != 'ring' && m.containsKey('progress')) {
+      throw const FormatException('只有圆环支持进度');
+    }
     return PluginVisualLayer(
+      bindings: parseVisualBindings(m['bindings'], kind),
+      translateX: _number(m['translateX'], -4, 4, 0),
+      translateY: _number(m['translateY'], -4, 4, 0),
+      progress: _number(m['progress'], 0, 1, 1),
       text: text, bind: bind, textStyle: textStyle,
       textAlign: _choice(m['textAlign'], {'left','center','right','start','end'}, 'center'),
       maxLines: rawMaxLines,
@@ -137,6 +150,9 @@ class PluginVisualLayer {
     'angle': angle, 'rotation': rotation, 'motion': motion, 'period': period, 'radial': radial,
     'circular': circular, 'anchorX': anchorX, 'anchorY': anchorY,
     'scaleX': scaleX, 'scaleY': scaleY,
+    'translateX': translateX, 'translateY': translateY,
+    if (kind == 'ring') 'progress': progress,
+    if (bindings.isNotEmpty) 'bindings': bindings.map((k,v) => MapEntry(k,v.toJson())),
     if (asset != null) ...{'asset': asset, 'fit': fit},
     if (kind == 'path') ...{'path': path, 'pathPaint': pathPaint,
       if (strokeColor != null) 'strokeColor': strokeColor},
@@ -192,6 +208,7 @@ const _layerRanges = <String,(double,double)>{
   'opacity':(0,1),'radius':(0,.5),'stroke':(.001,.5),
   'angle':(-360,360),'rotation':(-360,360),'period':(1,120),
   'anchorX':(0,1),'anchorY':(0,1),'scaleX':(.01,4),'scaleY':(.01,4),
+  'translateX':(-4,4),'translateY':(-4,4),'progress':(0,1),
 };
 const _optionRanges = <String,(double,double)>{
   'thickness':(1,12),'thumbRadius':(0,12),'amplitude':(0,8),
@@ -273,7 +290,8 @@ class PluginPlayerStyle {
     final layers = rawLayers.map(PluginVisualLayer.parse).toList();
     final nodes = layers.expand((layer) => layer.descendants).toList();
     if (nodes.length > 128 ||
-        nodes.fold<int>(0, (n, layer) => n + layer.path.length) > 4096) {
+        nodes.fold<int>(0, (n, layer) => n + layer.path.length) > 4096 ||
+        nodes.fold<int>(0, (n, layer) => n + layer.bindings.values.fold<int>(0, (m, e) => m + e.cost)) > 4096) {
       throw const FormatException('样式绘制预算不足');
     }
     if ((target == PlayerStyleTarget.cover ||
