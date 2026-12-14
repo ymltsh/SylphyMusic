@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import {readPackage, packageLimit, apiVersion} from './package-format.mjs';
 const bytes = await readFile('plugin-marketplace/catalog.json');
 const catalog = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(bytes));
 if (bytes.length > 512*1024 || catalog.format !== 'sylphy.catalog.v1' ||
@@ -11,7 +12,7 @@ for (const r of catalog.releases) {
       !/^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?$/.test(r.version) ||
       !/^[a-f0-9]{64}$/.test(r.sha256) || typeof r.name !== 'string' ||
       r.name.length > 80 || r.id.length > 96 || r.version.length > 40 ||
-      r.apiVersion !== '0.1.0') throw Error('Invalid release');
+      !['0.1.0',apiVersion].includes(r.apiVersion)) throw Error('Invalid release');
   const key = r.id + '@' + r.version;
   if (seen.has(key)) throw Error('Duplicate release: ' + key);
   seen.add(key);
@@ -37,13 +38,15 @@ for (const r of catalog.releases) {
   const chunks = []; let count = 0;
   for await (const chunk of response.body) {
     count += chunk.length;
-    if (count > 2*1024*1024) throw Error('Package too large');
+    if (count > (r.apiVersion === apiVersion ? packageLimit : 2*1024*1024)) throw Error('Package too large');
     chunks.push(chunk);
   }
   const pkgBytes = Buffer.concat(chunks);
   if (createHash('sha256').update(pkgBytes).digest('hex') !== r.sha256) throw Error('Digest mismatch: ' + key);
-  const pkg = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(pkgBytes));
-  if (pkg.format !== 'sylphy.plugin.v1' || typeof pkg.script !== 'string' ||
+  // Historical published releases remain verifiable but cannot be installed by API 0.2.0 hosts.
+  const pkg = r.apiVersion === apiVersion ? readPackage(pkgBytes)
+    : JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(pkgBytes));
+  if ((r.apiVersion !== apiVersion && pkg.format !== 'sylphy.plugin.v1') || typeof pkg.script !== 'string' ||
       !['id','name','version','apiVersion'].every(k => pkg.manifest?.[k] === r[k])) throw Error('Manifest mismatch: ' + key);
   console.log('Verified ' + key);
 }

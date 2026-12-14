@@ -169,8 +169,8 @@ class PluginService extends ChangeNotifier {
   }
 
   static const _globalKey = 'plugins.enabled.v1';
-  static const _registryKey = 'plugins.registry.v1';
-  static const _activationKey = 'plugins.activating.v1';
+  static const _registryKey = 'plugins.registry.v2';
+  static const _activationKey = 'plugins.activating.v2';
   final AppDb _db;
   final String Function() _githubMirror;
   final PluginStore _store;
@@ -230,6 +230,21 @@ class PluginService extends ChangeNotifier {
     if(info==null || info['sealed']!=true || (info['bytes'] as int)>512*1024 ||
         !const {'image/png','image/jpeg','image/webp'}.contains(info['mimeType']))return null;
     try{return await resources.export(session,resourceId,maxBytes:512*1024);}catch(_){return null;}
+  }
+
+  /// Package assets are host-owned immutable bytes, not guest resource handles.
+  Future<Uint8List?> uiPackageAsset(String id, Object identity, String path) async {
+    if (!enabled || !identical(uiSession(id), identity)) return null;
+    final record = _records.where((item) => item.id == id).firstOrNull;
+    if (record == null || !record.enabled || !running(id)) return null;
+    try {
+      final bytes = await _store.verifiedAsset(record, path);
+      return enabled && identical(uiSession(id), identity) &&
+          identical(_records.where((item) => item.id == id).firstOrNull, record)
+          ? bytes : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   List<JsonObject> exportableResources(String id, Object identity) =>

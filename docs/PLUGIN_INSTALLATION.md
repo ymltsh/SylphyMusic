@@ -1,4 +1,4 @@
-# 插件安装与授权（实验 API 0.1.0）
+# 插件安装与授权（实验 API 0.2.0）
 
 ## 默认关闭
 
@@ -10,24 +10,9 @@
 
 ## 本地包
 
-当前采用单文件 UTF-8 JSON（.sylphyplugin）而非 ZIP；以后再扩展多文件包、签名及分发协议。包上限 2 MiB，脚本上限 1 MiB，安装记录受现有 256 Ki 字符序列化预算约束，不设独立安装数量上限；同时运行实例当前预算 32。只接受 API 0.1.0 与当前宿主支持的权限。示例：[source-info.sylphyplugin](../examples/plugins/source-info.sylphyplugin)。
+API 0.2.0 使用 ZIP 容器（.sylphyplugin），根目录包含 UTF-8 的 manifest.json、main.js，可选 assets/ 下的任意静态资源。仅接受 stored（不压缩）普通文件条目，禁止重复路径、特殊文件、加密、ZIP64、数据描述符和跨包路径；不向文件系统解包。整体包上限 16 MiB、单资源 8 MiB、入口及清单各 1 MiB，保护一次安装解析的工作集。旧 JSON 包不支持，旧安装记录不迁移。现有商店历史包须由维护者移植。旧布局亦不迁移。
 
-```json
-{
-  "format": "sylphy.plugin.v1",
-  "manifest": {
-    "id": "org.example.sourceinfo",
-    "name": "音源信息",
-    "version": "0.1.0",
-    "apiVersion": "0.1.0",
-    "permissions": ["sources.read"],
-    "commands": {"sourceinfo.inspect": "查看音乐源"}
-  },
-  "script": "sylphy.command('sourceinfo.inspect', async () => await sylphy.call('sources.list', {}));"
-}
-```
-
-安装时展示名称、ID、版本、全部申请权限及脚本 SHA-256；用户明确确认后保存，不执行。重复 ID 不静默覆盖；选择同 ID、不同版本的本地包时明确确认全部权限后替换，保留上一个版本并停用新版本。详见 [配置与版本](PLUGIN_CONFIGURATION.md)。启动前重新读取私有脚本、校验摘要，并把已校验的内容直接交给运行时，避免校验后再读取入口文件的竞争。摘要仅用于内容一致性检查，不证明发布者身份。用户可自行选择本地可信来源，不要求官方签名。
+安装时展示名称、ID、版本、全部申请权限及完整包 SHA-256；用户明确确认后保存，不执行。重复 ID 不静默覆盖；选择同 ID、不同版本的本地包时明确确认全部权限后替换，保留上一个版本并停用新版本。详见 [配置与版本](PLUGIN_CONFIGURATION.md)。启动前重新读取私有安装包、校验完整包摘要，并把已校验的内容直接交给运行时，避免校验后再读取入口文件的竞争。摘要仅用于内容一致性检查，不证明发布者身份。用户可自行选择本地可信来源，不要求官方签名。
 
 ## 当前能力
 

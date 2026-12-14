@@ -19,7 +19,7 @@ class PluginPackageExport {
       dialogTitle: '保存插件文件',
       fileName: fileName(package),
       bytes: package.exportBytes(),
-      mimeType: 'application/json',
+      mimeType: 'application/zip',
     );
     if (saved != null && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -39,7 +39,7 @@ class PluginPackageExport {
         : null;
     await SharePlus.instance.share(
       ShareParams(
-        files: [XFile.fromData(package.exportBytes(), mimeType: 'application/json')],
+        files: [XFile.fromData(package.exportBytes(), mimeType: 'application/zip')],
         fileNameOverrides: [fileName(package)],
         title: package.manifest.name,
         sharePositionOrigin: origin,

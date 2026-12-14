@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'plugin_configuration.dart';
+import 'plugin_package_archive.dart';
+export 'plugin_package_archive.dart' show pluginPackageLimit;
 import 'plugin_network_scope.dart';
 import 'plugin_services.dart';
 import 'plugin_ui.dart';
@@ -16,8 +18,7 @@ import 'plugin_player_styles.dart';
 import 'plugin_source_adapter.dart';
 import 'plugin_source_ui.dart';
 
-const pluginApiVersion = '0.1.0';
-const pluginPackageLimit = 2 * 1024 * 1024;
+const pluginApiVersion = '0.2.0';
 const pluginScriptLimit = 1024 * 1024;
 const supportedPluginPermissions = {
   'sources.read',
@@ -204,18 +205,22 @@ class PluginManifest {
 }
 
 class PluginPackage {
-  PluginPackage._(this.manifest, this.script, this.digest, Uint8List bytes)
-      : _bytes = Uint8List.fromList(bytes);
+  PluginPackage._(this.manifest, this.script, this.digest, this._bytes, this._assets);
   final PluginManifest manifest;
   final String script, digest;
   final Uint8List _bytes;
+  final Map<String, Uint8List> _assets;
 
-  /// Original package, not reconstructed from installed settings or script.
+  /// The digest identifies the entire approved package, including assets.
   Uint8List exportBytes() => Uint8List.fromList(_bytes);
-  String get packageDigest => sha256.convert(_bytes).toString();
+  String get packageDigest => digest;
+  Uint8List? asset(String path) {
+    final bytes = _assets[path];
+    return bytes == null ? null : Uint8List.fromList(bytes);
+  }
+  bool hasAsset(String path) => _assets.containsKey(path);
 
-  /// Parse off the UI isolate. This first format is a bounded, single-file
-  /// JSON package, not a ZIP; no arbitrary archive extraction is involved.
+  /// Package parsing, integrity checking and text decoding run off the UI isolate.
   static Future<PluginPackage> read(String path) => compute(_readPackage, path);
 
   static Future<PluginPackage> fromBytes(Uint8List bytes) =>
@@ -236,24 +241,23 @@ Future<Uint8List> _boundedRead(File file, int limit) async {
 Future<PluginPackage> _readPackage(String path) async =>
     _parsePackage(await _boundedRead(File(path), pluginPackageLimit));
 
-PluginPackage _parsePackage(Uint8List bytes) {
-  if (bytes.length > pluginPackageLimit) {
+PluginPackage _parsePackage(Uint8List input) {
+  if (input.length > pluginPackageLimit) {
     throw const FormatException('插件文件过大');
   }
-  final raw = jsonDecode(utf8.decode(bytes));
-  if (raw is! Map || raw['format'] != 'sylphy.plugin.v1') {
-    throw const FormatException('不支持的插件包格式');
+  final bytes = Uint8List.fromList(input);
+  final entries = readPluginArchive(bytes);
+  final manifestBytes = entries.remove('manifest.json')!;
+  final scriptBytes = entries.remove('main.js')!;
+  if (manifestBytes.length > pluginScriptLimit ||
+      scriptBytes.isEmpty || scriptBytes.length > pluginScriptLimit) {
+    throw const FormatException('插件清单或脚本无效');
   }
-  final manifest = PluginManifest.parse(raw['manifest']);
-  final script = raw['script'];
-  if (script is! String || script.isEmpty || script.length > pluginScriptLimit) {
-    throw const FormatException('插件脚本无效');
-  }
-  final scriptBytes = utf8.encode(script);
-  if (scriptBytes.length > pluginScriptLimit) {
-    throw const FormatException('插件脚本过大');
-  }
-  return PluginPackage._(manifest, script, sha256.convert(scriptBytes).toString(), bytes);
+  final manifest = PluginManifest.parse(jsonDecode(utf8.decode(manifestBytes)));
+  final script = utf8.decode(scriptBytes);
+  if (script.trim().isEmpty) throw const FormatException('插件脚本无效');
+  return PluginPackage._(manifest, script, sha256.convert(bytes).toString(),
+      bytes, Map.unmodifiable(entries));
 }
 
 class InstalledPlugin {
@@ -378,14 +382,14 @@ class InstalledPlugin {
   };
 }
 
-/// Registry stores only metadata in settings; immutable approved script
-/// bytes live in the private app directory. No directory enumeration.
+/// Registry stores metadata; the immutable approved package lives in the
+/// private app directory. Assets are read by package-relative name, never extracted.
 class PluginStore {
   PluginStore(this.root);
   final Directory root;
 
-  File _script(InstalledPlugin plugin) =>
-      File(p.join(root.path, plugin.id, plugin.digest + '.js'));
+  File _package(InstalledPlugin plugin) =>
+      File(p.join(root.path, plugin.id, plugin.digest + '.sylphyplugin'));
 
   List<InstalledPlugin> decode(String? value) {
     if (value == null) return [];
@@ -412,35 +416,43 @@ class PluginStore {
   }
 
   Future<void> write(InstalledPlugin record, PluginPackage package) async {
-    final file = _script(record);
-    final bytes = utf8.encode(package.script);
-    if (bytes.length > pluginScriptLimit ||
-        sha256.convert(bytes).toString() != record.digest) {
+    final file = _package(record);
+    if (package.digest != record.digest || package.manifest.id != record.id) {
       throw const FormatException('插件内容校验失败');
     }
     await file.parent.create(recursive: true);
-    final temporary = File(file.path + '.tmp');
-    await temporary.writeAsBytes(bytes, flush: true);
     if (await file.exists()) {
-      // Content-addressed files may be referenced by the current/rollback
-      // record. Reuse identical bytes, never delete a live approved script.
-      await verifiedSource(record);
-      await temporary.delete();
+      await _verifiedPackage(record);
       return;
     }
-    await temporary.rename(file.path);
+    final temporary = File(file.path + '.tmp');
+    try {
+      await temporary.writeAsBytes(package.exportBytes(), flush: true);
+      await temporary.rename(file.path);
+    } finally {
+      if (await temporary.exists()) await temporary.delete();
+    }
   }
 
-  Future<String> verifiedSource(InstalledPlugin plugin) async {
-    final bytes = await _boundedRead(_script(plugin), pluginScriptLimit);
-    if (sha256.convert(bytes).toString() != plugin.digest) {
+  Future<PluginPackage> _verifiedPackage(InstalledPlugin plugin) async {
+    final package = await PluginPackage.read(_package(plugin).path);
+    if (package.digest != plugin.digest ||
+        jsonEncode(package.manifest.toJson()) != jsonEncode(plugin.manifest.toJson())) {
       throw const FormatException('插件内容已改变，请重新安装');
     }
-    return utf8.decode(bytes);
+    return package;
+  }
+
+  Future<String> verifiedSource(InstalledPlugin plugin) async =>
+      (await _verifiedPackage(plugin)).script;
+
+  Future<Uint8List?> verifiedAsset(InstalledPlugin plugin, String path) async {
+    if (!isPluginAssetPath(path)) return null;
+    return (await _verifiedPackage(plugin)).asset(path);
   }
 
   Future<void> remove(InstalledPlugin plugin) async {
-    final file = _script(plugin);
+    final file = _package(plugin);
     if (await file.exists()) await file.delete();
   }
 }

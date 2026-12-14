@@ -1,4 +1,4 @@
-// Experimental SylphyMusic API 0.1.0. Bundled classic JS script; no Node globals.
+// Experimental SylphyMusic API 0.2.0. Bundled classic JS script; no Node globals.
 type SylphyJson = null | boolean | number | string | SylphyJson[] | {[key: string]: SylphyJson};
 type SylphyHandler = (payload: SylphyJson) => SylphyJson | void | Promise<SylphyJson | void>;
 interface SylphyHttpRequest {

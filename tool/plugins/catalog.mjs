@@ -2,6 +2,7 @@
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { dirname, resolve, relative, sep, isAbsolute } from 'node:path';
+import {readPackage, packageLimit, apiVersion} from './package-format.mjs';
 
 const [name, output, ...paths] = process.argv.slice(2);
 if (!name || name.length > 100 || !output || paths.length === 0 || paths.length > 128) {
@@ -17,18 +18,18 @@ for (const path of paths) {
   if (!rel || isAbsolute(rel) || rel === '..' || rel.startsWith('..' + sep)) {
     throw new Error('Packages must be inside the catalog output directory: ' + path);
   }
-  if ((await stat(absolute)).size > 2 * 1024 * 1024) throw new Error('Package too large');
+  if ((await stat(absolute)).size > packageLimit) throw new Error('Package too large');
   const bytes = await readFile(absolute);
-  if (bytes.length > 2 * 1024 * 1024) throw new Error('Package too large');
-  const pkg = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+  if (bytes.length > packageLimit) throw new Error('Package too large');
+  const pkg = readPackage(bytes);
   const m = pkg?.manifest;
-  if (pkg?.format !== 'sylphy.plugin.v1' || !m ||
+  if (!m ||
       typeof m.id !== 'string' || m.id.length > 96 ||
       !/^[a-z0-9][a-z0-9_-]*(\.[a-z0-9][a-z0-9_-]*)+$/.test(m.id) ||
       typeof m.name !== 'string' || !m.name.trim() || m.name.length > 80 ||
       typeof m.version !== 'string' || m.version.length > 40 ||
       !/^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?$/.test(m.version) ||
-      m.apiVersion !== '0.1.0' || typeof pkg.script !== 'string') {
+      m.apiVersion !== apiVersion || typeof pkg.script !== 'string') {
     throw new Error('Invalid package: ' + path);
   }
   const key = m.id + '@' + m.version;
