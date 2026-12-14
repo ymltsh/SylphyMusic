@@ -11,12 +11,24 @@ class PluginNativeActions {
   static Future<void> run(BuildContext context,PluginService service,String pluginId,
       Object session,PluginNativeAction action) async {
     bool active()=>service.canNativeAction(pluginId,session,action);
-    if(_busy || !context.mounted || !active())return;
+    if(!context.mounted || !active())return;
+    if(action.kind.isPlaybackControl){
+      try{await service.runPlaybackControlAction(pluginId,session,action.kind);}
+      catch(_){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('播放操作失败，请重试。')));}
+      return;
+    }
+    if(_busy)return;
     final name=service.installed.where((p)=>p.id==pluginId).firstOrNull?.manifest.name;
     if(name==null)return;
     _busy=true;
     try{
       switch(action.kind){
+        case PluginNativeActionKind.play:
+        case PluginNativeActionKind.pause:
+        case PluginNativeActionKind.toggle:
+        case PluginNativeActionKind.next:
+        case PluginNativeActionKind.previous:
+          break; // Handled before file-dialog serialization.
         case PluginNativeActionKind.selectPlaybackTarget:
           await service.runPlaybackTargetAction(pluginId,session,local:false);
         case PluginNativeActionKind.releasePlaybackTarget:

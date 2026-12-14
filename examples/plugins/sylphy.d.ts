@@ -47,7 +47,7 @@ type SylphyUiBlock =
   | {type: "keyValue"; label: string; value: string}
   | {type: "progress"; label: string; progress: number}
   | {type: "divider"};
-type SylphyNativeAction = {type:'files.pick'}|{type:'files.save';id?:string}|{type:'player.target.select'}|{type:'player.target.local'};
+type SylphyNativeAction = {type:'files.pick'}|{type:'files.save';id?:string}|{type:'player.target.select'}|{type:'player.target.local'}|{type:'player.play'|'player.pause'|'player.toggle'|'player.next'|'player.previous'};
 type SylphyUiNode = {flex?:number;anchor?:'topStart'|'topCenter'|'topEnd'|'centerStart'|'center'|'centerEnd'|'bottomStart'|'bottomCenter'|'bottomEnd'} & (
   | {type:'row'|'wrap';children:SylphyUiNode[];gap?:number;align?:'start'|'center'|'end'}
   | {type:'column';children:SylphyUiNode[];gap?:number;align?:'start'|'center'|'end'|'stretch'}
@@ -298,7 +298,7 @@ export interface SylphyVisualBase {
   translateX?:number; translateY?:number;
   bindings?:Partial<Record<"visible"|SylphyAnimatedProperty,SylphyVisualExpression>>;
   animation?:SylphyVisualAnimation;
-  onTap?:{label:string} & ({set:string;value:SylphyVisualExpression}|{nativeAction:{type:string;id?:string}});
+  onTap?:{label:string} & ({set:string;value:SylphyVisualExpression}|{nativeAction:SylphyNativeAction});
 }
 export type SylphyVisualLayer = SylphyVisualBase & (
   | {kind:"rect"|"ellipse"|"artwork"}

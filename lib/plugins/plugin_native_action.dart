@@ -3,9 +3,15 @@ enum PluginNativeActionKind {
   importFile('files.pick','files.import'),
   saveFile('files.save','files.export'),
   selectPlaybackTarget('player.target.select','player.delegate'),
-  releasePlaybackTarget('player.target.local','player.delegate');
+  releasePlaybackTarget('player.target.local','player.delegate'),
+  play('player.play','player.control'),
+  pause('player.pause','player.control'),
+  toggle('player.toggle','player.control'),
+  next('player.next','player.control'),
+  previous('player.previous','player.control');
   const PluginNativeActionKind(this.wire,this.permission);
   final String wire,permission;
+  bool get isPlaybackControl=>permission=='player.control';
 }
 class PluginNativeAction {
   const PluginNativeAction(this.kind,this.id);
@@ -18,7 +24,7 @@ class PluginNativeAction {
     final kind=PluginNativeActionKind.values.where((k)=>k.wire==raw['type']).firstOrNull;
     final id=raw['id'];
     if(kind==null || (id!=null && (id is! String || !RegExp(r'^[a-fA-F0-9-]{36}$').hasMatch(id))) ||
-       (const {PluginNativeActionKind.importFile,PluginNativeActionKind.selectPlaybackTarget,PluginNativeActionKind.releasePlaybackTarget}.contains(kind) && id!=null)){
+       (kind!=PluginNativeActionKind.saveFile && id!=null)){
       throw const FormatException('Invalid native action');
     }
     return PluginNativeAction(kind,id as String?);

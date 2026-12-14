@@ -182,6 +182,7 @@ class PluginService extends ChangeNotifier {
 
   Future<void> Function(String,Object,bool)? playbackTargetAction;
   bool Function(String,Object,bool)? canPlaybackTargetAction;
+  Future<void> Function(PluginNativeActionKind)? playbackControlAction;
 
   Future<void> runPlaybackTargetAction(String id,Object identity,{required bool local})async{
     _fileSession(id,identity,'player.delegate');
@@ -190,9 +191,17 @@ class PluginService extends ChangeNotifier {
     await action(id,identity,local);
   }
 
+  Future<void> runPlaybackControlAction(String id,Object identity,PluginNativeActionKind kind) async {
+    _fileSession(id,identity,'player.control');
+    final action=playbackControlAction;
+    if(!kind.isPlaybackControl || action==null)throw const PluginException('target_unavailable');
+    await action(kind);
+  }
+
   bool canNativeAction(String id,Object identity,PluginNativeAction action) {
     final session=_manager.activeSession(id,identity);
     if(!enabled || session==null || !session.permissions.contains(action.kind.permission))return false;
+    if(action.kind.isPlaybackControl)return playbackControlAction!=null;
     return switch(action.kind){
       PluginNativeActionKind.selectPlaybackTarget=>canPlaybackTargetAction?.call(id,identity,false)==true,
       PluginNativeActionKind.releasePlaybackTarget=>canPlaybackTargetAction?.call(id,identity,true)==true,

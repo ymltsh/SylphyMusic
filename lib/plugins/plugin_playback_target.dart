@@ -7,6 +7,7 @@ import '../services/playback.dart';
 import 'plugin_host.dart';
 import 'plugin_manager.dart';
 import 'plugin_service.dart';
+import 'plugin_native_action.dart';
 import 'plugin_store.dart';
 
 /// Provider-defined media, not a registered library source.
@@ -178,6 +179,14 @@ class PluginPlaybackTarget extends ChangeNotifier {
   bool get showPicker => pickerCandidates.isNotEmpty;
 
   void register(PluginHost host) {
+    plugins.playbackControlAction=(kind)=>switch(kind){
+      PluginNativeActionKind.play=>play(),
+      PluginNativeActionKind.pause=>pause(),
+      PluginNativeActionKind.toggle=>toggle(),
+      PluginNativeActionKind.next=>next(),
+      PluginNativeActionKind.previous=>previous(),
+      _=>Future<void>.error(const PluginException('invalid_argument')),
+    };
     plugins.canPlaybackTargetAction=(id,session,local)=>_owns(id,session) &&
       (local?(_id==id && identical(_session,session)):(!_switching && !_busy && _localCommands==0 && _id!=id));
     plugins.playbackTargetAction=(id,session,local)async{
@@ -499,6 +508,7 @@ class PluginPlaybackTarget extends ChangeNotifier {
     _expiry?.cancel();
     _clearProgress();
     plugins.playbackTargetAction=null;plugins.canPlaybackTargetAction=null;
+    plugins.playbackControlAction=null;
     plugins.removeListener(_refresh);
     local.viewState.removeListener(_localView);
     local.removeListener(_localChanged);

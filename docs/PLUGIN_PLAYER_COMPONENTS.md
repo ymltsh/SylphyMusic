@@ -144,3 +144,5 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 `group.repeat: {count,limit}` 的 count 为数值表达式，向下取整并限制在 0–limit（缺失为 0）；limit 是声明的最大活动副本数。子节点可以读取最近重复组的 `repeat.index`（从 0 起）、`repeat.count`、`repeat.fraction`（0–1，单项为 0），并用已有位移等属性排列。重复组自身读取外层上下文，嵌套组覆盖索引上下文。最大展开后仍共用原 128 活动节点、4096 路径段、表达式及关键帧预算，不按静态模板数量绕开预算。
 
 独立组件 `visual.state` 声明数值或布尔初值，例如 `{"expanded":false}`，表达式读取 `state.expanded`。每个挂载实例独立；离开/移除、声明初值变化或会话变化重置，不写入插件存储或布局。`onTap: {label,set,value}` 在真实点击时计算 value 并更新已声明状态，例如 `{"label":"切换","set":"expanded","value":{"op":"not","args":[{"bind":"state.expanded"}]}}`。也可用 `{label,nativeAction}` 复用原有原生动作及权限；必须在安装清单申请动作所需权限。预览、隐藏、非当前路由或失效会话不能执行。原生组件样式不可拦截点击；无动作叶子不捕获指针。当前不提供逐帧 JS、通用集合 Provider、拖动手势或持久实例状态。
+
+原生点击动作示例 `{"label":"播放或暂停","nativeAction":{"type":"player.toggle"}}`，另需 `player.control`。play/pause/next/previous 同样由现有当前播放目标执行，既支持本机也支持远程播放；原生视觉样式不可使用这些动作。点击区域随图层的空间变换和动画移动。实例临时状态随组件卸载重置，路由覆盖但仍挂载时保持状态。

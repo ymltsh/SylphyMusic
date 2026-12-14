@@ -285,9 +285,29 @@ class _PluginVisualRenderer extends StatelessWidget {
         gradient: gradient,
       ));
     }
-    if(l.kind!='group' && l.onTap==null)child=IgnorePointer(child:child);
     final content = child;
     final live = !preview && (ModalRoute.isCurrentOf(context) ?? true);
+    Widget hitTarget(Widget content){
+      final tap=l.onTap;
+      Widget passive()=>l.kind=='group'?content:IgnorePointer(child:content);
+      if(tap==null || !interactive || !live)return passive();
+      final id=pluginId,owner=session;
+      if(id==null || owner==null)return passive();
+      final action=tap.nativeAction;
+      if(action!=null && !app.plugins.canNativeAction(id,owner,action))return passive();
+      return Semantics(button:true,label:tap.label,child:GestureDetector(
+        behavior:HitTestBehavior.opaque,onTap:(){
+          if(!context.mounted || !(ModalRoute.isCurrentOf(context)??true) ||
+              !identical(app.plugins.uiSession(id),owner))return;
+          if(action!=null){
+            unawaited(PluginNativeActions.run(context,app.plugins,id,owner,action));
+          }else{
+            final value=tap.value!.evaluate((name)=>_lookup(name,w,h,scope));
+            if(value!=null)setValue(tap.key!,value);
+          }
+        },child:content));
+    }
+
     Widget decorated(Widget content, {double? phase}) {
       double property(String key,double fallback) {
         final bound = _bound(l,key,fallback,w,h,scope);
@@ -313,7 +333,7 @@ class _PluginVisualRenderer extends StatelessWidget {
         child: Transform.rotate(angle: property('rotation',l.rotation)*math.pi/180,
           alignment: anchor, child: Transform.scale(
             scaleX: property('scaleX',l.scaleX),scaleY: property('scaleY',l.scaleY),
-            alignment: anchor, child: Opacity(opacity: alpha.clamp(0.0,1.0).toDouble(),child:content))));
+            alignment: anchor, child: Opacity(opacity: alpha.clamp(0.0,1.0).toDouble(),child:hitTarget(content)))));
     }
     Widget active(Widget content) {
       final visible = l.bindings['visible']?.evaluate((name)=>_lookup(name,w,h,scope));
@@ -338,29 +358,10 @@ class _PluginVisualRenderer extends StatelessWidget {
       }
       return content;
     }
-    Widget hitTarget(Widget content){
-      final tap=l.onTap;
-      if(tap==null || !interactive || !live)return content;
-      final id=pluginId,owner=session;
-      if(id==null || owner==null)return content;
-      final action=tap.nativeAction;
-      if(action!=null && !app.plugins.canNativeAction(id,owner,action))return content;
-      return Semantics(button:true,label:tap.label,child:GestureDetector(
-        behavior:HitTestBehavior.opaque,onTap:(){
-          if(!context.mounted || !(ModalRoute.isCurrentOf(context)??true) ||
-              !identical(app.plugins.uiSession(id),owner))return;
-          if(action!=null){
-            unawaited(PluginNativeActions.run(context,app.plugins,id,owner,action));
-          }else{
-            final value=tap.value!.evaluate((name)=>_lookup(name,w,h,scope));
-            if(value!=null)setValue(tap.key!,value);
-          }
-        },child:content));
-    }
     // Put the gesture inside the visibility gate; a hidden node cannot act.
     Widget render(Widget content) {
       final visible=l.bindings['visible']?.evaluate((name)=>_lookup(name,w,h,scope));
-      return visible==false ? const SizedBox.shrink() : hitTarget(active(content));
+      return visible==false ? const SizedBox.shrink() : active(content);
     }
     return live && (l.bindings.values.any((e)=>e.usesPlayback) ||
         l.motion != 'none' || l.animation?.trigger == 'playing')
