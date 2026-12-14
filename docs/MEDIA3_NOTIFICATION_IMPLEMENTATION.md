@@ -43,7 +43,7 @@ Activity 再次可见，以及界面首次连接 Controller 时，发送仅本�
 
 编译结果以实际提交对应的 CI 为准；通知、后台长暂停、HyperOS、蓝牙、真实声音与来源兼容性由用户自主验收。不将历史编译记录作为当前功能验证。
 
-参考：[Media3 后台服务](https://developer.android.com/media/media3/session/background-playback)、[SimpleBasePlayer](https://developer.android.com/reference/androidx/media3/common/SimpleBasePlayer)、[固定依赖版本](https://developer.android.com/jetpack/androidx/releases/media3)。附件原始设计保留于 [架构蓝图](ANDROID_MPV_MEDIA3_ARCHITECTURE.md)，其中尚未交付的里程碑不能视为已完成。
+参考：[Media3 后台服务](https://developer.android.com/media/media3/session/background-playback)、[SimpleBasePlayer](https://developer.android.com/reference/androidx/media3/common/SimpleBasePlayer)、[固定依赖版本](https://developer.android.com/jetpack/androidx/releases/media3)。
 
 ## 原生依赖与历史音频实验
 

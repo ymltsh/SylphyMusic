@@ -34,7 +34,7 @@ manifest.permissions 申请 network.access。明确授权范围为任意 HTTP / 
 
 ## 后续音源动态端点接入
 
-目前已新增真实端点授权及协议探测 API，详见 [端点 API](PLUGIN_ENDPOINTS.md)；未实施实际地址切换。现有 SourceConnections.validate 流程以已保存 SourceProfile 为准，AdapterFactory.create 根据 profile 构造协议适配器，Emby/Jellyfin 需要服务端及账号身份验证，Subsonic/WebDAV 等不能仅通过可达性证明身份。后续通用 API 应将用户对指定端点的认证使用授权、身份验证、会话级地址覆盖分开；不允许插件直接修改 SourceProfile 或复用未获授权的原始凭据；为媒体代理、原生播放 URL、同步及写操作审核端点使用时机。不在核心引入主备地址、网络环境判断和切换策略。全局关闭时撤销地址覆盖，原始地址保留。
+已授权的地址可通过 `sources.endpoint.probe` 探测，并由 `sources.endpoint.activate` 临时启用读取路由。探测本身不切换地址，临时租约不修改原始来源配置。详见 [端点 API](PLUGIN_SOURCE_PROVIDER.md#endpoints)。
 
 ## 云编译
 

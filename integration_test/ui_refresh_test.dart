@@ -23,8 +23,8 @@ import 'package:sylphy_music/ui/rotating_cover.dart';
 import 'package:sylphy_music/ui/app_theme.dart';
 import 'package:sylphy_music/ui/system_bars.dart';
 
-import '../test/live_emby_test.dart' show MemoryVault;
-import '../test/playback_native_test.dart' show wav;
+import '../test/support/memory_vault.dart';
+import '../test/support/wav_fixture.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();

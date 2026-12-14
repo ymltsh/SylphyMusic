@@ -43,4 +43,4 @@ api.describe 另返回已获授权的 events 列表。业务事件按注册与�
 api.describe 同时返回 extensions（name/kind），仅列出当前会话获准的公开业务扩展点；注册和用户选择仍是独立条件。
 
 
-新增独立源贡献 manifest.sourceProviders 与 source.provider.<id>，通过原生 MusicAdapter 接入真实索引及媒体读取；另有明确授权的原生音源读取路由 API。参见 [音源 Provider](PLUGIN_SOURCE_PROVIDER.md) / [读取路由](PLUGIN_ENDPOINTS.md)。
+新增独立源贡献 manifest.sourceProviders 与 source.provider.<id>，通过原生 MusicAdapter 接入真实索引及媒体读取；另有明确授权的原生音源读取路由 API。参见 [音源 Provider](PLUGIN_SOURCE_PROVIDER.md) / [读取路由](PLUGIN_SOURCE_PROVIDER.md#endpoints)。

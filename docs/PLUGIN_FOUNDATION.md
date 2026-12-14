@@ -52,7 +52,7 @@ API 独立版本化，先标 experimental。增强插件异常回退原生行为
 新增播放页声明式组件扩展，使用 v5 统一属性和独立授权、稳定组件引用、静态编辑预览、会话绑定与有界内容提供，参见 [播放页组件扩展](PLUGIN_PLAYER_COMPONENTS.md)。
 
 
-原生音源临时读取路由与独立插件音源已接入现有适配器、索引、缓存和播放服务，见 [音源 Provider](PLUGIN_SOURCE_PROVIDER.md) / [读取路由](PLUGIN_ENDPOINTS.md)。仅提供通用契约，具体选择策略及第三方协议由插件实现。
+原生音源临时读取路由与独立插件音源已接入现有适配器、索引、缓存和播放服务，见 [音源 Provider](PLUGIN_SOURCE_PROVIDER.md) / [读取路由](PLUGIN_SOURCE_PROVIDER.md#endpoints)。仅提供通用契约，具体选择策略及第三方协议由插件实现。
 
 
 v1.0.97 新增通用 [音源界面及实例配置](PLUGIN_SOURCE_UI.md)：在原生音源编辑页提供宿主渲染的表单、操作、逐地址授权及路由状态，第三方 Provider 可从普通添加入口创建独立配置的来源。

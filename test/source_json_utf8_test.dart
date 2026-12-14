@@ -5,19 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sylphy_music/core/models.dart';
 import 'package:sylphy_music/services/sources.dart';
 
-import 'media_proxy_test.dart' show NetworkTestBinding;
-
-class _MemoryVault extends AuthVault {
-  final values = <String, String>{};
-
-  @override
-  Future<String?> read(String id, String name) async => values[name];
-
-  @override
-  Future<void> write(String id, String name, String value) async {
-    values[name] = value;
-  }
-}
+import 'support/memory_vault.dart';
+import 'support/network_test_binding.dart';
 
 void main() {
   NetworkTestBinding();
@@ -26,7 +15,7 @@ void main() {
     () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));
-      final vault = _MemoryVault();
+      final vault = MemoryVault();
       final adapter = EmbyAdapter(
         SourceProfile(
           id: 'source',
@@ -49,7 +38,7 @@ void main() {
         await request.response.close();
       });
       await adapter.login('fixture');
-      expect(vault.values['userId'], '测试');
+      expect(await vault.read('source', 'userId'), '测试');
 
       bytes = [
         ...utf8.encode('{"AccessToken":"fixture","User":{"Id":"'),
@@ -57,7 +46,7 @@ void main() {
         ...utf8.encode('"}}'),
       ];
       await expectLater(adapter.login('fixture'), throwsFormatException);
-      expect(vault.values['userId'], '测试');
+      expect(await vault.read('source', 'userId'), '测试');
     },
   );
 }

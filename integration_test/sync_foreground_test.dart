@@ -12,8 +12,8 @@ import 'package:sylphy_music/core/models.dart';
 import 'package:sylphy_music/services/native_lifecycle.dart';
 import 'package:sylphy_music/services/local_library.dart';
 
-import '../test/live_emby_test.dart' show MemoryVault;
-import '../test/playback_native_test.dart' show wav;
+import '../test/support/memory_vault.dart';
+import '../test/support/wav_fixture.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();

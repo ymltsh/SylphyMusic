@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sylphy_music/ui/design_system/miuix_adaptive.dart';
 import 'package:sylphy_music/ui/miuix/miuix_dock_navigation.dart';
 
 void main() {
@@ -38,6 +37,7 @@ void main() {
       );
       final dock = find.byType(MiuixGlassNavigationBar);
       expect(dock, findsOneWidget);
+      expect(find.byType(MiuixNavigationBar), findsNothing);
       expect(tester.getSize(dock).height, 56);
       final glass = tester.widget<MiuixGlassNavigationBar>(dock);
       expect(glass.items, hasLength(4));
@@ -86,26 +86,76 @@ void main() {
     expect(glass.selectedColor, palette.colors.primary);
   });
 
-  testWidgets('Miuix outlined section does not insert Material Card', (
+  testWidgets('Miuix dock dispatches the selected tab without owning state', (
+    tester,
+  ) async {
+    var lastSelected = -1;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MiuixTheme(
+          data: MiuixThemeData.light(),
+          child: Scaffold(
+            bottomNavigationBar: MiuixDockNavigation(
+              selectedIndex: 0,
+              labels: const ['首页', '音乐库', '歌单', '我的'],
+              icons: const [
+                Icons.home_outlined,
+                Icons.library_music_outlined,
+                Icons.queue_music_outlined,
+                Icons.person_outline,
+              ],
+              onSelected: (value) => lastSelected = value,
+            ),
+            body: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+    expect(
+      find.byKey(const ValueKey('miuix-bottom-navigation')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('音乐库'));
+    expect(lastSelected, 1);
+    await tester.tap(find.text('歌单'));
+    expect(lastSelected, 2);
+  });
+
+  testWidgets('dock is compact and preserves one bottom gesture inset', (
     tester,
   ) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: MiuixTheme(
+        home: MediaQuery(
+          data: const MediaQueryData(
+            padding: EdgeInsets.only(bottom: 24),
+            viewPadding: EdgeInsets.only(bottom: 24),
+          ),
+          child: MiuixTheme(
             data: MiuixThemeData.light(),
-            child: const SylphyMiuixStyle(
-              active: true,
-              child: SylphyAdaptiveCard(
-                materialOutlined: true,
-                child: Text('收藏分组'),
+            child: Scaffold(
+              body: const SizedBox.expand(),
+              bottomNavigationBar: MiuixDockNavigation(
+                selectedIndex: 3,
+                labels: const ['首页', '音乐库', '歌单', '我的'],
+                icons: const [
+                  Icons.home_outlined,
+                  Icons.library_music_outlined,
+                  Icons.queue_music_outlined,
+                  Icons.person_outline,
+                ],
+                onSelected: (_) {},
               ),
             ),
           ),
         ),
       ),
     );
-    expect(find.byType(Card), findsNothing);
-    expect(find.byType(MiuixCard), findsOneWidget);
+    await tester.pumpAndSettle();
+    final nav = find.byKey(const ValueKey('miuix-bottom-navigation'));
+    expect(tester.getSize(nav).height, 56);
+    final totalHeight = tester.getSize(find.byType(Scaffold)).height;
+    final barBottom = tester.getBottomLeft(nav).dy;
+    expect(totalHeight - barBottom, closeTo(28, 1));
   });
 }

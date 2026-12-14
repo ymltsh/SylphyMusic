@@ -14,8 +14,8 @@ import 'package:sylphy_music/services/media_assets.dart';
 import 'package:sylphy_music/services/sources.dart';
 import 'package:sylphy_music/services/webdav_tags.dart';
 
-import 'live_emby_test.dart' show MemoryVault;
-import 'media_proxy_test.dart' show NetworkTestBinding;
+import 'support/memory_vault.dart';
+import 'support/network_test_binding.dart';
 
 List<int> number(int value, int bytes, {bool sync = false}) => [
   for (var i = bytes - 1; i >= 0; i--)

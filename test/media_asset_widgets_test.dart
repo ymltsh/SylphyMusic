@@ -13,7 +13,7 @@ import 'package:sylphy_music/ui/lyrics_page.dart';
 import 'package:sylphy_music/ui/player_cover.dart';
 import 'package:sylphy_music/ui/rotating_cover.dart';
 
-import 'live_emby_test.dart' show MemoryVault;
+import 'support/memory_vault.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -1,4 +1,4 @@
-# 飞牛音乐（fnOS Music）源接入：首期
+# 飞牛音乐（fnOS Music）源接入
 
 本补丁针对 **NAS 上的官方「飞牛音乐」应用**，而不是将 Sylphy Music 安装成 fnOS 应用（`.fpk`）。
 

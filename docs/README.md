@@ -1,72 +1,75 @@
 # 文档索引
 
-| 文档 | 用途 |
-|---|---|
-| [插件商店](PLUGIN_MARKETPLACE.md) | GitHub 静态索引、手动更新、订阅、缓存与来源绑定 |
-| [插件基础设施](PLUGIN_FOUNDATION.md) / [QuickJS 运行时](PLUGIN_RUNTIME.md) / [安装与授权](PLUGIN_INSTALLATION.md) / [能力 API](PLUGIN_CAPABILITIES.md) / [扩展平台契约](PLUGIN_EXTENSIONS.md) / [配置与版本](PLUGIN_CONFIGURATION.md) / [界面扩展](PLUGIN_UI.md) / [开放分发](PLUGIN_DISTRIBUTION.md) / [音乐业务 API](PLUGIN_MUSIC_API.md) / [事件与任务](PLUGIN_TASKS.md) / [故障与停用](PLUGIN_RELIABILITY.md) | 实验性插件契约、执行后端、默认关闭、安装权限及云构建边界 |
-| [模型管理与用途](LLM_MODELS.md) | 添加、测试和选用模型、备用与重试、升级兼容 |
-| [听歌报告](LISTENING_REPORT.md) | 日 / 周 / 月 / 年统计、长期汇总、旧数据范围与图片分享 |
-| [分层长期记忆 V25](RP_LAYERED_V25.md) | 日记 / 周记 / 月记、互动证据、摘要撤回与 v24 迁移 |
-| [Android SAF 本地文件夹](ANDROID_SAF_LOCAL_FOLDER.md) | 系统文件夹授权、私有音频 / LRC 副本、重新扫描与来源清理 |
-| [笔友留言 V20](PENPAL_MAILBOX_V20.md) | 按角色保存留言、下次新来信回复、历史记录及数据库前向迁移 |
-| [Android 后台 / 锁屏整合补丁](ANDROID_LOCKSCREEN_PLAYBACK_PATCH_2026-11-14.md) | 连续音频焦点、独立 WakeLock、有界停滞恢复与原生诊断备份 |
-| [在线封面兜底](ONLINE_ARTWORK.md) | 原音源优先、在线图片匹配、缓存与元数据发送范围 |
-| [设备间快速迁移](DEVICE_TRANSFER.md) | 局域网配对、手动配置迁移范围、接收排障与使用限制 |
-| [OpenList Lite Android](OPENLIST_LITE_ANDROID.md) | 独立分支、本地 OpenList 服务、原生依赖构建与 WebDAV 接入 |
-| [更新与发布流程](../update.md) | 手动更新、正式 / 测试版清单、本地打包与显式 GitHub 发布 |
-| [Android 正式签名](ANDROID_SIGNING.md) | 正式证书、私钥备份、验签与测试版迁移限制 |
-| [项目 README](../README.md) | 面向用户的功能、音源、下载、快速开始与技术栈 |
-| [AGENTS](../AGENTS.md) | 协作约定、工程边界与私密数据 |
-| [ARCH 入口](../ARCH.md) / [架构正文](ARCHITECTURE.md) | 模块、来源能力、数据流与生命周期 |
-| [CONTRIBUTING](../CONTRIBUTING.md) | 环境、运行、编译交付、用户验证、私密联调、打包与验收边界 |
-| [PROJECT_SPEC_v3.8](PROJECT_SPEC_v3.8.md) | 产品目标，不代表全部实现或验收完成 |
-| [PROGRESS](PROGRESS.md) | 最新证据、剩余工作和验收输出 |
-| [TEST_PLAN](TEST_PLAN.md) | 完整真实环境验收清单 |
-| [RELEASE_GATES](RELEASE_GATES.md) | 独立验收待办，不属于发布流程 |
-| [每日分时推荐与 LLM V14](DAILY_SLOTS_LLM_V14.md) | 刷新时段、两阶段请求、等待预算及成功标记 |
-| [来信布局与导出 V13](LETTER_UI_V13.md) | 自拟信件标题、封面主题与导出选项、v13 迁移 |
-| [音乐笔友角色彩蛋](PENPAL_CHARACTER_PRESETS.md) | 风精灵希露菲卡片、应用入口与提示词范围 |
-| [与笔友聊天](PENPAL_CHAT.md) | 连续对话、主动观点与记忆管理 |
-| [角色卡与隐藏彩蛋 V18](CHARACTER_CARDS_V18.md) | 稳定角色身份、彩蛋默认隐藏、独立聊天/记忆、角色编辑与删除 |
-| [音乐笔友与来信存档](PENPAL_RECOMMENDATIONS.md) | 分段推荐信、SQLite v12 私人存档与独立清理 |
-| [每日精选封面与提示词](RECOMMENDATION_SHOWCASE_PROMPT.md) | 首页 / 详情封面叠卡与自定义 LLM 推荐偏好 |
-| [APPEARANCE](APPEARANCE.md) | 一级页自定义背景、可选主色、页面标题与连续列表 |
-| [播放生命周期整合](INTEGRATED_PLAYBACK_LIFECYCLE.md) | 统一停滞恢复、实验性 AO 重载、前台系统观测与通知封面共享 |
-| [媒体会话状态投影重构](MEDIA_SESSION_PROJECTION_REDESIGN_2026-11-09.md) | 暂停、焦点保持、缓冲、恢复及错误的统一媒体会话映射 |
-| [播放与音频焦点重构](PLAYBACK_ARCHITECTURE_FOCUS_REFACTOR.md) | 临时失焦恢复资格、5 分钟前台保留及焦点申请边界 |
-| [Media3 通知实施](MEDIA3_NOTIFICATION_IMPLEMENTATION.md) | 原生 mpv、单一 MediaLibraryService、Controller、缓存租约与当前边界 |
-| [mpv + Media3 设计蓝图](ANDROID_MPV_MEDIA3_ARCHITECTURE.md) | 附件设计参考；实施范围以本轮实施说明为准 |
-| [媒体通知设计](MEDIA_NOTIFICATION_DESIGN.md) | 单一媒体会话、真实进度时钟、标准 MediaStyle 与状态发布边界 |
-| [ANDROID_SYNC_FGS](ANDROID_SYNC_FGS.md) | 手动同步通知、引擎生命周期、暂停与系统时限 |
-| [ANDROID_SYSTEM_BARS](ANDROID_SYSTEM_BARS.md) | Android 手势条透明沉浸、系统图标明暗与安全边距 |
-| [LLM 推荐增强](LLM_RECOMMENDATION.md) | 默认关闭的模型重排、推荐文案、API 配置与元数据发送边界 |
-| [推荐设置](RECOMMENDATION_SETTINGS.md) | 基础推荐、LLM 增强、换新与数据分区及操作逻辑 |
-| [横屏与 PC](DESKTOP_LANDSCAPE.md) | 横屏迷你播放器、应用内快捷键与 Windows 自定义字体 |
-| [RECOMMENDATION_V1](RECOMMENDATION_V1.md) | 每日精选、专辑推荐、数据统计和热榜缓存 |
-| [COVER_FLOW](COVER_FLOW.md) | 专辑 / 歌单封面流、分批数据接入与会话内视图切换 |
-| [PLAYER_LAYOUT_EDITOR](PLAYER_LAYOUT_EDITOR.md) | 播放页全画布组件、圆角 / 黑胶 / 沉浸封面、v5 模板与旧版边界 |
-| [DIAGNOSTIC_LOGGING](DIAGNOSTIC_LOGGING.md) | 用户主动启用的诊断日志、导出 / 分享与隐私边界 |
-| [单曲循环 EOF 错误竞争](REPEAT_ONE_EOF_ERROR_RACE.md) | 曲尾错误短暂延迟、完成事件协调与旧重连任务失效 |
-| [播放稳定性诊断 V2](PLAYBACK_STABILITY_DIAGNOSTICS_V2.md) | 通知 Play → FGS / 焦点 → mpv → AO 重载的关联日志及 ADB 双快照采集 |
-| [后台持续播放学习清单](BACKGROUND_PLAYBACK_LEARNING.md) | 棉花音乐 APK 的代理探活 / 恢复证据、我们自身的风险与改进优先级；仅分析待办 |
-| [分块缓存参考分析](FRAGMENT_CACHE_REFERENCE.md) | 片段 / 空洞、范围写锁、滚动提交、LRU 与完整文件迁移，以及现有缓存的升级建议 |
-| [LAUNCHER_ICONS](LAUNCHER_ICONS.md) | Android 备用桌面图标、activity-alias 切换与资源生成 |
-| [FN_MUSIC](FN_MUSIC.md) | 飞牛音乐原生音源首期接入方式及限制 |
-| [WEBDAV](WEBDAV.md) | 连接、扫描、歌词 / 封面与限制 |
-| [LRC_API](LRC_API.md) | 可选在线歌词补充、配置与缓存边界 |
-| [EMBY_LYRICS](EMBY_LYRICS.md) | Emby 带时间歌词格式、旧缓存升级与手动导入优先级 |
-| [NATIVE_DEPENDENCIES](NATIVE_DEPENDENCIES.md) | libmpv / FFmpeg 来源、许可与待办 |
-| [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES.txt) | 已解析 Dart 依赖许可证 |
-| [native_licenses](native_licenses/README.md) | 原生许可证文本与说明 |
-| [测试音频](../test/fixtures/README.md) | 合成素材与用途 |
+[项目首页](../README.md) · [协作约定](../AGENTS.md) · [开发指南](../CONTRIBUTING.md) · [发布流程](../update.md) · [当前版本说明](releases/1.1.4-openlist.68.md)
 
-用户当前指令决定工作范围。需求与计划提供背景，代码说明当前实现，日志和进度记录实际验证；编译成功即可交付；静态分析、测试和设备验证由用户负责，不默认执行验证修复流程。发现冲突时核对代码和用户已确认的变更，更新对应文档。
+## 开发与交付
 
-- [第三方播放页组件扩展](PLUGIN_PLAYER_COMPONENTS.md)
+- [架构说明](ARCHITECTURE.md)
+- [当前状态与验证边界](PROGRESS.md)
+- [风灵音乐 · 当前产品规格](PROJECT_SPEC_v3.8.md)
+- [风灵音乐：完整功能真实环境验收清单](TEST_PLAN.md)
+- [独立验收待办](RELEASE_GATES.md)
+- [Android 正式签名](ANDROID_SIGNING.md)
+- [原生媒体依赖记录](NATIVE_DEPENDENCIES.md)
+- [设备间快速迁移（v1）](DEVICE_TRANSFER.md)
 
-- [音源 Provider](PLUGIN_SOURCE_PROVIDER.md) / [原生音源读取路由](PLUGIN_ENDPOINTS.md)
+## 音源、同步与缓存
 
-- [音源界面及实例配置](PLUGIN_SOURCE_UI.md)
+- [SylphyMusic OpenList Edition (Android arm64) — preview](OPENLIST_LITE_ANDROID.md)
+- [Android SAF 本地文件夹导入](ANDROID_SAF_LOCAL_FOLDER.md)
+- [Android 手动同步前台服务](ANDROID_SYNC_FGS.md)
+- [飞牛音乐（fnOS Music）源接入](FN_MUSIC.md)
+- [WebDAV 来源](WEBDAV.md)
+- [Emby 歌词时间轴](EMBY_LYRICS.md)
+- [LrcApi 在线歌词补充](LRC_API.md)
+- [联合缓存与媒体资源持久化](MEDIA_ASSETS.md)
+- [在线封面兜底](ONLINE_ARTWORK.md)
 
+## 播放与界面
+
+- [Android 媒体通知与原生播放服务](MEDIA3_NOTIFICATION_IMPLEMENTATION.md)
+- [诊断日志（用户主动启用）](DIAGNOSTIC_LOGGING.md)
+- [播放页编辑器（v5）](PLAYER_LAYOUT_EDITOR.md)
+- [自定义外观](APPEARANCE.md)
 - [Android Miuix 与共享界面规范](MIUIX.md)
-- 历史设计与阶段实施记录（不作为现行规范）：[整理前文档索引](https://github.com/ymltsh/SylphyMusic/blob/702213fe642c33e93a8d54564369b9ad95974aaf/docs/README.md)。
+- [横屏与 PC](DESKTOP_LANDSCAPE.md)
+- [专辑与歌单封面流](COVER_FLOW.md)
+- [Android 手势条沉浸显示](ANDROID_SYSTEM_BARS.md)
+- [Android 应用图标切换](LAUNCHER_ICONS.md)
+
+## 推荐与音乐笔友
+
+- [推荐与音乐笔友](RECOMMENDATION_SETTINGS.md)
+- [模型管理与用途](LLM_MODELS.md)
+- [模型推荐与回退](LLM_RECOMMENDATION.md)
+- [听歌报告](LISTENING_REPORT.md)
+- [音乐笔友、角色卡与来信](PENPAL_RECOMMENDATIONS.md)
+- [音乐笔友角色彩蛋](PENPAL_CHARACTER_PRESETS.md)
+- [与笔友聊天](PENPAL_CHAT.md)
+- [分层长期记忆](RP_LAYERED_V25.md)
+
+## 插件开发
+
+- [插件基础设施 0.1](PLUGIN_FOUNDATION.md)
+- [插件安装与授权](PLUGIN_INSTALLATION.md)
+- [QuickJS-NG 运行时](PLUGIN_RUNTIME.md)
+- [通用插件配置与版本管理](PLUGIN_CONFIGURATION.md)
+- [插件能力 API](PLUGIN_CAPABILITIES.md)
+- [通用插件扩展平台](PLUGIN_EXTENSIONS.md)
+- [通用事件与任务调度](PLUGIN_TASKS.md)
+- [插件平台故障与停用契约](PLUGIN_RELIABILITY.md)
+- [插件商店 v1](PLUGIN_MARKETPLACE.md)
+- [开放插件分发（实验协议 v1）](PLUGIN_DISTRIBUTION.md)
+
+## 插件接口
+
+- [通用音乐业务 API](PLUGIN_MUSIC_API.md)
+- [公共歌词扩展契约](PLUGIN_LYRICS_EXTENSIONS.md)
+- [音源 Provider 与临时路由](PLUGIN_SOURCE_PROVIDER.md)
+- [音源界面及实例配置](PLUGIN_SOURCE_UI.md)
+- [播放页组件与视觉样式](PLUGIN_PLAYER_COMPONENTS.md)
+- [插件界面与布局树](PLUGIN_UI.md)
+
+## 许可证与历史记录
+
+[第三方许可](THIRD_PARTY_LICENSES.txt) · [原生许可](native_licenses/README.md) · [测试素材](../test/fixtures/README.md) · [整理前的设计文档和版本说明](https://github.com/ymltsh/SylphyMusic/tree/1b20fe10126582f7135525f189d74b72fab74b7f/docs)

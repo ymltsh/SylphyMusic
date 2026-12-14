@@ -84,7 +84,7 @@
 
 角色书信与聊天需要自行配置兼容 Chat Completions 的 LLM 服务，可能产生服务费用。关闭模型增强或推荐请求失败时，原生播放器与本地推荐仍可使用。
 
-[音乐笔友与来信](docs/PENPAL_RECOMMENDATIONS.md) · [角色卡](docs/CHARACTER_CARDS_V18.md) · [聊天](docs/PENPAL_CHAT.md) · [日记与长期记忆](docs/RP_LAYERED_V25.md) · [LLM 配置](docs/LLM_RECOMMENDATION.md)
+[音乐笔友与来信](docs/PENPAL_RECOMMENDATIONS.md) · [角色卡](docs/PENPAL_RECOMMENDATIONS.md#角色卡) · [聊天](docs/PENPAL_CHAT.md) · [日记与长期记忆](docs/RP_LAYERED_V25.md) · [LLM 配置](docs/LLM_RECOMMENDATION.md)
 
 ### 听歌报告
 
@@ -155,7 +155,7 @@ Android 通过文件选择器导入的音乐会复制到应用管理目录；桌
 
 - [插件商店与收录](docs/PLUGIN_MARKETPLACE.md) · [开发指南](docs/PLUGIN_FOUNDATION.md) · [TypeScript SDK](examples/plugins/sylphy.d.ts) · [示例与模板](examples/plugins) · [打包分发](docs/PLUGIN_DISTRIBUTION.md)
 - [通用 UI 组件](docs/PLUGIN_UI.md) · [音源界面](docs/PLUGIN_SOURCE_UI.md) · [播放页组件](docs/PLUGIN_PLAYER_COMPONENTS.md)
-- [音乐业务 API](docs/PLUGIN_MUSIC_API.md) · [事件与任务](docs/PLUGIN_TASKS.md) · [音源 Provider](docs/PLUGIN_SOURCE_PROVIDER.md) · [读取路由](docs/PLUGIN_ENDPOINTS.md)
+- [音乐业务 API](docs/PLUGIN_MUSIC_API.md) · [事件与任务](docs/PLUGIN_TASKS.md) · [音源 Provider](docs/PLUGIN_SOURCE_PROVIDER.md) · [读取路由](docs/PLUGIN_SOURCE_PROVIDER.md#endpoints)
 
 ## 隐私与安全
 

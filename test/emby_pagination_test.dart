@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sylphy_music/core/models.dart';
 import 'package:sylphy_music/services/sources.dart';
 
-import 'media_proxy_test.dart' show NetworkTestBinding;
-import 'live_emby_test.dart' show MemoryVault;
+import 'support/memory_vault.dart';
+import 'support/network_test_binding.dart';
 
 void main() {
   NetworkTestBinding();

@@ -92,4 +92,92 @@ void main() {
     await tester.tap(find.text('打开'));
     expect(taps, 1);
   });
+
+  testWidgets(
+    'Material mode keeps a Material card and unchanged search decoration',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Column(
+                children: [
+                  const SylphyAdaptiveCard(child: Text('原有分组')),
+                  TextField(
+                    decoration: SylphyMiuixStyle.searchDecoration(
+                      context,
+                      hintText: '搜索',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.byType(Card), findsOneWidget);
+      expect(find.byType(MiuixCard), findsNothing);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.decoration?.filled, isNot(true));
+      expect(field.decoration?.border, InputBorder.none);
+    },
+  );
+
+  testWidgets('Miuix cards and pill search use semantic Miuix surfaces', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MiuixTheme(
+            data: MiuixThemeData.light(),
+            child: SylphyMiuixStyle(
+              active: true,
+              child: Builder(
+                builder: (context) => Column(
+                  children: [
+                    const SylphyAdaptiveCard(child: Text('原有分组')),
+                    TextField(
+                      decoration: SylphyMiuixStyle.searchDecoration(
+                        context,
+                        hintText: '搜索',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(MiuixCard), findsOneWidget);
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.decoration?.filled, isTrue);
+    expect(field.decoration?.border, isA<OutlineInputBorder>());
+    expect(field.decoration?.prefixIcon, isA<Icon>());
+  });
+
+  testWidgets('Miuix outlined section does not insert Material Card', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MiuixTheme(
+            data: MiuixThemeData.light(),
+            child: const SylphyMiuixStyle(
+              active: true,
+              child: SylphyAdaptiveCard(
+                materialOutlined: true,
+                child: Text('收藏分组'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(Card), findsNothing);
+    expect(find.byType(MiuixCard), findsOneWidget);
+  });
 }

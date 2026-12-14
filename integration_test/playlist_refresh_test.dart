@@ -14,8 +14,8 @@ import 'package:sylphy_music/ui/cover_art.dart';
 import 'package:sylphy_music/ui/player_bar.dart';
 import 'package:sylphy_music/ui/playlist_page.dart';
 
-import '../test/live_emby_test.dart' show MemoryVault;
-import '../test/playback_native_test.dart' show wav;
+import '../test/support/memory_vault.dart';
+import '../test/support/wav_fixture.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();

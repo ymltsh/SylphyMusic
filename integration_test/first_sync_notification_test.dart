@@ -10,7 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sylphy_music/core/app_controller.dart';
 import 'package:sylphy_music/core/models.dart';
 
-import '../test/live_emby_test.dart' show MemoryVault;
+import '../test/support/memory_vault.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
