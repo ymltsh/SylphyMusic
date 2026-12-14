@@ -8,6 +8,7 @@ import '../../core/app_controller.dart';
 import '../../core/models.dart';
 import '../../core/player_layout.dart';
 import '../../plugins/plugin_player_styles.dart';
+import '../../plugins/plugin_configuration.dart';
 import '../system_bars.dart';
 import 'layout_editing.dart';
 import 'layout_renderer.dart';
@@ -614,6 +615,22 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
     if (style == null) return const [];
     void write(String key,Object value) => update(Map.unmodifiable({...values,key:value}));
     return [
+      for(final field in style.parameterFields)
+        if(field.type=='boolean')
+          SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(field.label),
+            value:style.parameterValue(field) as bool,onChanged:(v)=>write('params.${field.key}',v))
+        else if(field.type=='select')
+          ListTile(contentPadding:EdgeInsets.zero,title:Text(field.label),
+            trailing:DropdownButton<String>(value:style.parameterValue(field) as String,
+              items:[for(final e in field.options.entries)DropdownMenuItem(value:e.key,child:Text(e.value))],
+              onChanged:(v){if(v!=null)write('params.${field.key}',v);}))
+        else
+          ListTile(contentPadding:EdgeInsets.zero,title:Text(field.label),
+            subtitle:Text(style.parameterValue(field).toString(),maxLines:2,overflow:TextOverflow.ellipsis),
+            trailing:const Icon(Icons.edit_outlined),onTap:()async{
+              final value=await _namedVisualParameterDialog(field,style.parameterValue(field));
+              if(mounted && value!=null)write('params.${field.key}',value);
+            }),
       for (final p in style.parameters)
         if (p.isColor)
           ListTile(
@@ -634,6 +651,24 @@ class _PlayerLayoutEditorState extends State<PlayerLayoutEditor> {
       if (values.isNotEmpty)
         TextButton(onPressed:()=>update(const {}),child:const Text('恢复样式默认参数')),
     ];
+  }
+
+  Future<Object?> _namedVisualParameterDialog(PluginConfigField field,Object value)async{
+    final controller=TextEditingController(text:value.toString());
+    try{
+      return await showDialog<Object>(context:context,builder:(ctx)=>AlertDialog(
+        title:Text(field.label),content:TextField(controller:controller,
+          maxLength:field.type=='integer'?11:2048,
+          keyboardType:field.type=='integer'?const TextInputType.numberWithOptions(signed:true):TextInputType.text),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('取消')),
+          TextButton(onPressed:(){
+            final result=field.type=='integer'?int.tryParse(controller.text):controller.text;
+            if(field.accepts(result))Navigator.pop(ctx,result);
+          },child:const Text('确定')),
+        ],
+      ));
+    }finally{controller.dispose();}
   }
 
   Future<Object?> _visualColorDialog(PluginStyleParameter parameter) async {

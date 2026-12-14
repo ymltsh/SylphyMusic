@@ -73,7 +73,7 @@ class VisualDataSchema {
         if(item is! Map)invalid();
         rows.add(row(item,schema));
       }
-      result[full]=List.unmodifiable(rows);
+      result[full]=List<Map<String,Object>>.unmodifiable(rows);
     }
     for(final e in row(scalars,fields).entries){result['data.${e.key}']=e.value;}
     return Map.unmodifiable(result);

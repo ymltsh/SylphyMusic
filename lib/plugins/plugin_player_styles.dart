@@ -3,6 +3,7 @@ import 'plugin_visual_binding.dart';
 import 'plugin_visual_animation.dart';
 import 'plugin_visual_structure.dart';
 import 'plugin_visual_data.dart';
+import 'plugin_configuration.dart';
 
 /// Static, validated visual contributions. No guest code runs in a paint or
 /// animation callback. All values are JSON and belong to the approved package.
@@ -316,6 +317,7 @@ class PluginPlayerStyle {
     required this.id, required this.label, required this.target,
     required this.layers, required this.options, required this.editable,
     this.state = const {},this.data=VisualDataSchema.empty,
+    this.parameterFields=const [],this.parameterValues=const {},
   });
   final String id, label;
   final PlayerStyleTarget target;
@@ -324,6 +326,14 @@ class PluginPlayerStyle {
   final Map<String,String> editable;
   final Map<String,Object> state;
   final VisualDataSchema data;
+  final List<PluginConfigField> parameterFields;
+  final Map<String,Object> parameterValues;
+  Object parameterValue(PluginConfigField field)=>parameterValues[field.key]??field.initial;
+  Map<String,Object> get parameterScope=>{
+    for(final field in parameterFields) 'params.${field.key}':parameterValue(field),
+    for(final field in parameterFields)if(field.type=='select')
+      'params.${field.key}.index':field.options.keys.toList().indexOf(parameterValue(field) as String),
+  };
   String? text(String key) => options[key] as String?;
   double? number(String key) => options[key] as double?;
   Object? color(String key) => options[key];
@@ -335,11 +345,12 @@ class PluginPlayerStyle {
     if (editable.isNotEmpty) 'editable': editable,
     if (state.isNotEmpty) 'state': state,
     if(!data.isEmpty)'data':data.toJson(),
+    if(parameterFields.isNotEmpty)'parameters':parameterFields.map((field)=>field.toJson()).toList(),
   };
 
   factory PluginPlayerStyle.parse(String id, Object? raw) {
     final m = _object(raw);
-    _keys(m, {'label','target','layers','options','editable','state','data'});
+    _keys(m, {'label','target','layers','options','editable','state','data','parameters'});
     final label = m['label'];
     if (label is! String || label.trim().isEmpty || label.length > 80) {
       throw const FormatException('样式名称无效');
@@ -357,9 +368,20 @@ class PluginPlayerStyle {
     }
     final data=VisualDataSchema.parse(m['data']);
     if(!data.isEmpty && target!=PlayerStyleTarget.component)throw const FormatException('只有独立组件拥有数据 Provider');
-    final scope = {...data.numericScope,for(final entry in state.entries) 'state.${entry.key}':entry.value is bool};
+    final parameters=PluginConfigField.parseList(m['parameters']);
+    if(parameters.length>64 || parameters.any((field)=>!VisualDataSchema.name(field.key))){
+      throw const FormatException('视觉参数名称或数量无效');
+    }
+    if(parameters.isNotEmpty && const {PlayerStyleTarget.progress,PlayerStyleTarget.controls,PlayerStyleTarget.text}.contains(target)){
+      throw const FormatException('具名绑定参数需要图层样式');
+    }
+    final scope = {...data.numericScope,for(final entry in state.entries) 'state.${entry.key}':entry.value is bool,
+      for(final field in parameters)if(field.type=='boolean'||field.type=='integer')'params.${field.key}':field.type=='boolean',
+      for(final field in parameters)if(field.type=='select')'params.${field.key}.index':false};
+    final textScope={...data.textScope,for(final field in parameters)
+      if(field.type=='text'||field.type=='select')'params.${field.key}'};
     final layers = rawLayers.map((raw)=>PluginVisualLayer.parse(raw,scope:scope,
-      textScope:data.textScope,collections:data.collections)).toList();
+      textScope:textScope,collections:data.collections)).toList();
     final nodes = layers.expand((layer) => layer.descendants).toList();
     if (target != PlayerStyleTarget.component && nodes.any((l)=>l.gestures.isNotEmpty)) {
       throw const FormatException('原生样式不能拦截交互');
@@ -439,7 +461,7 @@ class PluginPlayerStyle {
     }
     final result = PluginPlayerStyle(id:id,label:label,target:target,
       layers:List.unmodifiable(layers),options:Map.unmodifiable(options),
-      editable:Map.unmodifiable(editable),state:state,data:data);
+      editable:Map.unmodifiable(editable),state:state,data:data,parameterFields:parameters);
     for (final entry in editable.entries) {
       if (result._parameter(entry.key, entry.value) == null) {
         throw const FormatException('样式参数绑定无效');
@@ -450,6 +472,13 @@ class PluginPlayerStyle {
 
   PluginStyleParameter? _parameter(String path,String label) {
     final parts = path.split('.');
+    if(parts.length==3 && parts[0]=='options' && target==PlayerStyleTarget.text &&
+        (parts[1]=='gradientColors'||parts[1].endsWith('GradientColors'))){
+      final colors=options[parts[1]],index=int.tryParse(parts[2]);
+      if(colors is List && index!=null && index>=0 && index<colors.length){
+        return PluginStyleParameter(path,label,colors[index] as Object);
+      }
+    }
     if (parts.length == 2 && parts[0] == 'options') {
       final value = options[parts[1]];
       if (value == null) return null;
@@ -484,6 +513,11 @@ class PluginPlayerStyle {
         if (parts[offset] == 'strokeColor' && value != null) {
           return PluginStyleParameter(path,label,value);
         }
+      } else if(parts.length==offset+3 && parts[offset]=='textStyle' && parts[offset+1]=='gradientColors' && layer.kind=='text'){
+        final colors=layer.textStyle['gradientColors'],index=int.tryParse(parts[offset+2]);
+        if(colors is List && index!=null && index>=0 && index<colors.length){
+          return PluginStyleParameter(path,label,colors[index] as Object);
+        }
       } else if (parts.length == offset + 2 && parts[offset] == 'textStyle' && layer.kind == 'text') {
         final key = parts[offset + 1];
         final value = layer.textStyle[key];
@@ -505,19 +539,21 @@ class PluginPlayerStyle {
   ];
 
   PluginPlayerStyle resolve(Map<String,Object> values) {
-    if (values.isEmpty || editable.isEmpty) return this;
+    if (values.isEmpty || (editable.isEmpty && parameterFields.isEmpty)) return this;
     final json = toJson();
+    Map<String,Object> mutableOptions(Map<String,Object> input)=>{
+      for(final e in input.entries)e.key:e.value is List?List<Object>.of(e.value as List):e.value};
     Map<String,Object?> mutableLayer(PluginVisualLayer layer) {
       final json = layer.toJson();
       json['colors'] = List<Object>.of(layer.colors);
-      if (layer.textStyle.isNotEmpty) json['textStyle'] = Map<String,Object>.of(layer.textStyle);
+      if (layer.textStyle.isNotEmpty) json['textStyle'] = mutableOptions(layer.textStyle);
       if (layer.children.isNotEmpty) {
         json['children'] = layer.children.map(mutableLayer).toList();
       }
       return json;
     }
     final layerJson = layers.map(mutableLayer).toList();
-    final optionJson = Map<String,Object>.of(options);
+    final optionJson = mutableOptions(options);
     for (final parameter in parameters) {
       final value = values[parameter.path];
       if (value == null) continue;
@@ -530,7 +566,8 @@ class PluginPlayerStyle {
       }
       final parts = parameter.path.split('.');
       if (parts[0] == 'options') {
-        optionJson[parts[1]] = checked;
+        if(parts.length==3){(optionJson[parts[1]] as List<Object>)[int.parse(parts[2])]=checked;}
+        else {optionJson[parts[1]] = checked;}
       } else {
         var offset = 1;
         var layer = layerJson[int.parse(parts[offset++])];
@@ -541,7 +578,9 @@ class PluginPlayerStyle {
         if (parts[offset] == 'colors') {
           (layer['colors'] as List<Object>)[int.parse(parts[offset + 1])] = checked;
         } else if (parts[offset] == 'textStyle') {
-          (layer['textStyle'] as Map<String,Object>)[parts[offset + 1]] = checked;
+          final textStyle=layer['textStyle'] as Map<String,Object>;
+          if(parts.length==offset+3){(textStyle[parts[offset+1]] as List<Object>)[int.parse(parts[offset+2])]=checked;}
+          else{textStyle[parts[offset+1]]=checked;}
         } else {
           layer[parts[offset]] = checked;
         }
@@ -549,7 +588,15 @@ class PluginPlayerStyle {
     }
     json['layers'] = layerJson;
     json['options'] = optionJson;
-    return PluginPlayerStyle.parse(id,json);
+    final resolved=PluginPlayerStyle.parse(id,json);
+    final named=<String,Object>{};
+    for(final field in parameterFields){
+      final value=values['params.${field.key}'];
+      if(field.accepts(value))named[field.key]=value!;
+    }
+    return PluginPlayerStyle(id:resolved.id,label:resolved.label,target:resolved.target,
+      layers:resolved.layers,options:resolved.options,editable:resolved.editable,state:resolved.state,
+      data:resolved.data,parameterFields:resolved.parameterFields,parameterValues:Map.unmodifiable(named));
   }
 }
 

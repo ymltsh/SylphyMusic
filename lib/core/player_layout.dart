@@ -573,8 +573,8 @@ Map<String,Object> _visualValues(Object? raw) {
   final map = _map(raw), values = <String,Object>{};
   for (final entry in map.entries) {
     final value = entry.value;
-    if (entry.key.length > 80 || !RegExp(r'^[A-Za-z0-9.]+$').hasMatch(entry.key) ||
-        !(value is num && value.isFinite || value is String && value.length <= 32)) {
+    if (entry.key.length > 80 || !RegExp(r'^[A-Za-z0-9_.]+$').hasMatch(entry.key) ||
+        !(value is bool || value is num && value.isFinite || value is String && value.length <= 2048)) {
       throw const FormatException('插件样式参数无效');
     }
     values[entry.key] = value as Object;

@@ -163,3 +163,8 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 独立视觉组件可声明 `visual.data: {fields,collections}`，字段类型为 number/boolean/string，集合为具名字段结构。例如 `{"fields":{"title":"string"},"collections":{"items":{"label":"string","value":"number"}}}`。非空数据契约复用既有 `player.component.<id>` Provider，返回 `{title:"...",items:[{label:"...",value:0.5}]}`；请求沿用实例 ID、open/refresh/trackChanged 事件并标记 `surface: visual`。同一 `ui.invalidate` component 通知触发刷新；无定时轮询，预览、非当前路由或失效会话不请求。切歌自动刷新仍须声明 refreshOnTrackChange 和 player.read。纯静态组件不需要 Provider。
 
 数值/布尔表达式绑定 `data.<field>`，文字节点绑定字符串字段。重复组可用 `repeat:{source:"data.items",limit:16}` 替代 count，子节点读取 `repeat.item.<field>`，保留索引/数量/比例上下文。缺失值回退，空集合不展开，超出 limit 的集合只展示前 limit 项。最大展开工作量仍计入原有绘制预算。数据快照严格校验，未知字段或类型错误拒绝，单集合 128 项、快照值预算 256 KiB；无脚本、资源句柄或任意对象访问。普通刷新失败保留最后有效快照，离开或换会话清空。
+
+
+### 具名实例参数与渐变颜色编辑
+
+图层型样式或独立组件的 `parameters` 复用 PluginConfigField 字段数组（boolean/integer/text/select），例如 `[{"key":"enabled","label":"显示","type":"boolean","default":true}]`。独立组件在 visual 内声明。数值与布尔表达式读取 `params.<key>`；文本节点可读取 text/select 参数；枚举可在数值表达式中使用 `params.<key>.index`（选项声明顺序的零基索引）。参数值按实例保存、导入导出，并用声明校验，失效值回退默认；不写入 JS 配置或实例临时状态。原有 editable 数值滑块和单色选择不变；渐变的单个颜色可通过 `options.gradientColors.0`、`options.activeGradientColors.1` 或 `layers.0.textStyle.gradientColors.0` 编辑。具名参数现阶段不提供小数滑块、自由颜色数组或直接传给 Provider。

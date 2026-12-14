@@ -221,7 +221,7 @@ class _PluginVisualRenderer extends StatelessWidget {
       final animate = motion && !preview && !MediaQuery.disableAnimationsOf(context) &&
           (ModalRoute.isCurrentOf(context) ?? true);
       return _layers(context, style.layers, width, height, animate,
-        {...data,for(final entry in values.entries) 'state.${entry.key}':entry.value},clip: Clip.hardEdge);
+        {...data,...style.parameterScope,for(final entry in values.entries) 'state.${entry.key}':entry.value},clip: Clip.hardEdge);
     }),
   );
 

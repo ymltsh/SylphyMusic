@@ -23,6 +23,7 @@ class PluginPlayerComponent {
       if (visual!.editable.isNotEmpty) 'editable': visual!.editable,
       if (visual!.state.isNotEmpty) 'state': visual!.state,
       if(!visual!.data.isEmpty)'data':visual!.data.toJson(),
+      if(visual!.parameterFields.isNotEmpty)'parameters':visual!.parameterFields.map((field)=>field.toJson()).toList(),
     },
   };
 }
@@ -56,7 +57,7 @@ Map<String, PluginPlayerComponent> parsePlayerComponents(
     final rawVisual = value['visual'];
     if (rawVisual != null) {
       if (rawVisual is! Map || rawVisual.keys.any((key) =>
-          key != 'layers' && key != 'editable' && key != 'state' && key != 'data') ||
+          key != 'layers' && key != 'editable' && key != 'state' && key != 'data' && key != 'parameters') ||
           !canvas || quickIcon != null) {
         throw const FormatException('静态视觉组件声明无效');
       }
