@@ -78,24 +78,7 @@ flutter test integration_test/large_library_test.dart -d emulator-5580
 
 ## 私密联调
 
-以下仅供用户主动联调时参考，默认不执行。真实服务器测试默认跳过；凭据由环境变量指向私密三行文件（URL、用户名、密码），不把密码放入命令行、`--dart-define` 或源码，也不输出文件内容。
-
-| 环境变量 | 用途 |
-|---|---|
-| `SYLPHY_EMBY_CREDENTIAL_FILE` | Emby 只读测试与歌词验证 |
-| `SYLPHY_WEBDAV_CREDENTIAL_FILE` | WebDAV 只读测试 |
-| `SYLPHY_SUBSONIC_TEST_FILE` | 隔离的本机 Navidrome：包含临时歌单 CRUD，测试仅接受回环地址 |
-| `SYLPHY_ALLOW_TEST_PLAYLIST_WRITES=1` | 仅在用户明确批准后启用临时 Emby 歌单写入测试 |
-
-```powershell
-$env:SYLPHY_WEBDAV_CREDENTIAL_FILE = '.private/webdav-credentials.txt'
-flutter test test/live_webdav_test.dart
-Remove-Item Env:SYLPHY_WEBDAV_CREDENTIAL_FILE
-```
-
-Emby 写测试还要求 `SYLPHY_ALLOW_TEST_PLAYLIST_WRITES=1`，且须在用户授权范围内，只操作脚本新建、以 `Sylphy Test` 开头的临时歌单并最终清理。参阅 [Emby 测试说明](docs/EMBY_TEST_SETUP.md)。
-
-真实服务器测试文件：`test/live_emby_test.dart`、`test/live_emby_write_test.dart`、`test/live_subsonic_test.dart`。Android 私密联调可用 `tool/private_fixture_server.py` 提供一次性本机读取，原始密码不编入 APK。
+真实服务联调由用户按需执行；旧独立真实服务器测试已移除，现有合成音频、协议测试和集成测试保留。真实写入需明确授权且仅操作隔离测试数据。凭据保存在 .private/，不进入命令行、--dart-define、源码、日志或构建产物。Android 私密联调仍可按现有集成测试使用 tool/private_fixture_server.py。
 
 ## 内部打包
 

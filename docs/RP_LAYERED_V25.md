@@ -20,4 +20,4 @@
 
 升级前应备份实际 SQLite 及 WAL / SHM，源码备份不能恢复旧摘要；迁移不是安全擦除外部备份。源码变更和发布本身不验证用户数据库迁移。模型整理可能增加费用；编译成功不代表迁移与分层整理已通过设备验收。本说明替代先前文档中四项连续认知的当前设计。
 
-更早 SQLite 版本仍按 AppDb 逐版本迁移；见 [V21 历史边界](RP_CORE_V21.md) 和 [V24 历史边界](RP_JOURNAL_FIRST_V24.md)。V25 为记忆设计版本，并非当前数据库 schema 版本。
+更早 SQLite 版本仍按 AppDb 逐版本迁移；见 [V21 历史边界](https://github.com/ymltsh/SylphyMusic/blob/20d69f390df9c3e77a3397e8bf151676e386ed88/docs/RP_CORE_V21.md) 和 [V24 历史边界](https://github.com/ymltsh/SylphyMusic/blob/20d69f390df9c3e77a3397e8bf151676e386ed88/docs/RP_JOURNAL_FIRST_V24.md)。V25 为记忆设计版本，并非当前数据库 schema 版本。
