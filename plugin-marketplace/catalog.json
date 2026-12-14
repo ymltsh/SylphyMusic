@@ -120,6 +120,17 @@
       "category": "播放增强",
       "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/21c492bb410f717b6294b6c7fc89be03e6b1c6a1/plugin-marketplace/plugins/record-themes-0.5.0.sylphyplugin",
       "sha256": "6b1c341801490ca5c8a59b6bd553c577e27cc60f8d7a045be76628a5b9ad6d71"
+    },
+    {
+      "id": "org.sylphy.lyric_preview_themes",
+      "name": "歌词预览主题精选",
+      "version": "0.1.0",
+      "apiVersion": "0.2.0",
+      "description": "六种歌词预览主题：极简聚焦、极光渐变、霓虹微光、电影描边、节奏下划线、轻柔斜体。支持高亮字重、前后行透明度、渐变色、光晕、描边与行切换时长调整。安装启用后在播放页编辑器选中歌词预览，再选择插件样式。无需联网，适用于 API 0.2.0。",
+      "author": "SylphyMusic",
+      "category": "播放增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/ce17aab8a8a681d9bdd826240810a74568a8c1d7/plugin-marketplace/plugins/lyric-preview-themes-0.1.0.sylphyplugin",
+      "sha256": "bc3b0259a0c69d179e2ca22a50022f30c6b7f4747c96db0d8aff89d318cf03d3"
     }
   ]
 }
