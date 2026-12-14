@@ -704,6 +704,7 @@ class PluginService extends ChangeNotifier {
   Future<Map<String,Object>?> loadVisualData({
     required String pluginId,required String componentId,required String instanceId,
     required String event,required bool Function() isCurrent,
+    Map<String,Object> parameters=const {},
   }) async {
     final component=playerComponent(pluginId,componentId);
     final schema=component?.visual?.data;
@@ -711,14 +712,16 @@ class PluginService extends ChangeNotifier {
     if(component==null || schema==null || schema.isEmpty || session==null ||
         !const {'open','refresh','trackChanged'}.contains(event) ||
         (event=='trackChanged' && !component.refreshOnTrackChange))return null;
-    final revision=playerComponentRevision.value;
+    final values=<String,Object>{for(final field in component.visual!.parameterFields)
+      field.key:field.accepts(parameters[field.key])?parameters[field.key]!:field.initial};
     var expired=false;
-    bool valid()=>!expired && isCurrent() && playerComponentRevision.value==revision &&
+    bool valid()=>!expired && isCurrent() &&
         identical(uiSession(pluginId),session) && identical(playerComponent(pluginId,componentId),component);
     if(!valid())return null;
     try{
       final result=await _manager.request(pluginId,'provider',component.handler,
-        {'instanceId':instanceId,'event':event,'surface':'visual'},
+        {'instanceId':instanceId,'event':event,'surface':'visual',
+          if(values.isNotEmpty)'parameters':values},
         executionBudget:const Duration(seconds:2),stillValid:valid).timeout(const Duration(seconds:4));
       if(!valid() || result==null)return null;
       return schema.snapshot(result);

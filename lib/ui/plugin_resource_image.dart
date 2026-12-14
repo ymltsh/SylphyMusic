@@ -182,12 +182,35 @@ class _PluginResourceImageState extends State<PluginResourceImage> {
   @override
   void initState() {
     super.initState();
-    _attach();
+    widget.service.addListener(_sessionChanged);
+  }
+
+  bool _visible=true;
+  void _sync(){
+    final active=_visible && identical(widget.service.uiSession(widget.pluginId),widget.session);
+    if(active && _entry==null)_attach();
+    if(!active && _entry!=null)_detach();
+  }
+  void _sessionChanged(){
+    if(!mounted)return;
+    final before=_entry;
+    _sync();
+    if(!identical(before,_entry))setState((){});
+  }
+  @override
+  void didChangeDependencies(){
+    super.didChangeDependencies();
+    _visible=ModalRoute.isCurrentOf(context)??true;
+    _sync();
   }
 
   @override
   void didUpdateWidget(covariant PluginResourceImage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if(!identical(oldWidget.service,widget.service)){
+      oldWidget.service.removeListener(_sessionChanged);
+      widget.service.addListener(_sessionChanged);
+    }
     if (oldWidget.resource != widget.resource ||
         oldWidget.assetPath != widget.assetPath ||
         oldWidget.decodeSide != widget.decodeSide ||
@@ -195,12 +218,13 @@ class _PluginResourceImageState extends State<PluginResourceImage> {
         oldWidget.pluginId != widget.pluginId ||
         !identical(oldWidget.service, widget.service)) {
       _detach();
-      _attach();
     }
+    _sync();
   }
 
   @override
   void dispose() {
+    widget.service.removeListener(_sessionChanged);
     _detach();
     super.dispose();
   }

@@ -538,8 +538,20 @@ class PluginPlayerStyle {
     for (final entry in editable.entries) _parameter(entry.key,entry.value)!,
   ];
 
+  // Weak keys follow the layout override map lifetime. A snapshot comparison
+  // also handles callers that mutate a map in place. No unbounded strong cache.
+  static final _resolved=Expando<({PluginPlayerStyle declaration,Map<String,Object> values,PluginPlayerStyle result})>();
   PluginPlayerStyle resolve(Map<String,Object> values) {
     if (values.isEmpty || (editable.isEmpty && parameterFields.isEmpty)) return this;
+    final cached=_resolved[values];
+    if(cached!=null && identical(cached.declaration,this) && cached.values.length==values.length &&
+        values.entries.every((e)=>cached.values[e.key]==e.value))return cached.result;
+    final result=_resolve(values);
+    _resolved[values]=(declaration:this,values:Map.unmodifiable(values),result:result);
+    return result;
+  }
+
+  PluginPlayerStyle _resolve(Map<String,Object> values) {
     final json = toJson();
     Map<String,Object> mutableOptions(Map<String,Object> input)=>{
       for(final e in input.entries)e.key:e.value is List?List<Object>.of(e.value as List):e.value};

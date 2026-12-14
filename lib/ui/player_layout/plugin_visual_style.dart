@@ -117,20 +117,33 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
     setState((){_dragOwner=owner;_drag=values;});
   }
   bool _visible=false,_busy=false,_queued=false,_pending=false;
+  Object? _declaration;
+  SylphyApp? _listeningApp;
   int _generation=0;
   String _event='open';
-  void _listen(SylphyApp app,bool add){
-    if(add){
-      app.plugins.playerComponentRevision.addListener(_changed);
-      app.plugins.uiInvalidations.addListener(_invalidated);
-    }else{
-      app.plugins.playerComponentRevision.removeListener(_changed);
-      app.plugins.uiInvalidations.removeListener(_invalidated);
-    }
+  void _syncDataListeners(){
+    final app=_visible && !widget.preview && !widget.style.data.isEmpty?widget.app:null;
+    if(identical(app,_listeningApp))return;
+    _stopDataListeners();
+    if(app==null)return;
+    _listeningApp=app;
+    app.plugins.playerComponentRevision.addListener(_changed);
+    app.plugins.uiInvalidations.addListener(_invalidated);
+    _declaration=app.plugins.playerComponent(widget.pluginId,widget.style.id);
+  }
+  void _stopDataListeners(){
+    final app=_listeningApp;
+    _listeningApp=null;
+    if(app==null)return;
+    app.plugins.playerComponentRevision.removeListener(_changed);
+    app.plugins.uiInvalidations.removeListener(_invalidated);
   }
   void _changed(){
     if(!mounted || widget.style.data.isEmpty)return;
-    setState(()=>_schedule('open'));
+    final declaration=widget.app.plugins.playerComponent(widget.pluginId,widget.style.id);
+    if(identical(declaration,_declaration) && identical(_session,_currentSession))return;
+    _declaration=declaration;
+    setState((){_reset();_schedule('open');});
   }
   void _invalidated(){
     final id=widget.pluginId;
@@ -138,6 +151,7 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
     if(!mounted || !_visible || widget.preview || widget.style.data.isEmpty ||
         id==null || update?.matches(id,_currentSession,'component',widget.style.id)!=true)return;
     if(_busy){_pending=true;return;}
+    if(_queued)return; // The queued open/track request already reads fresh data.
     _schedule('refresh');
   }
   void _schedule(String event){
@@ -159,7 +173,8 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
     bool valid()=>mounted && _visible && !widget.preview && generation==_generation &&
         identical(session,_currentSession);
     final data=await widget.app.plugins.loadVisualData(pluginId:id,componentId:widget.style.id,
-      instanceId:instance,event:_event,isCurrent:valid);
+      instanceId:instance,event:_event,isCurrent:valid,
+      parameters:{for(final field in widget.style.parameterFields)field.key:widget.style.parameterValue(field)});
     if(!valid())return;
     setState((){_busy=false;if(data!=null)_data=data;});
     if(_pending)_schedule('refresh');
@@ -168,10 +183,10 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
   void didChangeDependencies(){
     super.didChangeDependencies();
     final visible=ModalRoute.isCurrentOf(context)??true;
-    if(_visible!=visible){_visible=visible;_dragOwner=null;_drag={};_schedule('open');}
+    if(_visible!=visible){_visible=visible;_dragOwner=null;_drag={};_syncDataListeners();_schedule('open');}
   }
   @override
-  void dispose(){_generation++;_listen(widget.app,false);super.dispose();}
+  void dispose(){_generation++;_stopDataListeners();super.dispose();}
   Object? get _currentSession=>widget.pluginId==null?null:
       widget.app.plugins.uiSession(widget.pluginId!);
   void _reset() {
@@ -180,17 +195,18 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
     _session=_currentSession;
   }
   @override
-  void initState(){super.initState();_reset();_listen(widget.app,true);}
+  void initState(){super.initState();_reset();}
   @override
   void didUpdateWidget(covariant PluginVisualLayers old){
     super.didUpdateWidget(old);
-    if(!identical(old.app,widget.app)){_listen(old.app,false);_listen(widget.app,true);}
+    _syncDataListeners();
     if(old.pluginId!=widget.pluginId || old.style.id!=widget.style.id ||
         !identical(old.app,widget.app) || !mapEquals(old.style.state,widget.style.state) ||
         !identical(_session,_currentSession)){_reset();_schedule('open');}
     else if(old.preview!=widget.preview || old.instanceId!=widget.instanceId){_dragOwner=null;_drag={};_schedule('open');}
-    else if(old.track?.libraryRef!=widget.track?.libraryRef &&
+    else if(old.track?.ref!=widget.track?.ref &&
         widget.app.plugins.playerComponent(widget.pluginId,widget.style.id)?.refreshOnTrackChange==true)_schedule('trackChanged');
+    else if(!mapEquals(old.style.parameterValues,widget.style.parameterValues))_schedule('refresh');
   }
   @override
   Widget build(BuildContext context){
