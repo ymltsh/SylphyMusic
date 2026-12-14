@@ -13,3 +13,7 @@
     flutter build apk --debug --dart-define=SYLPHY_PLUGIN_STORE_PUBLIC_KEY=<base64>
 
 当前没有生产公钥或签名配置；仓库 Actions Variables 中设置 SYLPHY_PLUGIN_STORE_PUBLIC_KEY 后，Build 与 Publish standard release 会将此值传入 Flutter 构建。必须先在 main 提交与公钥匹配的签名再构建。签名防篡改，不保证索引新鲜或插件安全；旧索引可被重放，客户端禁止普通商店降级。无需账户、后端或 GitHub API token。
+
+## API 0.2.0 移植
+
+现有四款插件已提供新版 stored ZIP 安装包；旧版条目保留以服务 API 0.1.0 客户端。客户端按自身 API 版本选择最新兼容版本，新版需重新安装授权，不迁移旧插件运行数据。唱片主题的三个唱片改为独立播放页组件，背景仍为页面样式。各版本均使用固定提交 URL 与完整包摘要，不替换历史包。

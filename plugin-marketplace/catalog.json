@@ -44,6 +44,49 @@
       "category": "播放增强",
       "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/986588eee25805453b1fb136850cf5d880707887/plugin-marketplace/plugins/record-themes-0.1.0.sylphyplugin",
       "sha256": "34f32f3d8764f73d579d2d9659c36dbc7013dea770f1f2114b267bae58eea556"
+    },
+    {
+      "id": "org.sylphytest.endpoint_switch",
+      "name": "内外网音源自动切换",
+      "version": "0.5.0",
+      "apiVersion": "0.2.0",
+      "description": "自动检测服务器连接，在内外网地址之间切换，并显示当前连接状态。适用于 SylphyMusic 1.1.15+129 或兼容 API 0.2.0 的版本。",
+      "category": "音源增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/cba73f4127bac38edd807933256fe9b8d0b71022/plugin-marketplace/plugins/endpoint-switch-0.5.0.sylphyplugin",
+      "sha256": "811ba153896c599ea18b7604b037e9e38d4aeb22c6ce61ac878678856c2cb12f"
+    },
+    {
+      "id": "org.sylphy.cast",
+      "name": "局域网播放投送",
+      "version": "0.3.0",
+      "apiVersion": "0.2.0",
+      "description": "支持局域网设备自动发现、连接及音乐播放投送。提供播放页独立投送组件，适用于 SylphyMusic 1.1.15+129 或兼容 API 0.2.0 的版本。",
+      "author": "SylphyCast",
+      "category": "播放增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/cba73f4127bac38edd807933256fe9b8d0b71022/plugin-marketplace/plugins/sylphy-cast-0.3.0.sylphyplugin",
+      "sha256": "f8b2ff65efde683ac925de70d7257f6c73dbf71ea2d696a1d0fab875a6e113f3"
+    },
+    {
+      "id": "org.sylphy.pinyin_sort",
+      "name": "中文拼音排序增强",
+      "version": "0.2.0",
+      "apiVersion": "0.2.0",
+      "description": "离线中文拼音排序，支持简繁体和中英文混排；在插件设置选择曲库名称排序，插件工具可查看排序状态及处理进度。适用于 SylphyMusic 1.1.15+129 或兼容 API 0.2.0 的版本。",
+      "author": "SylphyMusic",
+      "category": "曲库增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/cba73f4127bac38edd807933256fe9b8d0b71022/plugin-marketplace/plugins/pinyin-sort-0.2.0.sylphyplugin",
+      "sha256": "39fb11184466ef311b5f28b80b2ad1527ac6dd513e3cfcf58e0b7334535ff32b"
+    },
+    {
+      "id": "org.sylphy.record_themes",
+      "name": "唱片主题精选",
+      "version": "0.2.0",
+      "apiVersion": "0.2.0",
+      "description": "经典黑胶、悬浮唱臂及发光黑胶改为独立播放页元素，唱片整体旋转、唱臂固定，可调整周期及颜色；另有柔光背景。安装启用后在播放页编辑器添加插件组件。适用于 SylphyMusic 1.1.15+129 或兼容 API 0.2.0 的版本。",
+      "author": "SylphyMusic",
+      "category": "播放增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/cba73f4127bac38edd807933256fe9b8d0b71022/plugin-marketplace/plugins/record-themes-0.2.0.sylphyplugin",
+      "sha256": "05592d2d10c458c7dad0a1a9a1758f14a8a7e806350a1bf3cbde919b2d0b0a50"
     }
   ]
 }
