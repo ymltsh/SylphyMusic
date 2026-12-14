@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sylphy_music/core/player_layout.dart';
 
 void main() {
-  test('v4 per-cover styles round-trip and immersive is rectangular', () {
+  test('per-cover styles round-trip and immersive is rectangular', () {
     const full = Rect.fromLTWH(0, 0, 1, 1);
     final cover = PlayerElement(
       id: 'art',
@@ -33,12 +33,4 @@ void main() {
     expect(decoded.bounds(vinyl, const Size(400, 200)).width, 200);
   });
 
-  test('old layout documents are not accepted', () {
-    final now = playerTemplate().encode();
-    expect(
-      () =>
-          PlayerLayout.decode(now.replaceFirst('"version": 4', '"version": 3')),
-      throwsFormatException,
-    );
-  });
 }

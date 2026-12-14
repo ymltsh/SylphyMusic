@@ -7,7 +7,7 @@
 ## 开发方式
 
 - **本地开发**：在本机已有或可安装目标平台的工具链时，按下方的[环境](#环境)配置依赖，然后[运行](#运行)应用或[构建](#本地构建与交付)安装包。适合需要在本机调试或连接设备的情况。
-- **云开发**：在云端工作区修改代码，将开发分支推送到 GitHub 或发起 PR，由 GitHub Actions 的 **Build** 工作流编译 Android、Windows 和 Linux 的 Debug 版本；也可在 **Actions → Build → Run workflow** 手动选择分支。目标平台的工具链由 GitHub Runner 配置，不用在云端工作区另外安装。此工作流检查能否编译，不上传安装包，也不发布。
+- **云开发**：在云端工作区修改代码，将开发分支推送到 GitHub 或发起 PR，由 GitHub Actions 的 **Build** 工作流编译 Android、Windows 和 Linux 的 Debug 版本；也可在 **Actions → Build → Run workflow** 手动选择分支。目标平台的工具链由 GitHub Runner 配置，不用在云端工作区另外安装。此工作流检查编译及现有插件契约，不上传安装包，也不发布。仅 Markdown 或版本清单变更不触发普通 Build，可手动运行。
 
 维护者需要普通版签名安装包时，按[更新与发布流程](update.md#二版本发布流程)从 `main` 运行 **Publish standard release**，选择 `build_only`，成功后从该次运行的 **Artifacts** 下载。只有选择 `publish` 才会发布 GitHub Release 并更新版本清单。
 
@@ -74,24 +74,7 @@ flutter test integration_test/large_library_test.dart -d emulator-5580
 
 ## 私密联调
 
-以下仅供用户主动联调时参考，默认不执行。真实服务器测试默认跳过；凭据由环境变量指向私密三行文件（URL、用户名、密码），不把密码放入命令行、`--dart-define` 或源码，也不输出文件内容。
-
-| 环境变量 | 用途 |
-|---|---|
-| `SYLPHY_EMBY_CREDENTIAL_FILE` | Emby 只读测试与歌词验证 |
-| `SYLPHY_WEBDAV_CREDENTIAL_FILE` | WebDAV 只读测试 |
-| `SYLPHY_SUBSONIC_TEST_FILE` | 隔离的本机 Navidrome：包含临时歌单 CRUD，测试仅接受回环地址 |
-| `SYLPHY_ALLOW_TEST_PLAYLIST_WRITES=1` | 仅在用户明确批准后启用临时 Emby 歌单写入测试 |
-
-```powershell
-$env:SYLPHY_WEBDAV_CREDENTIAL_FILE = '.private/webdav-credentials.txt'
-flutter test test/live_webdav_test.dart
-Remove-Item Env:SYLPHY_WEBDAV_CREDENTIAL_FILE
-```
-
-Emby 写测试还要求 `SYLPHY_ALLOW_TEST_PLAYLIST_WRITES=1`，且须在用户授权范围内，只操作脚本新建、以 `Sylphy Test` 开头的临时歌单并最终清理。参阅 [Emby 测试说明](docs/EMBY_TEST_SETUP.md)。
-
-真实服务器测试文件：`test/live_emby_test.dart`、`test/live_emby_write_test.dart`、`test/live_subsonic_test.dart`。Android 私密联调可用 `tool/private_fixture_server.py` 提供一次性本机读取，原始密码不编入 APK。
+真实服务联调由用户按需执行；旧独立真实服务器测试已移除，现有合成音频、协议测试和集成测试保留。真实写入需明确授权且仅操作隔离测试数据。凭据保存在 .private/，不进入命令行、--dart-define、源码、日志或构建产物。Android 私密联调仍可按现有集成测试使用 tool/private_fixture_server.py。
 
 ## 内部打包
 
@@ -103,7 +86,7 @@ Emby 写测试还要求 `SYLPHY_ALLOW_TEST_PLAYLIST_WRITES=1`，且须在用户�
 
 脚本重新构建普通入口的 Windows Release 与 Android Release / 分架构 APK，调用 `tool/package_review.py --mode optimized` 检查已跟踪源码和包内容中的已知私密值，输出到 `build/internal-review/`。无正式密钥时明确使用本机测试签名，有 `android/key.properties` 时优先采用其配置。它不是正式发布流程，正式发布另用 `release.py`，不要求先执行内部验收。
 
-当前 Android arm64 内部包 **32.9 MB**（原通用 Debug **207.5 MB**），Windows Release 压缩包 **23.7 MB**（原 Debug **55.4 MB**）。旧版 32 位 ARM 手机选 `armeabi-v7a`，x86_64 用于对应设备 / 模拟器。Windows ZIP 完整解压后运行 `sylphy_music.exe`，同目录 `README-optimized.txt` 与 `SHA256SUMS-optimized.txt` 提供说明及摘要。
+内部包大小以本次构建为准。Android 按 ABI 选择 APK；Windows ZIP 完整解压后运行 sylphy_music.exe，并按同目录说明和摘要核对。
 
 集成测试会覆盖构建输出，打包保留正常 pub / 插件注册生成过程，不手改生成文件。修改原生依赖或发布范围时复核 [原生依赖记录](docs/NATIVE_DEPENDENCIES.md)，需要时执行 `python tool/collect_licenses.py`。
 
