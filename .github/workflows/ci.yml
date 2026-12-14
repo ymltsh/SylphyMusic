@@ -1,7 +1,9 @@
 name: Build
 on:
   push:
+    paths-ignore: ['**/*.md', 'version.json', 'version-beta.json', 'version-openlist.json']
   pull_request:
+    paths-ignore: ['**/*.md', 'version.json', 'version-beta.json', 'version-openlist.json']
   workflow_dispatch:
 permissions:
   contents: read
