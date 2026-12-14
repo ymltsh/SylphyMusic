@@ -5,6 +5,6 @@
 - [开发协作约定](AGENTS.md)
 - [开发与验证指南](CONTRIBUTING.md)
 - [文档索引](docs/README.md)
-- [当前证据与待办](docs/PROGRESS.md)
+- [当前状态与待办](docs/PROGRESS.md)
 
 修改架构时更新正文，不在此处复制第二份说明。

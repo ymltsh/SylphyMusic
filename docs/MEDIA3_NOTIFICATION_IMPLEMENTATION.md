@@ -41,10 +41,10 @@ Activity 再次可见，以及界面首次连接 Controller 时，发送仅本�
 
 ## 编译与验收
 
-按仓库约定只进行普通入口 Android 三 ABI / Windows Release 编译与内部打包。没有运行 analyze、单元 / Widget / 集成测试、应用启动、设备命令或真实来源请求。构建记录与产物以本轮 PROGRESS 条目为准；通知显示、后台长暂停、HyperOS、蓝牙、真实声音与来源兼容性由用户验收。
+编译结果以实际提交对应的 CI 为准；通知、后台长暂停、HyperOS、蓝牙、真实声音与来源兼容性由用户自主验收。不将历史编译记录作为当前功能验证。
 
 参考：[Media3 后台服务](https://developer.android.com/media/media3/session/background-playback)、[SimpleBasePlayer](https://developer.android.com/reference/androidx/media3/common/SimpleBasePlayer)、[固定依赖版本](https://developer.android.com/jetpack/androidx/releases/media3)。附件原始设计保留于 [架构蓝图](ANDROID_MPV_MEDIA3_ARCHITECTURE.md)，其中尚未交付的里程碑不能视为已完成。
 
-## De-click 更新
+## 原生依赖与历史音频实验
 
-2026-11-13：经用户授权，Android 更换为带完整所需滤镜的固定 mpv-android 2026-09-17 原生运行库，先前“沿用 mpv 0.35 精简库”的描述属于历史。保持现有单一 Media3 Session / mpv context；新增默认关闭的 De-click 实验开关、逐样本 afade、原生事件日志和输出格式诊断。缓冲参数不变，滤镜淡出需要等待已排队的 PCM，可能产生额外跳转延迟。实现、来源及实听边界见 ANDROID_DECLICK.md / NATIVE_DEPENDENCIES.md。
+Android 使用固定 mpv-android 原生运行库，来源及许可证见 [原生依赖记录](NATIVE_DEPENDENCIES.md)。De-click 平滑跳转实验已撤除，不是当前功能；[历史方案](https://github.com/ymltsh/SylphyMusic/blob/20d69f390df9c3e77a3397e8bf151676e386ed88/docs/ANDROID_DECLICK.md) 仅用于追溯。

@@ -2,7 +2,9 @@ name: Build
 on:
   push:
     branches-ignore: ['feature/android-openlist-lite']
+    paths-ignore: ['**/*.md', 'version.json', 'version-beta.json', 'version-openlist.json']
   pull_request:
+    paths-ignore: ['**/*.md', 'version.json', 'version-beta.json', 'version-openlist.json']
   workflow_dispatch:
 permissions:
   contents: read
@@ -47,4 +49,25 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build apk --debug --dart-define="SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$SYLPHY_PLUGIN_STORE_PUBLIC_KEY"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - name: Use runner Android SDK and NDK
+        run: |
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -d "$sdk"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          if [[ ! -d "${ANDROID_NDK_HOME:-}" ]]; then
+            ndk="$(find "$sdk/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+            test -d "$ndk/toolchains/llvm"
+            echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          fi
+      - name: Go Android binding tools
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261011034528-197770444867
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Build pinned OpenList + embedded Web UI AAR
+        run: bash tools/openlist_lite/build_openlist_aar.sh
+      - run: flutter build apk --debug --target-platform android-arm64 --dart-define="SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$SYLPHY_PLUGIN_STORE_PUBLIC_KEY"
