@@ -29,6 +29,114 @@ class SylphyNeutralBlur extends StatelessWidget {
   );
 }
 
+/// A top-aligned, untinted blur that disappears into the scrolling content.
+/// The shader is used only on renderers with image-filter support. Other
+/// renderers use a small number of separately clipped Gaussian blur bands.
+class SylphyProgressiveHeaderBlur extends StatefulWidget {
+  const SylphyProgressiveHeaderBlur({super.key});
+
+  @override
+  State<SylphyProgressiveHeaderBlur> createState() =>
+      _SylphyProgressiveHeaderBlurState();
+}
+
+class _SylphyProgressiveHeaderBlurState
+    extends State<SylphyProgressiveHeaderBlur> {
+  static Future<ui.FragmentProgram>? _program;
+  ui.FragmentShader? _horizontal, _vertical;
+  ui.ImageFilter? _filter;
+  double? _height, _ratio;
+
+  @override
+  void initState() {
+    super.initState();
+    if (ui.ImageFilter.isShaderFilterSupported) _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final program = await (_program ??= ui.FragmentProgram.fromAsset(
+        'shaders/progressive_header_blur.frag',
+      ));
+      if (!mounted) return;
+      setState(() {
+        _horizontal = program.fragmentShader();
+        _vertical = program.fragmentShader();
+      });
+    } catch (error) {
+      // A missing/unsupported shader must not remove the header or its blur.
+      debugPrint('Progressive header blur unavailable: $error');
+    }
+  }
+
+  ui.ImageFilter? _forHeight(double height, double ratio) {
+    final horizontal = _horizontal, vertical = _vertical;
+    if (horizontal == null || vertical == null) return null;
+    if (_filter != null && _height == height && _ratio == ratio) {
+      return _filter;
+    }
+    // The first two uniforms and the first sampler are supplied by Flutter.
+    // Filter coordinates use the texture's physical pixels; headers are at
+    // the top of the viewport, including the status-bar inset.
+    for (final (shader, axis) in [(horizontal, 0.0), (vertical, 1.0)]) {
+      shader.setFloat(2, height * ratio);
+      shader.setFloat(3, 24 * ratio);
+      shader.setFloat(4, axis);
+    }
+    _height = height;
+    _ratio = ratio;
+    return _filter = ui.ImageFilter.compose(
+      inner: ui.ImageFilter.shader(horizontal,
+        filterQuality: ui.FilterQuality.low),
+      outer: ui.ImageFilter.shader(vertical,
+        filterQuality: ui.FilterQuality.low),
+    );
+  }
+
+  @override
+  void dispose() {
+    _horizontal?.dispose();
+    _vertical?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    return LayoutBuilder(builder: (context, constraints) {
+      final height = constraints.maxHeight;
+      if (!height.isFinite || height <= 0) return const SizedBox.shrink();
+      final filter = _forHeight(height, ratio);
+      if (filter != null) {
+        return ClipRect(
+          child: BackdropFilter(
+            filter: filter,
+            child: const SizedBox.expand(),
+          ),
+        );
+      }
+      // Non-overlapping clips, not a ShaderMask around a BackdropFilter:
+      // such a mask can lose the live backdrop on Impeller. The final strip
+      // is left untouched so there is no full-strength cutoff.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (flex, sigma) in const [
+            (32, 24.0), (20, 19.0), (16, 12.0),
+            (14, 6.0), (12, 2.0),
+          ])
+            Expanded(
+              flex: flex,
+              child: SylphyNeutralBlur(sigma: sigma,
+                child: const SizedBox.expand()),
+            ),
+          const Spacer(flex: 6),
+        ],
+      );
+    });
+  }
+}
+
 /// A shared surface for floating chrome. A sampled OS4 surface must always
 /// be a sibling of its capture, never a descendant of the captured content.
 /// Overlays without a safe snapshot can use clipped live frost instead.

@@ -42,11 +42,9 @@ class SylphyGradientHeader extends StatelessWidget {
     if (!contentBehind || MediaQuery.highContrastOf(context)) {
       return IgnorePointer(child: ColoredBox(color: surface));
     }
-    // The Scaffold body already paints under the AppBar. Keep the filter
-    // bounded to the header, with no theme-color overlay or opacity layer.
-    return const IgnorePointer(
-      child: SylphyNeutralBlur(child: SizedBox.expand()),
-    );
+    // The body paints beneath the AppBar. Fade the blur strength itself,
+    // not a colored overlay; the toolbar foreground is painted separately.
+    return const IgnorePointer(child: SylphyProgressiveHeaderBlur());
   }
 }
 
