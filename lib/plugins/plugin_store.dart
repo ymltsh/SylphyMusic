@@ -260,7 +260,7 @@ PluginPackage _parsePackage(Uint8List input) {
       if (component.visual != null) component.visual!,
   ];
   for (final style in styles) {
-    for (final layer in style.layers) {
+    for (final layer in style.layers.expand((node) => node.descendants)) {
       if (layer.asset != null && !entries.containsKey(layer.asset)) {
         throw const FormatException('视觉样式引用了不存在的包内资源');
       }

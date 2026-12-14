@@ -46,21 +46,23 @@ class PluginVisualLayers extends StatelessWidget {
       }
       final animate = motion && !preview && !MediaQuery.disableAnimationsOf(context) &&
           (ModalRoute.isCurrentOf(context) ?? true);
-      return Stack(
-        fit: StackFit.expand,
-        clipBehavior: Clip.hardEdge,
-        children: [
-          for (final (i, layer) in style.layers.indexed)
-            Positioned(
-              key: ValueKey((style.id,i)),
-              left: layer.x * width, top: layer.y * height,
-              width: layer.width * width, height: layer.height * height,
-              child: _layer(context, layer, layer.width * width,
-                layer.height * height, animate),
-            ),
-        ],
-      );
+      return _layers(context, style.layers, width, height, animate, clip: Clip.hardEdge);
     }),
+  );
+
+  Widget _layers(BuildContext context, List<PluginVisualLayer> nodes,
+      double width, double height, bool animate, {Clip clip = Clip.none}) => Stack(
+    fit: StackFit.expand,
+    clipBehavior: clip,
+    children: [
+      for (final (i, layer) in nodes.indexed)
+        Positioned(
+          key: ValueKey((style.id, i, layer.kind)),
+          left: layer.x * width, top: layer.y * height,
+          width: layer.width * width, height: layer.height * height,
+          child: _layer(context, layer, layer.width * width, layer.height * height, animate),
+        ),
+    ],
   );
 
   Widget _layer(BuildContext context, PluginVisualLayer l, double w, double h, bool animate) {
@@ -72,7 +74,11 @@ class PluginVisualLayers extends StatelessWidget {
         ? RadialGradient(colors: colors)
         : LinearGradient(colors: colors, transform: GradientRotation(l.angle * math.pi / 180));
     Widget child;
-    if (l.kind == 'artwork') {
+    if (l.kind == 'group') {
+      final content = _layers(context, l.children, w, h, animate);
+      child = l.circular ? ClipOval(child: content)
+          : l.radius > 0 ? ClipRRect(borderRadius: radius, child: content) : content;
+    } else if (l.kind == 'artwork') {
       final current = track;
       final art = current == null
           ? ColoredBox(color: Theme.of(context).colorScheme.secondaryContainer,
@@ -110,13 +116,19 @@ class PluginVisualLayers extends StatelessWidget {
       ));
     }
     // artwork remains visible even when decorative strength is zero.
-    final alpha = l.kind == 'artwork' && style.target == PlayerStyleTarget.cover
+    final alpha = l.kind == 'group' || (l.kind == 'artwork' && style.target == PlayerStyleTarget.cover)
         ? l.opacity : l.opacity * strength;
     child = Opacity(opacity: alpha.clamp(0.0,1.0).toDouble(), child: child);
-    if (l.rotation != 0) child = Transform.rotate(angle:l.rotation * math.pi / 180,child:child);
+    final anchor = Alignment(l.anchorX * 2 - 1, l.anchorY * 2 - 1);
+    if (l.scaleX != 1 || l.scaleY != 1) {
+      child = Transform.scale(scaleX: l.scaleX, scaleY: l.scaleY, alignment: anchor, child: child);
+    }
+    if (l.rotation != 0) {
+      child = Transform.rotate(angle: l.rotation * math.pi / 180, alignment: anchor, child: child);
+    }
     final period = Duration(milliseconds: (l.period * 1000 / speed).round());
     if (l.motion == 'rotate') {
-      child = RotatingCover(enabled: animate, playing: playing, period: period, child: child);
+      child = RotatingCover(enabled: animate, playing: playing, period: period, alignment: anchor, child: child);
     } else if (l.motion == 'pulse') {
       child = _PulseLayer(enabled: animate && playing, period: period, child: child);
     }
@@ -142,6 +154,9 @@ class _VisualPathPainter extends CustomPainter {
         case 'L': path.lineTo(x(1), y(2));
         case 'Q': path.quadraticBezierTo(x(1), y(2), x(3), y(4));
         case 'C': path.cubicTo(x(1), y(2), x(3), y(4), x(5), y(6));
+        case 'A': path.arcToPoint(Offset(x(6), y(7)),
+          radius: Radius.elliptical(x(1), y(2)), rotation: command[3] as double,
+          largeArc: command[4] == 1, clockwise: command[5] == 1);
         case 'Z': path.close();
       }
     }

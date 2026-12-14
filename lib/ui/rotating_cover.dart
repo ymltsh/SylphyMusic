@@ -8,10 +8,12 @@ class RotatingCover extends StatefulWidget {
     required this.playing,
     required this.child,
     this.period = const Duration(seconds: 20),
+    this.alignment = Alignment.center,
   });
   final bool enabled, playing;
   final Widget child;
   final Duration period;
+  final Alignment alignment;
   @override
   State<RotatingCover> createState() => _RotatingCoverState();
 }
@@ -59,5 +61,5 @@ class _RotatingCoverState extends State<RotatingCover>
 
   @override
   Widget build(BuildContext context) =>
-      RotationTransition(turns: motion, child: widget.child);
+      RotationTransition(turns: motion, alignment: widget.alignment, child: widget.child);
 }

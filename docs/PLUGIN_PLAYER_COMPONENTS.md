@@ -113,3 +113,8 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 `kind: image` 引用 `asset: assets/...`，支持 PNG/JPEG/WebP 与 `fit: contain/cover/fill`，使用同一图层坐标、裁切、透明度和动画。资源必须在批准的 ZIP 包中；不访问外部路径或网络，不执行脚本。独立组件与原生视觉样式使用同一渲染器。
 
 `kind: path` 的 `path` 为指令数组，例如 `[["M",0,0.5],["Q",0.5,0,1,0.5],["L",1,1],["Z"]]`，支持 M/L/Q/C/Z，坐标相对图层宽高。`pathPaint` 取 fill/stroke/both；`strokeColor` 可选，`stroke` 为相对短边宽度。填充复用纯色和渐变。每个实时样式路径段合计暂以 4096 为绘制预算。原始 SVG 文件可以存入 ZIP，但本次尚不提供 SVG 解码或渲染，后续接入经评估的原生 SVG 库，不另写完整 SVG 引擎。
+
+
+### 图层组合
+
+`kind: group` 包含 `children` 数组；子节点坐标相对组尺寸，继承父组变换。所有节点可指定 `anchorX`/`anchorY`（0–1，默认中心）、`scaleX`/`scaleY`（默认 1）、静态旋转及已有动画。组可圆形或圆角裁切，根组件仍裁切画布。组不重复应用全局效果浓度。参数绑定路径可嵌套，例如 `layers.0.children.1.period`，并支持锚点、缩放及路径描边色。活动样式暂以 128 个节点、深度 16、合计 4096 路径段保护实际绘制成本。允许多层封面；cover 样式仍需至少一个封面节点。`A` 路径指令为 `["A",rx,ry,rotation,largeArc,clockwise,x,y]`，半径与坐标归一化，两个方向参数使用 0/1。

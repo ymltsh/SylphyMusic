@@ -134,13 +134,14 @@ class _PluginResourceImageState extends State<PluginResourceImage> {
       _reservedBytes += reserved;
       codec = await descriptor.instantiateCodec(targetWidth: width, targetHeight: height);
       if (!_current(generation)) return;
-      decoded = (await codec.getNextFrame()).image;
+      final image = (await codec.getNextFrame()).image;
+      decoded = image;
       if (!_current(generation)) return;
-      final actual = decoded.width * decoded.height * 4;
+      final actual = image.width * image.height * 4;
       if (_liveBytes + _reservedBytes - reserved + actual > _memoryBudget) return;
       setState(() {
         _release();
-        _image = decoded;
+        _image = image;
         decoded = null;
         _imageBytes = actual;
         _liveBytes += actual;
