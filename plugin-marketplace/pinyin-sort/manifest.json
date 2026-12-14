@@ -1,8 +1,8 @@
 {
   "id": "org.sylphy.pinyin_sort",
   "name": "中文拼音排序增强",
-  "version": "0.1.2",
-  "apiVersion": "0.1.0",
+  "version": "0.2.0",
+  "apiVersion": "0.2.0",
   "permissions": [
     "library.sort"
   ],

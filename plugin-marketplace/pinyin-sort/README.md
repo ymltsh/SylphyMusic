@@ -6,4 +6,4 @@
 
 数据： [pinyin-data 固定版本](https://github.com/mozillazg/pinyin-data/tree/056e333e26926c3f532519264ec32a6c71aafed2)，共 44356 个映射。授权见 NOTICE.txt，并内嵌于脚本及安装包。
 重新生成：在仓库根目录运行 `node plugin-marketplace/pinyin-sort/generate.mjs`；再用 `node tool/plugins/pack.mjs plugin-marketplace/pinyin-sort/manifest.json plugin-marketplace/pinyin-sort/main.js <新输出文件>` 打包。
-当前版本 0.1.2，安装包 162766 字节，SHA-256：`c9a2e00296b5edb1d99e8c4e9964d5b28c3e4cad68b71210d7e76e41be8d2d21`。
+当前版本 0.2.0，API 0.2.0，需 SylphyMusic 1.1.15+129 或兼容版本；安装包 161107 字节，SHA-256：`39fb11184466ef311b5f28b80b2ad1527ac6dd513e3cfcf58e0b7334535ff32b`。
