@@ -1,6 +1,7 @@
 import 'plugin_package_archive.dart';
 import 'plugin_visual_binding.dart';
 import 'plugin_visual_animation.dart';
+import 'plugin_visual_structure.dart';
 
 /// Static, validated visual contributions. No guest code runs in a paint or
 /// animation callback. All values are JSON and belong to the approved package.
@@ -21,7 +22,7 @@ class PluginVisualLayer {
     this.text, this.bind, this.textStyle = const {},
     this.textAlign = 'center', this.maxLines = 2,
     this.bindings = const {}, this.translateX = 0, this.translateY = 0, this.progress = 1,
-    this.animation,
+    this.animation, this.repeat, this.onTap,
   });
   final String kind, motion;
   final double x, y, width, height, opacity, radius, stroke, angle, period, rotation;
@@ -39,6 +40,8 @@ class PluginVisualLayer {
   final int maxLines;
   final Map<String,VisualExpression> bindings;
   final VisualAnimation? animation;
+  final VisualRepeat? repeat;
+  final VisualTap? onTap;
   final double translateX, translateY, progress;
   bool get usesPlayback => bindings.values.any((e) => e.usesPlayback) ||
       (bind?.startsWith('playback.') ?? false);
@@ -49,13 +52,14 @@ class PluginVisualLayer {
     }
   }
 
-  factory PluginVisualLayer.parse(Object? raw, {int depth = 0}) {
+  factory PluginVisualLayer.parse(Object? raw, {int depth = 0,
+      Map<String,bool> scope = const {}}) {
     if (depth > 16) throw const FormatException('视觉图层嵌套过深');
     final m = _object(raw);
     _keys(m, {'kind','x','y','width','height','colors','opacity','radius',
       'stroke','angle','motion','period','radial','circular','rotation',
       'asset','fit','path','pathPaint','strokeColor','children','anchorX','anchorY','scaleX','scaleY',
-      'text','bind','textStyle','textAlign','maxLines','bindings','translateX','translateY','progress','animation'});
+      'text','bind','textStyle','textAlign','maxLines','bindings','translateX','translateY','progress','animation','repeat','onTap'});
     final kind = _choice(m['kind'], {'rect','ellipse','ring','artwork','image','path','group','text'}, 'rect');
     final x = _number(m['x'], 0, 1, 0);
     final y = _number(m['y'], 0, 1, 0);
@@ -84,6 +88,10 @@ class PluginVisualLayer {
         m.containsKey('strokeColor'))) {
       throw const FormatException('非路径图层不能声明路径');
     }
+    final repeat = m['repeat'] == null ? null : VisualRepeat.parse(m['repeat'],scope);
+    if (repeat != null && kind != 'group') throw const FormatException('重复模板必须是图层组');
+    final childScope = repeat == null ? scope : <String,bool>{...scope,
+      'repeat.index':false,'repeat.count':false,'repeat.fraction':false};
     final rawChildren = m['children'];
     var children = const <PluginVisualLayer>[];
     if (kind == 'group') {
@@ -91,7 +99,7 @@ class PluginVisualLayer {
         throw const FormatException('图层组缺少有效子节点');
       }
       children = List.unmodifiable(rawChildren.map(
-        (child) => PluginVisualLayer.parse(child, depth: depth + 1)));
+        (child) => PluginVisualLayer.parse(child, depth: depth + 1, scope: childScope)));
     } else if (rawChildren != null) {
       throw const FormatException('非组图层不能声明子节点');
     }
@@ -117,7 +125,8 @@ class PluginVisualLayer {
     if (kind != 'ring' && m.containsKey('progress')) {
       throw const FormatException('只有圆环支持进度');
     }
-    final bindings = parseVisualBindings(m['bindings'], kind);
+    final bindings = parseVisualBindings(m['bindings'], kind, scope: scope);
+    final onTap = m['onTap'] == null ? null : VisualTap.parse(m['onTap'],scope);
     final animation = m['animation'] == null ? null : VisualAnimation.parse(m['animation'],kind);
     final motion = _choice(m['motion'], {'none','rotate','pulse'}, 'none');
     if (animation != null && (motion != 'none' ||
@@ -125,7 +134,7 @@ class PluginVisualLayer {
       throw const FormatException('同一属性不能同时绑定数据与关键帧，关键帧不能与预设动画混用');
     }
     return PluginVisualLayer(
-      animation: animation, bindings: bindings,
+      animation: animation, bindings: bindings, repeat: repeat, onTap: onTap,
       translateX: _number(m['translateX'], -4, 4, 0),
       translateY: _number(m['translateY'], -4, 4, 0),
       progress: _number(m['progress'], 0, 1, 1),
@@ -164,6 +173,8 @@ class PluginVisualLayer {
     if (kind == 'ring') 'progress': progress,
     if (bindings.isNotEmpty) 'bindings': bindings.map((k,v) => MapEntry(k,v.toJson())),
     if (animation != null) 'animation': animation!.toJson(),
+    if (repeat != null) 'repeat': repeat!.toJson(),
+    if (onTap != null) 'onTap': onTap!.toJson(),
     if (asset != null) ...{'asset': asset, 'fit': fit},
     if (kind == 'path') ...{'path': path, 'pathPaint': pathPaint,
       if (strokeColor != null) 'strokeColor': strokeColor},
@@ -267,12 +278,14 @@ class PluginPlayerStyle {
   const PluginPlayerStyle({
     required this.id, required this.label, required this.target,
     required this.layers, required this.options, required this.editable,
+    this.state = const {},
   });
   final String id, label;
   final PlayerStyleTarget target;
   final List<PluginVisualLayer> layers;
   final Map<String, Object> options;
   final Map<String,String> editable;
+  final Map<String,Object> state;
   String? text(String key) => options[key] as String?;
   double? number(String key) => options[key] as double?;
   Object? color(String key) => options[key];
@@ -282,11 +295,12 @@ class PluginPlayerStyle {
     if (layers.isNotEmpty) 'layers': layers.map((l) => l.toJson()).toList(),
     if (options.isNotEmpty) 'options': options,
     if (editable.isNotEmpty) 'editable': editable,
+    if (state.isNotEmpty) 'state': state,
   };
 
   factory PluginPlayerStyle.parse(String id, Object? raw) {
     final m = _object(raw);
-    _keys(m, {'label','target','layers','options','editable'});
+    _keys(m, {'label','target','layers','options','editable','state'});
     final label = m['label'];
     if (label is! String || label.trim().isEmpty || label.length > 80) {
       throw const FormatException('样式名称无效');
@@ -298,14 +312,32 @@ class PluginPlayerStyle {
     if (rawLayers is! List || rawLayers.length > 128) {
       throw const FormatException('样式图层过多');
     }
-    final layers = rawLayers.map(PluginVisualLayer.parse).toList();
-    final nodes = layers.expand((layer) => layer.descendants).toList();
-    if (nodes.length > 128 ||
-        nodes.fold<int>(0, (n, layer) => n + layer.path.length) > 4096 ||
-        nodes.fold<int>(0, (n, layer) => n + layer.bindings.values.fold<int>(0, (m, e) => m + e.cost)) > 4096 ||
-        nodes.fold<int>(0,(n,layer)=>n+(layer.animation?.cost ?? 0)) > 4096) {
-      throw const FormatException('样式绘制预算不足');
+    final state = parseVisualState(m['state']);
+    if (state.isNotEmpty && target != PlayerStyleTarget.component) {
+      throw const FormatException('只有独立组件拥有实例状态');
     }
+    final scope = {for(final entry in state.entries) 'state.${entry.key}':entry.value is bool};
+    final layers = rawLayers.map((raw)=>PluginVisualLayer.parse(raw,scope:scope)).toList();
+    final nodes = layers.expand((layer) => layer.descendants).toList();
+    if (target != PlayerStyleTarget.component && nodes.any((l)=>l.onTap!=null)) {
+      throw const FormatException('原生样式不能拦截交互');
+    }
+    // Count the maximum expanded workload, not merely the templates.
+    var count=0,paths=0,expressions=0,frames=0;
+    void budget(PluginVisualLayer layer) {
+      count++;
+      paths+=layer.path.length;
+      expressions+=layer.bindings.values.fold<int>(0,(n,e)=>n+e.cost)
+          +(layer.repeat?.count.cost??0)+(layer.onTap?.value?.cost??0);
+      frames+=layer.animation?.cost??0;
+      if(count>128 || paths>4096 || expressions>4096 || frames>4096) {
+        throw const FormatException('样式绘制预算不足');
+      }
+      for(var i=0;i<(layer.repeat?.limit??1);i++) {
+        for(final child in layer.children) { budget(child); }
+      }
+    }
+    for(final layer in layers) { budget(layer); }
     if ((target == PlayerStyleTarget.cover ||
          target == PlayerStyleTarget.background ||
          target == PlayerStyleTarget.decoration ||
@@ -365,7 +397,7 @@ class PluginPlayerStyle {
     }
     final result = PluginPlayerStyle(id:id,label:label,target:target,
       layers:List.unmodifiable(layers),options:Map.unmodifiable(options),
-      editable:Map.unmodifiable(editable));
+      editable:Map.unmodifiable(editable),state:state);
     for (final entry in editable.entries) {
       if (result._parameter(entry.key, entry.value) == null) {
         throw const FormatException('样式参数绑定无效');

@@ -137,3 +137,10 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 ### 属性关键帧动画
 
 节点可声明 `animation: {durationMs,curve?,repeat?,trigger?,tracks}`。durationMs 为 16–120000 毫秒；curve linear/easeIn/easeOut/easeInOut；repeat once（默认）/loop/pingPong；trigger playing（默认）/visible。tracks 的键为 opacity、rotation、scaleX/Y、translateX/Y 或圆环 progress，值为至少两个 `{at,value}`，at 严格递增，从 0 到 1，value 服从对应属性边界。例：`{"durationMs":22000,"repeat":"loop","tracks":{"rotation":[{"at":0,"value":0},{"at":1,"value":360}]}}`。所有轨道共用本节点的原生时钟、逐段缓动和用户速度；pingPong 的 durationMs 为单程时间。暂停保留相位、恢复继续；once 在实例本次声明生命周期仅执行一次。减少动画、预览和非当前路由使用静态/绑定属性，不启动持续动画。禁止同一属性同时数据绑定与关键帧，且 animation 与旧 motion 预设互斥；其他属性可继续绑定。每轨至多 256 帧、每样式合计 4096 帧是当前计算预算。组子节点继承变换，可独立设置动画时钟。
+
+
+### 重复模板、实例状态与点击
+
+`group.repeat: {count,limit}` 的 count 为数值表达式，向下取整并限制在 0–limit（缺失为 0）；limit 是声明的最大活动副本数。子节点可以读取最近重复组的 `repeat.index`（从 0 起）、`repeat.count`、`repeat.fraction`（0–1，单项为 0），并用已有位移等属性排列。重复组自身读取外层上下文，嵌套组覆盖索引上下文。最大展开后仍共用原 128 活动节点、4096 路径段、表达式及关键帧预算，不按静态模板数量绕开预算。
+
+独立组件 `visual.state` 声明数值或布尔初值，例如 `{"expanded":false}`，表达式读取 `state.expanded`。每个挂载实例独立；离开/移除、声明初值变化或会话变化重置，不写入插件存储或布局。`onTap: {label,set,value}` 在真实点击时计算 value 并更新已声明状态，例如 `{"label":"切换","set":"expanded","value":{"op":"not","args":[{"bind":"state.expanded"}]}}`。也可用 `{label,nativeAction}` 复用原有原生动作及权限；必须在安装清单申请动作所需权限。预览、隐藏、非当前路由或失效会话不能执行。原生组件样式不可拦截点击；无动作叶子不捕获指针。当前不提供逐帧 JS、通用集合 Provider、拖动手势或持久实例状态。

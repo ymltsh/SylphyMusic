@@ -278,7 +278,8 @@ export type SylphyPathCommand =
   ["C",number,number,number,number,number,number] |
   ["A",number,number,number,0|1,0|1,number,number] | ["Z"];
 export type SylphyVisualSource = "playback.progress"|"playback.positionMs"|"playback.durationMs"|
-  "playback.speed"|"playback.volume"|"playback.playing"|"playback.hasDuration"|"layout.width"|"layout.height";
+  "playback.speed"|"playback.volume"|"playback.playing"|"playback.hasDuration"|"layout.width"|"layout.height"|
+  "repeat.index"|"repeat.count"|"repeat.fraction"|`state.${string}`;
 export type SylphyVisualExpression = number | boolean | {bind:SylphyVisualSource} |
   {op:"abs"|"neg"|"not"|"clamp"|"lerp"|"if"|"add"|"sub"|"mul"|"div"|"mod"|
       "min"|"max"|"lt"|"lte"|"gt"|"gte"|"eq"|"and"|"or";args:SylphyVisualExpression[]};
@@ -297,17 +298,18 @@ export interface SylphyVisualBase {
   translateX?:number; translateY?:number;
   bindings?:Partial<Record<"visible"|SylphyAnimatedProperty,SylphyVisualExpression>>;
   animation?:SylphyVisualAnimation;
+  onTap?:{label:string} & ({set:string;value:SylphyVisualExpression}|{nativeAction:{type:string;id?:string}});
 }
 export type SylphyVisualLayer = SylphyVisualBase & (
   | {kind:"rect"|"ellipse"|"artwork"}
   | {kind:"ring";progress?:number}
   | {kind:"image";asset:`assets/${string}`;fit?:"contain"|"cover"|"fill"}
   | {kind:"path";path:SylphyPathCommand[];pathPaint?:"fill"|"stroke"|"both";strokeColor?:SylphyVisualColor}
-  | {kind:"group";children:SylphyVisualLayer[]}
+  | {kind:"group";children:SylphyVisualLayer[];repeat?:{count:SylphyVisualExpression;limit:number}}
   | ({kind:"text";textStyle?:SylphyTextVisual;textAlign?:"left"|"right"|"center"|"start"|"end";maxLines?:number} &
       ({text:string;bind?:never}|{bind:"track.title"|"track.artist"|"track.album"|"playback.positionText"|"playback.durationText";text?:never})));
 export type SylphyPlayerComponent = {label:string} & (
-  | {visual:{layers:SylphyVisualLayer[];editable?:Record<string,string>};canvas?:true;refreshOnTrackChange?:false;quickIcon?:never}
+  | {visual:{layers:SylphyVisualLayer[];editable?:Record<string,string>;state?:Record<string,number|boolean>};canvas?:true;refreshOnTrackChange?:false;quickIcon?:never}
   | {visual?:never;canvas?:boolean;refreshOnTrackChange?:boolean;quickIcon?:string});
 export type SylphyPlayerStyle = {editable?:Record<string,string>} & (
   | {label:string;target:"cover"|"background"|"decoration";layers:SylphyVisualLayer[]}

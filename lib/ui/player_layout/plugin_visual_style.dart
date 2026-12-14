@@ -1,4 +1,6 @@
 import 'dart:math' as math;
+import 'dart:async';
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 
 import '../../core/app_controller.dart';
@@ -9,6 +11,7 @@ import '../../plugins/plugin_visual_animation.dart';
 import '../cover_art.dart';
 import '../plugin_resource_image.dart';
 import '../rotating_cover.dart';
+import '../plugin_native_actions.dart';
 
 Color visualColor(BuildContext context, Object? value, Color fallback) {
   if (value is int) return Color(value);
@@ -52,7 +55,7 @@ TextStyle applyPluginTextStyle(BuildContext context, TextStyle base,
 /// Shared layer renderer for cover, background and decoration. It owns no
 /// playback action and never calls guest code. The native ticker is scoped to
 /// a visible layer and paused when playback stops.
-class PluginVisualLayers extends StatelessWidget {
+class PluginVisualLayers extends StatefulWidget {
   const PluginVisualLayers({
     super.key, required this.style, required this.app, required this.track,
     required this.preview, required this.playing, this.motion = true,
@@ -64,9 +67,66 @@ class PluginVisualLayers extends StatelessWidget {
   final Track? track;
   final bool preview, playing, motion;
   final double strength, speed;
+  @override
+  State<PluginVisualLayers> createState()=>_PluginVisualLayersState();
+}
 
+class _PluginVisualLayersState extends State<PluginVisualLayers> {
+  Map<String,Object> _values={};
+  Object? _session;
+  Object? get _currentSession=>widget.pluginId==null?null:
+      widget.app.plugins.uiSession(widget.pluginId!);
+  void _reset() {
+    _values=Map.of(widget.style.state);
+    _session=_currentSession;
+  }
+  @override
+  void initState(){super.initState();_reset();}
+  @override
+  void didUpdateWidget(covariant PluginVisualLayers old){
+    super.didUpdateWidget(old);
+    if(old.pluginId!=widget.pluginId || old.style.id!=widget.style.id ||
+        !identical(old.app,widget.app) || !mapEquals(old.style.state,widget.style.state) ||
+        !identical(_session,_currentSession)) _reset();
+  }
+  @override
+  Widget build(BuildContext context){
+    if(!identical(_session,_currentSession)) _reset();
+    final session=_session;
+    return _PluginVisualRenderer(
+      style:widget.style,app:widget.app,track:widget.track,preview:widget.preview,
+      playing:widget.playing,motion:widget.motion,strength:widget.strength,
+      speed:widget.speed,pluginId:widget.pluginId,session:session,
+      values:Map.unmodifiable(_values),
+      setValue:(key,value){
+        if(!mounted || widget.preview || session==null ||
+            !identical(session,_currentSession) || !identical(session,_session) ||
+            !(ModalRoute.isCurrentOf(context)??true))return;
+        if(_values[key]==value)return;
+        setState(()=>_values[key]=value);
+      },
+    );
+  }
+}
+
+class _PluginVisualRenderer extends StatelessWidget {
+  const _PluginVisualRenderer({required this.style,required this.app,required this.track,
+    required this.preview,required this.playing,required this.motion,required this.strength,
+    required this.speed,required this.pluginId,required this.session,
+    required this.values,required this.setValue});
+  final PluginPlayerStyle style;
+  final SylphyApp app;
+  final Track? track;
+  final String? pluginId;
+  final Object? session;
+  final bool preview,playing,motion;
+  final double strength,speed;
+  final Map<String,Object> values;
+  final void Function(String,Object) setValue;
+  bool get interactive=>style.target==PlayerStyleTarget.component && !preview && session!=null;
   @override
   Widget build(BuildContext context) => IgnorePointer(
+    ignoring: !interactive,
     child: LayoutBuilder(builder: (context, bounds) {
       final width = bounds.maxWidth, height = bounds.maxHeight;
       if (!width.isFinite || !height.isFinite || width <= 0 || height <= 0) {
@@ -74,12 +134,14 @@ class PluginVisualLayers extends StatelessWidget {
       }
       final animate = motion && !preview && !MediaQuery.disableAnimationsOf(context) &&
           (ModalRoute.isCurrentOf(context) ?? true);
-      return _layers(context, style.layers, width, height, animate, clip: Clip.hardEdge);
+      return _layers(context, style.layers, width, height, animate,
+        {for(final entry in values.entries) 'state.${entry.key}':entry.value},clip: Clip.hardEdge);
     }),
   );
 
   Widget _layers(BuildContext context, List<PluginVisualLayer> nodes,
-      double width, double height, bool animate, {Clip clip = Clip.none}) => Stack(
+      double width, double height, bool animate, Map<String,Object> scope,
+      {Clip clip = Clip.none}) => Stack(
     fit: StackFit.expand,
     clipBehavior: clip,
     children: [
@@ -88,12 +150,13 @@ class PluginVisualLayers extends StatelessWidget {
           key: ValueKey((style.id, i, layer.kind)),
           left: layer.x * width, top: layer.y * height,
           width: layer.width * width, height: layer.height * height,
-          child: _layer(context, layer, layer.width * width, layer.height * height, animate),
+          child: _layer(context, layer, layer.width * width, layer.height * height, animate,scope),
         ),
     ],
   );
 
-  Object? _lookup(String name, double w, double h) {
+  Object? _lookup(String name, double w, double h, Map<String,Object> scope) {
+    if(scope.containsKey(name))return scope[name];
     final target = app.playbackTarget;
     final duration = target.duration.inMilliseconds;
     return switch (name) {
@@ -110,8 +173,9 @@ class PluginVisualLayers extends StatelessWidget {
     };
   }
 
-  double _bound(PluginVisualLayer l, String key, double fallback, double w, double h) {
-    final value = l.bindings[key]?.evaluate((name) => _lookup(name,w,h));
+  double _bound(PluginVisualLayer l, String key, double fallback, double w, double h,
+      Map<String,Object> scope) {
+    final value = l.bindings[key]?.evaluate((name) => _lookup(name,w,h,scope));
     if (value is! num || !value.isFinite) return fallback;
     final range = visualBoundRanges[key]!;
     return value.clamp(range.$1,range.$2).toDouble();
@@ -125,7 +189,8 @@ class PluginVisualLayers extends StatelessWidget {
     return hours > 0 ? '$hours:${minutes.toString().padLeft(2,'0')}:$tail' : '$minutes:$tail';
   }
 
-  Widget _layer(BuildContext context, PluginVisualLayer l, double w, double h, bool animate) {
+  Widget _layer(BuildContext context, PluginVisualLayer l, double w, double h, bool animate,
+      Map<String,Object> scope) {
     final side = math.min(w,h);
     final colors = l.colors.map((v) => visualColor(context,v,Colors.transparent)).toList();
     final radius = BorderRadius.circular(side*l.radius);
@@ -135,7 +200,24 @@ class PluginVisualLayers extends StatelessWidget {
         : LinearGradient(colors: colors, transform: GradientRotation(l.angle * math.pi / 180));
     Widget child;
     if (l.kind == 'group') {
-      final content = _layers(context, l.children, w, h, animate);
+      final repeat=l.repeat;
+      Widget copies(){
+        if(repeat==null)return _layers(context,l.children,w,h,animate,scope);
+        final raw=repeat.count.evaluate((name)=>_lookup(name,w,h,scope));
+        final count=raw is num && raw.isFinite
+            ? raw.clamp(0,repeat.limit).floor() : 0;
+        return Stack(fit:StackFit.expand,clipBehavior:Clip.none,children:[
+          for(var i=0;i<count;i++) KeyedSubtree(key:ValueKey(i),
+            child:_layers(context,l.children,w,h,animate,{
+              ...scope,'repeat.index':i,'repeat.count':count,
+              'repeat.fraction':count<=1?0.0:i/(count-1),
+            })),
+        ]);
+      }
+      final content=repeat?.count.usesPlayback==true && !preview &&
+              (ModalRoute.isCurrentOf(context)??true)
+          ? ListenableBuilder(listenable:app.playbackTarget,builder:(_,_)=>copies())
+          : copies();
       child = l.circular ? ClipOval(child: content)
           : l.radius > 0 ? ClipRRect(borderRadius: radius, child: content) : content;
     } else if (l.kind == 'artwork') {
@@ -203,11 +285,12 @@ class PluginVisualLayers extends StatelessWidget {
         gradient: gradient,
       ));
     }
+    if(l.kind!='group' && l.onTap==null)child=IgnorePointer(child:child);
     final content = child;
     final live = !preview && (ModalRoute.isCurrentOf(context) ?? true);
     Widget decorated(Widget content, {double? phase}) {
       double property(String key,double fallback) {
-        final bound = _bound(l,key,fallback,w,h);
+        final bound = _bound(l,key,fallback,w,h,scope);
         if (phase == null) return bound;
         final animation = l.animation!;
         final curve = switch (animation.curve) {
@@ -233,7 +316,7 @@ class PluginVisualLayers extends StatelessWidget {
             alignment: anchor, child: Opacity(opacity: alpha.clamp(0.0,1.0).toDouble(),child:content))));
     }
     Widget active(Widget content) {
-      final visible = l.bindings['visible']?.evaluate((name)=>_lookup(name,w,h));
+      final visible = l.bindings['visible']?.evaluate((name)=>_lookup(name,w,h,scope));
       if (visible == false) return const SizedBox.shrink();
       final animation = l.animation;
       final isPlaying = app.playbackTarget.playing;
@@ -255,12 +338,35 @@ class PluginVisualLayers extends StatelessWidget {
       }
       return content;
     }
-    // Only dependent nodes subscribe; static children retain their leases.
+    Widget hitTarget(Widget content){
+      final tap=l.onTap;
+      if(tap==null || !interactive || !live)return content;
+      final id=pluginId,owner=session;
+      if(id==null || owner==null)return content;
+      final action=tap.nativeAction;
+      if(action!=null && !app.plugins.canNativeAction(id,owner,action))return content;
+      return Semantics(button:true,label:tap.label,child:GestureDetector(
+        behavior:HitTestBehavior.opaque,onTap:(){
+          if(!context.mounted || !(ModalRoute.isCurrentOf(context)??true) ||
+              !identical(app.plugins.uiSession(id),owner))return;
+          if(action!=null){
+            unawaited(PluginNativeActions.run(context,app.plugins,id,owner,action));
+          }else{
+            final value=tap.value!.evaluate((name)=>_lookup(name,w,h,scope));
+            if(value!=null)setValue(tap.key!,value);
+          }
+        },child:content));
+    }
+    // Put the gesture inside the visibility gate; a hidden node cannot act.
+    Widget render(Widget content) {
+      final visible=l.bindings['visible']?.evaluate((name)=>_lookup(name,w,h,scope));
+      return visible==false ? const SizedBox.shrink() : hitTarget(active(content));
+    }
     return live && (l.bindings.values.any((e)=>e.usesPlayback) ||
         l.motion != 'none' || l.animation?.trigger == 'playing')
         ? ListenableBuilder(listenable:app.playbackTarget,child:content,
-            builder:(_,child)=>active(child!))
-        : active(content);
+            builder:(_,child)=>render(child!))
+        : render(content);
   }
 }
 

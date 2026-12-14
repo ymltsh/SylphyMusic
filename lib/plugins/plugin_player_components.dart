@@ -20,6 +20,7 @@ class PluginPlayerComponent {
     if (visual != null) 'visual': {
       'layers': visual!.layers.map((layer) => layer.toJson()).toList(),
       if (visual!.editable.isNotEmpty) 'editable': visual!.editable,
+      if (visual!.state.isNotEmpty) 'state': visual!.state,
     },
   };
 }
@@ -53,13 +54,19 @@ Map<String, PluginPlayerComponent> parsePlayerComponents(
     final rawVisual = value['visual'];
     if (rawVisual != null) {
       if (rawVisual is! Map || rawVisual.keys.any((key) =>
-          key != 'layers' && key != 'editable') ||
+          key != 'layers' && key != 'editable' && key != 'state') ||
           !canvas || refresh || quickIcon != null) {
         throw const FormatException('静态视觉组件声明无效');
       }
       visual = PluginPlayerStyle.parse(id, {
         ...rawVisual, 'label': label, 'target': 'component',
       });
+      for (final node in visual.layers.expand((l)=>l.descendants)) {
+        final action=node.onTap?.nativeAction;
+        if(action!=null && !permissions.contains(action.kind.permission)) {
+          throw const FormatException('视觉点击动作缺少相应权限');
+        }
+      }
     }
     result[id] = PluginPlayerComponent(id, label, refresh,
         quickIcon: quickIcon as String?, canvas: canvas, visual: visual);

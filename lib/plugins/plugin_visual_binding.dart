@@ -22,7 +22,8 @@ class VisualExpression {
 
   static Never _invalid() => throw const FormatException('视觉表达式类型或结构无效');
 
-  factory VisualExpression.parse(Object? raw, {int depth = 0}) {
+  factory VisualExpression.parse(Object? raw, {int depth = 0,
+      Map<String,bool> scope = const {}}) {
     if (depth > 16) _invalid();
     if (raw is bool) return VisualExpression._('literal', raw, const [], true);
     if (raw is num && raw.isFinite) {
@@ -31,8 +32,9 @@ class VisualExpression {
     if (raw is! Map) _invalid();
     if (raw.length == 1 && raw['bind'] is String) {
       final name = raw['bind'] as String;
-      if (!visualNumericSources.contains(name) && !visualBooleanSources.contains(name)) _invalid();
-      return VisualExpression._('bind', name, const [], visualBooleanSources.contains(name));
+      if (!visualNumericSources.contains(name) && !visualBooleanSources.contains(name) &&
+          !scope.containsKey(name)) _invalid();
+      return VisualExpression._('bind', name, const [], scope[name] ?? visualBooleanSources.contains(name));
     }
     if (raw.length != 2 || raw['op'] is! String || raw['args'] is! List) _invalid();
     final op = raw['op'] as String;
@@ -45,7 +47,7 @@ class VisualExpression {
       _ => -1,
     };
     if (input.length != arity) _invalid();
-    final args = input.map((a) => VisualExpression.parse(a, depth: depth + 1)).toList();
+    final args = input.map((a) => VisualExpression.parse(a, depth: depth + 1, scope: scope)).toList();
     final bool boolean;
     if (op == 'if') {
       if (!args[0].isBoolean || args[1].isBoolean != args[2].isBoolean) _invalid();
@@ -123,7 +125,8 @@ const visualBoundRanges = <String,(double,double)>{
   'progress': (0,1),
 };
 
-Map<String,VisualExpression> parseVisualBindings(Object? raw, String kind) {
+Map<String,VisualExpression> parseVisualBindings(Object? raw, String kind,
+    {Map<String,bool> scope = const {}}) {
   if (raw == null) return const {};
   if (raw is! Map || raw.keys.any((key) => key is! String)) {
     throw const FormatException('视觉属性绑定无效');
@@ -135,7 +138,7 @@ Map<String,VisualExpression> parseVisualBindings(Object? raw, String kind) {
         (key == 'progress' && kind != 'ring')) {
       throw const FormatException('不支持的视觉绑定属性');
     }
-    final expression = VisualExpression.parse(entry.value);
+    final expression = VisualExpression.parse(entry.value, scope: scope);
     if (expression.isBoolean != (key == 'visible')) {
       throw const FormatException('视觉属性绑定类型不匹配');
     }
