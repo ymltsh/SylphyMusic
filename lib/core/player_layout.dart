@@ -254,14 +254,6 @@ class PlayerElement {
       throw const FormatException('原生组件不能绑定插件');
     }
     final style = Map<String, dynamic>.of(_map(json['style']));
-    // v1.1.6 saved this v5 progress flag before audio quality became
-    // independent. Ignore only this retired boolean, not arbitrary fields.
-    if (type == PlayerPart.progress && style.containsKey('showAudioInfo')) {
-      if (style['showAudioInfo'] is! bool) {
-        throw const FormatException('无效开关');
-      }
-      style.remove('showAudioInfo');
-    }
     final properties = playerProperties(type);
     if (style.keys.any((key) => !properties.any((property) => property.key == key))) {
       throw const FormatException('不支持的组件属性');
@@ -573,7 +565,7 @@ Map<String,Object> _visualValues(Object? raw) {
   final map = _map(raw), values = <String,Object>{};
   for (final entry in map.entries) {
     final value = entry.value;
-    if (entry.key.length > 80 || !RegExp(r'^[A-Za-z0-9_.]+$').hasMatch(entry.key) ||
+    if (!RegExp(r'^[A-Za-z0-9_.]+$').hasMatch(entry.key) ||
         !(value is bool || value is num && value.isFinite || value is String && value.length <= 2048)) {
       throw const FormatException('插件样式参数无效');
     }

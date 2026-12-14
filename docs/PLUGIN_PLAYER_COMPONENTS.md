@@ -35,7 +35,7 @@ instanceId 是该布局元素 ID；event 为 open、refresh 或 trackChanged。�
 
 ## 可交互组件与独立快捷按钮
 
-Provider 可继续返回文本，或返回 [声明式布局树](PLUGIN_UI.md#ui-tree) 的 `{tree,actions?}`；画布不承载表单字段，使用 button/iconButton/switch/slider，或打开本插件页面、面板、弹窗。点击动作时 Provider 收到 event:'action'、action、可选 value 与 instanceId；必须返回新的模型。只允许上次有效模型已声明的动作，不执行任意命令。布局仍保存原有 pluginId/componentId、用户位置及样式。
+Provider 可继续返回文本，或返回 [声明式布局树](PLUGIN_UI.md#ui-tree) 的 `{tree,actions?}`；画布不承载表单字段，使用 button/iconButton/switch/slider，或打开本插件页面、面板、弹窗。普通 UI Tree 组件的点击动作使 Provider 收到 event:'action'、action、可选 value 与 instanceId；必须返回新的模型。只允许上次有效模型已声明的动作，不执行任意命令。布局仍保存原有 pluginId/componentId、用户位置及样式。
 
 组件清单可选 `quickIcon`（宿主图标名，另需 ui.contribute），请求在原有快捷操作区展示独立图标。`canvas` 默认为 true；设为 false 且声明 quickIcon 可仅提供快捷入口，不进入画布添加列表，已有画布实例在非编辑模式隐藏。继续复用同一 Provider 和 UI Tree。Provider 收到 surface:'shortcut'，必须返回单个 iconButton（可含动态图标、selected、enabled、action 或 page）；普通画布实例没有 surface 字段，仍可返回丰富布局。默认自动展示前两个快捷入口；用户可通过播放页更多菜单中的“播放页快捷操作”关闭自动模式、选择最多四个、调整顺序或全部隐藏。偏好保存稳定插件/组件 ID，不包含运行句柄。其他组件仍可由用户在布局编辑器添加。无额外专用业务机制。
 
@@ -150,12 +150,12 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 
 ### 手势坐标与数值动作
 
-独立图层的 `onTap`、`onLongPress`、`onDrag` 共用 `{label,set,value}` 或 `{label,nativeAction}`；`onDrag` 可设 `dragAxis: horizontal/vertical`（默认 horizontal）。手势表达式额外可用 `gesture.x/y`（相对变换后的图层本地坐标 0–1，边缘裁剪）。长按在识别成功时触发，拖动仅在释放时提交一次，取消不提交；无障碍点击及长按使用中心坐标。原生 seek/volume 可声明固定 `nativeAction.value`，或声明 `{label,nativeAction:{type:'player.seek'},value:{bind:'gesture.x'}}` 在手势时计算；结果裁剪至 0–1，未知值不执行。会话和权限在操作时再次核验。不提供持续远程拖动命令或逐帧 JS，暂不支持拖动预览反馈与无障碍增减操作。
+独立图层的 `onTap`、`onLongPress`、`onDrag` 共用 `{label,set,value}` 或 `{label,nativeAction}`；`onDrag` 可设 `dragAxis: horizontal/vertical`（默认 horizontal）。手势表达式额外可用 `gesture.x/y`（相对变换后的图层本地坐标 0–1，边缘裁剪）。长按在识别成功时触发，拖动仅在释放时提交一次，取消不提交；无障碍点击及长按使用中心坐标。原生 seek/volume 可声明固定 `nativeAction.value`，或声明 `{label,nativeAction:{type:'player.seek'},value:{bind:'gesture.x'}}` 在手势时计算；结果裁剪至 0–1，未知值不执行。会话和权限在操作时再次核验。不提供持续远程拖动命令或逐帧 JS，实时拖动反馈见下文；暂不支持无障碍增减操作。
 
 
 ### 文字绘制扩展
 
-共享文字属性新增 fontWeight（100–900，取最近的百位字重）、italic（布尔）、decoration（none/underline/lineThrough/overline）、decorationColor、decorationThickness（0.1–5 倍）、gradientColors（2–8 个颜色）、gradientAngle（度）、outlineColor、outlineWidth（0–8 dp，默认 0）。歌词 active/past/future 可覆盖上述属性，独立文字与标题/歌手/专辑/音质继续共享。渐变按文字布局框着色，阴影和描边分别绘制，不改变歌词测量、原有语义或点击。渐变与描边按当前状态切换，不承诺跨状态插值；外层布局裁切仍有效。数值及单色可沿用 editable；布尔、枚举、颜色数组尚未提供实例编辑控件。
+共享文字属性新增 fontWeight（100–900，取最近的百位字重）、italic（布尔）、decoration（none/underline/lineThrough/overline）、decorationColor、decorationThickness（0.1–5 倍）、gradientColors（2–8 个颜色）、gradientAngle（度）、outlineColor、outlineWidth（0–8 dp，默认 0）。歌词 active/past/future 可覆盖上述属性，独立文字与标题/歌手/专辑/音质继续共享。渐变按文字布局框着色，阴影和描边分别绘制，不改变歌词测量、原有语义或点击。渐变与描边按当前状态切换，不承诺跨状态插值；外层布局裁切仍有效。数值及单色可沿用 editable；具名布尔/枚举和逐个渐变色编辑见下文。
 
 
 ### 自定义数据快照与集合

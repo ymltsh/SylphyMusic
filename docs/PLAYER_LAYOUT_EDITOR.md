@@ -1,4 +1,4 @@
-# 播放页编辑器（v5）
+# 播放页编辑器（v6）
 
 ## 统一组件规则
 
@@ -12,8 +12,8 @@ PlayerProperty 是属性面板、合法值检查与 JSON style 的共同定义�
 
 ## 版本与范围
 
-- 布局 JSON v5；每个元素保存 id/type/frame/wideFrame、locked/hidden、按类型校验的 style。严格拒绝 v1–v4，未知或缺少 style 属性也拒绝（仅进度条已废弃的布尔属性 showAudioInfo 可忽略）。播放器布局仅由本机编辑器及其独立文件导入导出管理，不参与设备间快速迁移。
-- settings key player_layouts_v3，容器 version 4。旧 key 不读取或迁移；原有模板必须重新编辑。旧记录保留但不加载，不改数据库 schema。
+- 布局 JSON v6；每个元素保存 id/type/frame/wideFrame、locked/hidden、按类型校验的 style。严格拒绝 v1–v5，未知或缺少 style 属性也拒绝。播放器布局仅由本机编辑器及其独立文件导入导出管理，不参与设备间快速迁移。
+- settings key player_layouts_v6，容器 version 5。旧 key 不读取或迁移；原有模板必须重新编辑。旧记录保留但不加载，不改数据库 schema。
 - 预览与实际播放共用 PlayerWidgetRegistry，预览不触发真实播放操作。保留歌词页、快捷操作、睡眠定时、歌词/封面资源、PlaybackCoordinator 与原音源/缓存；不新增任何插件业务。
 - 源码需经云 Build 编译，设备视觉、触摸、撤销和不同窗口尺寸由用户验收。
 
@@ -24,12 +24,12 @@ lib/core/player_layout.dart + player_layout_properties.dart：布局与属性 sc
 
 ## 第三方组件
 
-v5 增加 plugin 类型及 pluginId/componentId 引用，不更换布局版本或存储键；已有 v5 原生模板继续可读。插件组件与内置组件共用位置、尺寸、锁定、隐藏、图层、透明度、颜色、圆角、字号、字重、对齐和行距。编辑器静态预览不执行脚本。插件不可用时保留布局占位，不删除引用。详见 [播放页组件扩展](PLUGIN_PLAYER_COMPONENTS.md)。
+v6 的 plugin 类型使用 pluginId/componentId 引用及 componentVisual 实例参数；旧版布局不迁移，使用原生默认布局。插件组件与内置组件共用位置、尺寸、锁定、隐藏、图层、透明度、颜色、圆角、字号、字重、对齐和行距。编辑器预览不请求 Provider；声明式视觉组件可由原生渲染器静态预览。插件不可用时保留布局占位，不删除引用。详见 [播放页组件扩展](PLUGIN_PLAYER_COMPONENTS.md)。
 
 
 ## 第三方视觉样式
 
-支持 [播放页视觉样式贡献](PLUGIN_PLAYER_COMPONENTS.md#visual-styles)：封面、背景、进度条、播放控件和装饰。布局使用可选 visualStyle/backgroundVisualStyle 字段保存稳定引用及实例参数，原有 v5 原生布局无需迁移；缺失插件时保留引用并回退原生样式。样式插件不接管原生播放交互。预览由宿主绘制，不运行脚本。
+支持 [播放页视觉样式贡献](PLUGIN_PLAYER_COMPONENTS.md#visual-styles)：封面、背景、进度条、播放控件、装饰及文字（标题、歌手/专辑、音质和歌词预览）。布局使用 visualStyle/backgroundVisualStyle 相关字段保存稳定引用及实例参数；缺失插件时保留引用并回退原生样式。样式插件不接管原生播放交互。预览由宿主绘制，不运行脚本。
 
 
-视觉平台重构第一步使用 v6 布局和独立静态视觉组件。旧布局不迁移，默认使用原生布局。独立组件在 `playerComponents` 声明视觉图层，原生样式仍使用 `playerStyles`；两者复用图层渲染及实例参数编辑。
+独立组件在 `playerComponents` 声明视觉图层，可选用原有 Provider 提供数据快照；原生样式使用 `playerStyles`。两者复用图层渲染及实例参数编辑。布局只保存用户选择的覆盖值，不保存运行时数据、临时状态或脚本。深层 editable 路径不额外限制长度，仍受布局文件 128 KiB 总容量约束。

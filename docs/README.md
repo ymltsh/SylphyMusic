@@ -28,7 +28,7 @@
 
 - [Android 媒体通知与原生播放服务](MEDIA3_NOTIFICATION_IMPLEMENTATION.md)
 - [诊断日志（用户主动启用）](DIAGNOSTIC_LOGGING.md)
-- [播放页编辑器（v5）](PLAYER_LAYOUT_EDITOR.md)
+- [播放页编辑器（v6）](PLAYER_LAYOUT_EDITOR.md)
 - [自定义外观](APPEARANCE.md)
 - [Android Miuix 与共享界面规范](MIUIX.md)
 - [横屏与 PC](DESKTOP_LANDSCAPE.md)
