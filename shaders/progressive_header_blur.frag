@@ -26,7 +26,7 @@ void main() {
     vec4 result = center;
     // Pair consecutive integer texels into one bilinear sample. Unlike the
     // old fixed sparse grid, each texel inside the Gaussian has a weight.
-    // At most 72 pairs per side cover 3 sigma of the capped 48px kernel.
+    // At most 54 pairs per side cover 3 sigma of the capped 36px kernel.
     if (sigma > 0.3) {
         vec2 axis = mix(vec2(1.0, 0.0), vec2(0.0, 1.0), u_axis);
         float inv = 0.5 / (sigma * sigma);
@@ -35,7 +35,7 @@ void main() {
         float weight = 1.0;
         vec4 sum = center;
         float total = 1.0;
-        for (int i = 0; i < 72; ++i) {
+        for (int i = 0; i < 54; ++i) {
             float first = float(i * 2 + 1);
             if (first > ceil(3.0 * sigma)) {
                 break;

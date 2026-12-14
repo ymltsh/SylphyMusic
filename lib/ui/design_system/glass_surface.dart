@@ -43,7 +43,7 @@ class SylphyProgressiveHeaderBlur extends StatefulWidget {
 class _SylphyProgressiveHeaderBlurState
     extends State<SylphyProgressiveHeaderBlur> {
   static Future<ui.FragmentProgram>? _loading;
-  static final _fallback = ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12);
+  static final _fallback = ui.ImageFilter.blur(sigmaX: 9, sigmaY: 9);
   ui.FragmentProgram? _program;
 
   @override
@@ -145,9 +145,9 @@ class _RenderProgressiveHeaderFilter extends RenderProxyBox {
       logical.bottom * _ratio,
     );
     if (rect != _lastRect || _filter == null) {
-      // Limit the kernel to 48 physical pixels of sigma (144px support).
+      // Limit the kernel to 36 physical pixels of sigma (108px support).
       // This bounds fragment work on high-DPR screens without sparse taps.
-      final sigma = (24.0 * _ratio).clamp(0.0, 48.0).toDouble();
+      final sigma = (18.0 * _ratio).clamp(0.0, 36.0).toDouble();
       for (final (shader, axis) in [
         (_horizontal, 0.0),
         (_vertical, 1.0),
