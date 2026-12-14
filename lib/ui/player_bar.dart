@@ -83,6 +83,9 @@ class PlayerBar extends StatelessWidget {
       app.appearance.miuixLiquidGlass &&
       !MediaQuery.highContrastOf(context);
 
+  bool _plainBlur(BuildContext context) => app.appearance.glass &&
+      !MediaQuery.highContrastOf(context);
+
   Widget _floatingBar(BuildContext context, Widget bar) {
     final track = app.playbackTarget.current;
     final scheme = Theme.of(context).colorScheme;
@@ -114,7 +117,7 @@ class PlayerBar extends StatelessWidget {
           ),
           child: ClipPath(
             clipper: ShapeBorderClipper(shape: shape),
-            child: app.appearance.glass
+            child: _plainBlur(context)
                 ? BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                     child: bar,
@@ -148,18 +151,16 @@ class PlayerBar extends StatelessWidget {
         onOpen: () => Navigator.of(context).push(_nowPlayingRoute(app)),
         onQueue: () => showQueue(context),
         onCollapse: onCollapse,
-        transparentSurface: !docked && _liquidGlass(context),
+        transparentSurface: !docked && (_liquidGlass(context) || _plainBlur(context)),
         includeBottomInset: docked,
       );
       return docked ? bar : _floatingBar(context, bar);
     }
     if (compact) {
       final bar = Material(
-        color: _liquidGlass(context)
+        color: _liquidGlass(context) || _plainBlur(context)
             ? Colors.transparent
-            : scheme.surfaceContainer.withValues(
-                alpha: app.appearance.glass ? .88 : 1,
-              ),
+            : scheme.surfaceContainer,
         child: InkWell(
           onTap: track == null
               ? null

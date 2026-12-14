@@ -149,7 +149,7 @@ class _SettingsPageState extends State<SettingsPage> {
       final destination = widget._destination;
       final miuix = SylphyMiuixStyle.enabled(context);
       final background = miuix ? miuixSettingsBackground(context) : null;
-      // Use the same transparent gradient as the main tabs. The launcher
+      // Use the same untinted backdrop blur as the main tabs. The launcher
       // picker owns its layout, so keep it below the toolbar instead.
       final overlayHeader = destination != _Destination.icon;
       final topInset = overlayHeader
@@ -167,6 +167,7 @@ class _SettingsPageState extends State<SettingsPage> {
           flexibleSpace: SylphyGradientHeader(
             solidBackground: app.appearance.solidBackground,
             surfaceOverride: background,
+            contentBehind: overlayHeader,
           ),
           leading: settingsBackButton(context),
           title: Text(destination?.title ?? '设置'),

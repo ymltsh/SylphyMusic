@@ -7,6 +7,28 @@ import '../../core/appearance.dart';
 import 'iconography.dart';
 import 'miuix_adaptive.dart';
 
+/// Untinted live backdrop blur. No color layer, shader tint or snapshot.
+class SylphyNeutralBlur extends StatelessWidget {
+  const SylphyNeutralBlur({
+    super.key,
+    required this.child,
+    this.sigma = 24,
+    this.radius = 0,
+  });
+
+  final Widget child;
+  final double sigma, radius;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(radius),
+    child: BackdropFilter(
+      filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+      child: child,
+    ),
+  );
+}
+
 /// A shared surface for floating chrome. A sampled OS4 surface must always
 /// be a sibling of its capture, never a descendant of the captured content.
 /// Overlays without a safe snapshot can use clipped live frost instead.
@@ -30,7 +52,6 @@ class SylphyGlassSurface extends StatelessWidget {
   final UiSurfaceMaterial? materialOverride;
 
   static final _blur = ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16);
-  static final _softBlur = ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28);
   static final _hyperBlur = ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24);
 
   @override
@@ -40,9 +61,25 @@ class SylphyGlassSurface extends StatelessWidget {
         MediaQuery.highContrastOf(context)) return child;
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
+    if (material == UiSurfaceMaterial.softGlass) {
+      // Frost is the real backdrop, not an almost-opaque colored panel.
+      return SylphyNeutralBlur(
+        sigma: 28,
+        radius: radius,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(
+              color: theme.colorScheme.onSurface.withValues(alpha: .09),
+            ),
+          ),
+          child: child,
+        ),
+      );
+    }
     final fill = color ?? theme.colorScheme.surfaceContainer;
     final shape = MiuixGlassShape(cornerRadius: radius);
-    if (backdrop != null && material != UiSurfaceMaterial.softGlass) {
+    if (backdrop != null) {
       return MiuixGlass(
         backdrop: backdrop,
         shape: shape,
@@ -63,7 +100,6 @@ class SylphyGlassSurface extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(
         filter: switch (material) {
-          UiSurfaceMaterial.softGlass => _softBlur,
           UiSurfaceMaterial.hyperGlass => _hyperBlur,
           _ => _blur,
         },
@@ -71,14 +107,11 @@ class SylphyGlassSurface extends StatelessWidget {
           decoration: BoxDecoration(
             color: fill.withValues(alpha: panel
                 ? switch (material) {
-                    UiSurfaceMaterial.softGlass => dark ? .95 : .94,
                     UiSurfaceMaterial.hyperGlass => dark ? .88 : .86,
                     _ => dark ? .92 : .90,
                   }
-                : material == UiSurfaceMaterial.softGlass
-                    ? (dark ? .91 : .88)
-                    : material == UiSurfaceMaterial.hyperGlass
-                        ? (dark ? .78 : .70) : (dark ? .87 : .84)),
+                : material == UiSurfaceMaterial.hyperGlass
+                    ? (dark ? .78 : .70) : (dark ? .87 : .84)),
             border: Border.all(
               color: theme.colorScheme.onSurface.withValues(alpha: .09),
             ),

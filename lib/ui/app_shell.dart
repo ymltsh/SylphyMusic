@@ -564,7 +564,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     ? Colors.transparent
                     : null,
                 flexibleSpace: !wide || (!solidBackground && !customBackground)
-                    ? SylphyGradientHeader(solidBackground: solidBackground)
+                    ? SylphyGradientHeader(solidBackground: solidBackground, contentBehind: !wide)
                     : null,
                 bottom: !wide && app.busy
                     ? const PreferredSize(

@@ -22,51 +22,35 @@ bool? sylphyToolbarFoldDecision({
   return null;
 }
 
-/// Tints the status bar and fades into the content below the toolbar.
+/// Shared header: blur actual scrolling content, never paint a theme tint.
+/// Standalone app bars without content behind them use the page surface.
 class SylphyGradientHeader extends StatelessWidget {
   const SylphyGradientHeader({
     super.key,
     this.solidBackground = false,
     this.surfaceOverride,
+    this.contentBehind = false,
   });
 
   final bool solidBackground;
   final Color? surfaceOverride;
+  final bool contentBehind;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    final miuix = SylphyMiuixStyle.enabled(context);
-    final surface = surfaceOverride ?? scheme.surface;
-    // Keep the header anchored to the active page surface in both styles.
-    final tint = Color.alphaBlend(
-      scheme.primary.withValues(alpha: miuix ? (dark ? .12 : .06) : .025),
-      surface,
-    );
-    return IgnorePointer(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              tint,
-              surface.withValues(alpha: .96),
-              surface.withValues(alpha: .80),
-              tint.withValues(alpha: 0),
-            ],
-            stops: const [0, .42, .72, 1],
-          ),
-        ),
-        child: const SizedBox.expand(),
-      ),
+    final surface = surfaceOverride ?? Theme.of(context).colorScheme.surface;
+    if (!contentBehind || MediaQuery.highContrastOf(context)) {
+      return IgnorePointer(child: ColoredBox(color: surface));
+    }
+    // The Scaffold body already paints under the AppBar. Keep the filter
+    // bounded to the header, with no theme-color overlay or opacity layer.
+    return const IgnorePointer(
+      child: SylphyNeutralBlur(child: SizedBox.expand()),
     );
   }
 }
 
-/// Gives standalone pages the same title gradient as the main tabs.
+/// Standalone pages keep an opaque, untinted header unless their body overlaps it.
 AppBar sylphyGradientAppBar({
   Widget? leading,
   Widget? title,
@@ -81,11 +65,7 @@ AppBar sylphyGradientAppBar({
   scrolledUnderElevation: 0,
 );
 
-Color _headerControlColor(Color surface, Color accent, bool dark) =>
-    Color.alphaBlend(
-      accent.withValues(alpha: dark ? .10 : .025),
-      surface,
-    ).withValues(alpha: dark ? .92 : .98);
+Color _headerControlColor(Color surface) => surface.withValues(alpha: 1);
 
 // The two header surfaces use identical height, shape and hit-target
 // geometry, irrespective of the menu anchor or current material.
@@ -110,11 +90,7 @@ class _HeaderControlSurface extends StatelessWidget {
     final scheme = theme.colorScheme;
     final miuix = SylphyMiuixStyle.enabled(context);
     final palette = miuix ? MiuixTheme.of(context).colors : null;
-    final surface = _headerControlColor(
-      palette?.surface ?? scheme.surface,
-      palette?.primary ?? scheme.primary,
-      theme.brightness == Brightness.dark,
-    );
+    final surface = _headerControlColor(palette?.surface ?? scheme.surface);
     final shape = StadiumBorder(
       side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .45)),
     );
