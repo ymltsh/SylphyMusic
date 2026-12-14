@@ -1,0 +1,893 @@
+{
+  "id": "org.sylphy.record_themes",
+  "name": "唱片主题精选",
+  "version": "0.4.0",
+  "apiVersion": "0.2.0",
+  "permissions": [
+    "player.styles",
+    "player.components"
+  ],
+  "playerStyles": {
+    "ambient": {
+      "label": "唱片 · 柔光背景",
+      "target": "background",
+      "layers": [
+        {
+          "kind": "rect",
+          "colors": [
+            "surface"
+          ]
+        },
+        {
+          "kind": "ellipse",
+          "x": 0.03,
+          "y": 0.1,
+          "width": 0.94,
+          "height": 0.74,
+          "colors": [
+            "primaryContainer",
+            "transparent"
+          ],
+          "radial": true,
+          "opacity": 0.42
+        }
+      ],
+      "editable": {
+        "layers.1.colors.0": "柔光颜色",
+        "layers.1.opacity": "柔光强度"
+      }
+    }
+  },
+  "playerComponents": {
+    "classic": {
+      "label": "经典黑胶",
+      "visual": {
+        "layers": [
+          {
+            "kind": "group",
+            "motion": "rotate",
+            "period": 22,
+            "anchorX": 0.5,
+            "anchorY": 0.5,
+            "children": [
+              {
+                "kind": "ellipse",
+                "x": 0.0124,
+                "y": 0.0124,
+                "width": 0.9752,
+                "height": 0.9752,
+                "colors": [
+                  1613114678,
+                  0
+                ],
+                "radial": true
+              },
+              {
+                "kind": "ring",
+                "x": 0.0239,
+                "y": 0.0239,
+                "width": 0.9522,
+                "height": 0.9522,
+                "colors": [
+                  1716082791
+                ],
+                "stroke": 0.004,
+                "opacity": 0.75
+              },
+              {
+                "kind": "ellipse",
+                "x": 0.04,
+                "y": 0.04,
+                "width": 0.92,
+                "height": 0.92,
+                "colors": [
+                  4278650631,
+                  4280887593,
+                  4281611316,
+                  4280361249,
+                  4278650631
+                ],
+                "angle": 0
+              },
+              {
+                "kind": "ring",
+                "x": 0.0423,
+                "y": 0.0423,
+                "width": 0.9154,
+                "height": 0.9154,
+                "colors": [
+                  4278716424
+                ],
+                "stroke": 0.002,
+                "opacity": 0.32
+              },
+              {
+                "kind": "ring",
+                "x": 0.0676,
+                "y": 0.0676,
+                "width": 0.8648,
+                "height": 0.8648,
+                "colors": [
+                  4282729797
+                ],
+                "stroke": 0.002,
+                "opacity": 0.28
+              },
+              {
+                "kind": "ring",
+                "x": 0.08462,
+                "y": 0.08462,
+                "width": 0.83076,
+                "height": 0.83076,
+                "colors": [
+                  4278716424
+                ],
+                "stroke": 0.002,
+                "opacity": 0.32
+              },
+              {
+                "kind": "ring",
+                "x": 0.10164,
+                "y": 0.10164,
+                "width": 0.79672,
+                "height": 0.79672,
+                "colors": [
+                  4282729797
+                ],
+                "stroke": 0.002,
+                "opacity": 0.28
+              },
+              {
+                "kind": "ring",
+                "x": 0.11866,
+                "y": 0.11866,
+                "width": 0.76268,
+                "height": 0.76268,
+                "colors": [
+                  4278716424
+                ],
+                "stroke": 0.002,
+                "opacity": 0.32
+              },
+              {
+                "kind": "ring",
+                "x": 0.13568,
+                "y": 0.13568,
+                "width": 0.72864,
+                "height": 0.72864,
+                "colors": [
+                  4282729797
+                ],
+                "stroke": 0.002,
+                "opacity": 0.28
+              },
+              {
+                "kind": "ring",
+                "x": 0.1527,
+                "y": 0.1527,
+                "width": 0.6946,
+                "height": 0.6946,
+                "colors": [
+                  4278716424
+                ],
+                "stroke": 0.002,
+                "opacity": 0.32
+              },
+              {
+                "kind": "ring",
+                "x": 0.16972,
+                "y": 0.16972,
+                "width": 0.66056,
+                "height": 0.66056,
+                "colors": [
+                  4282729797
+                ],
+                "stroke": 0.002,
+                "opacity": 0.28
+              },
+              {
+                "kind": "ring",
+                "x": 0.18674,
+                "y": 0.18674,
+                "width": 0.62652,
+                "height": 0.62652,
+                "colors": [
+                  4278716424
+                ],
+                "stroke": 0.002,
+                "opacity": 0.32
+              },
+              {
+                "kind": "ellipse",
+                "x": 0.169,
+                "y": 0.169,
+                "width": 0.662,
+                "height": 0.662,
+                "colors": [
+                  4278782217
+                ]
+              },
+              {
+                "kind": "ring",
+                "x": 0.174,
+                "y": 0.174,
+                "width": 0.652,
+                "height": 0.652,
+                "colors": [
+                  4279374354
+                ],
+                "stroke": 0.006,
+                "opacity": 0.55
+              },
+              {
+                "kind": "artwork",
+                "x": 0.183,
+                "y": 0.183,
+                "width": 0.634,
+                "height": 0.634,
+                "colors": [
+                  "primary"
+                ],
+                "circular": true
+              }
+            ]
+          }
+        ],
+        "editable": {
+          "layers.0.children.2.colors.0": "盘面亮色",
+          "layers.0.children.2.colors.1": "盘面暗色",
+          "layers.0.children.4.opacity": "唱片纹路",
+          "layers.0.period": "旋转周期"
+        }
+      }
+    },
+    "tonearm": {
+      "label": "悬浮唱臂",
+      "visual": {
+        "layers": [
+          {
+            "kind": "group",
+            "motion": "rotate",
+            "period": 22,
+            "anchorX": 0.5,
+            "anchorY": 0.5,
+            "children": [
+              {
+                "kind": "ellipse",
+                "x": 0.0124,
+                "y": 0.0124,
+                "width": 0.9752,
+                "height": 0.9752,
+                "colors": [
+                  1613114678,
+                  0
+                ],
+                "radial": true
+              },
+              {
+                "kind": "ring",
+                "x": 0.0239,
+                "y": 0.0239,
+                "width": 0.9522,
+                "height": 0.9522,
+                "colors": [
+                  1716082791
+                ],
+                "stroke": 0.004,
+                "opacity": 0.75
+              },
+              {
+                "kind": "ellipse",
+                "x": 0.04,
+                "y": 0.04,
+                "width": 0.92,
+                "height": 0.92,
+                "colors": [
+                  4278650631,
+                  4280887593,
+                  4281611316,
+                  4280361249,
+                  4278650631
+                ],
+                "angle": 0
+              },
+              {
+                "kind": "ring",
+                "x": 0.0423,
+                "y": 0.0423,
+                "width": 0.9154,
+                "height": 0.9154,
+                "colors": [
+                  4278716424
+                ],
+                "stroke": 0.002,
+                "opacity": 0.32
+              },
+              {
+                "kind": "ring",
+                "x": 0.0676,
+                "y": 0.0676,
+                "width": 0.8648,
+                "height": 0.8648,
+                "colors": [
+                  4282729797
+                ],
+                "stroke": 0.002,
+                "opacity": 0.28
+              },
+              {
+                "kind": "ring",
+                "x": 0.08462,
+                "y": 0.08462,
+                "width": 0.83076,
+                "height": 0.83076,
+                "colors": [
+                  4278716424
+                ],
+                "stroke": 0.002,
+                "opacity": 0.32
+              },
+              {
+                "kind": "ring",
+                "x": 0.10164,
+                "y": 0.10164,
+                "width": 0.79672,
+                "height": 0.79672,
+                "colors": [
+                  4282729797
+                ],
+                "stroke": 0.002,
+                "opacity": 0.28
+              },
+              {
+                "kind": "ring",
+                "x": 0.11866,
+                "y": 0.11866,
+                "width": 0.76268,
+                "height": 0.76268,
+                "colors": [
+                  4278716424
+                ],
+                "stroke": 0.002,
+                "opacity": 0.32
+              },
+              {
+                "kind": "ring",
+                "x": 0.13568,
+                "y": 0.13568,
+                "width": 0.72864,
+                "height": 0.72864,
+                "colors": [
+                  4282729797
+                ],
+                "stroke": 0.002,
+                "opacity": 0.28
+              },
+              {
+                "kind": "ring",
+                "x": 0.1527,
+                "y": 0.1527,
+                "width": 0.6946,
+                "height": 0.6946,
+                "colors": [
+                  4278716424
+                ],
+                "stroke": 0.002,
+                "opacity": 0.32
+              },
+              {
+                "kind": "ring",
+                "x": 0.16972,
+                "y": 0.16972,
+                "width": 0.66056,
+                "height": 0.66056,
+                "colors": [
+                  4282729797
+                ],
+                "stroke": 0.002,
+                "opacity": 0.28
+              },
+              {
+                "kind": "ring",
+                "x": 0.18674,
+                "y": 0.18674,
+                "width": 0.62652,
+                "height": 0.62652,
+                "colors": [
+                  4278716424
+                ],
+                "stroke": 0.002,
+                "opacity": 0.32
+              },
+              {
+                "kind": "ellipse",
+                "x": 0.169,
+                "y": 0.169,
+                "width": 0.662,
+                "height": 0.662,
+                "colors": [
+                  4278782217
+                ]
+              },
+              {
+                "kind": "ring",
+                "x": 0.174,
+                "y": 0.174,
+                "width": 0.652,
+                "height": 0.652,
+                "colors": [
+                  4279374354
+                ],
+                "stroke": 0.006,
+                "opacity": 0.55
+              },
+              {
+                "kind": "artwork",
+                "x": 0.183,
+                "y": 0.183,
+                "width": 0.634,
+                "height": 0.634,
+                "colors": [
+                  "primary"
+                ],
+                "circular": true
+              }
+            ],
+            "x": 0.10249999999999998,
+            "y": 0.193,
+            "width": 0.795,
+            "height": 0.795
+          },
+          {
+            "kind": "ellipse",
+            "x": 0.464,
+            "y": 0.011000000000000003,
+            "width": 0.072,
+            "height": 0.072,
+            "colors": [
+              "onSurface"
+            ],
+            "opacity": 0.09
+          },
+          {
+            "kind": "group",
+            "anchorX": 0.5,
+            "anchorY": 0.047,
+            "rotation": 0,
+            "bindings": {
+              "rotation": {
+                "op": "if",
+                "args": [
+                  {
+                    "bind": "playback.playing"
+                  },
+                  32,
+                  0
+                ]
+              }
+            },
+            "children": [
+              {
+                "kind": "path",
+                "path": [
+                  [
+                    "M",
+                    0.5,
+                    0.047
+                  ],
+                  [
+                    "C",
+                    0.55,
+                    0.105,
+                    0.608,
+                    0.171,
+                    0.648,
+                    0.201
+                  ],
+                  [
+                    "Q",
+                    0.666,
+                    0.214,
+                    0.707,
+                    0.225
+                  ],
+                  [
+                    "L",
+                    0.785,
+                    0.246
+                  ]
+                ],
+                "pathPaint": "stroke",
+                "strokeColor": 4278980626,
+                "colors": [
+                  4278980626
+                ],
+                "stroke": 0.014,
+                "opacity": 0.14
+              },
+              {
+                "kind": "path",
+                "path": [
+                  [
+                    "M",
+                    0.5,
+                    0.047
+                  ],
+                  [
+                    "C",
+                    0.55,
+                    0.105,
+                    0.608,
+                    0.171,
+                    0.648,
+                    0.201
+                  ],
+                  [
+                    "Q",
+                    0.666,
+                    0.214,
+                    0.707,
+                    0.225
+                  ],
+                  [
+                    "L",
+                    0.785,
+                    0.246
+                  ]
+                ],
+                "pathPaint": "stroke",
+                "strokeColor": 4294638330,
+                "colors": [
+                  4294638330
+                ],
+                "stroke": 0.012,
+                "opacity": 1
+              },
+              {
+                "kind": "path",
+                "path": [
+                  [
+                    "M",
+                    0.741,
+                    0.236
+                  ],
+                  [
+                    "L",
+                    0.754,
+                    0.24
+                  ]
+                ],
+                "pathPaint": "stroke",
+                "strokeColor": 4283782485,
+                "colors": [
+                  4283782485
+                ],
+                "stroke": 0.004,
+                "opacity": 1
+              },
+              {
+                "kind": "rect",
+                "x": 0.752,
+                "y": 0.23,
+                "width": 0.066,
+                "height": 0.027,
+                "radius": 0.18,
+                "rotation": 16,
+                "colors": [
+                  4294638330,
+                  4293848814
+                ]
+              },
+              {
+                "kind": "rect",
+                "x": 0.811,
+                "y": 0.24,
+                "width": 0.041,
+                "height": 0.039,
+                "radius": 0.18,
+                "rotation": 16,
+                "colors": [
+                  4294638330,
+                  4293848814
+                ]
+              },
+              {
+                "kind": "path",
+                "path": [
+                  [
+                    "M",
+                    0.818,
+                    0.249
+                  ],
+                  [
+                    "L",
+                    0.843,
+                    0.256
+                  ]
+                ],
+                "pathPaint": "stroke",
+                "strokeColor": 4290032820,
+                "colors": [
+                  4290032820
+                ],
+                "stroke": 0.003,
+                "opacity": 1
+              },
+              {
+                "kind": "path",
+                "path": [
+                  [
+                    "M",
+                    0.814,
+                    0.265
+                  ],
+                  [
+                    "L",
+                    0.839,
+                    0.272
+                  ]
+                ],
+                "pathPaint": "stroke",
+                "strokeColor": 4290032820,
+                "colors": [
+                  4290032820
+                ],
+                "stroke": 0.003,
+                "opacity": 1
+              }
+            ]
+          },
+          {
+            "kind": "ellipse",
+            "x": 0.479,
+            "y": 0.026,
+            "width": 0.042,
+            "height": 0.042,
+            "colors": [
+              4294638330
+            ],
+            "opacity": 1
+          },
+          {
+            "kind": "ellipse",
+            "x": 0.492,
+            "y": 0.039,
+            "width": 0.016,
+            "height": 0.016,
+            "colors": [
+              4291611852
+            ],
+            "opacity": 1
+          }
+        ],
+        "editable": {
+          "layers.0.children.2.colors.0": "盘面暗色",
+          "layers.0.children.2.colors.1": "盘面亮色",
+          "layers.0.children.4.opacity": "唱片纹路",
+          "layers.0.period": "旋转周期",
+          "layers.2.children.1.strokeColor": "唱臂颜色"
+        }
+      }
+    },
+    "neon": {
+      "label": "发光黑胶",
+      "visual": {
+        "layers": [
+          {
+            "kind": "ellipse",
+            "x": 0.0095,
+            "y": 0.0095,
+            "width": 0.981,
+            "height": 0.981,
+            "colors": [
+              "primary",
+              "transparent"
+            ],
+            "radial": true,
+            "opacity": 0.55,
+            "motion": "pulse",
+            "period": 6
+          },
+          {
+            "kind": "ring",
+            "x": 0.0365,
+            "y": 0.0365,
+            "width": 0.927,
+            "height": 0.927,
+            "colors": [
+              "primary"
+            ],
+            "stroke": 0.008,
+            "opacity": 0.65
+          },
+          {
+            "kind": "group",
+            "motion": "rotate",
+            "period": 22,
+            "anchorX": 0.5,
+            "anchorY": 0.5,
+            "children": [
+              {
+                "kind": "ellipse",
+                "x": 0.05,
+                "y": 0.05,
+                "width": 0.9,
+                "height": 0.9,
+                "colors": [
+                  4278650631,
+                  4280887593,
+                  4281611316,
+                  4280361249,
+                  4278650631
+                ],
+                "angle": 0
+              },
+              {
+                "kind": "ring",
+                "x": 0.05225,
+                "y": 0.05225,
+                "width": 0.8955,
+                "height": 0.8955,
+                "colors": [
+                  4278716683
+                ],
+                "stroke": 0.007,
+                "opacity": 1
+              },
+              {
+                "kind": "ring",
+                "x": 0.077,
+                "y": 0.077,
+                "width": 0.846,
+                "height": 0.846,
+                "colors": [
+                  4283783260
+                ],
+                "stroke": 0.0025,
+                "opacity": 0.28
+              },
+              {
+                "kind": "ring",
+                "x": 0.09365,
+                "y": 0.09365,
+                "width": 0.8127,
+                "height": 0.8127,
+                "colors": [
+                  4278716424
+                ],
+                "stroke": 0.002,
+                "opacity": 0.32
+              },
+              {
+                "kind": "ring",
+                "x": 0.1103,
+                "y": 0.1103,
+                "width": 0.7794,
+                "height": 0.7794,
+                "colors": [
+                  4282729797
+                ],
+                "stroke": 0.002,
+                "opacity": 0.28
+              },
+              {
+                "kind": "ring",
+                "x": 0.12695,
+                "y": 0.12695,
+                "width": 0.7461,
+                "height": 0.7461,
+                "colors": [
+                  4278716424
+                ],
+                "stroke": 0.002,
+                "opacity": 0.32
+              },
+              {
+                "kind": "ring",
+                "x": 0.1436,
+                "y": 0.1436,
+                "width": 0.7128,
+                "height": 0.7128,
+                "colors": [
+                  4282729797
+                ],
+                "stroke": 0.002,
+                "opacity": 0.28
+              },
+              {
+                "kind": "ring",
+                "x": 0.16025,
+                "y": 0.16025,
+                "width": 0.6795,
+                "height": 0.6795,
+                "colors": [
+                  4278716424
+                ],
+                "stroke": 0.002,
+                "opacity": 0.32
+              },
+              {
+                "kind": "ring",
+                "x": 0.1769,
+                "y": 0.1769,
+                "width": 0.6462,
+                "height": 0.6462,
+                "colors": [
+                  4282729797
+                ],
+                "stroke": 0.002,
+                "opacity": 0.28
+              },
+              {
+                "kind": "ring",
+                "x": 0.19355,
+                "y": 0.19355,
+                "width": 0.6129,
+                "height": 0.6129,
+                "colors": [
+                  4278716424
+                ],
+                "stroke": 0.002,
+                "opacity": 0.32
+              },
+              {
+                "kind": "ellipse",
+                "x": 0.169,
+                "y": 0.169,
+                "width": 0.662,
+                "height": 0.662,
+                "colors": [
+                  4278782217
+                ]
+              },
+              {
+                "kind": "ring",
+                "x": 0.174,
+                "y": 0.174,
+                "width": 0.652,
+                "height": 0.652,
+                "colors": [
+                  4279374354
+                ],
+                "stroke": 0.006,
+                "opacity": 0.55
+              },
+              {
+                "kind": "artwork",
+                "x": 0.183,
+                "y": 0.183,
+                "width": 0.634,
+                "height": 0.634,
+                "colors": [
+                  "primary"
+                ],
+                "circular": true
+              },
+              {
+                "kind": "ring",
+                "x": 0.178,
+                "y": 0.178,
+                "width": 0.644,
+                "height": 0.644,
+                "colors": [
+                  "primary"
+                ],
+                "stroke": 0.006,
+                "opacity": 0.7
+              }
+            ]
+          }
+        ],
+        "editable": {
+          "layers.0.colors.0": "光晕颜色",
+          "layers.0.opacity": "光晕强度",
+          "layers.0.period": "呼吸周期",
+          "layers.1.colors.0": "外圈光色",
+          "layers.1.opacity": "外圈亮度",
+          "layers.2.period": "旋转周期",
+          "layers.2.children.13.colors.0": "内圈光色"
+        }
+      }
+    }
+  }
+}

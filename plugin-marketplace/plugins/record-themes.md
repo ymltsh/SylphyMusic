@@ -1,16 +1,11 @@
-# 唱片主题精选 0.3.0
+# 唱片主题精选 0.4.0
 
-适用于 SylphyMusic 1.1.15+129 或支持 API 0.2.0 的宿主。经典黑胶、悬浮唱臂和发光黑胶为独立播放页组件；柔光背景仍在背景样式中选择。
+参考维护者提供的唱片造型，恢复简洁白色弯唱臂、低反光黑胶盘面与较大的圆形专辑封面。唱臂以顶部中央支点旋转，播放时向盘面移动 32°，暂停或停止时回到右侧停靠位置。底座始终静止。
 
-- 三款唱片增加原创透明 PNG 盘面纹理（512×512），保留原生盘面颜色与纹理强度调节、中心专辑封面和整体旋转。
-- 悬浮唱臂使用独立的 512×512 透明 PNG，支点为组件坐标 (0.82,0.15)，播放时唱针落在盘面，暂停或停止时旋转 -43° 归位至盘面外侧。播放恢复时回到播放位置。底座不动；当前绑定直接切换角度，不提供缓动。
-- 保留组件 ID、背景样式及既有旋转周期设置。唱臂由原生绘制改为位图，原唱臂分段颜色编辑不再适用；新版可调底座颜色与纹理强度。
+本版使用原生路径、渐变和圆环，不使用 PNG 或 SVG；截图中的背景和专辑插图不随包分发。专辑封面始终读取当前歌曲。三款组件及柔光背景 ID 保持不变；移除 PNG 纹理强度参数，保留盘面颜色、纹路及旋转周期等适用参数。旧版宿主仍可显示本包，播放状态变化时直接切换唱臂角度；包含离散旋转过渡修复的宿主可使用 360 ms 双向缓动。减少动画时直接切换。无新增权限或依赖。
 
-只请求 player.components 与 player.styles，无网络、曲库、文件或播放控制权限。PNG 随包提供，不请求网络，不需要 Provider。原生图层负责播放状态与旋转，不运行逐帧 JS。真实设备观感待维护者验收。
+重新打包：
 
-素材生成（无额外依赖）与重新打包：
+    node tool/plugins/pack.mjs plugin-marketplace/plugins/record-themes-0.4.0.manifest.json plugin-marketplace/plugins/record-themes-0.4.0.js <新输出文件>
 
-    node plugin-marketplace/record-themes/generate-assets.mjs
-    node tool/plugins/pack.mjs plugin-marketplace/plugins/record-themes-0.3.0.manifest.json plugin-marketplace/plugins/record-themes-0.3.0.js <新输出文件> plugin-marketplace/record-themes/assets
-
-安装包 381941 字节，SHA-256：`80a62a3ae34323e1117336730a7689701d74e5d6579cf236675e3e7ee8692fbe`。
+安装包 9163 字节，SHA-256：`155a77edf06bf52f7e0b6aded68a0dfa843b07c01771f4199d6d4db7d9608b2b`。
