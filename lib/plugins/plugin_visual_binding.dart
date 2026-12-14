@@ -3,8 +3,9 @@
 const visualNumericSources = {
   'playback.progress', 'playback.positionMs', 'playback.durationMs',
   'playback.speed', 'playback.volume', 'layout.width', 'layout.height',
+  'interaction.x','interaction.y','interaction.value','interaction.progress','interaction.volume',
 };
-const visualBooleanSources = {'playback.playing', 'playback.hasDuration'};
+const visualBooleanSources = {'playback.playing', 'playback.hasDuration','interaction.dragging'};
 const visualTextSources = {
   'track.title', 'track.artist', 'track.album',
   'playback.positionText', 'playback.durationText',
@@ -17,7 +18,8 @@ class VisualExpression {
   final List<VisualExpression> args;
   final bool isBoolean;
   int get cost => 1 + args.fold<int>(0, (n, a) => n + a.cost);
-  bool get usesPlayback => kind == 'bind' && (value as String).startsWith('playback.') ||
+  bool get usesPlayback => kind == 'bind' && ((value as String).startsWith('playback.') ||
+      value=='interaction.progress' || value=='interaction.volume') ||
       args.any((a) => a.usesPlayback);
 
   static Never _invalid() => throw const FormatException('视觉表达式类型或结构无效');

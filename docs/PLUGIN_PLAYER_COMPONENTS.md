@@ -168,3 +168,8 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 ### 具名实例参数与渐变颜色编辑
 
 图层型样式或独立组件的 `parameters` 复用 PluginConfigField 字段数组（boolean/integer/text/select），例如 `[{"key":"enabled","label":"显示","type":"boolean","default":true}]`。独立组件在 visual 内声明。数值与布尔表达式读取 `params.<key>`；文本节点可读取 text/select 参数；枚举可在数值表达式中使用 `params.<key>.index`（选项声明顺序的零基索引）。参数值按实例保存、导入导出，并用声明校验，失效值回退默认；不写入 JS 配置或实例临时状态。原有 editable 数值滑块和单色选择不变；渐变的单个颜色可通过 `options.gradientColors.0`、`options.activeGradientColors.1` 或 `layers.0.textStyle.gradientColors.0` 编辑。具名参数现阶段不提供小数滑块、自由颜色数组或直接传给 Provider。
+
+
+### 实时拖动反馈
+
+独立组件在轴向拖动识别成功后提供实例内临时 `interaction.dragging`、`interaction.x/y`（0–1）、`interaction.value`（有限数值动作计算结果）。`interaction.progress` 与 `interaction.volume`（均为 0–1）在对应 seek/volume 拖动时返回预览值，其他时候回退当前播放目标数据；未知时长的进度缺失。原 `playback.*` 不修改。图层可绑定 `interaction.progress` 显示即时反馈。手势释放前不发送播放命令、不写入持久参数；取消、组件移除、目标或曲目改变及会话失效不提交。仅单一活动拖动拥有实例预览；预览数据不反馈到同一手势表达式。Provider 帧尾调度主动唤醒空闲页面，仍不轮询。

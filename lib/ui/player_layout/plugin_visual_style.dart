@@ -10,6 +10,7 @@ import '../../plugins/plugin_visual_binding.dart';
 import '../../plugins/plugin_visual_animation.dart';
 import '../../plugins/plugin_visual_structure.dart';
 import '../../plugins/plugin_native_action.dart';
+import '../../plugins/plugin_playback_target.dart';
 import '../cover_art.dart';
 import '../plugin_resource_image.dart';
 import '../rotating_cover.dart';
@@ -101,6 +102,20 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
   Map<String,Object> _values={};
   Object? _session;
   Map<String,Object> _data={};
+  Object? _dragOwner;
+  Map<String,Object> _drag={};
+  void _dragChanged(Object owner,Map<String,Object>? values){
+    if(!mounted)return;
+    if(values==null){
+      if(!identical(_dragOwner,owner))return;
+      setState((){_dragOwner=null;_drag={};});
+      return;
+    }
+    if(widget.preview || !_visible || _session==null || !identical(_session,_currentSession))return;
+    if(_dragOwner!=null && !identical(_dragOwner,owner))return;
+    if(mapEquals(_drag,values))return;
+    setState((){_dragOwner=owner;_drag=values;});
+  }
   bool _visible=false,_busy=false,_queued=false,_pending=false;
   int _generation=0;
   String _event='open';
@@ -134,6 +149,7 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
       _queued=false;
       if(mounted && _visible && !widget.preview)unawaited(_load());
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
   Future<void> _load()async{
     final id=widget.pluginId,instance=widget.instanceId,session=_currentSession;
@@ -152,7 +168,7 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
   void didChangeDependencies(){
     super.didChangeDependencies();
     final visible=ModalRoute.isCurrentOf(context)??true;
-    if(_visible!=visible){_visible=visible;_schedule('open');}
+    if(_visible!=visible){_visible=visible;_dragOwner=null;_drag={};_schedule('open');}
   }
   @override
   void dispose(){_generation++;_listen(widget.app,false);super.dispose();}
@@ -160,6 +176,7 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
       widget.app.plugins.uiSession(widget.pluginId!);
   void _reset() {
     _values=Map.of(widget.style.state);
+    _dragOwner=null;_drag={};
     _session=_currentSession;
   }
   @override
@@ -171,7 +188,7 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
     if(old.pluginId!=widget.pluginId || old.style.id!=widget.style.id ||
         !identical(old.app,widget.app) || !mapEquals(old.style.state,widget.style.state) ||
         !identical(_session,_currentSession)){_reset();_schedule('open');}
-    else if(old.preview!=widget.preview || old.instanceId!=widget.instanceId)_schedule('open');
+    else if(old.preview!=widget.preview || old.instanceId!=widget.instanceId){_dragOwner=null;_drag={};_schedule('open');}
     else if(old.track?.libraryRef!=widget.track?.libraryRef &&
         widget.app.plugins.playerComponent(widget.pluginId,widget.style.id)?.refreshOnTrackChange==true)_schedule('trackChanged');
   }
@@ -184,6 +201,7 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
       playing:widget.playing,motion:widget.motion,strength:widget.strength,
       speed:widget.speed,pluginId:widget.pluginId,session:session,
       values:Map.unmodifiable(_values),data:Map.unmodifiable(_data),
+      drag:Map.unmodifiable(_drag),dragChanged:_dragChanged,
       setValue:(key,value){
         if(!mounted || widget.preview || session==null ||
             !identical(session,_currentSession) || !identical(session,_session) ||
@@ -199,7 +217,8 @@ class _PluginVisualRenderer extends StatelessWidget {
   const _PluginVisualRenderer({required this.style,required this.app,required this.track,
     required this.preview,required this.playing,required this.motion,required this.strength,
     required this.speed,required this.pluginId,required this.session,
-    required this.values,required this.setValue,required this.data});
+    required this.values,required this.setValue,required this.data,
+    required this.drag,required this.dragChanged});
   final PluginPlayerStyle style;
   final SylphyApp app;
   final Track? track;
@@ -207,7 +226,8 @@ class _PluginVisualRenderer extends StatelessWidget {
   final Object? session;
   final bool preview,playing,motion;
   final double strength,speed;
-  final Map<String,Object> values,data;
+  final Map<String,Object> values,data,drag;
+  final void Function(Object,Map<String,Object>?) dragChanged;
   final void Function(String,Object) setValue;
   bool get interactive=>style.target==PlayerStyleTarget.component && !preview && session!=null;
   @override
@@ -221,7 +241,7 @@ class _PluginVisualRenderer extends StatelessWidget {
       final animate = motion && !preview && !MediaQuery.disableAnimationsOf(context) &&
           (ModalRoute.isCurrentOf(context) ?? true);
       return _layers(context, style.layers, width, height, animate,
-        {...data,...style.parameterScope,for(final entry in values.entries) 'state.${entry.key}':entry.value},clip: Clip.hardEdge);
+        {...data,...style.parameterScope,...drag,for(final entry in values.entries) 'state.${entry.key}':entry.value},clip: Clip.hardEdge);
     }),
   );
 
@@ -246,6 +266,9 @@ class _PluginVisualRenderer extends StatelessWidget {
     final target = app.playbackTarget;
     final duration = target.duration.inMilliseconds;
     return switch (name) {
+      'interaction.dragging'=>false,
+      'interaction.progress'=>duration>0?(target.position.inMilliseconds/duration).clamp(0.0,1.0):null,
+      'interaction.volume'=>(target.volume/100).clamp(0.0,1.0),
       'playback.playing' => target.playing,
       'playback.hasDuration' => duration > 0,
       'playback.positionMs' => target.position.inMilliseconds,
@@ -388,14 +411,21 @@ class _PluginVisualRenderer extends StatelessWidget {
       }
       final tap=allowed(l.onTap),long=allowed(l.onLongPress),drag=allowed(l.onDrag);
       if(tap==null && long==null && drag==null)return passive();
+      bool current()=>context.mounted && (ModalRoute.isCurrentOf(context)??true) &&
+          identical(app.plugins.uiSession(id),owner);
+      Map<String,Object> coordinates(Offset position)=>{
+        'gesture.x':(position.dx/w).clamp(0.0,1.0),
+        'gesture.y':(position.dy/h).clamp(0.0,1.0),
+      };
+      Object? evaluate(VisualTap gesture,Offset position){
+        // Preview data is output, not feedback into the same drag expression.
+        final eventScope={for(final e in scope.entries)
+          if(!e.key.startsWith('interaction.'))e.key:e.value,...coordinates(position)};
+        return gesture.value?.evaluate((name)=>_lookup(name,w,h,eventScope));
+      }
       void run(VisualTap gesture,Offset position){
-        if(!context.mounted || !(ModalRoute.isCurrentOf(context)??true) ||
-            !identical(app.plugins.uiSession(id),owner))return;
-        final eventScope={...scope,
-          'gesture.x':(position.dx/w).clamp(0.0,1.0),
-          'gesture.y':(position.dy/h).clamp(0.0,1.0),
-        };
-        final value=gesture.value?.evaluate((name)=>_lookup(name,w,h,eventScope));
+        if(!current())return;
+        final value=evaluate(gesture,position);
         final action=gesture.nativeAction;
         if(action!=null){
           if(!app.plugins.canNativeAction(id,owner,action))return;
@@ -407,18 +437,32 @@ class _PluginVisualRenderer extends StatelessWidget {
           setValue(gesture.key!,value);
         }
       }
+      Map<String,Object>? previewAt(Offset position){
+        if(!current() || drag==null)return null;
+        final action=drag.nativeAction;
+        if(action!=null && !app.plugins.canNativeAction(id,owner,action))return null;
+        final value=drag.value==null?action?.value:evaluate(drag,position);
+        final coord=coordinates(position);
+        return {'interaction.dragging':true,
+          'interaction.x':coord['gesture.x']!,
+          'interaction.y':coord['gesture.y']!,
+          if(value is num && value.isFinite)...{
+            'interaction.value':value,
+            if(action?.kind==PluginNativeActionKind.seek)'interaction.progress':value.clamp(0.0,1.0),
+            if(action?.kind==PluginNativeActionKind.volume)'interaction.volume':value.clamp(0.0,1.0),
+          }};
+      }
       final center=Offset(w/2,h/2);
       return Semantics(
         button:tap!=null,label:tap?.label??long?.label??drag?.label,
         onTap:tap==null?null:()=>run(tap,center),
         onLongPress:long==null?null:()=>run(long,center),
-        child:GestureDetector(excludeFromSemantics:true,behavior:HitTestBehavior.opaque,
+        child:_VisualGestureSurface(
+          target:app.playbackTarget,session:owner,axis:l.dragAxis,
+          enabled:drag!=null,previewAt:previewAt,previewChanged:dragChanged,
+          onCommit:drag==null?null:(position)=>run(drag,position),
           onTapUp:tap==null?null:(details)=>run(tap,details.localPosition),
           onLongPressStart:long==null?null:(details)=>run(long,details.localPosition),
-          onHorizontalDragEnd:drag==null || l.dragAxis!='horizontal'?null:
-              (details)=>run(drag,details.localPosition),
-          onVerticalDragEnd:drag==null || l.dragAxis!='vertical'?null:
-              (details)=>run(drag,details.localPosition),
           child:content));
     }
 
@@ -482,6 +526,94 @@ class _PluginVisualRenderer extends StatelessWidget {
         ? ListenableBuilder(listenable:app.playbackTarget,child:content,
             builder:(_,child)=>render(child!))
         : render(content);
+  }
+}
+
+/// Local preview only: never send remote commands until a successful release.
+/// Capture the target/track identity when the gesture is recognized.
+class _VisualGestureSurface extends StatefulWidget {
+  const _VisualGestureSurface({required this.target,required this.session,
+    required this.axis,required this.enabled,required this.previewAt,
+    required this.previewChanged,required this.onCommit,required this.onTapUp,
+    required this.onLongPressStart,required this.child});
+  final PluginPlaybackTarget target;
+  final Object session;
+  final String axis;
+  final bool enabled;
+  final Map<String,Object>? Function(Offset) previewAt;
+  final void Function(Object,Map<String,Object>?) previewChanged;
+  final void Function(Offset)? onCommit;
+  final GestureTapUpCallback? onTapUp;
+  final GestureLongPressStartCallback? onLongPressStart;
+  final Widget child;
+  @override
+  State<_VisualGestureSurface> createState()=>_VisualGestureSurfaceState();
+}
+class _VisualGestureSurfaceState extends State<_VisualGestureSurface>{
+  Object? _owner;
+  int? _epoch;
+  TrackRef? _track;
+  PluginPlaybackTarget? _target;
+  bool _valid()=>_owner!=null && widget.enabled && identical(_target,widget.target) &&
+      _epoch==widget.target.targetEpoch && _track==widget.target.currentRef &&
+      widget.target.available && !widget.target.switching;
+  void _targetChanged(){if(!_valid())_cancel();}
+  void _cancel({bool deferred=false}){
+    final owner=_owner;
+    if(owner==null)return;
+    _owner=null;
+    _target?.removeListener(_targetChanged);
+    _target=null;
+    final notify=widget.previewChanged;
+    if(deferred){
+      WidgetsBinding.instance.addPostFrameCallback((_)=>notify(owner,null));
+      WidgetsBinding.instance.ensureVisualUpdate();
+    }else{notify(owner,null);}
+  }
+  void _start(DragStartDetails details){
+    _cancel();
+    if(!widget.enabled || !widget.target.available || widget.target.switching)return;
+    _owner=Object();
+    _target=widget.target;
+    _epoch=widget.target.targetEpoch;
+    _track=widget.target.currentRef;
+    _target!.addListener(_targetChanged);
+    _update(details.localPosition);
+  }
+  void _update(Offset point){
+    if(!_valid()){_cancel();return;}
+    final data=widget.previewAt(point);
+    if(data==null){_cancel();return;}
+    widget.previewChanged(_owner!,data);
+  }
+  void _end(DragEndDetails details){
+    if(_valid() && widget.previewAt(details.localPosition)!=null){
+      widget.onCommit?.call(details.localPosition);
+    }
+    _cancel();
+  }
+  @override
+  void didUpdateWidget(covariant _VisualGestureSurface old){
+    super.didUpdateWidget(old);
+    if(!identical(old.session,widget.session)||old.axis!=widget.axis||!_valid())_cancel(deferred:true);
+  }
+  @override
+  void dispose(){_cancel(deferred:true);super.dispose();}
+  @override
+  Widget build(BuildContext context){
+    final horizontal=widget.enabled && widget.axis=='horizontal';
+    final vertical=widget.enabled && widget.axis=='vertical';
+    return GestureDetector(excludeFromSemantics:true,behavior:HitTestBehavior.opaque,
+      onTapUp:widget.onTapUp,onLongPressStart:widget.onLongPressStart,
+      onHorizontalDragStart:horizontal?_start:null,
+      onHorizontalDragUpdate:horizontal?(d)=>_update(d.localPosition):null,
+      onHorizontalDragEnd:horizontal?_end:null,
+      onHorizontalDragCancel:horizontal?()=>_cancel():null,
+      onVerticalDragStart:vertical?_start:null,
+      onVerticalDragUpdate:vertical?(d)=>_update(d.localPosition):null,
+      onVerticalDragEnd:vertical?_end:null,
+      onVerticalDragCancel:vertical?()=>_cancel():null,
+      child:widget.child);
   }
 }
 

@@ -106,6 +106,7 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
       if (!mounted || widget.preview || !_visible) return;
       unawaited(_load(_event));
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   Future<void> _load(String event,{String? action,Object? value}) async {

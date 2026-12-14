@@ -283,7 +283,7 @@ export type SylphyPathCommand =
   ["A",number,number,number,0|1,0|1,number,number] | ["Z"];
 export type SylphyVisualSource = "playback.progress"|"playback.positionMs"|"playback.durationMs"|
   "playback.speed"|"playback.volume"|"playback.playing"|"playback.hasDuration"|"layout.width"|"layout.height"|
-  "repeat.index"|"repeat.count"|"repeat.fraction"|`state.${string}`|`params.${string}`|`data.${string}`|`repeat.item.${string}`|"gesture.x"|"gesture.y";
+  "repeat.index"|"repeat.count"|"repeat.fraction"|`state.${string}`|`params.${string}`|`data.${string}`|`repeat.item.${string}`|"gesture.x"|"gesture.y"|"interaction.dragging"|"interaction.x"|"interaction.y"|"interaction.value"|"interaction.progress"|"interaction.volume";
 export type SylphyVisualExpression = number | boolean | {bind:SylphyVisualSource} |
   {op:"abs"|"neg"|"not"|"clamp"|"lerp"|"if"|"add"|"sub"|"mul"|"div"|"mod"|
       "min"|"max"|"lt"|"lte"|"gt"|"gte"|"eq"|"and"|"or";args:SylphyVisualExpression[]};
