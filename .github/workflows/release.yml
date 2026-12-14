@@ -1,6 +1,10 @@
 name: Publish standard release
 
 on:
+  # One-time requested 1.1.17 release; subsequent releases remain manual.
+  push:
+    branches: [main]
+    paths: ['docs/releases/1.1.17.md']
   workflow_dispatch:
     inputs:
       mode:
@@ -50,6 +54,8 @@ jobs:
           if not m or not release.VERSION.fullmatch(m[1]):
               raise SystemExit('main must contain a standard x.y.z+build pubspec version')
           version, build = m[1], int(m[2])
+          if os.environ.get('GITHUB_EVENT_NAME') == 'push' and (version, build) != ('1.1.17', 131):
+              raise SystemExit('One-time push release is only for 1.1.17+131')
           older = release.read_manifest(Path('version.json'))['latest']
           if not (1 <= build <= 65535 and build > int(older['build']) and
                   all(int(n) <= 65535 for n in version.split('.')) and
@@ -77,7 +83,7 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
-          flutter-version: '3.47.8'
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
@@ -167,7 +173,7 @@ jobs:
           persist-credentials: false
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
-          flutter-version: '3.47.8'
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
       - name: Ensure Inno Setup 6 is installed
@@ -207,7 +213,7 @@ jobs:
           persist-credentials: false
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
-          flutter-version: '3.47.8'
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
       - name: Install Linux build and packaging dependencies
@@ -240,7 +246,7 @@ jobs:
           persist-credentials: false
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
-          flutter-version: '3.47.8'
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
       - name: Generate an experimental macOS runner
@@ -296,7 +302,7 @@ jobs:
 
   publish:
     if: >-
-      ${{ !cancelled() && inputs.mode == 'publish' && github.ref == 'refs/heads/main'
+      ${{ !cancelled() && (inputs.mode == 'publish' || (github.event_name == 'push' && needs.prepare.outputs.version == '1.1.17' && needs.prepare.outputs.build == '131')) && github.ref == 'refs/heads/main'
           && needs.prepare.result == 'success' && needs.android.result == 'success'
           && needs.windows.result == 'success'
           && (!inputs.include_linux_deb || needs.linux.result == 'success')
