@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.1.17",
-    "build": 131,
-    "name": "风灵音乐 v1.1.17",
+    "version": "1.1.18",
+    "build": 132,
+    "name": "风灵音乐 v1.1.18",
     "date": "2026-12-14",
-    "notes": "### Android 兼容性\n\n- 升级 Flutter 渲染引擎，包含上游针对部分 Mali GPU 纹理处理的稳定性修复，改善旧款 Android 设备在加载封面时发生异常退出的问题。\n- 保留默认 Impeller 渲染后端及诊断报告功能；无需手动切换渲染模式。\n",
+    "notes": "### 界面与外观\n\n- Android 新增隐藏状态栏设置，支持全局、仅播放界面、仅横屏隐藏，也可保持显示。\n- 改进顶部工具栏、柔光玻璃与悬浮迷你播放器的背景模糊，减少额外主题色遮罩，保留背景原有色彩。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.17%2B131/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.17%2B131/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.17%2B131/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.17%2B131/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.17%2B131/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.18%2B132/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.18%2B132/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.18%2B132/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.18%2B132/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.18%2B132/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.17%2B131"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.18%2B132"
   },
   "history": [
+    {
+      "version": "1.1.17",
+      "build": 131,
+      "name": "风灵音乐 v1.1.17",
+      "date": "2026-12-14",
+      "notes": "### Android 兼容性\n\n- 升级 Flutter 渲染引擎，包含上游针对部分 Mali GPU 纹理处理的稳定性修复，改善旧款 Android 设备在加载封面时发生异常退出的问题。\n- 保留默认 Impeller 渲染后端及诊断报告功能；无需手动切换渲染模式。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.17%2B131/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.17%2B131/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.17%2B131/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.17%2B131/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.17%2B131/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.17%2B131"
+    },
     {
       "version": "1.1.16",
       "build": 130,
