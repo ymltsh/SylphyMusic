@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.1.16",
-    "build": 130,
-    "name": "风灵音乐 v1.1.16",
+    "version": "1.1.17",
+    "build": 131,
+    "name": "风灵音乐 v1.1.17",
     "date": "2026-12-14",
-    "notes": "### 播放页与插件\n\n- 修复打开播放页更多菜单时唱片旋转位置重置、唱臂消失及装饰图片出现占位图标的问题。\n- 支持插件组件固定宽高比，调整大小和横竖屏切换时保持比例。唱片主题精选请同步更新至 0.5.0。\n- 改进唱臂随播放与暂停状态切换时的旋转过渡，使移入与归位更加平滑。\n- 调整播放页编辑器中原生背景选项与插件背景样式的间距，避免按钮紧贴。\n\n### 诊断报告\n\n- 开启诊断日志后，可记录原始崩溃信息，并补充曲库加载、封面读取及资源占用等诊断信息，帮助排查卡顿和异常退出。\n- 导出与分享诊断日志改为 ZIP 报告。报告仅保存在本地，不自动上传；原始异常可能包含文件路径、服务器地址、账号或凭据，分享前请检查内容，仅发送给可信接收方。\n",
+    "notes": "### Android 兼容性\n\n- 升级 Flutter 渲染引擎，包含上游针对部分 Mali GPU 纹理处理的稳定性修复，改善旧款 Android 设备在加载封面时发生异常退出的问题。\n- 保留默认 Impeller 渲染后端及诊断报告功能；无需手动切换渲染模式。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.16%2B130/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.16%2B130/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.16%2B130/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.16%2B130/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.16%2B130/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.17%2B131/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.17%2B131/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.17%2B131/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.17%2B131/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.17%2B131/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.16%2B130"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.17%2B131"
   },
   "history": [
+    {
+      "version": "1.1.16",
+      "build": 130,
+      "name": "风灵音乐 v1.1.16",
+      "date": "2026-12-14",
+      "notes": "### 播放页与插件\n\n- 修复打开播放页更多菜单时唱片旋转位置重置、唱臂消失及装饰图片出现占位图标的问题。\n- 支持插件组件固定宽高比，调整大小和横竖屏切换时保持比例。唱片主题精选请同步更新至 0.5.0。\n- 改进唱臂随播放与暂停状态切换时的旋转过渡，使移入与归位更加平滑。\n- 调整播放页编辑器中原生背景选项与插件背景样式的间距，避免按钮紧贴。\n\n### 诊断报告\n\n- 开启诊断日志后，可记录原始崩溃信息，并补充曲库加载、封面读取及资源占用等诊断信息，帮助排查卡顿和异常退出。\n- 导出与分享诊断日志改为 ZIP 报告。报告仅保存在本地，不自动上传；原始异常可能包含文件路径、服务器地址、账号或凭据，分享前请检查内容，仅发送给可信接收方。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.16%2B130/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.16%2B130/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.16%2B130/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.16%2B130/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.16%2B130/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.16%2B130"
+    },
     {
       "version": "1.1.15",
       "build": 129,
