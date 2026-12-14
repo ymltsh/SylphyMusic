@@ -557,6 +557,7 @@ class _LyricsPageState extends State<LyricsPage> {
 
   Widget _buildPage(BuildContext context, Track? track) => AppSystemBars(
     immersive: _immersive,
+    nowPlaying: true,
     child: Scaffold(
       key: const ValueKey('lyrics-page'),
       backgroundColor: Colors.transparent,

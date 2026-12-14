@@ -48,6 +48,8 @@ enum MiuixDockWidth { short, long }
 
 enum ToolbarFoldMode { always, automatic, never }
 
+enum StatusBarMode { visible, hidden, nowPlaying, landscape }
+
 enum ArtistLibraryLayout { list, grid, compact }
 
 /// User preference. Whether Miuix can render is decided by UiStyleAvailability.
@@ -152,6 +154,9 @@ class Appearance extends ChangeNotifier {
   OverflowIconDirection get overflowDirection => _overflowDirection;
   MiuixDockWidth _miuixDockWidth = MiuixDockWidth.short;
   MiuixDockWidth get miuixDockWidth => _miuixDockWidth;
+  static const _statusBarModeKey = 'ui_status_bar_mode';
+  StatusBarMode _statusBarMode = StatusBarMode.visible;
+  StatusBarMode get statusBarMode => _statusBarMode;
   static const _toolbarFoldModeKey = 'ui_toolbar_fold_mode';
   ToolbarFoldMode _toolbarFoldMode = ToolbarFoldMode.always;
   ToolbarFoldMode get toolbarFoldMode => _toolbarFoldMode;
@@ -234,6 +239,13 @@ class Appearance extends ChangeNotifier {
         _miuixDockWidth = width;
         return true;
       });
+
+  Future<void> setStatusBarMode(StatusBarMode mode) => _updateUiStyle(() async {
+    if (_statusBarMode == mode) return false;
+    await db.setSetting(_statusBarModeKey, mode.name);
+    _statusBarMode = mode;
+    return true;
+  });
 
   Future<void> setToolbarFoldMode(ToolbarFoldMode mode) =>
       _updateUiStyle(() async {
@@ -354,6 +366,11 @@ class Appearance extends ChangeNotifier {
     _miuixDockWidth = MiuixDockWidth.values.firstWhere(
       (width) => width.name == savedDockWidth,
       orElse: () => MiuixDockWidth.short,
+    );
+    final savedStatusBarMode = await db.setting(_statusBarModeKey);
+    _statusBarMode = StatusBarMode.values.firstWhere(
+      (mode) => mode.name == savedStatusBarMode,
+      orElse: () => StatusBarMode.visible,
     );
     final savedFoldMode = await db.setting(_toolbarFoldModeKey);
     _toolbarFoldMode =

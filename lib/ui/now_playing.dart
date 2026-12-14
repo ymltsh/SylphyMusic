@@ -291,6 +291,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           return Theme(
             data: theme,
             child: AppSystemBars(
+              nowPlaying: true,
               child: Scaffold(
                 body: Stack(
                   children: [

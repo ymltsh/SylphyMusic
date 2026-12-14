@@ -67,7 +67,10 @@ class _BootstrapState extends State<_Bootstrap> {
               surfaceMaterial: app.appearance.surfaceMaterial,
               child: MiuixThemeScope(
                 appearance: app.appearance,
-                child: AppSystemBars(child: route),
+                child: AppSystemBars(
+                  statusBarMode: app.appearance.statusBarMode,
+                  child: route,
+                ),
               ),
             );
             return PlaybackShortcuts(

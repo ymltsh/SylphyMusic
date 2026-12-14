@@ -140,6 +140,19 @@ extension _ThemeSettings on _SettingsPageState {
             },
             onChanged: (value) => _act(() => appearance.setOverflowDirection(value)),
           ),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+            SettingsSelect<StatusBarMode>(
+              title: '隐藏状态栏',
+              icon: Icons.fullscreen_rounded,
+              value: appearance.statusBarMode,
+              labels: const {
+                StatusBarMode.visible: '不隐藏',
+                StatusBarMode.hidden: '全局隐藏',
+                StatusBarMode.nowPlaying: '仅正在播放界面隐藏',
+                StatusBarMode.landscape: '仅横屏模式隐藏',
+              },
+              onChanged: (mode) => _act(() => appearance.setStatusBarMode(mode)),
+            ),
           _toolbarFoldSetting(),
         ],
       ),
