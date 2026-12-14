@@ -105,7 +105,7 @@ void main() {
       lessThan(custom.actionBounds(size).top),
     );
   });
-  test('v4 templates round-trip and controls retain their props', () {
+  test('current templates round-trip and controls retain their props', () {
     final base = playerTemplate();
     final custom = base.copyWith(
       elements: [
@@ -151,13 +151,13 @@ void main() {
     expect(restored.elements.any((e) => e.type == PlayerPart.lyrics), isTrue);
     expect(
       PlayerLayout.fromJson(jsonDecode(base.encode())).toJson()['version'],
-      4,
+      PlayerLayout.version,
     );
   });
 
   test('legacy layout versions are explicitly rejected', () {
     final json = jsonDecode(playerTemplate().encode()) as Map<String, dynamic>;
-    for (final version in [1, 2, 3]) {
+    for (final version in [1, 2, 3, 4]) {
       json['version'] = version;
       expect(() => PlayerLayout.fromJson(json), throwsFormatException);
     }
@@ -186,7 +186,7 @@ void main() {
       restored.bounds(result, const Size(1200, 800)),
       const Rect.fromLTWH(0, 0, 1200, 400),
     );
-    expect(restored.toJson()['version'], 4);
+    expect(restored.toJson()['version'], PlayerLayout.version);
     final json = jsonDecode(restored.encode()) as Map<String, dynamic>;
     ((json['elements'] as List).first['props'] as Map)['coverFadeDirection'] =
         'unknown';
@@ -280,7 +280,7 @@ void main() {
   });
 
   test(
-    'malformed v4 files, future versions and duplicate components are rejected',
+    'malformed current files, future versions and duplicate components are rejected',
     () {
       final layout = playerTemplate();
       for (final mutation in <void Function(Map<String, dynamic>)>[
