@@ -503,13 +503,22 @@ class _PluginVisualRenderer extends StatelessWidget {
       final alpha = l.kind == 'group' || (l.kind == 'artwork' && style.target == PlayerStyleTarget.cover)
           ? opacity : opacity * strength;
       final anchor = Alignment(l.anchorX * 2 - 1,l.anchorY * 2 - 1);
-      // Keep wrapper structure stable even when animated values cross defaults.
+      // Playback-state changes are discrete, unlike progress/gesture samples.
+      // The implicit animation retargets from its current angle on interruption.
+      final discreteRotation = l.bindings['rotation']?.isDiscretePlaybackValue == true;
+      final rotation = preview && discreteRotation ? l.rotation : property('rotation',l.rotation);
+      final scaled = Transform.scale(
+        scaleX: property('scaleX',l.scaleX),scaleY: property('scaleY',l.scaleY),
+        alignment: anchor, child: Opacity(opacity: alpha.clamp(0.0,1.0).toDouble(),
+          child: hitTarget(content)));
+      final rotated = animate && phase == null && l.animation == null && discreteRotation
+          ? AnimatedRotation(turns: rotation/360, alignment: anchor,
+              duration: const Duration(milliseconds: 360), curve: Curves.easeInOutCubic,
+              child: scaled)
+          : Transform.rotate(angle: rotation*math.pi/180, alignment: anchor, child: scaled);
       return Transform.translate(
         offset: Offset(property('translateX',l.translateX)*w,property('translateY',l.translateY)*h),
-        child: Transform.rotate(angle: property('rotation',l.rotation)*math.pi/180,
-          alignment: anchor, child: Transform.scale(
-            scaleX: property('scaleX',l.scaleX),scaleY: property('scaleY',l.scaleY),
-            alignment: anchor, child: Opacity(opacity: alpha.clamp(0.0,1.0).toDouble(),child:hitTarget(content)))));
+        child: rotated);
     }
     Widget active(Widget content) {
       final visible = l.bindings['visible']?.evaluate((name)=>_lookup(name,w,h,scope));

@@ -22,6 +22,14 @@ class VisualExpression {
       value=='interaction.progress' || value=='interaction.volume') ||
       args.any((a) => a.usesPlayback);
 
+  /// Discrete playback state can drive an implicit rotation transition.
+  /// Do not smooth continuous position, progress, gesture or parameter input.
+  bool get isDiscretePlaybackValue => !isBoolean && usesPlayback &&
+      _onlyPlaybackBooleanInputs;
+  bool get _onlyPlaybackBooleanInputs => kind == 'bind'
+      ? const {'playback.playing', 'playback.hasDuration'}.contains(value)
+      : args.every((arg) => arg._onlyPlaybackBooleanInputs);
+
   static Never _invalid() => throw const FormatException('视觉表达式类型或结构无效');
 
   factory VisualExpression.parse(Object? raw, {int depth = 0,
