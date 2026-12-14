@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../plugins/plugin_service.dart';
 import '../plugins/plugin_ui_tree.dart';
+import 'plugin_surface_visibility.dart';
 
 /// Shared bitmap decoder for sealed session resources and approved package
 /// assets. A queued request checks its generation before reading/decoding.
@@ -200,7 +201,7 @@ class _PluginResourceImageState extends State<PluginResourceImage> {
   @override
   void didChangeDependencies(){
     super.didChangeDependencies();
-    _visible=ModalRoute.isCurrentOf(context)??true;
+    _visible=pluginSurfaceVisible(context);
     _sync();
   }
 
@@ -235,7 +236,12 @@ class _PluginResourceImageState extends State<PluginResourceImage> {
     final image = current ? _entry?.image : null;
     return SizedBox(width: widget.width, height: widget.height,
         child: Semantics(label: widget.node?.props['label'] as String?, image: true,
-          child: image == null ? const Icon(Icons.image_outlined)
+          child: image == null
+            // Decorative transparent layers must never paint a generic icon
+            // into the composition, even while decoding or on failure.
+            ? (widget.assetPath != null
+                ? const SizedBox.expand()
+                : const Icon(Icons.image_outlined))
             : RawImage(image: image, fit: widget.fit)));
   }
 }

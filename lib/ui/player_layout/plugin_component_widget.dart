@@ -10,6 +10,7 @@ import '../plugin_ui_tree_view.dart';
 import '../plugin_resource_image.dart';
 import '../plugin_native_actions.dart';
 import '../plugin_tools_page.dart';
+import '../plugin_surface_visibility.dart';
 
 /// One UI-owned request generation per visible layout instance. Never call
 /// a guest in build(), on playback ticks, or in an editor preview.
@@ -49,7 +50,7 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final visible = ModalRoute.isCurrentOf(context) ?? true;
+    final visible = pluginSurfaceVisible(context);
     if (_visible != visible) {
       _visible = visible;
       _schedule('open');
@@ -116,7 +117,8 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
         e.componentId == null || component == null ||
         (!widget.shortcut && !component.canvas)) return;
     final previous=_model;
-    if(action!=null && previous?.acceptsAction(action,value)!=true)return;
+    if(action!=null && (!(ModalRoute.isCurrentOf(context)??true) ||
+        previous?.acceptsAction(action,value)!=true))return;
     final request = ++_request;
     setState(() { _busy = true; });
     bool valid() => mounted && !widget.preview && _visible && _request == request;
@@ -156,6 +158,7 @@ class _PluginComponentWidgetState extends State<PluginComponentWidget> {
     final session=e.pluginId==null?null:widget.service.uiSession(e.pluginId!);
     final model=_model;
     bool validAction()=>mounted && _visible && !_busy && !_scheduled && !widget.preview &&
+        (ModalRoute.isCurrentOf(context)??true) &&
         identical(_model,model) && session!=null && identical(widget.service.uiSession(e.pluginId!),session);
     if(!widget.preview && component!=null && tree!=null){
       final rendered=PluginUiTreeView(node:tree,busy:_busy||_scheduled||!_visible,color:widget.color,

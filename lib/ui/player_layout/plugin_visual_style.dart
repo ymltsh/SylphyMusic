@@ -16,6 +16,11 @@ import '../plugin_resource_image.dart';
 import '../rotating_cover.dart';
 import '../plugin_native_actions.dart';
 import '../plugin_visual_text.dart';
+import '../plugin_surface_visibility.dart';
+
+// Keep the ListenableBuilder element when a surface is temporarily covered
+// by an opaque page, without listening to playback ticks while it is hidden.
+final _idleVisualUpdates = Listenable.merge(const <Listenable?>[]);
 
 Color visualColor(BuildContext context, Object? value, Color fallback) {
   if (value is int) return Color(value);
@@ -184,7 +189,7 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
   @override
   void didChangeDependencies(){
     super.didChangeDependencies();
-    final visible=ModalRoute.isCurrentOf(context)??true;
+    final visible=pluginSurfaceVisible(context);
     if(_visible!=visible){_visible=visible;_dragOwner=null;_drag={};_syncDataListeners();_schedule('open');}
   }
   @override
@@ -256,8 +261,9 @@ class _PluginVisualRenderer extends StatelessWidget {
       if (!width.isFinite || !height.isFinite || width <= 0 || height <= 0) {
         return const SizedBox.shrink();
       }
-      final animate = motion && !preview && !MediaQuery.disableAnimationsOf(context) &&
-          (ModalRoute.isCurrentOf(context) ?? true);
+      // TickerMode stops hidden clocks without switching their configuration
+      // to disabled (which would reset phase and remount animated children).
+      final animate = motion && !preview && !MediaQuery.disableAnimationsOf(context);
       return _layers(context, style.layers, width, height, animate,
         {...data,...style.parameterScope,...drag,for(final entry in values.entries) 'state.${entry.key}':entry.value},clip: Clip.hardEdge);
     }),
@@ -344,9 +350,10 @@ class _PluginVisualRenderer extends StatelessWidget {
             })),
         ]);
       }
-      final content=repeat?.count?.usesPlayback==true && !preview &&
-              (ModalRoute.isCurrentOf(context)??true)
-          ? ListenableBuilder(listenable:app.playbackTarget,builder:(_,_)=>copies())
+      final content=repeat?.count?.usesPlayback==true && !preview
+          ? ListenableBuilder(
+              listenable:pluginSurfaceVisible(context)?app.playbackTarget:_idleVisualUpdates,
+              builder:(_,_)=>copies())
           : copies();
       child = l.circular ? ClipOval(child: content)
           : l.radius > 0 ? ClipRRect(borderRadius: radius, child: content) : content;
@@ -385,9 +392,10 @@ class _PluginVisualRenderer extends StatelessWidget {
         effects:pluginTextEffects(context,l.textStyle),
         style: applyPluginTextStyle(context, TextStyle(fontSize: 20, color: colors.first), l.textStyle),
         textAlign: align, maxLines: l.maxLines, overflow: TextOverflow.ellipsis));
-      child = (l.bind?.startsWith('playback.') ?? false) && !preview &&
-              (ModalRoute.isCurrentOf(context) ?? true)
-          ? ListenableBuilder(listenable: app.playbackTarget, builder: (_, _) => label())
+      child = (l.bind?.startsWith('playback.') ?? false) && !preview
+          ? ListenableBuilder(
+              listenable: pluginSurfaceVisible(context)?app.playbackTarget:_idleVisualUpdates,
+              builder: (_, _) => label())
           : label();
     } else if (l.kind == 'image') {
       final id = pluginId;
@@ -417,10 +425,10 @@ class _PluginVisualRenderer extends StatelessWidget {
       ));
     }
     final content = child;
-    final live = !preview && (ModalRoute.isCurrentOf(context) ?? true);
+    final live = !preview && pluginSurfaceVisible(context);
     Widget hitTarget(Widget content){
       Widget passive()=>l.kind=='group'?content:IgnorePointer(child:content);
-      if(l.gestures.isEmpty || !interactive || !live)return passive();
+      if(l.gestures.isEmpty || !interactive)return passive();
       final id=pluginId,owner=session;
       if(id==null || owner==null)return passive();
       VisualTap? allowed(VisualTap? gesture){
@@ -548,10 +556,10 @@ class _PluginVisualRenderer extends StatelessWidget {
       final visible=l.bindings['visible']?.evaluate((name)=>_lookup(name,w,h,scope));
       return visible==false ? const SizedBox.shrink() : active(content);
     }
-    return live && (l.bindings.values.any((e)=>e.usesPlayback) ||
+    return !preview && (l.bindings.values.any((e)=>e.usesPlayback) ||
         l.motion != 'none' || l.animation?.trigger == 'playing')
-        ? ListenableBuilder(listenable:app.playbackTarget,child:content,
-            builder:(_,child)=>render(child!))
+        ? ListenableBuilder(listenable:live?app.playbackTarget:_idleVisualUpdates,
+            child:content,builder:(_,child)=>render(child!))
         : render(content);
   }
 }
@@ -783,7 +791,9 @@ class _PulseLayerState extends State<_PulseLayer> with SingleTickerProviderState
       if (!controller.isAnimating) controller.repeat(reverse:true);
     } else {
       controller.stop();
-      controller.value = 1;
+      // Muted tickers are a temporary visibility change, not an explicit
+      // disable. Preserve the phase while a full page covers this surface.
+      if (!widget.enabled) controller.value = 1;
     }
   }
   @override
