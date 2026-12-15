@@ -127,4 +127,18 @@ dart run generate.dart --check
 
 当前覆盖 PluginPlaybackTarget、LibraryCatalog、LocalPlaylistActions、Appearance、DesktopPreferences、PlayerLayoutStore、SearchHistory、RecommendationService，合计 44 个方法与 52 个状态，以设备发现结果为准。Appearance.update 中涉及桌面歌词启用的调用走原生权限流程，插件不可修改此字段。文件选择、下载、凭据、数据库、授权与生命周期管理不在本次开放范围内。
 
-生成器解析每个模块直接声明的方法，支持可识别的参数类型及 Future 返回的 void、int、bool、String、Track?、CatalogPage 与 PlaylistModel。未进行跨库继承解析，未覆盖泛型方法、任意模型、任意 AOT 函数。扩展时在 modules 加入业务类与路径，检查资源归属、用户授权说明、原生不变量与类型转换，在装配处使用生成子类。新增同类方法无需逐个编写 Bridge API。参见[原始规划](PLUGIN_ROOT_PLAN.md)。
+### 通过标记接入
+
+业务文件通过无前缀的相对路径导入 [root_contract.dart](../lib/core/root_contract.dart)。生成器扫描 lib 下的 Dart 文件并读取类标记。新增模块无需再编辑生成器的类名和路径表。
+
+| 标记 | 适用对象 | 生成行为 |
+|---|---|---|
+| `@rootModule` | 有显式无名构造器的公开具体类 | 生成 Root 子类和 SDK 索引。仍需在宿主装配处使用生成子类，传入当前 PluginRoot 实例。 |
+| `@rootBase` | 允许继承业务方法的父类 | 沿无前缀 extends 链解析实例成员，子类同名声明优先，遇到未标记父类停止。父类不会单独注册。 |
+| `@rootModel` | 仅含公开 final 实例字段的简单数据对象 | 按无名构造器的 this.field 参数生成 JSON 编解码器和 TypeScript 声明。快照必须包含全部字段，包括有默认值的字段。 |
+
+例如，SearchHistory 继承 _RecentHistory<String>。父类的 remove(T query) 和 List<T> entries 在插件侧仍为 SearchHistory.remove 的字符串参数和 SearchHistory.entries 的字符串数组。支持具体泛型父类参数、List、Map<String,T> 和可空类型。暂不展开带前缀的父类、mixin、接口或方法自身声明的泛型。
+
+TrackRef 与 LibraryViewPreferences 使用生成的[模型编解码器](../lib/plugins/plugin_root_models_generated.dart)。解码时先校验字段集合和类型，再由 validateRootModel 校验非空身份、视图范围和排序选项。模型标记允许全部实例字段通过消息桥，含私有信息的模型须保留精简投影。Track、PlaylistModel 和 CatalogPage 仍只返回约定字段。模型转换不会自动授予对象句柄或开放任意返回类型。
+
+提交时同步生成的适配器、模型编解码器和 SDK。复核授权说明、资源归属和原生业务约束。参见[原始规划](PLUGIN_ROOT_PLAN.md)。
