@@ -24,7 +24,8 @@ class PluginVisualLayer {
     this.text, this.bind, this.textStyle = const {},
     this.textAlign = 'center', this.maxLines = 2,
     this.bindings = const {}, this.translateX = 0, this.translateY = 0, this.progress = 1,
-    this.animation, this.repeat, this.onTap, this.onLongPress, this.onDrag,
+    this.animation, this.transitions = const {}, this.repeat,
+    this.onTap, this.onLongPress, this.onDrag,
     this.dragAxis='horizontal',
   });
   final String kind, motion;
@@ -43,6 +44,7 @@ class PluginVisualLayer {
   final int maxLines;
   final Map<String,VisualExpression> bindings;
   final VisualAnimation? animation;
+  final Map<String, VisualTransition> transitions;
   final VisualRepeat? repeat;
   final VisualTap? onTap,onLongPress,onDrag;
   final String dragAxis;
@@ -69,7 +71,7 @@ class PluginVisualLayer {
     _keys(m, {'kind','x','y','width','height','colors','opacity','radius',
       'stroke','angle','motion','period','radial','circular','rotation',
       'asset','fit','path','pathPaint','strokeColor','children','anchorX','anchorY','scaleX','scaleY',
-      'text','bind','textStyle','textAlign','maxLines','bindings','translateX','translateY','progress','animation','repeat','onTap','onLongPress','onDrag','dragAxis'});
+      'text','bind','textStyle','textAlign','maxLines','bindings','translateX','translateY','progress','animation','transitions','repeat','onTap','onLongPress','onDrag','dragAxis'});
     final kind = _choice(m['kind'], {'rect','ellipse','ring','artwork','image','path','group','text'}, 'rect');
     final x = _number(m['x'], 0, 1, 0);
     final y = _number(m['y'], 0, 1, 0);
@@ -154,8 +156,12 @@ class PluginVisualLayer {
         animation.tracks.keys.any(bindings.containsKey))) {
       throw const FormatException('同一属性不能同时绑定数据与关键帧，关键帧不能与预设动画混用');
     }
+    final transitions = parseVisualTransitions(m['transitions'], bindings,
+      declared: m.containsKey('transitions'),
+      legacyRotation: animation == null &&
+          bindings['rotation']?.isDiscretePlaybackValue == true);
     return PluginVisualLayer(
-      animation: animation, bindings: bindings, repeat: repeat, onTap: onTap,
+      animation: animation, transitions: transitions, bindings: bindings, repeat: repeat, onTap: onTap,
       onLongPress:onLongPress,onDrag:onDrag,dragAxis:dragAxis,
       translateX: _number(m['translateX'], -4, 4, 0),
       translateY: _number(m['translateY'], -4, 4, 0),
@@ -195,6 +201,8 @@ class PluginVisualLayer {
     if (kind == 'ring') 'progress': progress,
     if (bindings.isNotEmpty) 'bindings': bindings.map((k,v) => MapEntry(k,v.toJson())),
     if (animation != null) 'animation': animation!.toJson(),
+    if (transitions.isNotEmpty || bindings['rotation']?.isDiscretePlaybackValue == true)
+      'transitions': transitions.map((k,v) => MapEntry(k,v.toJson())),
     if (repeat != null) 'repeat': repeat!.toJson(),
     if (onTap != null) 'onTap': onTap!.toJson(),
     if(onLongPress!=null)'onLongPress':onLongPress!.toJson(),
@@ -392,7 +400,7 @@ class PluginPlayerStyle {
       count++;
       paths+=layer.path.length;
       expressions+=layer.bindings.values.fold<int>(0,(n,e)=>n+e.cost)
-          +(layer.repeat?.count?.cost??0)+layer.gestures.fold<int>(0,(n,g)=>n+(g.value?.cost??0));
+          +(layer.repeat?.count?.cost??0)+layer.gestures.fold<int>(0,(n,g)=>n+g.cost);
       frames+=layer.animation?.cost??0;
       if(count>128 || paths>4096 || expressions>4096 || frames>4096) {
         throw const FormatException('样式绘制预算不足');

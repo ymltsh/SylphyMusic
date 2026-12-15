@@ -162,7 +162,7 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 
 独立视觉组件可声明 `visual.data: {fields,collections}`，字段类型为 number/boolean/string，集合为具名字段结构。例如 `{"fields":{"title":"string"},"collections":{"items":{"label":"string","value":"number"}}}`。非空数据契约复用既有 `player.component.<id>` Provider，返回 `{title:"...",items:[{label:"...",value:0.5}]}`；请求沿用实例 ID、open/refresh/trackChanged 事件并标记 `surface: visual`。同一 `ui.invalidate` component 通知触发刷新；无定时轮询，预览、非当前路由或失效会话不请求。切歌自动刷新仍须声明 refreshOnTrackChange 和 player.read。纯静态组件不需要 Provider。
 
-数值/布尔表达式绑定 `data.<field>`，文字节点绑定字符串字段。重复组可用 `repeat:{source:"data.items",limit:16}` 替代 count，子节点读取 `repeat.item.<field>`，保留索引/数量/比例上下文。缺失值回退，空集合不展开，超出 limit 的集合只展示前 limit 项。最大展开工作量仍计入原有绘制预算。数据快照严格校验，未知字段或类型错误拒绝，单集合 128 项、快照值预算 256 KiB；无脚本、资源句柄或任意对象访问。普通刷新失败保留最后有效快照，离开或换会话清空。
+数值/布尔表达式绑定 `data.<field>`，文字节点绑定字符串字段。重复组可用 `repeat:{source:"data.items",limit:16}` 替代 count，子节点读取 `repeat.item.<field>`，保留索引/数量/比例上下文。缺失值回退，空集合不展开，超出 limit 的集合只展示前 limit 项。最大展开工作量仍计入原有绘制预算。数据快照严格校验，未知字段或类型错误拒绝，统一快照预算 256 KiB（包含键、容器、空记录及值的估算开销），不再分别限制字段、集合或集合记录数量；活动图层仍受展开预算保护，单字符串长度仍受文字绘制限制；无脚本、资源句柄或任意对象访问。普通刷新失败保留最后有效快照，离开或换会话清空。
 
 
 ### 具名实例参数与渐变颜色编辑
@@ -184,9 +184,13 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 
 多指拖动时，只有取得组件预览所有权的手势可在释放时提交；其他手势取消。撤销 player.read 后切歌不触发数据刷新，也不因此清除现有普通数据模型。SDK 在导出类型的同时保留全局 sylphy 声明，供经典 JS 脚本的类型检查使用。
 
-### 离散播放状态的旋转过渡
+### 声明式属性过渡
 
-新版宿主对仅依赖 `playback.playing` / `playback.hasDuration` 布尔源及常量的数值 rotation 绑定，使用原生 360 ms easeInOutCubic 缓动；连续数值输入（例如进度和手势）、显式关键帧不套用此过渡。反向切换从当前角度重新定向，重复播放通知不重启相同目标动画。减少动画、非当前路由及预览不启动过渡，预览采用静态 rotation。清单无需新字段，旧 API 0.2.0 宿主仍可绘制相同声明但角度直接切换。
+图层可通过 `transitions` 为已有数值 bindings 的任意属性声明 `{durationMs,curve?}`，例如 `{"transitions":{"rotation":{"durationMs":250,"curve":"easeOut"},"translateX":{"durationMs":180}}}`。支持 opacity、rotation、scaleX/Y、translateX/Y、圆环 progress；曲线复用 linear/easeIn/easeOut/easeInOut，并提供 easeInOutCubic。0 ms 为立即更新，沿用现有动画时长上限。宿主使用 Flutter 原生 Tween，从当前值重定向，不执行逐帧脚本；识别拖动期间直接跟手，释放后向下一绑定值过渡。预览采用相应静态值，减少动画或不可见时直接更新。旧清单未声明 transitions 且符合原离散旋转条件时，仅在解析阶段保留 360 ms easeInOutCubic 兼容默认；显式 `transitions: {}` 关闭该默认。新样式应明确声明所需策略。既有关键帧互斥规则不变。新增字段要求支持该契约的宿主。
+
+### 条件动作与拖动位移
+
+已有手势动作可组合为 `{label,when,then,otherwise?}`。when 使用已有布尔表达式，then/otherwise 为原有动作或同类条件声明；缺失条件值、未匹配且无 otherwise 均不执行。全部叶子动作安装时校验权限，释放执行时重新核验选中叶子；共享表达式及图层预算。没有增加专用切歌命令。拖动表达式可读取 `gesture.dx/dy`（从手势识别位置起的全局逻辑像素位移）及 `gesture.velocityX/Y`（释放时逻辑像素/秒，其他事件为零）；跟手图层可读取 `interaction.dx/dy`，非拖动时为零。保持单次释放提交、取消不提交与目标/曲目/会话失效保护。插件自行决定方向、距离、速度及动作。
 
 ### 弹层与视觉生命周期
 

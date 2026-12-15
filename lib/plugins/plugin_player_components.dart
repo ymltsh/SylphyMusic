@@ -73,7 +73,7 @@ Map<String, PluginPlayerComponent> parsePlayerComponents(
       });
       if(refresh && visual.data.isEmpty)throw const FormatException('静态组件不刷新 Provider');
       for (final node in visual.layers.expand((l)=>l.descendants)) {
-        for(final gesture in node.gestures){
+        for(final gesture in node.gestures.expand((g)=>g.leaves)){
           final action=gesture.nativeAction;
           if(action!=null && !permissions.contains(action.kind.permission)){
             throw const FormatException('视觉手势缺少相应权限');

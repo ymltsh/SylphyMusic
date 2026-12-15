@@ -291,6 +291,8 @@ class _PluginVisualRenderer extends StatelessWidget {
     final duration = target.duration.inMilliseconds;
     return switch (name) {
       'interaction.dragging'=>false,
+      'interaction.dx'=>0.0,
+      'interaction.dy'=>0.0,
       'interaction.progress'=>duration>0?(target.position.inMilliseconds/duration).clamp(0.0,1.0):null,
       'interaction.volume'=>(target.volume/100).clamp(0.0,1.0),
       'playback.playing' => target.playing,
@@ -431,54 +433,66 @@ class _PluginVisualRenderer extends StatelessWidget {
       if(l.gestures.isEmpty || !interactive)return passive();
       final id=pluginId,owner=session;
       if(id==null || owner==null)return passive();
-      VisualTap? allowed(VisualTap? gesture){
-        final action=gesture?.nativeAction;
-        return action==null || app.plugins.canNativeAction(id,owner,action)?gesture:null;
+      bool canRun(VisualTap gesture) {
+        final action = gesture.nativeAction;
+        return action == null || app.plugins.canNativeAction(id, owner, action);
       }
+      VisualTap? allowed(VisualTap? gesture) =>
+          gesture != null && gesture.leaves.any(canRun) ? gesture : null;
       final tap=allowed(l.onTap),long=allowed(l.onLongPress),drag=allowed(l.onDrag);
       if(tap==null && long==null && drag==null)return passive();
       bool current()=>context.mounted && (ModalRoute.isCurrentOf(context)??true) &&
           identical(app.plugins.uiSession(id),owner);
-      Map<String,Object> coordinates(Offset position)=>{
-        'gesture.x':(position.dx/w).clamp(0.0,1.0),
-        'gesture.y':(position.dy/h).clamp(0.0,1.0),
+      Map<String,Object> coordinates(_VisualGestureSample sample)=>{
+        'gesture.x':(sample.local.dx/w).clamp(0.0,1.0),
+        'gesture.y':(sample.local.dy/h).clamp(0.0,1.0),
+        'gesture.dx':sample.delta.dx,
+        'gesture.dy':sample.delta.dy,
+        'gesture.velocityX':sample.velocity.dx,
+        'gesture.velocityY':sample.velocity.dy,
       };
-      Object? evaluate(VisualTap gesture,Offset position){
+      Object? Function(String) lookup(_VisualGestureSample sample) {
         // Preview data is output, not feedback into the same drag expression.
         final eventScope={for(final e in scope.entries)
-          if(!e.key.startsWith('interaction.'))e.key:e.value,...coordinates(position)};
-        return gesture.value?.evaluate((name)=>_lookup(name,w,h,eventScope));
+          if(!e.key.startsWith('interaction.'))e.key:e.value,...coordinates(sample)};
+        return (name)=>_lookup(name,w,h,eventScope);
       }
-      void run(VisualTap gesture,Offset position){
+      void run(VisualTap gesture,_VisualGestureSample sample){
         if(!current())return;
-        final value=evaluate(gesture,position);
-        final action=gesture.nativeAction;
+        final read=lookup(sample);
+        final selected=gesture.resolve(read);
+        if(selected==null || !canRun(selected))return;
+        final value=selected.value?.evaluate(read);
+        final action=selected.nativeAction;
         if(action!=null){
-          if(!app.plugins.canNativeAction(id,owner,action))return;
-          if(gesture.value!=null && (value is! num || !value.isFinite))return;
-          final request=gesture.value==null?action:PluginNativeAction(action.kind,action.id,
+          if(selected.value!=null && (value is! num || !value.isFinite))return;
+          final request=selected.value==null?action:PluginNativeAction(action.kind,action.id,
               value:(value as num).clamp(0.0,1.0).toDouble());
           unawaited(PluginNativeActions.run(context,app.plugins,id,owner,request));
         }else if(value!=null){
-          setValue(gesture.key!,value);
+          setValue(selected.key!,value);
         }
       }
-      Map<String,Object>? previewAt(Offset position){
-        if(!current() || drag==null)return null;
-        final action=drag.nativeAction;
-        if(action!=null && !app.plugins.canNativeAction(id,owner,action))return null;
-        final value=drag.value==null?action?.value:evaluate(drag,position);
-        final coord=coordinates(position);
+      Map<String,Object>? previewAt(_VisualGestureSample sample){
+        if(!current() || drag==null || !drag.leaves.any(canRun))return null;
+        final read=lookup(sample);
+        final candidate=drag.resolve(read);
+        final selected=candidate!=null && canRun(candidate)?candidate:null;
+        final action=selected?.nativeAction;
+        final value=selected?.value==null?action?.value:selected!.value!.evaluate(read);
+        final coord=coordinates(sample);
         return {'interaction.dragging':true,
           'interaction.x':coord['gesture.x']!,
           'interaction.y':coord['gesture.y']!,
+          'interaction.dx':sample.delta.dx,
+          'interaction.dy':sample.delta.dy,
           if(value is num && value.isFinite)...{
             'interaction.value':value,
             if(action?.kind==PluginNativeActionKind.seek)'interaction.progress':value.clamp(0.0,1.0),
             if(action?.kind==PluginNativeActionKind.volume)'interaction.volume':value.clamp(0.0,1.0),
           }};
       }
-      final center=Offset(w/2,h/2);
+      final center=_VisualGestureSample(Offset(w/2,h/2));
       return Semantics(
         button:tap!=null,label:tap?.label??long?.label??drag?.label,
         onTap:tap==null?null:()=>run(tap,center),
@@ -487,20 +501,23 @@ class _PluginVisualRenderer extends StatelessWidget {
           target:app.playbackTarget,session:owner,axis:l.dragAxis,
           enabled:drag!=null,previewAt:previewAt,previewChanged:dragChanged,
           onCommit:drag==null?null:(position)=>run(drag,position),
-          onTapUp:tap==null?null:(details)=>run(tap,details.localPosition),
-          onLongPressStart:long==null?null:(details)=>run(long,details.localPosition),
+          onTapUp:tap==null?null:(details)=>run(tap,_VisualGestureSample(details.localPosition)),
+          onLongPressStart:long==null?null:(details)=>run(long,_VisualGestureSample(details.localPosition)),
           child:content));
     }
 
-    Widget decorated(Widget content, {double? phase}) {
+    Curve curveFor(String name) => switch (name) {
+      'easeIn' => Curves.easeIn, 'easeOut' => Curves.easeOut,
+      'easeInOut' => Curves.easeInOut, 'easeInOutCubic' => Curves.easeInOutCubic,
+      _ => Curves.linear,
+    };
+    Widget decorated(Widget content, {double? phase,
+        Map<String,double> transitioned=const {}}) {
       double property(String key,double fallback) {
-        final bound = _bound(l,key,fallback,w,h,scope);
+        final bound = transitioned[key] ?? _bound(l,key,fallback,w,h,scope);
         if (phase == null) return bound;
         final animation = l.animation!;
-        final curve = switch (animation.curve) {
-          'easeIn' => Curves.easeIn, 'easeOut' => Curves.easeOut,
-          'easeInOut' => Curves.easeInOut, _ => Curves.linear,
-        };
+        final curve = curveFor(animation.curve);
         return animation.sample(key,phase,curve.transform) ?? bound;
       }
       if (l.kind == 'ring') {
@@ -511,22 +528,41 @@ class _PluginVisualRenderer extends StatelessWidget {
       final alpha = l.kind == 'group' || (l.kind == 'artwork' && style.target == PlayerStyleTarget.cover)
           ? opacity : opacity * strength;
       final anchor = Alignment(l.anchorX * 2 - 1,l.anchorY * 2 - 1);
-      // Playback-state changes are discrete, unlike progress/gesture samples.
-      // The implicit animation retargets from its current angle on interruption.
-      final discreteRotation = l.bindings['rotation']?.isDiscretePlaybackValue == true;
-      final rotation = preview && discreteRotation ? l.rotation : property('rotation',l.rotation);
+      final rotation = property('rotation',l.rotation);
       final scaled = Transform.scale(
         scaleX: property('scaleX',l.scaleX),scaleY: property('scaleY',l.scaleY),
         alignment: anchor, child: Opacity(opacity: alpha.clamp(0.0,1.0).toDouble(),
           child: hitTarget(content)));
-      final rotated = animate && phase == null && l.animation == null && discreteRotation
-          ? AnimatedRotation(turns: rotation/360, alignment: anchor,
-              duration: const Duration(milliseconds: 360), curve: Curves.easeInOutCubic,
-              child: scaled)
-          : Transform.rotate(angle: rotation*math.pi/180, alignment: anchor, child: scaled);
+      final rotated = Transform.rotate(angle: rotation*math.pi/180,
+          alignment: anchor, child: scaled);
       return Transform.translate(
         offset: Offset(property('translateX',l.translateX)*w,property('translateY',l.translateY)*h),
         child: rotated);
+    }
+    // Retarget existing Flutter tweens from their current values. During a
+    // recognized drag the selected bindings are immediate; release can ease
+    // back to the next bound value. No guest execution on animation ticks.
+    Widget withTransitions(Widget content, {double? phase}) {
+      final entries=l.transitions.entries.toList(growable:false);
+      double fallback(String key)=>switch(key){
+        'opacity'=>l.opacity,'rotation'=>l.rotation,'scaleX'=>l.scaleX,
+        'scaleY'=>l.scaleY,'translateX'=>l.translateX,'translateY'=>l.translateY,
+        'progress'=>l.progress,_=>0.0,
+      };
+      Widget buildAt(int index,Map<String,double> values,Widget content){
+        if(index==entries.length)return decorated(content,phase:phase,transitioned:values);
+        final entry=entries[index],key=entry.key,spec=entry.value;
+        final target=preview?fallback(key):_bound(l,key,fallback(key),w,h,scope);
+        final enabled=animate && live && scope['interaction.dragging']!=true;
+        return TweenAnimationBuilder<double>(
+          key:ValueKey('transition:$key'),
+          tween:Tween<double>(end:target),
+          duration:Duration(milliseconds:enabled?(spec.durationMs/speed).round():0),
+          curve:curveFor(spec.curve),child:content,
+          builder:(_,value,child)=>buildAt(index+1,{...values,key:value},child!),
+        );
+      }
+      return buildAt(0,const {},content);
     }
     Widget active(Widget content) {
       final visible = l.bindings['visible']?.evaluate((name)=>_lookup(name,w,h,scope));
@@ -538,9 +574,9 @@ class _PluginVisualRenderer extends StatelessWidget {
           animation: animation,speed:speed,enabled:animate,
           running: animation.trigger == 'visible' || isPlaying,
           child:content,
-          builder:(content,phase)=>decorated(content,phase:phase));
+          builder:(content,phase)=>withTransitions(content,phase:phase));
       }
-      content = decorated(content);
+      content = withTransitions(content);
       final period = Duration(milliseconds: (l.period * 1000 / speed).round());
       final anchor = Alignment(l.anchorX * 2 - 1,l.anchorY * 2 - 1);
       if (l.motion == 'rotate') {
@@ -566,6 +602,12 @@ class _PluginVisualRenderer extends StatelessWidget {
 
 /// Local preview only: never send remote commands until a successful release.
 /// Capture the target/track identity when the gesture is recognized.
+class _VisualGestureSample {
+  const _VisualGestureSample(this.local, {this.delta=Offset.zero,
+    this.velocity=Offset.zero});
+  final Offset local, delta, velocity;
+}
+
 class _VisualGestureSurface extends StatefulWidget {
   const _VisualGestureSurface({required this.target,required this.session,
     required this.axis,required this.enabled,required this.previewAt,
@@ -575,9 +617,9 @@ class _VisualGestureSurface extends StatefulWidget {
   final Object session;
   final String axis;
   final bool enabled;
-  final Map<String,Object>? Function(Offset) previewAt;
+  final Map<String,Object>? Function(_VisualGestureSample) previewAt;
   final bool Function(Object,Map<String,Object>?) previewChanged;
-  final void Function(Offset)? onCommit;
+  final void Function(_VisualGestureSample)? onCommit;
   final GestureTapUpCallback? onTapUp;
   final GestureLongPressStartCallback? onLongPressStart;
   final Widget child;
@@ -588,6 +630,7 @@ class _VisualGestureSurfaceState extends State<_VisualGestureSurface>{
   Object? _owner;
   int? _epoch;
   TrackRef? _track;
+  Offset _origin=Offset.zero;
   PluginPlaybackTarget? _target;
   bool _valid()=>_owner!=null && widget.enabled && identical(_target,widget.target) &&
       _epoch==widget.target.targetEpoch && _track==widget.target.currentRef &&
@@ -613,18 +656,21 @@ class _VisualGestureSurfaceState extends State<_VisualGestureSurface>{
     _epoch=widget.target.targetEpoch;
     _track=widget.target.currentRef;
     _target!.addListener(_targetChanged);
-    _update(details.localPosition);
+    _origin=details.globalPosition;
+    _update(_VisualGestureSample(details.localPosition));
   }
-  void _update(Offset point){
+  void _update(_VisualGestureSample point){
     if(!_valid()){_cancel();return;}
     final data=widget.previewAt(point);
     if(data==null){_cancel();return;}
     if(!widget.previewChanged(_owner!,data))_cancel();
   }
   void _end(DragEndDetails details){
-    final data=_valid()?widget.previewAt(details.localPosition):null;
+    final sample=_VisualGestureSample(details.localPosition,
+        delta:details.globalPosition-_origin,velocity:details.velocity.pixelsPerSecond);
+    final data=_valid()?widget.previewAt(sample):null;
     if(data!=null && widget.previewChanged(_owner!,data)){
-      widget.onCommit?.call(details.localPosition);
+      widget.onCommit?.call(sample);
     }
     _cancel();
   }
@@ -642,11 +688,11 @@ class _VisualGestureSurfaceState extends State<_VisualGestureSurface>{
     return GestureDetector(excludeFromSemantics:true,behavior:HitTestBehavior.opaque,
       onTapUp:widget.onTapUp,onLongPressStart:widget.onLongPressStart,
       onHorizontalDragStart:horizontal?_start:null,
-      onHorizontalDragUpdate:horizontal?(d)=>_update(d.localPosition):null,
+      onHorizontalDragUpdate:horizontal?(d)=>_update(_VisualGestureSample(d.localPosition,delta:d.globalPosition-_origin)):null,
       onHorizontalDragEnd:horizontal?_end:null,
       onHorizontalDragCancel:horizontal?()=>_cancel():null,
       onVerticalDragStart:vertical?_start:null,
-      onVerticalDragUpdate:vertical?(d)=>_update(d.localPosition):null,
+      onVerticalDragUpdate:vertical?(d)=>_update(_VisualGestureSample(d.localPosition,delta:d.globalPosition-_origin)):null,
       onVerticalDragEnd:vertical?_end:null,
       onVerticalDragCancel:vertical?()=>_cancel():null,
       child:widget.child);

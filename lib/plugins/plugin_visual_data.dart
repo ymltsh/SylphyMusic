@@ -10,7 +10,7 @@ class VisualDataSchema {
   static bool name(Object? key)=>key is String &&
       RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,63}$').hasMatch(key);
   static Map<String,String> _fields(Object? raw){
-    if(raw is! Map || raw.length>64)invalid();
+    if(raw is! Map)invalid();
     final fields=<String,String>{};
     for(final e in raw.entries){
       if(!name(e.key)||!const {'number','boolean','string'}.contains(e.value))invalid();
@@ -23,7 +23,7 @@ class VisualDataSchema {
     if(raw is! Map || raw.keys.any((k)=>k!='fields'&&k!='collections'))invalid();
     final fields=_fields(raw['fields']??const {});
     final input=raw['collections']??const {};
-    if(input is! Map || input.length>16)invalid();
+    if(input is! Map)invalid();
     final collections=<String,Map<String,String>>{};
     for(final e in input.entries){
       if(!name(e.key)||fields.containsKey(e.key))invalid();
@@ -42,21 +42,29 @@ class VisualDataSchema {
 
   Map<String,Object> snapshot(Object? raw){
     if(raw is! Map)invalid();
+    // Charge container/entry overhead as well as scalar payload, including
+    // empty records. Declaration size is already bounded by the package and
+    // bridge; active rows share one snapshot budget instead of count caps.
     var cost=0;
+    void charge(int bytes) {
+      cost += bytes;
+      if (cost > 256 * 1024) invalid();
+    }
     Map<String,Object> row(Map input,Map<String,String> schema){
+      charge(32);
       final out=<String,Object>{};
       for(final e in input.entries){
         final type=schema[e.key],value=e.value;
         if(type==null)invalid();
+        charge(32 + (e.key as String).length * 2);
         if(value==null)continue;
         if(type=='number' && value is num && value.isFinite){
-          out[e.key as String]=value.toDouble();cost+=8;
+          out[e.key as String]=value.toDouble();charge(8);
         }else if(type=='boolean' && value is bool){
-          out[e.key as String]=value;cost++;
+          out[e.key as String]=value;charge(1);
         }else if(type=='string' && value is String && value.length<=4096){
-          out[e.key as String]=value;cost+=value.length*2;
+          out[e.key as String]=value;charge(value.length*2);
         }else{invalid();}
-        if(cost>256*1024)invalid();
       }
       return Map.unmodifiable(out);
     }
@@ -67,7 +75,8 @@ class VisualDataSchema {
       final key=e.key as String, full='data.$key',value=e.value;
       final schema=collections[full];
       if(schema==null){scalars[key]=value;continue;}
-      if(value is! List || value.length>128)invalid();
+      if(value is! List)invalid();
+      charge(32 + key.length * 2);
       final rows=<Map<String,Object>>[];
       for(final item in value){
         if(item is! Map)invalid();

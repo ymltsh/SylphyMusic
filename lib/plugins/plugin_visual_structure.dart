@@ -44,21 +44,61 @@ class VisualRepeat {
   Map<String,Object> toJson()=>{if(source!=null)'source':source! else 'count':count!.toJson(),'limit':limit};
 }
 
-const visualGestureScope = {'gesture.x':false,'gesture.y':false};
+const visualGestureScope = {
+  'gesture.x': false, 'gesture.y': false,
+  'gesture.dx': false, 'gesture.dy': false,
+  'gesture.velocityX': false, 'gesture.velocityY': false,
+};
 
 class VisualTap {
-  const VisualTap(this.label,{this.key,this.value,this.nativeAction});
+  const VisualTap(this.label, {this.key, this.value, this.nativeAction,
+    this.condition, this.thenAction, this.otherwiseAction});
   final String label;
   final String? key;
-  final VisualExpression? value;
+  final VisualExpression? value, condition;
   final PluginNativeAction? nativeAction;
-  factory VisualTap.parse(Object? raw,Map<String,bool> scope) {
+  final VisualTap? thenAction, otherwiseAction;
+
+  Iterable<VisualTap> get leaves sync* {
+    if (condition == null) {
+      yield this;
+    } else {
+      yield* thenAction!.leaves;
+      if (otherwiseAction != null) yield* otherwiseAction!.leaves;
+    }
+  }
+
+  int get cost => 1 + (value?.cost ?? 0) + (condition?.cost ?? 0) +
+      (thenAction?.cost ?? 0) + (otherwiseAction?.cost ?? 0);
+
+  VisualTap? resolve(Object? Function(String) lookup) {
+    final test = condition;
+    if (test == null) return this;
+    final result = test.evaluate(lookup);
+    if (result is! bool) return null;
+    return (result ? thenAction : otherwiseAction)?.resolve(lookup);
+  }
+
+  factory VisualTap.parse(Object? raw, Map<String,bool> scope, {int depth = 0}) {
+    if (depth > 16) throw const FormatException('视觉动作嵌套过深');
     if (raw is! Map || raw['label'] is! String ||
         (raw['label'] as String).trim().isEmpty || (raw['label'] as String).length>80) {
       throw const FormatException('视觉点击动作缺少有效名称');
     }
     final label=raw['label'] as String;
     final eventScope={...scope,...visualGestureScope};
+    if (raw.containsKey('when')) {
+      if (raw.keys.any((k) => !const {'label', 'when', 'then', 'otherwise'}.contains(k)) ||
+          !raw.containsKey('then')) {
+        throw const FormatException('视觉条件动作无效');
+      }
+      final condition = VisualExpression.parse(raw['when'], scope: eventScope);
+      if (!condition.isBoolean) throw const FormatException('视觉条件动作需要布尔表达式');
+      return VisualTap(label, condition: condition,
+        thenAction: VisualTap.parse(raw['then'], scope, depth: depth + 1),
+        otherwiseAction: raw['otherwise'] == null ? null :
+            VisualTap.parse(raw['otherwise'], scope, depth: depth + 1));
+    }
     if (raw.containsKey('nativeAction') &&
         (raw.length==2 || (raw.length==3 && raw.containsKey('value')))) {
       final deferred=raw.containsKey('value');
@@ -78,6 +118,8 @@ class VisualTap {
     return VisualTap(label,key:key,value:expression);
   }
   Map<String,Object> toJson()=>{'label':label,
+    if(condition!=null)...{'when':condition!.toJson(),'then':thenAction!.toJson(),
+      if(otherwiseAction!=null)'otherwise':otherwiseAction!.toJson()},
     if(key!=null)...{'set':key!,'value':value!.toJson()},
     if(nativeAction!=null)'nativeAction':{'type':nativeAction!.kind.wire,
       if(nativeAction!.id!=null)'id':nativeAction!.id!,

@@ -3,7 +3,8 @@
 const visualNumericSources = {
   'playback.progress', 'playback.positionMs', 'playback.durationMs',
   'playback.speed', 'playback.volume', 'layout.width', 'layout.height',
-  'interaction.x','interaction.y','interaction.value','interaction.progress','interaction.volume',
+  'interaction.x','interaction.y','interaction.dx','interaction.dy',
+  'interaction.value','interaction.progress','interaction.volume',
 };
 const visualBooleanSources = {'playback.playing', 'playback.hasDuration','interaction.dragging'};
 const visualTextSources = {
@@ -22,8 +23,8 @@ class VisualExpression {
       value=='interaction.progress' || value=='interaction.volume') ||
       args.any((a) => a.usesPlayback);
 
-  /// Discrete playback state can drive an implicit rotation transition.
-  /// Do not smooth continuous position, progress, gesture or parameter input.
+  /// Recognizes the legacy implicit rotation contract for manifest normalization.
+  /// New explicit transitions can select any numeric bound property.
   bool get isDiscretePlaybackValue => !isBoolean && usesPlayback &&
       _onlyPlaybackBooleanInputs;
   bool get _onlyPlaybackBooleanInputs => kind == 'bind'

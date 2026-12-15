@@ -78,3 +78,55 @@ class VisualAnimation {
     return a.value+(b.value-a.value)*t;
   }
 }
+
+/// A declarative transition on an existing numeric binding, not a new clock
+/// or a guest callback. Each property may independently choose its timing.
+class VisualTransition {
+  const VisualTransition(this.durationMs, this.curve);
+  final int durationMs;
+  final String curve;
+
+  factory VisualTransition.parse(Object? raw) {
+    if (raw is! Map ||
+        raw.keys.any((key) => key != 'durationMs' && key != 'curve')) {
+      throw const FormatException('视觉属性过渡无效');
+    }
+    final duration = raw['durationMs'];
+    final curve = raw['curve'] ?? 'linear';
+    if (duration is! int || duration < 0 || duration > 120000 ||
+        !const {'linear', 'easeIn', 'easeOut', 'easeInOut', 'easeInOutCubic'}
+            .contains(curve)) {
+      throw const FormatException('视觉属性过渡无效');
+    }
+    return VisualTransition(duration, curve as String);
+  }
+
+  Map<String, Object> toJson() => {'durationMs': durationMs, 'curve': curve};
+}
+
+Map<String, VisualTransition> parseVisualTransitions(
+  Object? raw,
+  Map<String, VisualExpression> bindings, {
+  required bool declared,
+  required bool legacyRotation,
+}) {
+  // Compatibility with approved 0.2.0 manifests that depended on the old
+  // implicit playback-state rotation. An explicit map (including {}) opts
+  // out of that compatibility default. The renderer has no special case.
+  if (!declared) {
+    return legacyRotation
+        ? const {'rotation': VisualTransition(360, 'easeInOutCubic')}
+        : const {};
+  }
+  if (raw is! Map) throw const FormatException('视觉属性过渡无效');
+  final result = <String, VisualTransition>{};
+  for (final entry in raw.entries) {
+    final key = entry.key;
+    if (key is! String || !visualBoundRanges.containsKey(key) ||
+        !bindings.containsKey(key)) {
+      throw const FormatException('属性过渡需要对应的数值绑定');
+    }
+    result[key] = VisualTransition.parse(entry.value);
+  }
+  return Map.unmodifiable(result);
+}
