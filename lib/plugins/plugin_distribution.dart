@@ -7,6 +7,7 @@ import 'package:cryptography/cryptography.dart' as cryptography;
 import '../services/app_updates.dart';
 
 import 'plugin_host.dart';
+import 'plugin_failures.dart';
 import 'plugin_store.dart';
 
 const _catalogLimit = 512 * 1024;
@@ -73,15 +74,16 @@ class PluginCatalog {
   };
 
   factory PluginCatalog.parse(Uint8List bytes, Uri origin) {
-    final raw = jsonDecode(utf8.decode(bytes));
+    final raw = decodePluginJson(bytes, '仓库 JSON');
     if (raw is! Map || raw['format'] != 'sylphy.catalog.v1' ||
         raw['releases'] is! List || (raw['releases'] as List).length > 128) {
       throw const FormatException('不支持的插件仓库格式');
     }
     final releases = <PluginRelease>[];
     final seen = <String>{};
-    for (final item in raw['releases'] as List) {
-      final release = PluginRelease.parse(item, origin);
+    for (final entry in (raw['releases'] as List).indexed) {
+      final release = pluginFormatAt('仓库 releases[${entry.$1}]',
+          () => PluginRelease.parse(entry.$2, origin));
       if (!seen.add(release.id + '@' + release.version)) {
         throw const FormatException('插件仓库版本重复');
       }

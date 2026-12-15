@@ -12,6 +12,7 @@ import '../core/models.dart';
 import '../plugins/plugin_service.dart';
 import '../plugins/plugin_endpoints.dart';
 import '../plugins/plugin_store.dart';
+import '../plugins/plugin_failures.dart';
 import '../plugins/plugin_network_scope.dart';
 import '../plugins/plugin_marketplace.dart';
 import '../plugins/plugin_extension_points.dart';
@@ -39,11 +40,12 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
     setState(() => _busy = true);
     try {
       await action();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('操作失败，请重试。')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(pluginFailureMessage(error)),
+          duration: const Duration(seconds: 7),
+        ));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -129,7 +131,8 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
       throw const FormatException('请一次选择一个插件包');
     }
     final path = result.single.path;
-    if (path == null || !mounted) return;
+    if (!mounted) return;
+    if (path == null) throw const FormatException('无法读取所选插件文件');
     final package = await PluginPackage.read(path);
     await _approvePackage(package);
   }
@@ -147,44 +150,80 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
       await _confirm('插件来源不同', const Text('已安装其他来源的同一插件。如需更换来源，请先备份并卸载旧插件。'), '知道了');
       return;
     }
-    final approved = await _confirm(
-      existing == null ? '安装插件' : '更新插件',
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(manifest.name, style: Theme.of(context).textTheme.titleMedium),
-          Text(existing == null
-              ? '版本：' + manifest.version
-              : existing.manifest.version + ' → ' + manifest.version),
-          if (catalogSource != null)
-            Text(catalogSource == officialMarketplaceUrl ? '社区插件仓库' : '第三方插件仓库'),
-          if (existing != null)
-            const Text('更新后需要重新启用插件。新增权限需要单独允许。'),
-          const SizedBox(height: 12),
-          if (manifest.playerStyles.isNotEmpty) ...[
-            const Text('播放页样式'),
-            for (final style in manifest.playerStyles.values) Text('• ' + style.label),
-            const SizedBox(height: 12),
+    if (existing != null && existing.manifest.version == manifest.version) {
+      throw const FormatException('已安装相同版本，请选择不同版本的插件');
+    }
+    final available = manifest.permissions.difference({'host.root'});
+    final grants = existing == null
+        ? <String>{...available}
+        : existing.grantedPermissions.intersection(available);
+    var enable = existing?.enabled ?? true;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(existing == null ? '安装插件' : '更新插件'),
+          content: SingleChildScrollView(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(manifest.name, style: Theme.of(ctx).textTheme.titleMedium),
+              Text(existing == null
+                  ? '版本：${manifest.version}'
+                  : '${existing.manifest.version} → ${manifest.version}'),
+              if (catalogSource != null)
+                Text(catalogSource == officialMarketplaceUrl ? '社区插件仓库' : '第三方插件仓库'),
+              const SizedBox(height: 12),
+              if (available.isEmpty) const Text('无额外权限'),
+              for (final permission in available)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(_permissionLabel(permission)),
+                  subtitle: existing != null &&
+                          !existing.manifest.permissions.contains(permission)
+                      ? const Text('新增权限')
+                      : null,
+                  value: grants.contains(permission),
+                  onChanged: (value) => setDialogState(() {
+                    if (value == true) { grants.add(permission); }
+                    else { grants.remove(permission); }
+                  }),
+                ),
+              if (manifest.permissions.contains('host.root'))
+                const Text('高级扩展需要在启用后单独授权。'),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(existing == null ? '安装后启用' : '更新后启用'),
+                value: enable,
+                onChanged: (value) => setDialogState(() => enable = value),
+              ),
+              const Text(pluginInstallWarning),
+            ],
+          )),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(existing == null ? '授权并安装' : '授权并更新'),
+            ),
           ],
-          const Text('所需权限'),
-          if (manifest.permissions.isEmpty) const Text('无额外权限'),
-          for (final permission in manifest.permissions)
-            Text('• ' + _permissionLabel(permission)),
-          const SizedBox(height: 12),
-          const Text(pluginInstallWarning),
-          PluginPackageExportActions(package: package),
-          if (existing == null) const Text('安装后可在插件管理中启用。'),
-        ],
+        ),
       ),
-      existing == null ? '授权并安装' : '授权并更新',
     );
-    if (approved && mounted && service.enabled) {
-      if (existing == null) {
-        await service.install(package, catalogSource: catalogSource);
-      } else {
-        await service.replace(existing, package, catalogSource: catalogSource);
-      }
+    if (approved != true || !mounted || !service.enabled) return;
+    if (existing == null) {
+      await service.install(package, catalogSource: catalogSource, grants: grants, enable: enable);
+    } else {
+      await service.replace(existing, package, catalogSource: catalogSource, grants: grants, enable: enable);
+    }
+    if (mounted && service.enabled) {
+      final failure = service.failure(manifest.id);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(failure == null
+            ? (enable ? '插件已安装并启用' : '插件已保存')
+            : '插件已安装，但启用失败：$failure'),
+        duration: Duration(seconds: failure == null ? 3 : 7),
+      ));
     }
   }
 
@@ -486,7 +525,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text('版本：${manifest.version}'),
-              if (failure != null) const Text('运行异常，可在诊断中查看原因。'),
+              if (failure != null) SelectableText(failure),
               const SizedBox(height: 12),
               Text('权限', style: Theme.of(ctx).textTheme.titleSmall),
               const Text('更改权限后，插件将重新启动。'),

@@ -1,4 +1,5 @@
 import 'plugin_player_styles.dart';
+import 'plugin_failures.dart';
 import 'plugin_ui.dart';
 import 'plugin_ui_tree.dart';
 
@@ -68,9 +69,9 @@ Map<String, PluginPlayerComponent> parsePlayerComponents(
           !canvas || quickIcon != null) {
         throw const FormatException('静态视觉组件声明无效');
       }
-      visual = PluginPlayerStyle.parse(id, {
+      visual = pluginFormatAt('$id.visual', () => PluginPlayerStyle.parse(id, {
         ...rawVisual, 'label': label, 'target': 'component',
-      });
+      }));
       if(refresh && visual.data.isEmpty)throw const FormatException('静态组件不刷新 Provider');
       for (final node in visual.layers.expand((l)=>l.descendants)) {
         if(node.usesQueue && !permissions.contains('player.read')) {

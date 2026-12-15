@@ -6,6 +6,7 @@ import 'design_system/iconography.dart';
 
 import '../plugins/plugin_distribution.dart';
 import '../plugins/plugin_host.dart';
+import '../plugins/plugin_failures.dart';
 import '../plugins/plugin_marketplace.dart';
 import '../plugins/plugin_service.dart';
 import '../plugins/plugin_store.dart';
@@ -202,25 +203,8 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
     }
   }
 
-  String _distributionError(Object error, {required bool official}) {
-    final network = official ? '请检查网络或 API 设置中的 GitHub 加速地址。' : '请检查网络或仓库地址。';
-    if (error is TimeoutException) return '连接超时。$network';
-    if (error is HandshakeException) return 'HTTPS 安全连接失败。$network';
-    if (error is SocketException || error is HttpException) return '网络连接失败。$network';
-    if (error is FormatException) return '仓库内容无法读取，请检查仓库地址。';
-    if (error is PluginException) {
-      if (error.code.startsWith('http_')) return '服务器暂时无法访问。$network';
-      return switch (error.code) {
-        'catalog_key_invalid' || 'catalog_signature_invalid' => '仓库校验失败，请联系维护者。',
-        'download_too_large' => '文件超过大小限制。',
-        'package_digest_mismatch' => '插件文件校验失败，请刷新仓库后重试。',
-        'release_manifest_mismatch' || 'incompatible_release' => '插件信息有误或版本不兼容。',
-        'cancelled' => '操作已取消。',
-        _ => '下载失败。$network',
-      };
-    }
-    return '操作失败，请重试。';
-  }
+  String _distributionError(Object error, {required bool official}) =>
+      pluginFailureMessage(error);
 
   void _message(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
@@ -282,6 +266,12 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
       ],
     ));
     if (accepted == null || !mounted || !service.enabled || source != _source || _busy) return;
+    await _perform(release, source, accepted);
+  }
+
+  Future<void> _perform(PluginRelease release, String source, String accepted) async {
+    if (!mounted || !service.enabled || source != _source || _busy ||
+        _failed || _snapshot?.cached != false) return;
     setState(() => _busy = true);
     try {
       final remote = await service.fetchPackage(release.url.toString(),
@@ -348,7 +338,13 @@ class _PluginMarketplacePageState extends State<PluginMarketplacePage> {
                   leading: const SylphyIcon(Icons.extension_outlined),
                   title: Text(r.name),
                   subtitle: Text('${r.version}${r.author.isEmpty ? '' : ' · ${r.author}'}\n${r.description}', maxLines: 3, overflow: TextOverflow.ellipsis),
-                  trailing: Text(status),
+                  trailing: (status == '获取' || status == '更新') &&
+                          !_failed && _snapshot?.cached == false
+                      ? FilledButton.tonal(
+                          onPressed: _busy ? null : () => _perform(r, _source, 'install'),
+                          child: Text(status),
+                        )
+                      : Text(status),
                   onTap: _busy ? null : () => _details(r, status),
                 ));
               }),

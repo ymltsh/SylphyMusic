@@ -22,6 +22,7 @@ import 'plugin_websocket_api.dart';
 import 'plugin_socket_api.dart';
 import 'plugin_native_action.dart';
 import 'plugin_store.dart';
+import 'plugin_failures.dart';
 import 'plugin_endpoints.dart';
 import 'plugin_diagnostics.dart';
 import 'plugin_host.dart';
@@ -1200,8 +1201,8 @@ class PluginService extends ChangeNotifier {
           rootAccess.grant(_manager.readySession(plugin.id)!);
         }
       }
-    } catch (_) {
-      _errors[plugin.id] = '启动失败，插件已停止。';
+    } catch (error) {
+      _errors[plugin.id] = '启动失败：${pluginFailureMessage(error)}';
       try {
         await _manager.stop(plugin.id);
       } catch (_) {
@@ -1293,9 +1294,10 @@ class PluginService extends ChangeNotifier {
     return result;
   }
 
-  /// The UI must show the exact parsed manifest and obtain user confirmation.
-  /// Installation never executes a script and never silently replaces one.
-  Future<void> install(PluginPackage package, {String? catalogSource}) => _lock.synchronized(() async {
+  /// The trusted UI confirms the parsed manifest, grants and optional
+  /// activation in one interaction. Commit the installation before starting.
+  Future<void> install(PluginPackage package, {String? catalogSource,
+      Set<String>? grants, bool enable = false}) => _lock.synchronized(() async {
     _requireEnabled();
     if (_records.any((item) => item.id == package.manifest.id)) {
       throw StateError('已安装同 ID 插件，请先卸载旧版本');
@@ -1303,13 +1305,17 @@ class PluginService extends ChangeNotifier {
     final record = InstalledPlugin(
       manifest: package.manifest,
       digest: package.digest,
-      enabled: false,
+      enabled: enable,
       catalogSource: catalogSource,
+      grantedPermissions: grants,
     );
+    if (grants != null && (grants.contains('host.root') ||
+        !package.manifest.permissions.containsAll(grants))) {
+      throw const PluginException('permission_denied');
+    }
     final next = [..._records, record.withValues(
       PluginConfigField.resolve(record.manifest.configuration, null),
     )];
-    _store.encode(next);
     // A fresh installation never inherits orphaned data from a removed ID.
     await _capabilities.clearStorage(record.id);
     await _endpoints.clear(record.id);
@@ -1324,11 +1330,13 @@ class PluginService extends ChangeNotifier {
       await _store.remove(record);
       rethrow;
     }
+    if (enable && enabled) await _activate(next.last);
   });
 
-  /// User-approved replacement. Both releases stay disabled until the user
-  /// explicitly enables one. Registry replacement is the commit point.
-  Future<void> replace(InstalledPlugin expected, PluginPackage package, {String? catalogSource}) =>
+  /// User-approved replacement. Registry replacement is the commit point.
+  /// Newly requested capabilities require an explicit grant from trusted UI.
+  Future<void> replace(InstalledPlugin expected, PluginPackage package, {
+      String? catalogSource, Set<String>? grants, bool enable = false}) =>
       _lock.synchronized(() async {
     _requireEnabled();
     final current = _records.firstWhere((item) => item.id == expected.id);
@@ -1339,19 +1347,24 @@ class PluginService extends ChangeNotifier {
     if (current.catalogSource != catalogSource) {
       throw StateError('插件更新来源不同，请勿覆盖原有授权');
     }
+    if (grants != null && (grants.contains('host.root') ||
+        !package.manifest.permissions.containsAll(grants))) {
+      throw const PluginException('permission_denied');
+    }
     final next = InstalledPlugin(
       catalogSource: catalogSource,
       manifest: package.manifest,
       digest: package.digest,
-      enabled: false,
+      enabled: enable,
       values: PluginConfigField.resolve(package.manifest.configuration, current.values),
       previous: current.snapshot(),
-      // A new declaration does not itself grant a capability.
-      grantedPermissions: current.grantedPermissions.intersection(package.manifest.permissions),
+      // Omitted grants retain the old restricted set. Explicit trusted UI
+      // consent can grant newly declared capabilities in the same dialog.
+      grantedPermissions: grants ??
+          current.grantedPermissions.intersection(package.manifest.permissions),
       networkOrigins: current.networkOrigins,
     );
     final records = [for (final item in _records) item.id == current.id ? next : item];
-    _store.encode(records);
     await _store.write(next, package);
     _requireEnabled();
     await _manager.stop(current.id);
@@ -1365,6 +1378,7 @@ class PluginService extends ChangeNotifier {
         obsolete.digest != next.digest) {
       try { await _store.remove(obsolete); } catch (_) {}
     }
+    if (enable && enabled) await _activate(next);
     _notify();
   });
 

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'plugin_configuration.dart';
+import 'plugin_failures.dart';
 import 'plugin_package_archive.dart';
 export 'plugin_package_archive.dart' show pluginPackageLimit;
 import 'plugin_network_scope.dart';
@@ -169,8 +170,10 @@ class PluginManifest {
       configuration: PluginConfigField.parseList(raw['configuration']),
       ui: ui,
       playerTargetPicker: playerTargetPicker,
-      playerComponents: parsePlayerComponents(raw['playerComponents'], requested.cast<String>().toSet()),
-      playerStyles: parsePlayerStyles(raw['playerStyles'], requested.cast<String>().toSet()),
+      playerComponents: pluginFormatAt('playerComponents', () =>
+          parsePlayerComponents(raw['playerComponents'], requested.cast<String>().toSet())),
+      playerStyles: pluginFormatAt('playerStyles', () =>
+          parsePlayerStyles(raw['playerStyles'], requested.cast<String>().toSet())),
       sourceProviders: providers,
       sourceEditor: PluginSourceEditor.parse(raw['sourceEditor'], requested.cast<String>().toSet()),
       sourceConfiguration: parseSourceConfiguration(raw['sourceConfiguration'], providers),
@@ -247,14 +250,15 @@ PluginPackage _parsePackage(Uint8List input) {
     throw const FormatException('插件文件过大');
   }
   final bytes = Uint8List.fromList(input);
-  final entries = readPluginArchive(bytes);
+  final entries = pluginFormatAt('ZIP 安装包', () => readPluginArchive(bytes));
   final manifestBytes = entries.remove('manifest.json')!;
   final scriptBytes = entries.remove('main.js')!;
   if (manifestBytes.length > pluginScriptLimit ||
       scriptBytes.isEmpty || scriptBytes.length > pluginScriptLimit) {
     throw const FormatException('插件清单或脚本无效');
   }
-  final manifest = PluginManifest.parse(jsonDecode(utf8.decode(manifestBytes)));
+  final manifest = pluginFormatAt('manifest.json', () =>
+      PluginManifest.parse(decodePluginJson(manifestBytes, 'JSON')));
   final styles = <PluginPlayerStyle>[
     ...manifest.playerStyles.values,
     for (final component in manifest.playerComponents.values)
@@ -267,7 +271,7 @@ PluginPackage _parsePackage(Uint8List input) {
       }
     }
   }
-  final script = utf8.decode(scriptBytes);
+  final script = pluginFormatAt('main.js', () => utf8.decode(scriptBytes));
   if (script.trim().isEmpty) throw const FormatException('插件脚本无效');
   return PluginPackage._(manifest, script, sha256.convert(bytes).toString(),
       bytes, Map.unmodifiable(entries));
@@ -409,9 +413,6 @@ class PluginStore {
 
   List<InstalledPlugin> decode(String? value) {
     if (value == null) return [];
-    if (value.length > 256 * 1024) {
-      throw const FormatException('插件安装记录过大');
-    }
     final raw = jsonDecode(value);
     if (raw is! List) {
       throw const FormatException('插件安装记录无效');
@@ -424,11 +425,10 @@ class PluginStore {
   }
 
   String encode(List<InstalledPlugin> records) {
-    final result = jsonEncode(records.map((item) => item.toJson()).toList());
-    if (result.length > 256 * 1024) {
-      throw const FormatException('插件安装记录过大');
-    }
-    return result;
+    // The registry contains normalized manifests and one rollback record.
+    // The package's own resource budgets bound each entry independently;
+    // do not make unrelated installed plugins share a tiny aggregate cap.
+    return jsonEncode(records.map((item) => item.toJson()).toList());
   }
 
   Future<void> write(InstalledPlugin record, PluginPackage package) async {

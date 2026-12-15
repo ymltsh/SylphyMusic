@@ -1,4 +1,5 @@
 import 'plugin_package_archive.dart';
+import 'plugin_failures.dart';
 import 'plugin_visual_binding.dart';
 import 'plugin_visual_animation.dart';
 import 'plugin_visual_structure.dart';
@@ -120,9 +121,10 @@ class PluginVisualLayer {
       if (rawChildren is! List || rawChildren.isEmpty || rawChildren.length > 128) {
         throw const FormatException('图层组缺少有效子节点');
       }
-      children = List.unmodifiable(rawChildren.map(
-        (child) => PluginVisualLayer.parse(child, depth: depth + 1, scope: childScope,
-          textScope:childText,collections:collections)));
+      children = List.unmodifiable(rawChildren.indexed.map(
+        (entry) => pluginFormatAt('children[${entry.$1}]', () =>
+          PluginVisualLayer.parse(entry.$2, depth: depth + 1, scope: childScope,
+            textScope:childText,collections:collections))));
     } else if (rawChildren != null) {
       throw const FormatException('非组图层不能声明子节点');
     }
@@ -398,8 +400,9 @@ class PluginPlayerStyle {
       for(final field in parameters)if(field.type=='select')'params.${field.key}.index':false};
     final textScope={...data.textScope,for(final field in parameters)
       if(field.type=='text'||field.type=='select')'params.${field.key}'};
-    final layers = rawLayers.map((raw)=>PluginVisualLayer.parse(raw,scope:scope,
-      textScope:textScope,collections:data.collections)).toList();
+    final layers = rawLayers.indexed.map((entry) =>
+        pluginFormatAt('layers[${entry.$1}]', () => PluginVisualLayer.parse(
+          entry.$2,scope:scope,textScope:textScope,collections:data.collections))).toList();
     final nodes = layers.expand((layer) => layer.descendants).toList();
     if (target != PlayerStyleTarget.component && nodes.any((l)=>l.gestures.isNotEmpty)) {
       throw const FormatException('原生样式不能拦截交互');
@@ -669,7 +672,8 @@ Map<String, PluginPlayerStyle> parsePlayerStyles(Object? raw, Set<String> permis
     if (!RegExp(r'^[A-Za-z0-9_.-]{1,64}$').hasMatch(entry.key)) {
       throw const FormatException('样式标识无效');
     }
-    final style = PluginPlayerStyle.parse(entry.key, entry.value);
+    final style = pluginFormatAt(entry.key, () =>
+        PluginPlayerStyle.parse(entry.key, entry.value));
     if (style.layers.expand((l)=>l.descendants).any((l)=>l.media!=null || l.usesQueue) &&
         !permissions.contains('player.read')) {
       throw const FormatException('队列媒体绑定需要 player.read 权限');
