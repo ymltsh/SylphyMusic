@@ -142,6 +142,17 @@
       "category": "播放增强",
       "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/e18ece341e8de581aa7f360231d744e7629c48f6/plugin-marketplace/plugins/record-themes-0.6.0.sylphyplugin",
       "sha256": "17477bfe81265869eb1759dfad41ddd5540f0c5c84cf4d631f21bcf4c818c9a4"
+    },
+    {
+      "id": "org.sylphy.record_themes",
+      "name": "唱片主题精选",
+      "version": "0.6.1",
+      "apiVersion": "0.2.0",
+      "description": "滑动黑胶修订：稳定图层组接收手势，跟手位移独立于队列条件，扩大相邻唱片可见区域，优化滑动阈值与回正。原有组件和权限不变。需要 SylphyMusic 1.1.23+138 或更新且支持新视觉契约的宿主。",
+      "author": "SylphyMusic",
+      "category": "播放增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/62d9c522ac758ecedebedbc5187fbd0fe65af0d0/plugin-marketplace/plugins/record-themes-0.6.1.sylphyplugin",
+      "sha256": "57bbc8b191115a1366ed591688e97daae991ddc6b621bdd8f9f7d395e6796fca"
     }
   ]
 }
