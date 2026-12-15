@@ -35,7 +35,7 @@
         </activity>
         <!-- One launcher activity at a time. MainActivity itself is not a launcher. -->
         <activity-alias
-            android:name=".LauncherIconDefault"
+            android:name="${applicationId}.LauncherIconDefault"
             android:targetActivity=".MainActivity"
             android:enabled="true"
             android:exported="true"
@@ -48,7 +48,7 @@
         </activity-alias>
         <!-- LAUNCHER_ICON_ALIASES_START -->
         <activity-alias
-            android:name=".LauncherIcon_alt_ba18c34f010d"
+            android:name="${applicationId}.LauncherIcon_alt_ba18c34f010d"
             android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
@@ -60,7 +60,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".LauncherIcon_alt_2ccaaaead9d9"
+            android:name="${applicationId}.LauncherIcon_alt_2ccaaaead9d9"
             android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
@@ -72,7 +72,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".LauncherIcon_alt_752a74c44a78"
+            android:name="${applicationId}.LauncherIcon_alt_752a74c44a78"
             android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
@@ -84,7 +84,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".LauncherIcon_alt_36db1bfca8a6"
+            android:name="${applicationId}.LauncherIcon_alt_36db1bfca8a6"
             android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
@@ -96,7 +96,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".LauncherIcon_alt_a644bb7bced9"
+            android:name="${applicationId}.LauncherIcon_alt_a644bb7bced9"
             android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
@@ -108,7 +108,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".LauncherIcon_alt_cf98829dea87"
+            android:name="${applicationId}.LauncherIcon_alt_cf98829dea87"
             android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
@@ -120,7 +120,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".LauncherIcon_alt_675dec0e3a30"
+            android:name="${applicationId}.LauncherIcon_alt_675dec0e3a30"
             android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"

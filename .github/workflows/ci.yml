@@ -12,6 +12,7 @@ env:
   SYLPHY_PLUGIN_STORE_PUBLIC_KEY: ${{ vars.SYLPHY_PLUGIN_STORE_PUBLIC_KEY }}
 jobs:
   desktop:
+    if: github.ref != 'refs/heads/review/plugin-root-arm64'
     strategy:
       fail-fast: false
       matrix:
@@ -57,4 +58,19 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: bash tool/ci_retry_maven.sh flutter build apk --debug --dart-define="SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$SYLPHY_PLUGIN_STORE_PUBLIC_KEY"
+      - name: Build independent ARM64 review APK
+        env:
+          SYLPHY_INTERNAL_DEBUG_SIGNING: '1'
+        run: |
+          bash tool/ci_retry_maven.sh flutter build apk --release --target-platform android-arm64 --dart-define="SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$SYLPHY_PLUGIN_STORE_PUBLIC_KEY"
+          mkdir review
+          cp build/app/outputs/flutter-apk/app-release.apk review/Sylphy-Root-arm64.apk
+          cd review
+          sha256sum *.apk | tee SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Sylphy-Root-arm64
+          path: review/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
