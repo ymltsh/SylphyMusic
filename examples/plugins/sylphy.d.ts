@@ -247,7 +247,7 @@ interface SylphyApi {
   /** Own sort provider status; discover support using api.describe. */
   call(method: "library.sort.status", args?: Record<string, never>): Promise<{selected:boolean;active:boolean;status:"idle"|"preparing"|"ready"|"failed";completed:number;total:number|null}>;
   call(method: "log.write", args: {level: "info" | "warn" | "error"; message: string}): Promise<boolean>;
-  /** Experimental, only while the user grants host.root in this session. */
+  /** Experimental, requires host.root approval for this package. Restored after app.started. */
   call(method: "root.discover", args?: Record<string, never>): Promise<{
     methods: Record<string, {parameters: Record<string, SylphyRootType>; optional: Record<string,SylphyJson>; returns: string}>;
     state: Record<string, string|null>;

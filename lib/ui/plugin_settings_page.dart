@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -631,7 +632,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
               title: const Text('允许高级扩展'),
               subtitle: Text(!service.rootAccess.enabled
                   ? '请先在插件设置中开启高级模式'
-                  : !running ? '启用插件后可授权' : '仅对本次插件运行生效'),
+                  : !running ? '启用插件后可授权' : '重启应用后保留，停用或更新插件后需重新授权'),
               value: service.rootAccess.granted(plugin.id),
               onChanged: disabled || !running || !service.rootAccess.enabled
                   ? null
@@ -643,7 +644,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                         const Text('插件可读取曲库和搜索历史、控制播放和队列、修改本地歌单与收藏、布局和偏好，并改变内部操作和结果。仅授权可信插件。撤销不会还原已发生的更改。'),
                         '允许',
                       )) return;
-                      if (mounted) service.setRootGrant(plugin, identity, value);
+                      if (mounted) await service.setRootGrant(plugin, identity, value);
                     }),
             ),
           Padding(
@@ -998,6 +999,52 @@ class _PluginPreferencesPage extends StatefulWidget {
   State<_PluginPreferencesPage> createState() => _PluginPreferencesPageState();
 }
 
+class _RootEnableDialog extends StatefulWidget {
+  const _RootEnableDialog();
+
+  @override
+  State<_RootEnableDialog> createState() => _RootEnableDialogState();
+}
+
+class _RootEnableDialogState extends State<_RootEnableDialog> {
+  int _remaining = 5;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        setState(() => _remaining = (5 - timer.tick).clamp(0, 5).toInt());
+        if (_remaining == 0) timer.cancel();
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('开启高级模式（Plugin Root）？'),
+    content: const Text('获授权的插件可以读取曲库和搜索历史、修改歌单和偏好、改变应用内部操作。仅授权你信任的插件。\n\n高级模式和插件授权将在重启后保留。关闭高级模式会撤销全部高级授权，但无法还原已发生的更改。'),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context, false),
+        child: const Text('取消'),
+      ),
+      FilledButton(
+        onPressed: _remaining == 0 ? () => Navigator.pop(context, true) : null,
+        child: Text(_remaining == 0 ? '确认开启' : '确认开启（$_remaining 秒）'),
+      ),
+    ],
+  );
+}
+
 class _PluginPreferencesPageState extends State<_PluginPreferencesPage> {
   PluginService get service => widget.service;
   bool _busy = false;
@@ -1020,6 +1067,29 @@ class _PluginPreferencesPageState extends State<_PluginPreferencesPage> {
           ],
         ),
       ) ?? false;
+
+  Future<void> _toggleRoot(bool value) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      if (value) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (_) => const _RootEnableDialog(),
+        );
+        if (!mounted || confirmed != true) return;
+      }
+      await service.setRootMode(value);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('无法保存高级模式设置，请重试。')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _toggleGlobal(bool value) async {
     if (_busy) return;
@@ -1087,9 +1157,9 @@ class _PluginPreferencesPageState extends State<_PluginPreferencesPage> {
                     Card(
                       child: SwitchListTile(
                         title: const Text('高级模式（Plugin Root）'),
-                        subtitle: const Text('开启后可单独授权插件干预应用内部操作。关闭将撤销全部高级授权，重启后默认关闭。'),
+                        subtitle: const Text('需单独授权插件。重启应用后保留开关和授权，关闭将撤销全部高级授权。'),
                         value: service.rootAccess.enabled,
-                        onChanged: disabled ? null : service.setRootMode,
+                        onChanged: disabled ? null : _toggleRoot,
                       ),
                     ),
                     const SizedBox(height: 12),
