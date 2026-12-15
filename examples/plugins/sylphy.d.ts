@@ -313,7 +313,7 @@ export type SylphyVisualStateAction={label:string} & (
   {when:SylphyVisualExpression;then:SylphyVisualStateAction;otherwise?:SylphyVisualStateAction});
 export type SylphyVisualMediaSource={index:SylphyVisualExpression}|{offset:SylphyVisualExpression};
 export type SylphyVisualDeferredAction = {transition:string} & (
-  {nativeAction:Extract<SylphyNativeAction,{type:`player.${string}`}>} |
+  {nativeAction:Exclude<Extract<SylphyNativeAction,{type:`player.${string}`}>,{type:'player.target.select'|'player.target.local'}>} |
   {nativeAction:{type:'player.seek'|'player.volume'};value:SylphyVisualExpression});
 export type SylphyVisualGesture = {label:string} & (
   {set:string;value:SylphyVisualExpression;after?:SylphyVisualDeferredAction} |

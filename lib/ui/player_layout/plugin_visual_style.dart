@@ -108,18 +108,19 @@ class PluginVisualLayers extends StatefulWidget {
 class _DeferredVisualCommand {
   _DeferredVisualCommand(this.name,this.action,this.target,this.session)
       :epoch=target.targetEpoch,queueEpoch=target.queueEpoch,
-       ref=target.currentRef,index=target.snapshot.index,
+       ref=target.currentRef,index=target.snapshot.index,length=target.queueLength,
        tracks=List<String>.of(target.snapshot.tracks);
   final String name;
   final PluginNativeAction action;
   final PluginPlaybackTarget target;
   final Object session;
-  final int epoch,queueEpoch,index;
+  final int epoch,queueEpoch,index,length;
   final TrackRef? ref;
   final List<String> tracks;
   bool claimed=false;
   bool get current=>target.available && !target.switching &&
       epoch==target.targetEpoch && queueEpoch==target.queueEpoch &&
+      length==target.queueLength &&
       ref==target.currentRef && index==target.snapshot.index &&
       listEquals(tracks,target.snapshot.tracks);
 }
