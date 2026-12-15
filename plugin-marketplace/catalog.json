@@ -175,6 +175,17 @@
       "category": "播放增强",
       "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/9dd490991dd4943053c177e0189a21e319237932/plugin-marketplace/plugins/record-themes-0.6.5.sylphyplugin",
       "sha256": "7debf457da4a483c06a0c5726c811935c1dd0e8b7d4b2c872aba29f2c6bcd036"
+    },
+    {
+      "id": "org.sylphy.record_themes",
+      "name": "唱片主题精选",
+      "version": "0.6.6",
+      "apiVersion": "0.2.0",
+      "description": "修复实机诊断中 unchanged 阻止播放的问题：暂停状态手动切歌完成后直接请求播放，不再要求曲目快照先变化。保留所有主题、动画及诊断工具；更新后需重新授权 Root。",
+      "author": "SylphyMusic",
+      "category": "播放增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/b607f371f0d04be9dff58558337d13bde7b48703/plugin-marketplace/plugins/record-themes-0.6.6.sylphyplugin",
+      "sha256": "1b65b85c87a39bdac3fa2bb7c0c0097d9b06e138970a63996cb0f453aaaff54c"
     }
   ]
 }
