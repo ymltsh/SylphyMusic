@@ -9,6 +9,12 @@ import '../core/player_layout.dart' show PlayerLayout;
 import 'plugin_host.dart';
 import 'plugin_manager.dart';
 import 'plugin_root_value.dart';
+import 'plugin_root_music.dart';
+import 'plugin_music_api.dart';
+import 'plugin_playback_target.dart';
+import '../core/models.dart';
+import '../data/app_db.dart';
+import '../data/library_catalog.dart';
 
 typedef RootArgs = Map<String, Object?>;
 typedef RootOriginal = Future<Object?> Function(RootArgs);
@@ -20,7 +26,8 @@ class RootMethod {
   final String type;
   final RootOriginal original;
   final bool Function(Object?)? accept;
-  bool accepts(Object? value) => accept?.call(value) ?? (value == null);
+  bool accepts(Object? value) =>
+      accept?.call(value) ?? (type == 'void' && value == null);
 
   RootArgs decode(RootArgs wire) {
     try {
@@ -101,10 +108,10 @@ class PluginRoot {
         if (grant == null || !identical(grant.session, call.session)) {
           throw const PluginException('permission_denied');
         }
-        final result = await _perform(op, grant, args);
+        final result = await _perform(op, grant, args, call);
         call.checkActive();
         if (!_live(grant)) throw const PluginException('permission_denied');
-        return result;
+        return RootMusic.project(result);
       }, permission: 'host.root');
     }
     manager.host.rootAccess = (session) =>
@@ -152,7 +159,79 @@ class PluginRoot {
     return RootValue.view.encode(obj as LibraryViewPreferences)!;
   }
 
-  Future<Object?> _perform(String op, _Grant grant, RootArgs args) async {
+  AppDb? musicDb;
+  PluginPlaybackTarget? target;
+
+  bool hooked(String id) =>
+      active &&
+      _grants.keys.any(
+        (plugin) => const [
+          'before',
+          'replace',
+          'after',
+        ].any((phase) => manager.hasHandler(plugin, 'hook', 'root.$phase.$id')),
+      );
+
+  // Bind commands to the same target selected when the UI issued them.
+  void Function() _guard(String id) {
+    if (!id.startsWith('PluginPlaybackTarget.')) return () {};
+    final player = target!;
+    final epoch = player.targetEpoch, queue = player.queueEpoch;
+    final tracks = player.snapshot.tracks;
+    final indexed =
+        id.endsWith('.jumpTo') ||
+        id.endsWith('.removeAt') ||
+        id.endsWith('.queueEntry');
+    return () {
+      if (epoch != player.targetEpoch ||
+          player.switching ||
+          indexed &&
+              (player.remote
+                  ? queue != player.queueEpoch
+                  : !identical(tracks, player.snapshot.tracks))) {
+        throw const PluginException('target_changed');
+      }
+    };
+  }
+
+  Future<void> _validate(
+    String id,
+    RootArgs decoded,
+    void Function() check,
+  ) async {
+    final playable = id.startsWith('PluginPlaybackTarget.');
+    if (!playable && !id.startsWith('LocalPlaylistActions.')) return;
+    final refs = <TrackRef>[];
+    for (final item in decoded.values) {
+      if (item is TrackRef) refs.add(item);
+      if (item is List<TrackRef>) refs.addAll(item);
+    }
+    if (playable && decoded.containsKey('start')) {
+      final start = decoded['start'] as int;
+      if (start < 0 || start >= refs.length)
+        throw const PluginException('invalid_argument');
+    }
+    final index = decoded['index'];
+    if (playable && index is int) {
+      if (index < 0 || index >= target!.queueLength)
+        throw const PluginException('invalid_argument');
+    }
+    if (refs.isNotEmpty)
+      await validatePluginTracks(
+        musicDb!,
+        refs,
+        playable: playable,
+        checkActive: check,
+      );
+    check();
+  }
+
+  Future<Object?> _perform(
+    String op,
+    _Grant grant,
+    RootArgs args,
+    PluginCall call,
+  ) async {
     if (op == 'discover') {
       return {
         'methods': {
@@ -198,6 +277,20 @@ class PluginRoot {
         ),
       );
       final decoded = method.decode(wire);
+      final methodId = op == 'set' ? _writers[id]! : id;
+      final guard = _guard(methodId);
+      void check() {
+        call.checkActive();
+        if (!_live(grant)) throw const PluginException('permission_denied');
+        guard();
+        if (methodId.startsWith('PluginPlaybackTarget.') &&
+            target?.selectedPluginId == grant.session.id)
+          throw const PluginException('busy');
+      }
+
+      check();
+      await _validate(methodId, decoded, check);
+      check();
       final result = await runZoned(
         () => method.original(decoded),
         zoneValues: {this: true},
@@ -315,7 +408,10 @@ class PluginRoot {
 
   void revoke(String id) => _grants.remove(id)?.dispose();
 
-  bool get active => _grants.isNotEmpty && Zone.current[this] == null;
+  bool get active =>
+      _grants.isNotEmpty &&
+      Zone.current[this] == null &&
+      Zone.current[PluginCall] != true;
 
   Future<Object?> intercept(String id, RootArgs input, _Continuation native) {
     final frame = _Frame();
@@ -334,7 +430,14 @@ class PluginRoot {
     _Continuation native,
   ) async {
     final method = methods[id]!;
-    final chain = _grants.values.toList();
+    final guard = _guard(id);
+    final chain = _grants.values
+        .where(
+          (g) =>
+              !id.startsWith('PluginPlaybackTarget.') ||
+              target?.selectedPluginId != g.session.id,
+        )
+        .toList();
     final clock = Stopwatch()..start();
     final used = <_Grant>{};
     bool valid() => used.every(_live);
@@ -346,6 +449,7 @@ class PluginRoot {
     // transport. A timeout, invalid result or retry reuses the same Future.
     final original = Zone.current.bindCallback<Future<Object?>>(() {
       return started ??= Future<Object?>.sync(() {
+        guard();
         if (!valid() || decoded == null) return native();
         return method.original(decoded!);
       });
@@ -375,7 +479,7 @@ class PluginRoot {
               'id': id,
               'args': args,
               if (token != null) 'token': token,
-              if (phase == 'after') 'value': value,
+              if (phase == 'after') 'value': RootMusic.project(value),
             }, stillValid: current)
             .timeout(remaining);
         if (!current() || out == null) return null;
@@ -395,7 +499,26 @@ class PluginRoot {
       if (out == null || !_live(g)) continue;
       try {
         final next = (out['args'] as Map).cast<String, Object?>();
-        decoded = method.decode(next);
+        final candidate = method.decode(next);
+        if (id == 'LibraryCatalog.page') {
+          final q = candidate['query'] as CatalogQuery;
+          final base = input['query'] as Map;
+          if (candidate['limit'] != input['limit'] ||
+              candidate['offset'] != input['offset'] ||
+              q.view != base['view'] ||
+              q.blocked != base['blocked'] ||
+              q.sourceId != base['sourceId'] ||
+              q.groupKind != base['groupKind'] ||
+              q.groupKey != base['groupKey'] ||
+              q.namedAlbumsOnly != base['namedAlbumsOnly'])
+            throw const FormatException();
+        }
+        await _validate(id, candidate, () {
+          guard();
+          if (!_live(g) || !valid()) throw const PluginException('cancelled');
+        });
+        if (!_live(g) || !valid()) continue;
+        decoded = candidate;
         args = next;
         used.add(g);
       } catch (_) {
@@ -436,7 +559,14 @@ class PluginRoot {
     for (final g in chain.reversed) {
       final out = await dispatch(g, 'after');
       if (out == null || !_live(g)) continue;
-      if (out.containsKey('value') && method.accepts(out['value'])) {
+      if (value is CatalogPage && out.containsKey('order')) {
+        try {
+          value = RootMusic.reorder(value, out['order']);
+          used.add(g);
+        } catch (_) {
+          manager.diagnostics.add(g.session.id, 'warn', 'root_hook_rejected');
+        }
+      } else if (out.containsKey('value') && method.accepts(out['value'])) {
         value = out['value'];
         used.add(g);
       } else {
