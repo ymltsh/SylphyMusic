@@ -1922,8 +1922,6 @@ class PlaybackCoordinator extends ChangeNotifier {
       // the next URL or requesting audio focus in the background.
       _publish();
       if (autoplay && _playRequested && _session != null) {
-        final focusEpoch = _focusResumeEpoch;
-        final focusIntent = _playIntentGeneration;
         final focusGranted = await _session!.setActive(true);
         diagnostics?.record(
           'audio_focus',
@@ -1938,14 +1936,6 @@ class PlaybackCoordinator extends ChangeNotifier {
           notifyListeners();
           _publish();
           return;
-        }
-        // An explicit skip/open reacquires focus just like Play. A successful
-        // activation must clear a previous focus block, but never a newer
-        // interruption or pause that arrived while activation was pending.
-        if (_playRequested &&
-            focusEpoch == _focusResumeEpoch &&
-            focusIntent == _playIntentGeneration) {
-          _focusRecovery.focusGranted();
         }
       }
       if (generation != _loadGeneration) return;
