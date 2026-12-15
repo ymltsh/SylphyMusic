@@ -144,9 +144,9 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
         command.current && (ModalRoute.isCurrentOf(context)??true) &&
         widget.app.plugins.canNativeAction(id,command.session,command.action);
   }
-  void _deferValue(String key,Object value,String name,PluginNativeAction action){
+  void _deferValue(String key,Object value,String name,PluginNativeAction action,bool fromDrag){
     final owner=_session;
-    final fromDrag=_dragOwner!=null;
+    if(fromDrag && _dragOwner==null)return;
     // A real drag can end at the same state value as the preceding gesture.
     // Its release still owns a new one-use authorization; taps with an
     // unchanged state do not create a new continuation.
@@ -338,7 +338,7 @@ class _PluginVisualRenderer extends StatelessWidget {
   final Map<String,Object> values,data,drag;
   final bool Function(Object,Map<String,Object>?) dragChanged;
   final void Function(String,Object) setValue;
-  final void Function(String,Object,String,PluginNativeAction) deferValue;
+  final void Function(String,Object,String,PluginNativeAction,bool) deferValue;
   final VoidCallback cancelDeferred;
   final Object? Function(String?,bool) claimDeferred;
   final void Function(Object?,bool) settleDeferred;
@@ -598,7 +598,7 @@ class _PluginVisualRenderer extends StatelessWidget {
           if(!e.key.startsWith('interaction.'))e.key:e.value,...coordinates(sample)};
         return (name)=>_lookup(name,w,h,eventScope);
       }
-      void run(VisualTap gesture,_VisualGestureSample sample){
+      void run(VisualTap gesture,_VisualGestureSample sample,{bool fromDrag=false}){
         if(!current())return;
         final read=lookup(sample);
         final selected=gesture.resolve(read);
@@ -621,7 +621,7 @@ class _PluginVisualRenderer extends StatelessWidget {
           if(after.value!=null && (argument is! num || !argument.isFinite))return;
           final request=after.value==null?after.action:PluginNativeAction(
               after.action.kind,after.action.id,value:(argument as num).clamp(0.0,1.0).toDouble());
-          deferValue(selected.key!,value,after.transition,request);
+          deferValue(selected.key!,value,after.transition,request,fromDrag);
         }
       }
       Map<String,Object>? previewAt(_VisualGestureSample sample){
@@ -651,7 +651,7 @@ class _PluginVisualRenderer extends StatelessWidget {
         child:_VisualGestureSurface(
           target:app.playbackTarget,session:owner,axis:l.dragAxis,
           enabled:drag!=null,previewAt:previewAt,previewChanged:dragChanged,
-          onCommit:drag==null?null:(position)=>run(drag,position),
+          onCommit:drag==null?null:(position)=>run(drag,position,fromDrag:true),
           onTapUp:tap==null?null:(details)=>run(tap,_VisualGestureSample(details.localPosition)),
           onLongPressStart:long==null?null:(details)=>run(long,_VisualGestureSample(details.localPosition)),
           child:content));
