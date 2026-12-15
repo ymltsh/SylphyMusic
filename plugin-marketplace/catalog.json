@@ -164,6 +164,17 @@
       "category": "播放增强",
       "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/b4288dccea28dad54c588320bf8e35ca93ccc7a2/plugin-marketplace/plugins/record-themes-0.6.4.sylphyplugin",
       "sha256": "3a1a4ca612d4151f5cc437ee949a0d499e5c4fd8ebc1b0268587dab2e545ab71"
+    },
+    {
+      "id": "org.sylphy.record_themes",
+      "name": "唱片主题精选",
+      "version": "0.6.5",
+      "apiVersion": "0.2.0",
+      "description": "保留全部唱片主题和滑动动画。简化可选 Plugin Root 热修复，手动切歌后直接请求播放，移除延迟任务权限；新增切歌热修复状态和测试开始播放工具。更新后需重新开启本插件高级授权，建议 SylphyMusic 1.1.28。",
+      "author": "SylphyMusic",
+      "category": "播放增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/9dd490991dd4943053c177e0189a21e319237932/plugin-marketplace/plugins/record-themes-0.6.5.sylphyplugin",
+      "sha256": "7debf457da4a483c06a0c5726c811935c1dd0e8b7d4b2c872aba29f2c6bcd036"
     }
   ]
 }
