@@ -1,9 +1,11 @@
+import 'root_contract.dart';
 import '../data/app_db.dart';
 import '../services/cloud_sync.dart';
 import 'models.dart';
 
 /// The local-only operations shared by the picker, library and playlist UI.
 /// Remote synchronization and account selection remain with the caller.
+@rootModule
 class LocalPlaylistActions {
   LocalPlaylistActions(this.db, this.cloud, this.reload);
   final AppDb db;

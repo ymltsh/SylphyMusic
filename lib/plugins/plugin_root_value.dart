@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart' show Color;
 
 import '../core/appearance.dart';
+import '../core/models.dart';
 import '../core/player_layout.dart';
 
 /// Type checks apply both to plugin calls and hook edits. Only decoded
@@ -57,26 +58,19 @@ class RootValue<T> {
     (v) => PlayerLayout.decode(jsonEncode(v)),
     (v) => v.toJson(),
   );
-  static final view = RootValue<LibraryViewPreferences>(
-    'LibraryViewPreferences',
-    (v) {
-      if (v is! Map ||
-          v.length != 5 ||
-          v['view'] is! int ||
-          !LibraryViewPreferences.sortOptions.contains(v['sort']))
-        throw const FormatException();
-      final index = v['view'] as int;
-      if (index < 0 || index > 3) throw const FormatException();
-      return LibraryViewPreferences(
-        view: index,
-        sort: v['sort'] as String,
-        descending: v['descending'] as bool,
-        songsByAdded: v['songsByAdded'] as bool,
-        addedDescending: v['addedDescending'] as bool,
-      );
-    },
-    (v) => jsonDecode(v.encode()),
-  );
+}
+
+// Structural conversion is generated. Domain invariants stay explicit.
+void validateRootModel(Object value) {
+  if (value is TrackRef && (value.sourceId.isEmpty || value.id.isEmpty)) {
+    throw const FormatException();
+  }
+  if (value is LibraryViewPreferences &&
+      (value.view < 0 ||
+          value.view > 3 ||
+          !LibraryViewPreferences.sortOptions.contains(value.sort))) {
+    throw const FormatException();
+  }
 }
 
 class RootParameter {

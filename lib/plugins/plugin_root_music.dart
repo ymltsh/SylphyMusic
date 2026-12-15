@@ -2,15 +2,9 @@ import '../core/models.dart';
 import '../data/library_catalog.dart';
 import 'plugin_host.dart';
 import 'plugin_root_value.dart';
+import 'plugin_root_models_generated.dart';
 
 abstract final class RootMusic {
-  static final ref = RootValue<TrackRef>('TrackRef', (v) {
-    if (v is! Map || v.length != 2) throw const FormatException();
-    final source = v['sourceId'] as String, id = v['id'] as String;
-    if (source.isEmpty || id.isEmpty) throw const FormatException();
-    return TrackRef(source, id);
-  }, (v) => {'sourceId': v.sourceId, 'id': v.id});
-
   static final duration = RootValue<Duration>('milliseconds', (v) {
     if (v is! int || v < 0 || v > 9223372036854775)
       throw const FormatException();
@@ -78,7 +72,9 @@ abstract final class RootMusic {
   );
 
   static Map<String, Object?> track(Track t) => {
-    'ref': t.libraryRef == null ? null : ref.encode(t.libraryRef!),
+    'ref': t.libraryRef == null
+        ? null
+        : RootModels.trackRefCodec.encode(t.libraryRef!),
     'title': t.title,
     'artist': t.artist,
     'album': t.album,

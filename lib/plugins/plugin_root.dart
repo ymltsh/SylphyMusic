@@ -9,6 +9,7 @@ import '../core/player_layout.dart' show PlayerLayout;
 import 'plugin_host.dart';
 import 'plugin_manager.dart';
 import 'plugin_root_value.dart';
+import 'plugin_root_models_generated.dart';
 import 'plugin_root_music.dart';
 import 'plugin_music_api.dart';
 import 'plugin_playback_target.dart';
@@ -156,7 +157,9 @@ class PluginRoot {
       throw const PluginException('stale_handle');
     }
     if (obj is PlayerLayout) return obj.toJson();
-    return RootValue.view.encode(obj as LibraryViewPreferences)!;
+    return RootModels.libraryViewPreferencesCodec.encode(
+      obj as LibraryViewPreferences,
+    )!;
   }
 
   AppDb? musicDb;

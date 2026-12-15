@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'root_contract.dart';
+
 enum SourceKind { emby, subsonic, local, webdav, fnMusic, jellyfin, plex, plugin }
 
 extension SourceCapabilities on SourceKind {
@@ -33,6 +35,7 @@ enum PlaybackMode {
   PlaybackMode get next => values[(index + 1) % values.length];
 }
 
+@rootModel
 class TrackRef {
   const TrackRef(this.sourceId, this.id);
   final String sourceId;

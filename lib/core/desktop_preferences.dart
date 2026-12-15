@@ -7,9 +7,11 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
+import 'root_contract.dart';
 import '../data/app_db.dart';
 import '../services/desktop_fonts.dart';
 
+@rootModule
 class DesktopPreferences extends ChangeNotifier {
   DesktopPreferences(this.db);
   final AppDb db;

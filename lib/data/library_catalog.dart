@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../core/root_contract.dart';
 import '../core/models.dart';
 import 'app_db.dart';
 import 'catalog_sql.dart';
@@ -134,6 +135,7 @@ class CatalogPage {
 
 /// Filtering, grouping and ordering stay in SQLite. Queries return bounded
 /// metadata batches; creating a queue fetches identities without blobs.
+@rootModule
 class LibraryCatalog {
   LibraryCatalog(this.db);
   final AppDb db;

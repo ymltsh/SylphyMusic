@@ -2,18 +2,16 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import 'root_contract.dart';
 import '../data/app_db.dart';
 
-class SearchHistory extends ChangeNotifier {
+@rootModule
+class SearchHistory extends _RecentHistory<String> {
   SearchHistory(this.db);
 
   final AppDb db;
   static const _settingsKey = 'music_search_history';
   static const maxEntries = 20;
-  List<String> _entries = [];
-  List<String> get entries => List.unmodifiable(_entries);
-  bool _closed = false;
-  Future<void> _pending = Future.value();
 
   Future<void> initialize() async {
     final saved = await db.setting(_settingsKey);
@@ -41,26 +39,39 @@ class SearchHistory extends ChangeNotifier {
       await _write(
         [
           query,
-          ..._entries.where(
-            (entry) => entry.toLowerCase() != query.toLowerCase(),
-          ),
+          ..._entries.where((entry) => !_matches(entry, query)),
         ].take(maxEntries).toList(),
       );
     });
   }
 
-  Future<void> remove(String query) => _queue(
-    () => _write(
-      _entries
-          .where((entry) => entry.toLowerCase() != query.toLowerCase())
-          .toList(),
-    ),
+  @override
+  bool _matches(String entry, String query) =>
+      entry.toLowerCase() == query.toLowerCase();
+
+  @override
+  Future<void> _persist(List<String> entries) =>
+      db.setSetting(_settingsKey, jsonEncode(entries));
+}
+
+/// Serialized writes publish a new snapshot only after persistence succeeds.
+@rootBase
+abstract class _RecentHistory<T> extends ChangeNotifier {
+  List<T> _entries = [];
+  List<T> get entries => List.unmodifiable(_entries);
+  bool _closed = false;
+  Future<void> _pending = Future.value();
+  bool _matches(T entry, T query);
+  Future<void> _persist(List<T> entries);
+
+  Future<void> remove(T query) => _queue(
+    () => _write(_entries.where((entry) => !_matches(entry, query)).toList()),
   );
 
   Future<void> clear() => _queue(() => _write([]));
 
-  Future<void> _write(List<String> entries) async {
-    await db.setSetting(_settingsKey, jsonEncode(entries));
+  Future<void> _write(List<T> entries) async {
+    await _persist(entries);
     _entries = entries;
     if (!_closed) notifyListeners();
   }

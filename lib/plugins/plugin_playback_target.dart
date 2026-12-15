@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
+import '../core/root_contract.dart';
 import '../core/models.dart';
 import '../data/app_db.dart';
 import '../services/playback.dart';
@@ -101,6 +102,7 @@ class PluginPlaybackState {
 
 /// Foreground UI router. Native media sessions, actual engine state and
 /// listening analytics remain connected to the local engine.
+@rootModule
 class PluginPlaybackTarget extends ChangeNotifier {
   PluginPlaybackTarget(this.local, this.db, this.manager, this.plugins) {
     local.viewState.addListener(_localView);
