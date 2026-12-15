@@ -69,11 +69,17 @@ Map<String, PluginPlayerComponent> parsePlayerComponents(
           !canvas || quickIcon != null) {
         throw const FormatException('静态视觉组件声明无效');
       }
-      visual = pluginFormatAt('$id.visual', () => PluginPlayerStyle.parse(id, {
-        ...rawVisual, 'label': label, 'target': 'component',
-      }));
-      if(refresh && visual.data.isEmpty)throw const FormatException('静态组件不刷新 Provider');
-      for (final node in visual.layers.expand((l)=>l.descendants)) {
+      final parsedVisual = pluginFormatAt<PluginPlayerStyle>(
+        '$id.visual',
+        () => PluginPlayerStyle.parse(id, {
+          ...rawVisual, 'label': label, 'target': 'component',
+        }),
+      );
+      visual = parsedVisual;
+      if (refresh && parsedVisual.data.isEmpty) {
+        throw const FormatException('静态组件不刷新 Provider');
+      }
+      for (final node in parsedVisual.layers.expand((l) => l.descendants)) {
         if(node.usesQueue && !permissions.contains('player.read')) {
           throw const FormatException('队列媒体绑定需要 player.read 权限');
         }
