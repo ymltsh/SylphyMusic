@@ -127,7 +127,7 @@ class SylphyApp extends ChangeNotifier {
     },
   );
   late final Appearance appearance = RootAppearance(plugins.rootAccess, db);
-  late final desktopPreferences = DesktopPreferences(db);
+  late final DesktopPreferences desktopPreferences = RootDesktopPreferences(plugins.rootAccess, db);
   late final desktopLyrics = DesktopLyrics(
     playback: playback,
     appearance: appearance,
@@ -136,7 +136,7 @@ class SylphyApp extends ChangeNotifier {
   late final apiSettings = ApiSettings(db, vault: vault);
   late final userProfile = RpUserProfileRepository(db);
   late final lrcApi = LrcApiClient(apiSettings, vault);
-  late final playerLayouts = PlayerLayoutStore(db);
+  late final PlayerLayoutStore playerLayouts = RootPlayerLayoutStore(plugins.rootAccess, db);
   late final history = ListeningHistory(db, playback);
   late final SearchHistory searchHistory = RootSearchHistory(plugins.rootAccess, db);
   late final rpRuntime = RpRuntime(RpRepository(db));

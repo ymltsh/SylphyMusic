@@ -34,7 +34,10 @@ jobs:
         run: flutter test test/plugins
       - name: Check generated Plugin Root adapters
         if: runner.os == 'Linux'
-        run: python3 tool/plugins/generate_root.py --check
+        working-directory: tool/plugins/root_generator
+        run: |
+          dart pub get --enforce-lockfile
+          dart run generate.dart --check
       - name: Plugin contract inventory
         if: runner.os == 'Linux'
         run: node --test tool/plugins/contract_inventory_test.mjs

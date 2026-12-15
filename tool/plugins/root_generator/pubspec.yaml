@@ -1,0 +1,7 @@
+name: sylphy_root_generator
+publish_to: none
+environment:
+  sdk: '>=3.13.0 <4.0.0'
+dependencies:
+  analyzer: 8.4.1
+  dart_style: 3.1.3

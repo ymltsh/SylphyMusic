@@ -640,7 +640,7 @@ class _PluginSettingsPageState extends State<PluginSettingsPage> {
                       if (identity == null) return;
                       if (value && !await _confirm(
                         '允许 ${manifest.name} 使用高级扩展？',
-                        const Text('插件可读取和清除搜索历史、修改外观、改变应用内部操作和结果。仅授权可信插件。撤销不会还原已发生的更改。'),
+                        const Text('插件可读取和清除搜索历史、修改播放页模板、外观和桌面偏好，并改变应用内部操作和结果。仅授权可信插件。撤销不会还原已发生的更改。'),
                         '允许',
                       )) return;
                       if (mounted) service.setRootGrant(plugin, identity, value);
