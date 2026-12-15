@@ -264,24 +264,7 @@ class PluginMusicApi {
       throw const PluginException('invalid_argument');
     }
     final refs = raw.map(_parseRef).toList();
-    final checked = <TrackRef>{};
-    final sources = <String, SourceProfile?>{};
-    final blocked = playable ? await db.blacklist() : const <String>{};
-    final tracks = await db.tracksByRefs(refs, checkActive: call.checkActive);
-    for (final ref in refs) {
-      if (!checked.add(ref)) continue;
-      call.checkActive();
-      final track = tracks[ref];
-      if (!sources.containsKey(ref.sourceId)) {
-        sources[ref.sourceId] = await db.source(ref.sourceId);
-      }
-      final source = sources[ref.sourceId];
-      if (track == null || source == null ||
-          (playable && (!source.enabled || track.missing || blocked.contains(ref.key)))) {
-        throw const PluginException('track_unavailable');
-      }
-    }
-    call.checkActive();
+    await validatePluginTracks(db, refs, playable:playable, checkActive:call.checkActive);
     return refs;
   }
 
@@ -445,4 +428,27 @@ class PluginMusicApi {
       'nextOffset': entries.length > page.limit ? page.offset + page.limit : null,
     };
   }
+}
+
+/// Validate the full source-scoped identity in bounded SQL batches.
+Future<void> validatePluginTracks(AppDb db, List<TrackRef> refs,
+    {required bool playable, required void Function() checkActive}) async {
+    final checked = <TrackRef>{};
+    final sources = <String, SourceProfile?>{};
+    final blocked = playable ? await db.blacklist() : const <String>{};
+    final tracks = await db.tracksByRefs(refs, checkActive: checkActive);
+    for (final ref in refs) {
+      if (!checked.add(ref)) continue;
+      checkActive();
+      final track = tracks[ref];
+      if (!sources.containsKey(ref.sourceId)) {
+        sources[ref.sourceId] = await db.source(ref.sourceId);
+      }
+      final source = sources[ref.sourceId];
+      if (track == null || source == null ||
+          (playable && (!source.enabled || track.missing || blocked.contains(ref.key)))) {
+        throw const PluginException('track_unavailable');
+      }
+    }
+    checkActive();
 }

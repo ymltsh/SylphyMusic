@@ -169,7 +169,9 @@ class PluginHost {
     // triggers a lifecycle transition. A revoked queued call never starts.
     final work = Future<Object?>.microtask(() {
       call.checkActive();
-      return entry.handler(call, arguments);
+      // Keep nested public API calls out of the Root hook chain. A guest
+      // waiting on the bridge cannot service a new synchronous request.
+      return runZoned(() => entry.handler(call, arguments), zoneValues: {PluginCall: true});
     });
     void release() {
       call._cancelHandlers.clear();

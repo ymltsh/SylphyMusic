@@ -1762,6 +1762,10 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       );
       if (accepted == true) {
         await _act(() async {
+          if (p.kind == PlaylistKind.local) {
+            await app.localPlaylists.rename(p.id, name.text);
+            return;
+          }
           await app.cloud.renameLocal(p.id, name.text);
           await app.reload(domains: {RefreshDomain.playlists});
         });
