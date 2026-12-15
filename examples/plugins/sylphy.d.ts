@@ -1,5 +1,8 @@
 // Experimental SylphyMusic API 0.2.0. Bundled classic JS script; no Node globals.
 type SylphyJson = null | boolean | number | string | SylphyJson[] | {[key: string]: SylphyJson};
+type SylphyRootType = "bool" | "int" | "double" | "String" | "argb32" |
+  "LibraryViewPreferences" | "PlayerLayout" | string[] |
+  {nullable:SylphyRootType} | {list:SylphyRootType} | {map:SylphyRootType};
 type SylphyHandler = (payload: SylphyJson) => SylphyJson | void | Promise<SylphyJson | void>;
 interface SylphyHttpRequest {
   url: string;
@@ -244,16 +247,21 @@ interface SylphyApi {
   call(method: "log.write", args: {level: "info" | "warn" | "error"; message: string}): Promise<boolean>;
   /** Experimental, only while the user grants host.root in this session. */
   call(method: "root.discover", args?: Record<string, never>): Promise<{
-    methods: Record<string, {parameters: Record<string, "bool"|"int"|"String"|string[]>; returns: string}>;
+    methods: Record<string, {parameters: Record<string, SylphyRootType>; optional: Record<string,SylphyJson>; returns: string}>;
     state: Record<string, string|null>;
+    stateTypes: Record<string, SylphyRootType>;
   }>;
+  call(method: "root.open", args: {id:string; index?:number}): Promise<string>;
+  call(method: "root.snapshot", args: {handle:string}): Promise<SylphyJson>;
+  call(method: "root.release", args: {handle:string}): Promise<boolean>;
+  call(method: "root.original", args: {token:string}): Promise<SylphyJson>;
   call(method: "root.invoke", args: {id: string; args?: Record<string, SylphyJson>}): Promise<SylphyJson>;
   call(method: "root.get"|"root.watch", args: {id: string}): Promise<SylphyJson>;
   call(method: "root.set", args: {id: string; value: SylphyJson}): Promise<null>;
   call(method: "root.unwatch", args: {id: string}): Promise<null>;
   hook(name: "root.changed", handler: (input: {id:string; value:SylphyJson}) => void|Promise<void>): void;
   hook(name: `root.${"before"|"replace"|"after"}.${string}`, handler: (input: {
-    id:string; args: Record<string,SylphyJson>; value?:SylphyJson
+    id:string; args: Record<string,SylphyJson>; value?:SylphyJson; token?:string
   }) => SylphyJson|void|Promise<SylphyJson|void>): void;
   call(method: "api.describe", args?: Record<string, never>): Promise<{version: string; methods: string[]; networkOrigins?: string[] | null; events: string[]; extensions: {name: string; kind: "hook" | "provider"}[]}>;
   call(method: "tasks.schedule", args: {id: string; delayMs: number; intervalMs?: number; payload?: SylphyJson}): Promise<boolean>;
