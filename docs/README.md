@@ -50,6 +50,7 @@
 ## 插件开发
 
 - [插件平台设计哲学](PLUGIN_DESIGN_PRINCIPLES.md)
+- [Plugin Root 高级扩展](PLUGIN_ROOT.md)
 - [轻量开放插件平台](PLUGIN_LIGHTWEIGHT_PLATFORM.md)
 - [插件基础设施 0.1](PLUGIN_FOUNDATION.md)
 - [插件安装与授权](PLUGIN_INSTALLATION.md)
