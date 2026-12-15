@@ -48,3 +48,5 @@
 - 1.1.21-beta：顶部模糊恢复为 Impeller 连续可变半径滤镜，修正 Flutter 3.47+ OpenGLES 纹理方向和稀疏采样；Windows 恢复默认 Impeller，保留 `--sylphy-skia` 启动回退。参考 Aura Player/Miuix 的独立背景、连续半径和相邻采样合并思路。测试频道独立发布；实际构建状态见本提交 Actions，实机视觉和此前 ANGLE 内存问题尚待确认。
 
 - 1.1.21 正式版：基于已成功构建及发布的 [1.1.21-beta](https://github.com/ymltsh/SylphyMusic/actions/runs/49366605050)，仅将顶部渐进模糊及其回退的 sigma 降低 25%，同步收紧高 DPI 采样上限；其余玻璃材质不变。保留 Flutter 3.50.3 的 Mali GLES 纹理上传兼容性修复和 Windows 默认 Impeller/Skia 启动回退。本次正式构建及实机效果需分别确认。
+
+- 1.1.22：采用维护者选定的顶部模糊参数（8dp、10% 至 100% 渐变、36px 上限、9dp 回退、54 次合并采样上限），保持 Flutter 3.50.3 和 Impeller 渲染策略。上一正式版已发布，本次构建和实机效果需分别确认。
