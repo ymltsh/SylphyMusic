@@ -21,7 +21,7 @@ void main() {
     // The input can be the full root backdrop or a local render target.
     float top = clamp(u_top, 0.0, max(u_size.y - u_height, 0.0));
     float y = clamp((p.y - top) / max(u_height, 1.0), 0.0, 1.0);
-    float sigma = u_max_sigma * (1.0 - smoothstep(0.25, 1.0, y));
+    float sigma = u_max_sigma * (1.0 - smoothstep(0.10, 1.0, y));
     vec4 center = samplePixel(p);
     vec4 result = center;
     // Pair consecutive integer texels into one bilinear sample. Unlike the

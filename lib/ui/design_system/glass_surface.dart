@@ -147,7 +147,7 @@ class _RenderProgressiveHeaderFilter extends RenderProxyBox {
     if (rect != _lastRect || _filter == null) {
       // Limit the kernel to 36 physical pixels of sigma (108px support).
       // This bounds fragment work on high-DPR screens without sparse taps.
-      final sigma = (18.0 * _ratio).clamp(0.0, 36.0).toDouble();
+      final sigma = (8.0 * _ratio).clamp(0.0, 36.0).toDouble();
       for (final (shader, axis) in [
         (_horizontal, 0.0),
         (_vertical, 1.0),
