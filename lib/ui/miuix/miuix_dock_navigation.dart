@@ -19,6 +19,7 @@ class MiuixDockNavigation extends StatelessWidget {
     required this.icons,
     required this.onSelected,
     this.backdrop,
+    this.plainGlass = false,
     this.fullWidthInset,
   }) : assert(labels.length == icons.length),
        assert(labels.length >= 2 && labels.length <= 5),
@@ -46,6 +47,7 @@ class MiuixDockNavigation extends StatelessWidget {
   final List<IconData> icons;
   final ValueChanged<int> onSelected;
   final MiuixBackdrop? backdrop;
+  final bool plainGlass;
 
   /// Horizontal inset for the full-width dock. The short dock has its own
   /// fixed margins and maximum width.
@@ -59,6 +61,9 @@ class MiuixDockNavigation extends StatelessWidget {
     final material = SylphyIconScope.materialOf(context);
     final soft = backdrop != null && material == UiSurfaceMaterial.softGlass;
     final liquidGlass = backdrop != null && !soft;
+    final defaultBlur = plainGlass &&
+        material == UiSurfaceMaterial.standard &&
+        !MediaQuery.highContrastOf(context);
     const shape = MiuixGlassShape(cornerRadius: 999);
     // Keep the native tab gestures and indicator in both surface styles.
     final navigation = MiuixGlassNavigationBar(
@@ -116,24 +121,24 @@ class MiuixDockNavigation extends StatelessWidget {
             constraints: BoxConstraints(
               maxWidth: fullWidthInset == null ? 440 : double.infinity,
             ),
-            child: Stack(
-              fit: StackFit.passthrough,
-              children: [
-                if (!liquidGlass && !soft)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: ClipPath(
-                        clipper: const ShapeBorderClipper(shape: shape),
-                        child: ColoredBox(color: colors.surfaceContainer),
-                      ),
+            child: soft
+                ? SylphyGlassSurface(
+                    enabled: true,
+                    radius: 999,
+                    child: navigation,
+                  )
+                : liquidGlass
+                ? navigation
+                : SylphyFloatingSurface(
+                    shape: shape,
+                    blur: defaultBlur,
+                    child: ColoredBox(
+                      color: defaultBlur
+                          ? Colors.transparent
+                          : Theme.of(context).colorScheme.surfaceContainer,
+                      child: navigation,
                     ),
                   ),
-                if (soft)
-                  SylphyGlassSurface(enabled: true, radius: 999, child: navigation)
-                else
-                  navigation,
-              ],
-            ),
           ),
         ),
       ),

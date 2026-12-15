@@ -188,6 +188,48 @@ class _RenderProgressiveHeaderFilter extends RenderProxyBox {
   }
 }
 
+/// The default floating chrome used by the mini-player and Miuix dock.
+/// Both share the live backdrop, clipping and shadow; callers own their
+/// shape, content and opaque fallback. No additional backdrop capture.
+class SylphyFloatingSurface extends StatelessWidget {
+  const SylphyFloatingSurface({
+    super.key,
+    required this.shape,
+    required this.blur,
+    required this.child,
+  });
+
+  final ShapeBorder shape;
+  final bool blur;
+  final Widget child;
+
+  static final _blur = ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16);
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final miuix = SylphyMiuixStyle.enabled(context);
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: shape,
+        shadows: [
+          BoxShadow(
+            color: scheme.shadow.withValues(alpha: miuix ? .13 : .09),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: ClipPath(
+        clipper: ShapeBorderClipper(shape: shape),
+        child: blur && !MediaQuery.highContrastOf(context)
+            ? BackdropFilter(filter: _blur, child: child)
+            : child,
+      ),
+    );
+  }
+}
+
 /// A shared surface for floating chrome. A sampled OS4 surface must always
 /// be a sibling of its capture, never a descendant of the captured content.
 /// Overlays without a safe snapshot can use clipped live frost instead.

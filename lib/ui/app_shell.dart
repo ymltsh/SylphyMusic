@@ -655,6 +655,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                 labels: labels,
                 icons: icons,
                 backdrop: glassBackdrop,
+                plainGlass: app.appearance.glass,
                 fullWidthInset:
                     app.appearance.miuixDockWidth == MiuixDockWidth.long
                     ? _floatingPlayerInset

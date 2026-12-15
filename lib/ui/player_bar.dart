@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
@@ -88,7 +87,6 @@ class PlayerBar extends StatelessWidget {
 
   Widget _floatingBar(BuildContext context, Widget bar) {
     final track = app.playbackTarget.current;
-    final scheme = Theme.of(context).colorScheme;
     final miuix = SylphyMiuixStyle.enabled(context);
     final shape = SylphyMiuixStyle.cardShape(
       context, cornerRadius: miuix ? 24 : 20,
@@ -104,27 +102,11 @@ class PlayerBar extends StatelessWidget {
             child: bar,
           )
         else
-        DecoratedBox(
-          decoration: ShapeDecoration(
+          SylphyFloatingSurface(
             shape: shape,
-            shadows: [
-              BoxShadow(
-                color: scheme.shadow.withValues(alpha: miuix ? .13 : .09),
-                blurRadius: 12,
-                offset: const Offset(0, 3),
-              ),
-            ],
+            blur: _plainBlur(context),
+            child: bar,
           ),
-          child: ClipPath(
-            clipper: ShapeBorderClipper(shape: shape),
-            child: _plainBlur(context)
-                ? BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                    child: bar,
-                  )
-                : bar,
-          ),
-        ),
       ],
     );
   }
