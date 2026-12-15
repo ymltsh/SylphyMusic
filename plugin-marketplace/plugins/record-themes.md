@@ -1,11 +1,9 @@
-# 唱片主题精选 0.6.5
+# 唱片主题精选 0.6.6
 
-视觉定义保持 0.6.4 不变。简化 Root 热修复：手动上下首的 after Hook 直接调用 player.play，不再创建延迟任务，不再要求新曲目处于非缓冲、暂停或队列长度相同状态。A 暂停后切换到 B 时发送新的播放请求，即使 B 的状态已报告播放。跳过未换曲、失败、远程目标或被新操作取消的切换。调用结果与失败写入插件日志，并在插件工具提供「切歌热修复状态」和用户主动执行的「测试开始播放」。Root 授权仍需单独开启；普通视觉主题不依赖 Root。移除 tasks.schedule 权限，无轮询或自动重试。
-
-注意：现有宿主 Root 阶段共享 250ms 等待预算。已开始的原生调用不会因 Hook 等待超时自动中断，因此较慢的播放请求可能留下宿主 Hook 超时记录。当前接口也不提供所有系统暂停命令的代次；不保证所有极端并发。15 项模拟桥接场景通过，实际设备尚未验证。建议 SylphyMusic 1.1.28。
+0.6.5 实机诊断：Root 已授权，before/after 各触发一次，playCount=0，last.stage=unchanged；独立的 player.play 测试可以开始播放。撤销暂停状态下按曲目 ID 与队列索引是否变化否决播放的判断。暂停时手动上下首 Hook 完成后，当前曲目存在且未报告错误、仍是本机播放目标、没有检测到新的控制命令，即直接请求一次播放。不使用延迟任务、轮询或重试。对于原本正在播放且曲目未变化的操作，仍不补发。由于 Hook 不区分滑动和原生上下首，暂停时原生上下首即使因队列边界未切换，也可能重新播放当前曲目；未达到滑动阈值则不触发切歌 Hook。保留授权、现有防护、诊断工具、全部视觉定义。更新后需重新授权 Root。宿主不变，尚未进行 0.6.6 实机验证。
 
 重新打包：
 
-    node tool/plugins/pack.mjs plugin-marketplace/plugins/record-themes-0.6.5.manifest.json plugin-marketplace/plugins/record-themes-0.6.5.js <新输出文件>
+    node tool/plugins/pack.mjs plugin-marketplace/plugins/record-themes-0.6.6.manifest.json plugin-marketplace/plugins/record-themes-0.6.6.js <新输出文件>
 
-安装包 33062 字节，SHA-256：`7debf457da4a483c06a0c5726c811935c1dd0e8b7d4b2c872aba29f2c6bcd036`。
+安装包 33474 字节，SHA-256：`1b65b85c87a39bdac3fa2bb7c0c0097d9b06e138970a63996cb0f453aaaff54c`。
