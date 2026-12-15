@@ -142,6 +142,17 @@
       "category": "播放增强",
       "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/c099a5962878eee72b89c17bb37fb2b3ccb6b79c/plugin-marketplace/plugins/record-themes-0.6.2.sylphyplugin",
       "sha256": "dab6fa579fd5d8609cb8f0a6c2f823476da773292f7340f35bf0b507eed284df"
+    },
+    {
+      "id": "org.sylphy.record_swipe_preview",
+      "name": "滑动黑胶 · 切换测试",
+      "version": "0.1.2",
+      "apiVersion": "0.2.0",
+      "description": "实验性测试版，用于复现并排查本地与商店安装差异。可能安装失败，不替代稳定唱片主题。",
+      "author": "SylphyMusic",
+      "category": "播放增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/5994bcfc093124109c244eba96b4129d8569c0fc/plugin-marketplace/plugins/record-swipe-preview-0.1.2.sylphyplugin",
+      "sha256": "ee40cd88b137337e61300eb368d30086d8c14ecbd6e5c38d58e14ca1c9fa6e33"
     }
   ]
 }
