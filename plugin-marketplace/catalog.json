@@ -144,15 +144,15 @@
       "sha256": "dab6fa579fd5d8609cb8f0a6c2f823476da773292f7340f35bf0b507eed284df"
     },
     {
-      "id": "org.sylphy.record_swipe_preview",
-      "name": "滑动黑胶 · 切换测试",
-      "version": "0.1.3",
+      "id": "org.sylphy.record_themes",
+      "name": "唱片主题精选",
+      "version": "0.6.3",
       "apiVersion": "0.2.0",
-      "description": "滑动黑胶测试版，静止隐藏两侧唱片，跟手滑动与阻尼回正。",
+      "description": "恢复滑动黑胶，优化跟手阻尼、滑动就位与切歌衔接，保留经典黑胶、悬浮唱臂、发光黑胶及主题柔光。滑动组件需要队列读取和播放控制权限，建议使用 SylphyMusic 1.1.24 或更新版本。",
       "author": "SylphyMusic",
       "category": "播放增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/d181c90d27f04beca745f179cc09b171892270f1/plugin-marketplace/plugins/record-swipe-preview-0.1.3.sylphyplugin",
-      "sha256": "9a3616313ff465a67e64b041e30eb3a6a3dc4a9083a04f30fd9991e750e7acc6"
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/75786f90f7f91ce5cdd6a75db7c70e9b2560281e/plugin-marketplace/plugins/record-themes-0.6.3.sylphyplugin",
+      "sha256": "e8bfd0cccee1e38480e94c322e83936e9d3b77ce9311f3e9b70d414e34b46451"
     }
   ]
 }
