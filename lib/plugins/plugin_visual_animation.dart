@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'plugin_visual_binding.dart';
+import 'plugin_failures.dart';
 import 'plugin_visual_structure.dart';
 
 class VisualKeyframe {
@@ -102,10 +103,12 @@ class VisualTransition {
     }
     final duration = raw['durationMs'];
     final curve = raw['curve'] ?? 'linear';
-    if (duration is! int || duration < 0 || duration > 120000 ||
-        !const {'linear', 'easeIn', 'easeOut', 'easeInOut', 'easeInOutCubic'}
-            .contains(curve)) {
-      throw const FormatException('视觉属性过渡无效');
+    if (duration is! int || duration < 0 || duration > 120000) {
+      throw const FormatException('过渡 durationMs 必须为 0–120000 的整数');
+    }
+    if (!const {'linear', 'easeIn', 'easeOut', 'easeInOut', 'easeInCubic',
+        'easeOutCubic', 'easeInOutCubic'}.contains(curve)) {
+      throw const FormatException('过渡 curve 不受支持（linear、easeIn、easeOut、easeInOut、easeInCubic、easeOutCubic、easeInOutCubic）');
     }
     final id=raw['id'];
     if(raw.containsKey('id') && (id is! String ||
@@ -155,7 +158,8 @@ Map<String, VisualTransition> parseVisualTransitions(
         !bindings.containsKey(key)) {
       throw const FormatException('属性过渡需要对应的数值绑定');
     }
-    result[key] = VisualTransition.parse(entry.value,scope);
+    result[key] = pluginFormatAt('transitions.$key', () =>
+        VisualTransition.parse(entry.value,scope));
   }
   return Map.unmodifiable(result);
 }

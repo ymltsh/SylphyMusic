@@ -1,5 +1,7 @@
 /// Typed, pure expression tree. Compiled once from manifest JSON, evaluated
 /// only for a native visual consumer. Never executes guest code.
+import 'plugin_failures.dart';
+
 const visualNumericSources = {
   'playback.progress', 'playback.positionMs', 'playback.durationMs',
   'playback.speed', 'playback.volume', 'layout.width', 'layout.height',
@@ -39,7 +41,7 @@ class VisualExpression {
 
   factory VisualExpression.parse(Object? raw, {int depth = 0,
       Map<String,bool> scope = const {}}) {
-    if (depth > 16) _invalid();
+    if (depth > 16) throw const FormatException('视觉表达式嵌套深度超过 16');
     if (raw is bool) return VisualExpression._('literal', raw, const [], true);
     if (raw is num && raw.isFinite) {
       return VisualExpression._('literal', raw.toDouble(), const [], false);
@@ -48,7 +50,9 @@ class VisualExpression {
     if (raw.length == 1 && raw['bind'] is String) {
       final name = raw['bind'] as String;
       if (!visualNumericSources.contains(name) && !visualBooleanSources.contains(name) &&
-          !scope.containsKey(name)) _invalid();
+          !scope.containsKey(name)) {
+        throw const FormatException('视觉表达式 bind 引用了未知或不在当前作用域的数据');
+      }
       return VisualExpression._('bind', name, const [], scope[name] ?? visualBooleanSources.contains(name));
     }
     if (raw.length != 2 || raw['op'] is! String || raw['args'] is! List) _invalid();
@@ -61,7 +65,8 @@ class VisualExpression {
       'lt' || 'lte' || 'gt' || 'gte' || 'eq' || 'and' || 'or' => 2,
       _ => -1,
     };
-    if (input.length != arity) _invalid();
+    if (arity < 0) throw const FormatException('视觉表达式 op 不受支持');
+    if (input.length != arity) throw FormatException('视觉表达式 $op 需要 $arity 个参数');
     final args = input.map((a) => VisualExpression.parse(a, depth: depth + 1, scope: scope)).toList();
     final bool boolean;
     if (op == 'if') {
@@ -153,7 +158,8 @@ Map<String,VisualExpression> parseVisualBindings(Object? raw, String kind,
         (key == 'progress' && kind != 'ring')) {
       throw const FormatException('不支持的视觉绑定属性');
     }
-    final expression = VisualExpression.parse(entry.value, scope: scope);
+    final expression = pluginFormatAt('bindings.$key', () =>
+        VisualExpression.parse(entry.value, scope: scope));
     if (expression.isBoolean != (key == 'visible')) {
       throw const FormatException('视觉属性绑定类型不匹配');
     }

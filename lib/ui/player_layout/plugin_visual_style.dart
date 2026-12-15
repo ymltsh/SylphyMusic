@@ -656,6 +656,7 @@ class _PluginVisualRenderer extends StatelessWidget {
     Curve curveFor(String name) => switch (name) {
       'easeIn' => Curves.easeIn, 'easeOut' => Curves.easeOut,
       'easeInOut' => Curves.easeInOut, 'easeInOutCubic' => Curves.easeInOutCubic,
+      'easeInCubic' => Curves.easeInCubic, 'easeOutCubic' => Curves.easeOutCubic,
       _ => Curves.linear,
     };
     Widget decorated(Widget content, {double? phase,

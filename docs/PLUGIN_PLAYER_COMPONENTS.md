@@ -186,7 +186,7 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 
 ### 声明式属性过渡
 
-图层可通过 `transitions` 为已有数值 bindings 的任意属性声明 `{durationMs,curve?}`，例如 `{"transitions":{"rotation":{"durationMs":250,"curve":"easeOut"},"translateX":{"durationMs":180}}}`。支持 opacity、rotation、scaleX/Y、translateX/Y、圆环 progress；曲线复用 linear/easeIn/easeOut/easeInOut，并提供 easeInOutCubic。0 ms 为立即更新，沿用现有动画时长上限。宿主使用 Flutter 原生 Tween，从当前值重定向，不执行逐帧脚本；识别拖动期间直接跟手，释放后向下一绑定值过渡。预览采用相应静态值，减少动画或不可见时直接更新。旧清单未声明 transitions 且符合原离散旋转条件时，仅在解析阶段保留 360 ms easeInOutCubic 兼容默认；显式 `transitions: {}` 关闭该默认。新样式应明确声明所需策略。既有关键帧互斥规则不变。新增字段要求支持该契约的宿主。
+图层可通过 `transitions` 为已有数值 bindings 的任意属性声明 `{durationMs,curve?}`，例如 `{"transitions":{"rotation":{"durationMs":250,"curve":"easeOut"},"translateX":{"durationMs":180}}}`。支持 opacity、rotation、scaleX/Y、translateX/Y、圆环 progress；曲线复用 linear/easeIn/easeOut/easeInOut，并提供 easeInCubic/easeOutCubic/easeInOutCubic。0 ms 为立即更新，沿用现有动画时长上限。宿主使用 Flutter 原生 Tween，从当前值重定向，不执行逐帧脚本；识别拖动期间直接跟手，释放后向下一绑定值过渡。预览采用相应静态值，减少动画或不可见时直接更新。旧清单未声明 transitions 且符合原离散旋转条件时，仅在解析阶段保留 360 ms easeInOutCubic 兼容默认；显式 `transitions: {}` 关闭该默认。新样式应明确声明所需策略。既有关键帧互斥规则不变。新增字段要求支持该契约的宿主。
 
 ### 条件动作与拖动位移
 

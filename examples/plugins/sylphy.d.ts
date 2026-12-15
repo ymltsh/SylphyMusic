@@ -330,7 +330,7 @@ export interface SylphyVisualAnimation {
 }
 export interface SylphyVisualTransition {
   id?:string;
-  durationMs:number; curve?:"linear"|"easeIn"|"easeOut"|"easeInOut"|"easeInOutCubic";
+  durationMs:number; curve?:"linear"|"easeIn"|"easeOut"|"easeInOut"|"easeInCubic"|"easeOutCubic"|"easeInOutCubic";
   onStart?:SylphyVisualStateAction; onComplete?:SylphyVisualStateAction; onCancel?:SylphyVisualStateAction;
 }
 export type SylphyVisualStateAction={label:string} & (
