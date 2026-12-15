@@ -279,8 +279,9 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       final brightness = baseTheme.brightness;
       final paletteFuture = _entryReady ? _paletteFor(track, brightness) : null;
       return FutureBuilder<CoverPalette?>(
-        // Discard the previous track's result while the next one loads.
-        key: ValueKey(_entryReady ? _paletteKey : 'palette-pending'),
+        // Keep the playback scene mounted when the artwork palette changes.
+        // The connection-state check below already ignores the previous
+        // future's data until the new request completes.
         future: paletteFuture,
         builder: (context, paletteSnapshot) {
           final palette =
