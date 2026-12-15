@@ -242,6 +242,19 @@ interface SylphyApi {
   /** Own sort provider status; discover support using api.describe. */
   call(method: "library.sort.status", args?: Record<string, never>): Promise<{selected:boolean;active:boolean;status:"idle"|"preparing"|"ready"|"failed";completed:number;total:number|null}>;
   call(method: "log.write", args: {level: "info" | "warn" | "error"; message: string}): Promise<boolean>;
+  /** Experimental, only while the user grants host.root in this session. */
+  call(method: "root.discover", args?: Record<string, never>): Promise<{
+    methods: Record<string, {parameters: Record<string, "bool"|"int"|"String"|string[]>; returns: string}>;
+    state: Record<string, string|null>;
+  }>;
+  call(method: "root.invoke", args: {id: string; args?: Record<string, SylphyJson>}): Promise<SylphyJson>;
+  call(method: "root.get"|"root.watch", args: {id: string}): Promise<SylphyJson>;
+  call(method: "root.set", args: {id: string; value: SylphyJson}): Promise<null>;
+  call(method: "root.unwatch", args: {id: string}): Promise<null>;
+  hook(name: "root.changed", handler: (input: {id:string; value:SylphyJson}) => void|Promise<void>): void;
+  hook(name: `root.${"before"|"replace"|"after"}.${string}`, handler: (input: {
+    id:string; args: Record<string,SylphyJson>; value?:SylphyJson
+  }) => SylphyJson|void|Promise<SylphyJson|void>): void;
   call(method: "api.describe", args?: Record<string, never>): Promise<{version: string; methods: string[]; networkOrigins?: string[] | null; events: string[]; extensions: {name: string; kind: "hook" | "provider"}[]}>;
   call(method: "tasks.schedule", args: {id: string; delayMs: number; intervalMs?: number; payload?: SylphyJson}): Promise<boolean>;
   call(method: "tasks.cancel", args: {id: string}): Promise<boolean>;

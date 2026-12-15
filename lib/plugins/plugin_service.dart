@@ -12,6 +12,7 @@ import '../core/models.dart';
 import '../services/sources.dart';
 import '../services/app_updates.dart';
 import 'plugin_manager.dart';
+import 'plugin_root.dart';
 import 'plugin_capabilities.dart';
 import 'plugin_resources.dart';
 import 'plugin_prompts.dart';
@@ -45,6 +46,7 @@ class PluginService extends ChangeNotifier {
         _store = PluginStore(root),
         _capabilities = PluginCapabilities(_db),
         _endpoints = PluginEndpoints(_db, vault) {
+    rootAccess = PluginRoot(_manager);
     prompts = PluginPrompts((owner,result) {
       if(!enabled || !owner.active)return;
       unawaited(_manager.request(owner.id,'event','ui.prompt.result',result,
@@ -290,6 +292,29 @@ class PluginService extends ChangeNotifier {
   Future<void>? _shutdownTask;
   int _generation = 0;
   String? _notice;
+
+  late final PluginRoot rootAccess;
+
+  void setRootMode(bool value) {
+    _requireEnabled();
+    rootAccess.enable(value);
+    _notify();
+  }
+
+  void setRootGrant(InstalledPlugin plugin, Object identity, bool value) {
+    _requireEnabled();
+    final session = _manager.activeSession(plugin.id, identity);
+    if (session == null || !_records.contains(plugin) ||
+        !plugin.manifest.permissions.contains('host.root')) {
+      throw const PluginException('permission_denied');
+    }
+    if (value) {
+      rootAccess.grant(session);
+    } else {
+      rootAccess.revoke(plugin.id);
+    }
+    _notify();
+  }
 
   bool get enabled => _enabled && !_closed;
   bool get ready => _ready;
@@ -948,6 +973,7 @@ class PluginService extends ChangeNotifier {
 
   Future<void> _setGlobalEnabled(bool value) async {
     if (!value) {
+      rootAccess.enable(false);
       // Revoke access before waiting for a queued settings write.
       _enabled = false;
       _endpoints.clearRoutes();
@@ -1330,7 +1356,7 @@ class PluginService extends ChangeNotifier {
     _requireEnabled();
     final current = _records.firstWhere((item) => item.id == expected.id);
     if (!identical(current, expected)) throw StateError('插件授权已变化');
-    if (!current.manifest.permissions.containsAll(grants)) {
+    if (grants.contains('host.root') || !current.manifest.permissions.containsAll(grants)) {
       throw const PluginException('permission_denied');
     }
     final origins = replaceNetworkOrigins
@@ -1545,6 +1571,7 @@ class PluginService extends ChangeNotifier {
   Future<void> _shutdown() async {
     _closed = true;
     _enabled = false;
+    rootAccess.enable(false);
     librarySortStatus.dispose();
     uiInvalidations.dispose();
     prompts.dispose();

@@ -94,6 +94,8 @@ class PluginManager {
         ? slot.registrations : null;
   }
 
+  bool idle(String id) => _plugins[id]?.queued == 0;
+
   bool hasHandler(String id, String kind, String name) =>
       registrations(id)?.contains(kind, name) ?? false;
 

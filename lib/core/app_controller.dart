@@ -52,6 +52,7 @@ import 'models.dart';
 import 'recommendation_models.dart';
 import 'penpal_song_reference.dart';
 import 'appearance.dart';
+import '../plugins/plugin_root_generated.dart';
 import 'desktop_preferences.dart';
 import 'listening_history.dart';
 import 'search_history.dart';
@@ -125,7 +126,7 @@ class SylphyApp extends ChangeNotifier {
       if (!_disposed) catalogListenable.value = ++catalogRevision;
     },
   );
-  late final appearance = Appearance(db);
+  late final Appearance appearance = RootAppearance(plugins.rootAccess, db);
   late final desktopPreferences = DesktopPreferences(db);
   late final desktopLyrics = DesktopLyrics(
     playback: playback,
@@ -137,7 +138,7 @@ class SylphyApp extends ChangeNotifier {
   late final lrcApi = LrcApiClient(apiSettings, vault);
   late final playerLayouts = PlayerLayoutStore(db);
   late final history = ListeningHistory(db, playback);
-  late final searchHistory = SearchHistory(db);
+  late final SearchHistory searchHistory = RootSearchHistory(plugins.rootAccess, db);
   late final rpRuntime = RpRuntime(RpRepository(db));
   late final rpJournal = RpJournalService(
     RpJournalRepository(db),
@@ -167,7 +168,8 @@ class SylphyApp extends ChangeNotifier {
     playback,
     recommendationRepository,
   );
-  late final recommendations = RecommendationService(
+  late final RecommendationService recommendations = RootRecommendationService(
+    plugins.rootAccess,
     db,
     recommendationRepository,
     diagnostics: diagnostics,
@@ -408,6 +410,7 @@ class SylphyApp extends ChangeNotifier {
     );
     app._librarySortKeys.start();
     // Read the opt-in switch and activate plugins independently of playback.
+    app.recommendations; // Bind the generated query adapter before discovery.
     unawaited(app.plugins.startup());
     if (resumeBackground) {
       app._backgroundResumeTask = app._backgroundResume();

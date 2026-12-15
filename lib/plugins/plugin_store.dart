@@ -21,6 +21,7 @@ import 'plugin_source_ui.dart';
 const pluginApiVersion = '0.2.0';
 const pluginScriptLimit = 1024 * 1024;
 const supportedPluginPermissions = {
+  'host.root',
   'sources.read',
   'storage.readwrite',
   'files.import',
@@ -285,7 +286,8 @@ class InstalledPlugin {
     Set<String>? networkOrigins,
   }) : networkOrigins = networkOrigins == null ? null : Set.unmodifiable(networkOrigins), values = Map.unmodifiable(values),
        grantedPermissions = Set.unmodifiable(
-         (grantedPermissions ?? manifest.permissions).intersection(manifest.permissions),
+         (grantedPermissions ?? manifest.permissions)
+             .intersection(manifest.permissions).difference({'host.root'}),
        ),
        selectedExtensions = Set.unmodifiable(selectedExtensions);
   final PluginManifest manifest;
