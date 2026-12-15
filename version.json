@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.1.22",
-    "build": 137,
-    "name": "风灵音乐 v1.1.22",
+    "version": "1.1.23",
+    "build": 138,
+    "name": "风灵音乐 v1.1.23",
     "date": "2026-12-15",
-    "notes": "### 界面优化\n\n- 进一步减轻顶部背景模糊，保留更多封面与滚动内容细节。\n- 提前开始渐变过渡，使工具栏下方的模糊更轻柔自然。\n- 保留连续渐进模糊及 Flutter 3.50.3 的 Impeller 渲染策略，其他玻璃材质和用户设置不变。\n\nLinux 和 macOS 安装包仍为实验性版本。\n",
+    "notes": "### 插件平台\n\n- 增加通用属性过渡、条件动作、拖动位移和速度表达式。\n- 支持按绝对索引或相对偏移绑定播放队列封面、曲名、艺术家和专辑。\n- 开放属性过渡开始、完成、取消事件，以及由真实手势授权的一次性过渡后播放动作。\n- 合并视觉数据资源预算，减少重复的独立数量限制；同步 SDK 和协议文档。\n- 保留现有插件权限、资源生命周期与旧旋转动画兼容默认，不增加业务专用组件。\n\n### 界面修复\n\n- 修复歌单详情歌曲标题与列表之间重复的顶部留白。\n- 保留现有 8 dp 渐进模糊、Flutter 3.50.3 与 Impeller 渲染策略。\n\nLinux 和 macOS 安装包仍为实验性版本。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.22%2B137/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.22%2B137/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.22%2B137/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.22%2B137/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.22%2B137/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.23%2B138/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.23%2B138/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.23%2B138/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.23%2B138/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.23%2B138/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.22%2B137"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.23%2B138"
   },
   "history": [
+    {
+      "version": "1.1.22",
+      "build": 137,
+      "name": "风灵音乐 v1.1.22",
+      "date": "2026-12-15",
+      "notes": "### 界面优化\n\n- 进一步减轻顶部背景模糊，保留更多封面与滚动内容细节。\n- 提前开始渐变过渡，使工具栏下方的模糊更轻柔自然。\n- 保留连续渐进模糊及 Flutter 3.50.3 的 Impeller 渲染策略，其他玻璃材质和用户设置不变。\n\nLinux 和 macOS 安装包仍为实验性版本。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.22%2B137/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.22%2B137/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.22%2B137/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.22%2B137/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.22%2B137/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.22%2B137"
+    },
     {
       "version": "1.1.21",
       "build": 136,
