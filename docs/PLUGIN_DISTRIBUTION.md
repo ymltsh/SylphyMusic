@@ -47,4 +47,4 @@ pack 检查基础清单字段、API 版本、大小与 classic JS 语法（不�
 
 参见 [插件平台设计哲学](PLUGIN_DESIGN_PRINCIPLES.md)。分发渠道可设定发布、披露、审核与下架规则，不将渠道政策作为所有插件的运行时能力限制；仍保留宿主必要的授权、隔离与资源保护。此处不宣称已建立新的审核制度。
 
-API 0.2.0 的 pack 接受可选第四个参数 assets-directory，递归写入 assets/，生成 stored ZIP；catalog 读取相同 ZIP 协议。历史商店 0.1.0 条目仅供旧客户端及历史校验，新宿主不安装，不迁移插件包。
+API 0.2.0 的 pack 接受可选第四个参数 assets-directory，递归写入 assets/，生成 stored ZIP；catalog 读取相同 ZIP 协议。官方商店已下架历史 API 0.1.0 条目，仅保留最新正式版本；历史安装包仍保存在 Git 历史中。新宿主不安装旧格式包，不迁移插件包。

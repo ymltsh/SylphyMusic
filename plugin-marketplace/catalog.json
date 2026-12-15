@@ -5,49 +5,6 @@
     {
       "id": "org.sylphytest.endpoint_switch",
       "name": "内外网音源自动切换",
-      "version": "0.4.3",
-      "apiVersion": "0.1.0",
-      "description": "自动检测服务器连接，在内外网地址之间切换，并显示当前连接状态。",
-      "category": "音源增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/c0da1e437e769c24a05b95ca340a4cd84dd27aa5/plugin-marketplace/plugins/endpoint-switch-0.4.3.sylphyplugin",
-      "sha256": "2d19512890635b5f2faa1bbdae3bb051a3a8888460e227514705b61b85e4b26e"
-    },
-    {
-      "id": "org.sylphy.cast",
-      "name": "局域网播放投送",
-      "version": "0.2.1",
-      "apiVersion": "0.1.0",
-      "description": "支持局域网设备自动发现与音乐播放投送。选择自动发现的设备即可连接，无需手动输入地址。改进设备发现、监听恢复和网络权限提示。需要 SylphyMusic 1.1.10+124 或兼容版本。",
-      "author": "SylphyCast",
-      "category": "播放增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/c60e9a1141d8aa3883799c1657266dd8f9372dea/plugin-marketplace/plugins/sylphy-cast-0.2.1.sylphyplugin",
-      "sha256": "a73a20db8bd588321d61247ced76198cfdfdd3ecaa6a09002ce0473d7aebd951"
-    },
-    {
-      "id": "org.sylphy.pinyin_sort",
-      "name": "中文拼音排序增强",
-      "version": "0.1.2",
-      "apiVersion": "0.1.0",
-      "description": "官方离线拼音排序增强插件，支持简繁体和中英文混排。安装启用后在插件设置选择曲库名称排序；插件工具提供排序状态。兼容 SylphyMusic 1.1.12+126，支持新状态接口的客户端可显示全库处理进度。",
-      "author": "SylphyMusic",
-      "category": "曲库增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/71128abf15bdeea195c32fd240aacbeedadde203/plugin-marketplace/plugins/pinyin-sort-0.1.2.sylphyplugin",
-      "sha256": "c9a2e00296b5edb1d99e8c4e9964d5b28c3e4cad68b71210d7e76e41be8d2d21"
-    },
-    {
-      "id": "org.sylphy.record_themes",
-      "name": "唱片主题精选",
-      "version": "0.1.0",
-      "apiVersion": "0.1.0",
-      "description": "官方唱片主题插件，包含经典黑胶、悬浮唱臂、发光黑胶及主题柔光背景。安装启用后，在播放页编辑器中选择专辑封面的插件样式，可调整颜色、旋转周期和光晕。兼容 SylphyMusic 1.1.13+127 或更新版本。",
-      "author": "SylphyMusic",
-      "category": "播放增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/986588eee25805453b1fb136850cf5d880707887/plugin-marketplace/plugins/record-themes-0.1.0.sylphyplugin",
-      "sha256": "34f32f3d8764f73d579d2d9659c36dbc7013dea770f1f2114b267bae58eea556"
-    },
-    {
-      "id": "org.sylphytest.endpoint_switch",
-      "name": "内外网音源自动切换",
       "version": "0.5.0",
       "apiVersion": "0.2.0",
       "description": "自动检测服务器连接，在内外网地址之间切换，并显示当前连接状态。适用于 SylphyMusic 1.1.15+129 或兼容 API 0.2.0 的版本。",
@@ -78,50 +35,6 @@
       "sha256": "39fb11184466ef311b5f28b80b2ad1527ac6dd513e3cfcf58e0b7334535ff32b"
     },
     {
-      "id": "org.sylphy.record_themes",
-      "name": "唱片主题精选",
-      "version": "0.2.0",
-      "apiVersion": "0.2.0",
-      "description": "经典黑胶、悬浮唱臂及发光黑胶改为独立播放页元素，唱片整体旋转、唱臂固定，可调整周期及颜色；另有柔光背景。安装启用后在播放页编辑器添加插件组件。适用于 SylphyMusic 1.1.15+129 或兼容 API 0.2.0 的版本。",
-      "author": "SylphyMusic",
-      "category": "播放增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/cba73f4127bac38edd807933256fe9b8d0b71022/plugin-marketplace/plugins/record-themes-0.2.0.sylphyplugin",
-      "sha256": "05592d2d10c458c7dad0a1a9a1758f14a8a7e806350a1bf3cbde919b2d0b0a50"
-    },
-    {
-      "id": "org.sylphy.record_themes",
-      "name": "唱片主题精选",
-      "version": "0.3.0",
-      "apiVersion": "0.2.0",
-      "description": "新增透明 PNG 黑胶盘面纹理与金属唱臂。悬浮唱臂在播放时移向盘面，暂停或停止时自动归位；保留唱片整体旋转、独立组件及柔光背景，可调整纹理强度。适用于 SylphyMusic 1.1.15+129 或兼容 API 0.2.0 的版本。",
-      "author": "SylphyMusic",
-      "category": "播放增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/c53c47323a7cc4e7e7c1458b863b90a5d694ecd2/plugin-marketplace/plugins/record-themes-0.3.0.sylphyplugin",
-      "sha256": "80a62a3ae34323e1117336730a7689701d74e5d6579cf236675e3e7ee8692fbe"
-    },
-    {
-      "id": "org.sylphy.record_themes",
-      "name": "唱片主题精选",
-      "version": "0.4.0",
-      "apiVersion": "0.2.0",
-      "description": "恢复简洁白色弯唱臂、低反光黑胶纹理及较大的圆形专辑封面。播放时唱臂移向盘面，暂停时回到停靠位置；含旋转过渡修复的新版宿主支持平滑移动。使用原生图层，无需 PNG 或网络素材。适用于 SylphyMusic 1.1.15+129 或兼容 API 0.2.0 的版本。",
-      "author": "SylphyMusic",
-      "category": "播放增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/a8c4ad90c200b5ada555145853da62eabeafc9e4/plugin-marketplace/plugins/record-themes-0.4.0.sylphyplugin",
-      "sha256": "155a77edf06bf52f7e0b6aded68a0dfa843b07c01771f4199d6d4db7d9608b2b"
-    },
-    {
-      "id": "org.sylphy.record_themes",
-      "name": "唱片主题精选",
-      "version": "0.5.0",
-      "apiVersion": "0.2.0",
-      "description": "恢复简洁白色弯唱臂、低反光黑胶纹理及较大的圆形专辑封面。播放时唱臂移向盘面，暂停时回到停靠位置；含旋转过渡修复的新版宿主支持平滑移动。使用原生图层，无需 PNG 或网络素材。适用于 SylphyMusic 1.1.15+129 或兼容 API 0.2.0 的版本。 三款唱片声明 1:1 比例，支持比例约束的宿主可自动等比缩放。",
-      "author": "SylphyMusic",
-      "category": "播放增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/21c492bb410f717b6294b6c7fc89be03e6b1c6a1/plugin-marketplace/plugins/record-themes-0.5.0.sylphyplugin",
-      "sha256": "6b1c341801490ca5c8a59b6bd553c577e27cc60f8d7a045be76628a5b9ad6d71"
-    },
-    {
       "id": "org.sylphy.lyric_preview_themes",
       "name": "歌词预览主题精选",
       "version": "0.1.0",
@@ -131,50 +44,6 @@
       "category": "播放增强",
       "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/ce17aab8a8a681d9bdd826240810a74568a8c1d7/plugin-marketplace/plugins/lyric-preview-themes-0.1.0.sylphyplugin",
       "sha256": "bc3b0259a0c69d179e2ca22a50022f30c6b7f4747c96db0d8aff89d318cf03d3"
-    },
-    {
-      "id": "org.sylphy.record_themes",
-      "name": "唱片主题精选",
-      "version": "0.6.2",
-      "apiVersion": "0.2.0",
-      "description": "稳定性升级",
-      "author": "SylphyMusic",
-      "category": "播放增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/c099a5962878eee72b89c17bb37fb2b3ccb6b79c/plugin-marketplace/plugins/record-themes-0.6.2.sylphyplugin",
-      "sha256": "dab6fa579fd5d8609cb8f0a6c2f823476da773292f7340f35bf0b507eed284df"
-    },
-    {
-      "id": "org.sylphy.record_themes",
-      "name": "唱片主题精选",
-      "version": "0.6.3",
-      "apiVersion": "0.2.0",
-      "description": "恢复滑动黑胶，优化跟手阻尼、滑动就位与切歌衔接，保留经典黑胶、悬浮唱臂、发光黑胶及主题柔光。滑动组件需要队列读取和播放控制权限，建议使用 SylphyMusic 1.1.24 或更新版本。",
-      "author": "SylphyMusic",
-      "category": "播放增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/75786f90f7f91ce5cdd6a75db7c70e9b2560281e/plugin-marketplace/plugins/record-themes-0.6.3.sylphyplugin",
-      "sha256": "e8bfd0cccee1e38480e94c322e83936e9d3b77ce9311f3e9b70d414e34b46451"
-    },
-    {
-      "id": "org.sylphy.record_themes",
-      "name": "唱片主题精选",
-      "version": "0.6.4",
-      "apiVersion": "0.2.0",
-      "description": "保留滑动黑胶、经典黑胶、悬浮唱臂、发光黑胶和主题柔光。新增可选 Plugin Root 热修复：暂停时本机手动切歌后尝试一次自动播放，需单独开启高级模式并授权本插件；未授权时主题照常使用。新增一次性任务权限，建议 SylphyMusic 1.1.28。",
-      "author": "SylphyMusic",
-      "category": "播放增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/b4288dccea28dad54c588320bf8e35ca93ccc7a2/plugin-marketplace/plugins/record-themes-0.6.4.sylphyplugin",
-      "sha256": "3a1a4ca612d4151f5cc437ee949a0d499e5c4fd8ebc1b0268587dab2e545ab71"
-    },
-    {
-      "id": "org.sylphy.record_themes",
-      "name": "唱片主题精选",
-      "version": "0.6.5",
-      "apiVersion": "0.2.0",
-      "description": "保留全部唱片主题和滑动动画。简化可选 Plugin Root 热修复，手动切歌后直接请求播放，移除延迟任务权限；新增切歌热修复状态和测试开始播放工具。更新后需重新开启本插件高级授权，建议 SylphyMusic 1.1.28。",
-      "author": "SylphyMusic",
-      "category": "播放增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/9dd490991dd4943053c177e0189a21e319237932/plugin-marketplace/plugins/record-themes-0.6.5.sylphyplugin",
-      "sha256": "7debf457da4a483c06a0c5726c811935c1dd0e8b7d4b2c872aba29f2c6bcd036"
     },
     {
       "id": "org.sylphy.record_themes",
