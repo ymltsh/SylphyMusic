@@ -5,7 +5,7 @@
 ## 授权与恢复
 
 1. 在设置 → 插件管理中安装并启用插件。安装只记录申请，普通权限列表、更新、回滚均不会授予 Root。
-2. 在插件管理右上角的插件设置中打开高级模式，返回插件卡片，打开「允许高级扩展」并确认。仅信任的插件才应获得此权限。它可读写搜索历史、修改外观、改变每日推荐刷新次数的读取结果，且可以结合另行获准的网络能力发送数据。
+2. 在插件管理右上角的插件设置中打开高级模式，返回插件卡片，打开「允许高级扩展」并确认。仅信任的插件才应获得此权限。它可读写搜索历史、修改播放页模板、外观和桌面偏好、改变每日推荐刷新次数的读取结果，且可以结合另行获准的网络能力发送数据。
 3. 关闭单个授权或全局高级模式会移除相应订阅并停止后续高级调用及 Hook。普通插件仍可运行。已交付的数据、已开始执行的原生操作和产生的副作用无法收回。
 4. 每次应用进程启动时高级模式都关闭。单个插件会话结束后也必须重新授权，包括更新、回滚、重新启用和修改普通权限导致的重启。普通偏好与业务数据独立保留。原有插件启动异常保护继续生效。
 
@@ -29,26 +29,67 @@ sylphy.hook('root.before.SearchHistory.remember', ({args}) => {
 
 | 方法 | 参数与行为 |
 | --- | --- |
-| root.discover | 返回 methods 和 state。方法包含参数名与类型或枚举值列表、返回类型。状态映射到写入方法标识，null 表示只读。 |
-| root.invoke | 传入 {id,args}，args 为完整命名对象，无参数时可省略。直接调用原实现，不进入 Hook 链。 |
-| root.get / root.set | 传入 {id} 读取，传入 {id,value} 经原始 setter 写入。沿用原生校验、存储和通知。 |
+| root.discover | 返回 methods、state、stateTypes。方法签名提供 parameters、可省略参数及其默认值 optional、返回类型 returns。state 映射到写入方法标识，null 表示只读。 |
+| root.invoke | 传入 {id,args}，args 为按参数名组织的对象，包含所有必填项，无参数时可省略。直接调用原实现，不进入 Hook 链。 |
+| root.get / root.set | 传入 {id} 读取，传入 {id,value} 经原始 setter 写入。沿用原生校验和存储。 |
 | root.watch / root.unwatch | 传入 {id}，监听时返回当前值，之后由预先注册的 hook('root.changed', handler) 接收 {id,value}。对同一状态重复监听只注册一次。取消监听返回 null。 |
+| root.open | 传入 {id,index?}，返回本次授权内的对象句柄。templates 需传从 0 起算的 index。 |
+| root.snapshot / root.release | 传入 {handle}，分别取得 JSON 快照或释放引用。release 返回是否释放成功。 |
+| root.original | 在 replace 回调内传入 {token}，等待这次调用的原生结果。 |
 
-状态标识引用宿主管理的单例，当前没有任意对象遍历、动态实例或跨会话句柄。状态变化通知复用有界邮箱，繁忙时可能丢失，可用 get 重新读取。无授权时方法不可见，直接调用返回 permission_denied。未知目标返回 unknown_method，参数类型或键集合不符返回 invalid_argument。
+无授权时高级方法不可见，直接调用返回 permission_denied。未知目标返回 unknown_method，参数类型或键集合不符返回 invalid_argument。状态通知复用有界邮箱，繁忙时可能丢失。需要最新值时可用 get 重新读取。
+
+## 对象与类型
+
+基础类型包括 bool、int、double、String、32 位无符号 ARGB 颜色和枚举名。发现结果中枚举为合法名称数组，{nullable: T}、{list: T}、{map: T} 分别表示可空值、列表和字符串键的映射。可空参数仍可能必填，例如 PlayerLayoutStore.select 的 id 必须提供，null 表示恢复默认布局。PlayerLayoutStore.save 的 asNew 可省略，默认为 false。
+
+- Appearance.libraryViewPreferences 是曲库视图偏好。写入必须带齐 view、sort、descending、songsByAdded、addedDescending。建议在现有快照上修改。保存的是偏好，当前打开的页面可能要重新进入才会读取。
+- PlayerLayoutStore.active 非空时可打开，PlayerLayoutStore.templates 可按索引打开。布局快照使用 PlayerLayout v6 格式，经过原生模型解码、大小和业务约束校验。
+- 同一授权重复打开相同位置的同一对象复用句柄。宿主使用弱引用，每次访问校验原对象与当前位置的身份。目标被替换、句柄释放后读取返回 stale_handle。停止会话或撤销授权会清空引用。插件可将 {rootHandle: handle} 用作 invoke 的单个参数值或 set 的 value，宿主取快照后按目标类型重新校验。句柄不能访问任意成员，也不能跨插件复用。
+
+```js
+// 在已授权的命令回调中执行。这里只读取，不修改偏好。
+const handle = await sylphy.call('root.open', {id:'Appearance.libraryViewPreferences'});
+try {
+  const prefs = await sylphy.call('root.snapshot', {handle});
+  return prefs.sort;
+} finally {
+  await sylphy.call('root.release', {handle});
+}
+```
 
 ## 拦截语义
 
-以 `root.before.<方法标识>`、`root.replace.<方法标识>` 和 `root.after.<方法标识>` 注册。输入包含 id 和 args，after 另含 value。返回 null 或不返回表示跳过。
+以 `root.before.<方法标识>`、`root.replace.<方法标识>` 和 `root.after.<方法标识>` 注册。输入包含 id 和 args，replace 另含 token，after 另含 value。未作决定时返回 null 或不返回。
 
-- before 按授权顺序执行。返回 {args} 替换整组参数。
-- replace 按授权顺序取第一个有效决策。{value} 替代原调用，void 用 {value:null}。{original:true} 终止替换，宿主用当前参数执行一次原实现。没有决策也执行原实现。不要在替换回调里再用 invoke 模拟继续执行，以免重复写入。
-- after 逆序接收成功结果，可返回 {value} 改写结果。推荐刷新次数沿用原有允许值。原实现异常照常传播，不会重试。
-- 单次链路从进入起共用 250 毫秒窗口，原生执行时间也计入窗口，但不强制中断原生调用。繁忙、超时、异常和非法输出跳过，迟到结果丢弃。已执行的 JS 仍受运行时预算约束。原调用开始前若已采纳的决策失去授权，回退到最初参数。嵌套原生调用在同一异步上下文内跳过拦截。同步渲染和音频实时路径不等待脚本。
+1. before 按授权顺序执行。返回 {args} 替换整组参数。
+2. replace 按授权顺序取第一个有效决策。{value} 替代原调用，void 用 {value:null}。{original:true} 终止替换，宿主用当前参数执行一次原实现。没有决策也执行原实现。
+3. 在 replace 内还可通过 root.original 等待原结果再改写。token 限当前插件和当次回调，回调结束或超时后失效，过期调用返回 expired_original。重复调用共用同一个 Future。原方法一旦启动就不再派发后续 replace，异常或非法输出也不会导致第二次写入。调用方应等待 original 结束。直接调用 root.invoke 会启动独立操作。
+4. after 逆序接收成功结果，可返回 {value} 改写结果。推荐刷新次数沿用原有允许值。原实现异常照常传播，不会重试。
+5. 当前拦截调用产生的状态通知会合并，在 after 结束后读取最终值并派发。相同内容不重复通知。独立的异步事件没有跨调用的顺序保证。
+
+```js
+sylphy.hook('root.replace.RecommendationService.dailyRefreshCount', async ({token}) => {
+  const value = await sylphy.call('root.original', {token});
+  return {value};
+});
+```
+
+各阶段共用 250 毫秒等待预算，包含等待插件邮箱和脚本在 replace 中等待 original 的时间。宿主在阶段之间自行等待原生调用时暂停计时。队列满、超时、异常或非法输出时跳过相应决策。迟到结果丢弃，已经开始的原生操作不会被强行中断。脚本仍受运行时预算约束。原调用开始前若已采纳的决策失去授权，回退到原始参数。同一调用的嵌套原生方法跳过拦截。同步渲染和音频实时路径不等待脚本。
 
 ## 生成与扩展
 
-运行 `python tool/plugins/generate_root.py` 生成静态 Dart 子类、索引与类型适配，提交生成文件。Linux CI 运行同一命令加 `--check` 防止代码与索引漂移。应用在 SylphyApp 中使用这些子类，普通 UI 调用和对象内部的虚方法调用均能进入分发器。无活动授权时直接走 super。
+在仓库根目录执行以下命令，提交生成的 Dart 文件。生成工具独立锁定依赖，不进入应用运行时。
 
-首批覆盖 Appearance 的简单设置与切换、SearchHistory 的记录/删除/清空、RecommendationService 的每日刷新次数查询。可读状态包含匹配单参设置方法的外观属性以及只读 SearchHistory.entries。以运行时发现为准。
+```sh
+cd tool/plugins/root_generator
+dart pub get --enforce-lockfile
+dart run generate.dart
+dart run generate.dart --check
+```
 
-生成器识别限定形式的 Dart 源码声明，支持 Future 返回、简单位置参数、必填命名参数和本模块枚举。泛型业务对象、可选参数、私有方法、生命周期、文件选择、凭据、插件授权和数据库不在本次开放面内。扩展模块时审查对象的资源归属及业务不变量，在生成器中加入模块与构造参数，在装配处使用生成子类，复核生成差异和用户授权说明。无需为每个方法编写 Bridge API。后续方向见[原始规划](PLUGIN_ROOT_PLAN.md)。
+生成器通过 Dart Analyzer 解析源码声明，从无名构造器、字段、getter、异步实例方法提取参数和类型，生成静态子类、签名与适配器。Linux CI 通过 --check 检查结果漂移。SylphyApp 使用生成子类，未授权时直接走 super。未改写参数时保留原生参数对象。
+
+当前覆盖 Appearance、DesktopPreferences、PlayerLayoutStore、SearchHistory、RecommendationService，合计 20 个方法与 40 个状态，以设备发现结果为准。Appearance.update 中涉及桌面歌词启用的调用走原生权限流程，插件不可修改此字段。文件选择、下载、凭据、数据库、授权与生命周期管理不在本次开放范围内。
+
+生成器解析每个模块直接声明的方法，支持可识别的参数类型及 Future<void/int/bool/String> 返回值。未进行跨库继承解析，未覆盖泛型方法、任意模型、任意 AOT 函数。扩展时在 modules 加入业务类与路径，检查资源归属、用户授权说明、原生不变量与类型转换，在装配处使用生成子类。新增同类方法无需逐个编写 Bridge API。参见[原始规划](PLUGIN_ROOT_PLAN.md)。
