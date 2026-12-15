@@ -1,11 +1,11 @@
-# 唱片主题精选 0.6.1
+# 唱片主题精选 0.6.2
 
-滑动黑胶首次实机反馈后的插件侧修订：保持原有组件 ID 和权限，改为固定外层图层组直接接收横向手势，移除独立透明手势覆盖层；跟手位移直接由手势输入决定，不依赖队列条件。释放时再校验队列方向和阈值。中心间距从组件宽度 79% 缩至 64%，盘面直径保留 74%，中心唱片优先绘制在相邻唱片上方。正常队列中两侧理论可见宽度约 23%（包含部分唱片轮廓，边界无相邻曲目时隐藏）。距离阈值 14%，快速滑动速度阈值 500 逻辑像素/秒（仍需至少 2.5% 位移），保留 250ms 过渡后执行一次性动作及回正状态机制。
+稳定性升级。
 
-本次只修改插件，不修改宿主。保留经典黑胶、悬浮唱臂、霓虹唱片及柔光背景；不增加权限。需要 SylphyMusic 1.1.23+138 或支持新视觉契约的宿主，安装更新后使用原有滑动黑胶组件。队列端点不提交越界切歌；随机播放或远程目标的实际顺序由播放目标决定。滑动与动画结束后的实际行为仍待设备验证；如果仍无跟手位移，需继续排查宿主手势分发及视觉绑定机制。
+包含经典黑胶、悬浮唱臂、霓虹唱片与柔光背景。
 
 重新打包：
 
-    node tool/plugins/pack.mjs plugin-marketplace/plugins/record-themes-0.6.1.manifest.json plugin-marketplace/plugins/record-themes-0.6.1.js <新输出文件>
+    node tool/plugins/pack.mjs plugin-marketplace/plugins/record-themes-0.6.2.manifest.json plugin-marketplace/plugins/record-themes-0.6.2.js <新输出文件>
 
-安装包 24461 字节，SHA-256：`57bbc8b191115a1366ed591688e97daae991ddc6b621bdd8f9f7d395e6796fca`。
+安装包 9211 字节，SHA-256：`dab6fa579fd5d8609cb8f0a6c2f823476da773292f7340f35bf0b507eed284df`。
