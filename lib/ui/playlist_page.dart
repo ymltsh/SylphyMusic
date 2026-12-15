@@ -832,15 +832,22 @@ class _PlaylistPageState extends State<PlaylistPage> {
                     ),
                   ),
                 ],
-                body: items.isEmpty
-                    ? const Center(child: Text('这个歌单暂无歌曲'))
-                    : widget.buildEntryTracks?.call(
-                            items,
-                            snapshot.data!.entryIds,
-                            _selection,
-                            _rowExtent(context),
-                          ) ??
-                          widget.buildTracks(items),
+                // The outer slivers already reserve the app bar inset.
+                // Do not let the inner ListView auto-pad it a second time.
+                // Keep the bottom inset for the route player bar.
+                body: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: items.isEmpty
+                      ? const Center(child: Text('这个歌单暂无歌曲'))
+                      : widget.buildEntryTracks?.call(
+                              items,
+                              snapshot.data!.entryIds,
+                              _selection,
+                              _rowExtent(context),
+                            ) ??
+                            widget.buildTracks(items),
+                ),
               );
             },
           ),
