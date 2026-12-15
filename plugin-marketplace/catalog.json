@@ -131,6 +131,17 @@
       "category": "播放增强",
       "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/ce17aab8a8a681d9bdd826240810a74568a8c1d7/plugin-marketplace/plugins/lyric-preview-themes-0.1.0.sylphyplugin",
       "sha256": "bc3b0259a0c69d179e2ca22a50022f30c6b7f4747c96db0d8aff89d318cf03d3"
+    },
+    {
+      "id": "org.sylphy.record_themes",
+      "name": "唱片主题精选",
+      "version": "0.6.0",
+      "apiVersion": "0.2.0",
+      "description": "新增滑动黑胶（1:1）：相邻唱片跟手移动，松手后回弹或滑动动画完成再切歌。保留经典黑胶、悬浮唱臂、霓虹唱片和柔光背景。需 SylphyMusic 1.1.23+138 或更新且支持新视觉契约的宿主；新增队列读取和播放控制授权。",
+      "author": "SylphyMusic",
+      "category": "播放增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/e18ece341e8de581aa7f360231d744e7629c48f6/plugin-marketplace/plugins/record-themes-0.6.0.sylphyplugin",
+      "sha256": "17477bfe81265869eb1759dfad41ddd5540f0c5c84cf4c818c9a4"
     }
   ]
 }
