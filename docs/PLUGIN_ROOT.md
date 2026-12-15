@@ -5,7 +5,7 @@
 ## 授权与恢复
 
 1. 在设置 → 插件管理中安装并启用插件。安装只记录申请，普通权限列表、更新、回滚均不会授予 Root。
-2. 在插件管理右上角的插件设置中打开高级模式，返回插件卡片，打开「允许高级扩展」并确认。仅信任的插件才应获得此权限。它可读写搜索历史、修改播放页模板、外观和桌面偏好、改变每日推荐刷新次数的读取结果，且可以结合另行获准的网络能力发送数据。
+2. 在插件管理右上角的插件设置中打开高级模式，返回插件卡片，打开「允许高级扩展」并确认。仅信任的插件才应获得此权限。它可读取曲库和搜索历史，修改本地歌单、收藏、播放队列、播放页模板和偏好，控制播放，改变推荐刷新次数的读取结果，且可以结合另行获准的网络能力发送数据。
 3. 关闭单个授权或全局高级模式会移除相应订阅并停止后续高级调用及 Hook。普通插件仍可运行。已交付的数据、已开始执行的原生操作和产生的副作用无法收回。
 4. 每次应用进程启动时高级模式都关闭。单个插件会话结束后也必须重新授权，包括更新、回滚、重新启用和修改普通权限导致的重启。普通偏好与业务数据独立保留。原有插件启动异常保护继续生效。
 
@@ -77,6 +77,41 @@ sylphy.hook('root.replace.RecommendationService.dailyRefreshCount', async ({toke
 
 各阶段共用 250 毫秒等待预算，包含等待插件邮箱和脚本在 replace 中等待 original 的时间。宿主在阶段之间自行等待原生调用时暂停计时。队列满、超时、异常或非法输出时跳过相应决策。迟到结果丢弃，已经开始的原生操作不会被强行中断。脚本仍受运行时预算约束。原调用开始前若已采纳的决策失去授权，回退到原始参数。同一调用的嵌套原生方法跳过拦截。同步渲染和音频实时路径不等待脚本。
 
+## 播放、曲库和本地歌单
+
+### 播放目标
+
+PluginPlaybackTarget 是 Android 与桌面 UI 共用的命令入口。命令随当前播放目标路由。play、pause、toggle、previous、next、seek、setSpeed、setVolume、toggleMute、setPlaybackMode 和 cyclePlaybackMode 保留原生实现。seek 的 target 是非负整数毫秒，倍速为 0.5 到 2，音量为 0 到 100。播放模式为 listLoop、singleLoop 或 shuffle。观察 playing、buffering、playbackMode、speed、volume、duration、queueLength、currentLibraryRef 等状态时使用已有视图通知，逐帧进度不进入插件邮箱。
+
+setQueue、enqueue、enqueueAll、enqueueNextAll 接收来源和歌曲 ID 组成的 TrackRef，格式为 {sourceId,id}。重复引用保留。默认 setQueue 从第 0 首自动播放，可显式传入 autoplay 为 false。queueEntry、jumpTo、removeAt 按从 0 开始的索引操作。clearQueue 会清空当前队列。queueEntry 只返回歌曲快照，展示媒体没有本地身份时 ref 为 null。可先读 queueLength，再按需查询单项。
+
+开始拦截时记录目标代次，原生操作开始前若目标发生变化则返回 target_changed。基于索引的操作还会检查队列。插件提供的引用复用普通插件 API 的曲库批量校验，播放引用还需来源启用、曲目存在且未拉黑。目标提供者不接收自己目标的播放拦截回调，直接通过 Root 命令请求自己的目标会返回 busy。系统媒体会话、音频线程以及绕过此入口的底层调用不在覆盖范围内。
+
+### 曲库分页
+
+LibraryCatalog.page 接受 query、offset 和 limit，默认偏移 0、每页 100 条，沿用原生每页 1 到 250 条限制。返回 {total,rows}。每行只提供 track、count、isFolder。track 含 ref、title、artist、album、durationMs、year 和 missing。不会提供来源连接信息、媒体地址或原始远端元数据。
+
+before 可修改搜索词和排序。请复制原值，保留分页、视图、来源、分组与过滤范围。after 可返回 {order}，要求包含本页每个原始下标且恰好一次。插件不能注入歌曲或伪造总数。重排仅影响当前展示页，跨页排序应在 before 中改写查询。完整播放队列仍按原生队列查询生成。
+
+```js
+sylphy.hook('root.before.LibraryCatalog.page', ({args}) => {
+  if (args.query.view === 0 && args.query.search === 'root-music') {
+    return {args:{...args, query:{...args.query, search:'SylphyProbe'}}};
+  }
+});
+sylphy.hook('root.after.LibraryCatalog.page', ({args,value}) => {
+  if (args.query.view === 0 && args.query.search === 'SylphyProbe') {
+    return {order:value.rows.map((_,i) => i).reverse()};
+  }
+});
+```
+
+### 本地歌单
+
+LocalPlaylistActions.create 接受 name 和可选 tracks，返回 {id,name,kind}。rename 接受 id 和 name，append 接受 id 和 tracks，toggleFavorite 接受 ref。手动新建、本地歌单选择器、歌单重命名和本地收藏入口使用这些操作。追加歌曲保留重复条目。云端歌单、云收藏、导入、同步、冲突处理继续使用原有路径。歌曲、歌单与曲库页是只读结果快照，不可用 {value} 替换成自造对象。需要真实结果时可调用 root.original。
+
+插件通过普通 Bridge API 发起的嵌套调用不再次触发 Root 方法拦截。没有为某个业务方法注册 Hook 时，该方法通常直接进入原生实现，避免为大队列创建无用的参数快照。
+
 ## 生成与扩展
 
 在仓库根目录执行以下命令，提交生成的 Dart 文件。生成工具独立锁定依赖，不进入应用运行时。
@@ -88,8 +123,8 @@ dart run generate.dart
 dart run generate.dart --check
 ```
 
-生成器通过 Dart Analyzer 解析源码声明，从无名构造器、字段、getter、异步实例方法提取参数和类型，生成静态子类、签名与适配器。Linux CI 通过 --check 检查结果漂移。SylphyApp 使用生成子类，未授权时直接走 super。未改写参数时保留原生参数对象。
+生成器通过 Dart Analyzer 解析源码声明，从无名构造器、字段、getter、异步实例方法提取参数和类型，生成静态子类、签名与适配器，并更新 [TypeScript SDK](../examples/plugins/sylphy.d.ts) 末尾的 SylphyRootMethods 和 SylphyRootStates。Linux CI 通过 --check 检查结果漂移。SylphyApp 使用生成子类，未授权时直接走 super。未改写参数时保留原生参数对象。
 
-当前覆盖 Appearance、DesktopPreferences、PlayerLayoutStore、SearchHistory、RecommendationService，合计 20 个方法与 40 个状态，以设备发现结果为准。Appearance.update 中涉及桌面歌词启用的调用走原生权限流程，插件不可修改此字段。文件选择、下载、凭据、数据库、授权与生命周期管理不在本次开放范围内。
+当前覆盖 PluginPlaybackTarget、LibraryCatalog、LocalPlaylistActions、Appearance、DesktopPreferences、PlayerLayoutStore、SearchHistory、RecommendationService，合计 44 个方法与 52 个状态，以设备发现结果为准。Appearance.update 中涉及桌面歌词启用的调用走原生权限流程，插件不可修改此字段。文件选择、下载、凭据、数据库、授权与生命周期管理不在本次开放范围内。
 
-生成器解析每个模块直接声明的方法，支持可识别的参数类型及 Future<void/int/bool/String> 返回值。未进行跨库继承解析，未覆盖泛型方法、任意模型、任意 AOT 函数。扩展时在 modules 加入业务类与路径，检查资源归属、用户授权说明、原生不变量与类型转换，在装配处使用生成子类。新增同类方法无需逐个编写 Bridge API。参见[原始规划](PLUGIN_ROOT_PLAN.md)。
+生成器解析每个模块直接声明的方法，支持可识别的参数类型及 Future 返回的 void、int、bool、String、Track?、CatalogPage 与 PlaylistModel。未进行跨库继承解析，未覆盖泛型方法、任意模型、任意 AOT 函数。扩展时在 modules 加入业务类与路径，检查资源归属、用户授权说明、原生不变量与类型转换，在装配处使用生成子类。新增同类方法无需逐个编写 Bridge API。参见[原始规划](PLUGIN_ROOT_PLAN.md)。
