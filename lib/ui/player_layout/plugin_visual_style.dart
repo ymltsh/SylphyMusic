@@ -380,6 +380,13 @@ class _PluginVisualRenderer extends StatelessWidget {
         // Local queue identity is the actual reference at the requested index.
         // Remote pages carry an epoch and target generation. Current remote
         // media may be republished without a new queue revision.
+        // The currently published track already has its authoritative metadata.
+        // Avoid a new async lookup (and a placeholder) for that same entry.
+        final current = target.current;
+        if (index == snap.index && current != null &&
+            current.ref == target.currentRef) {
+          return _layer(context,l,w,h,animate,scope,selectedMedia:true,media:current);
+        }
         final key=(target,target.targetEpoch,target.queueEpoch,index,
           target.remote?null:snap.tracks[index],
           index==snap.index?target.currentRef:null,
@@ -773,69 +780,125 @@ class _VisualPropertyTransition extends StatefulWidget {
   @override
   State<_VisualPropertyTransition> createState()=>_VisualPropertyTransitionState();
 }
-class _VisualPropertyTransitionState extends State<_VisualPropertyTransition>{
-  int _generation=0,_reset=0;
-  bool _running=false;
+class _VisualPropertyTransitionState extends State<_VisualPropertyTransition>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _clock;
+  late double _from, _to;
+  Curve _curve = Curves.linear;
+  int _generation = 0;
+  bool _running = false;
   Object? _token;
-  void _cancelToken(){
-    final token=_token;_token=null;
-    if(token!=null)widget.settle(token,false);
-  }
+
+  double get _value => _from + (_to - _from) * _curve.transform(_clock.value);
+
   @override
-  void dispose(){_cancelToken();super.dispose();}
-  void _post(VoidCallback callback,int generation){
-    WidgetsBinding.instance.addPostFrameCallback((_){
-      if(mounted && generation==_generation)callback();
+  void initState() {
+    super.initState();
+    _from = _to = widget.target;
+    _clock = AnimationController(vsync: this, value: 1)
+      ..addStatusListener(_status);
+  }
+
+  void _status(AnimationStatus status) {
+    if (status == AnimationStatus.completed && _running) {
+      _finish(_generation);
+    }
+  }
+
+  void _cancelToken() {
+    final token = _token;
+    _token = null;
+    if (token != null) widget.settle(token, false);
+  }
+
+  void _post(VoidCallback callback, int generation) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && generation == _generation) callback();
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
+
+  void _snap(double target) {
+    _clock.stop();
+    _from = _to = target;
+    _curve = Curves.linear;
+    // Keep the same AnimatedBuilder and its child subtree. A drag sample
+    // must not remount image leases, queue lookups, or gesture recognizers.
+    _clock.value = 1;
+  }
+
   @override
-  void didUpdateWidget(covariant _VisualPropertyTransition old){
+  void didUpdateWidget(covariant _VisualPropertyTransition old) {
     super.didUpdateWidget(old);
-    if(!widget.active){
-      _cancelToken();
-      if(_running){
-        _running=false;_generation++;
-        _post(widget.onCancel,_generation);
+    if (!widget.active) {
+      final cancelled = _running;
+      if (cancelled || _token != null) {
+        _running = false;
+        final generation = ++_generation;
+        _cancelToken();
+        if (cancelled) _post(widget.onCancel, generation);
       }
-      if(old.active || old.target!=widget.target)_reset++;
+      _snap(widget.target);
       return;
     }
-    if(!old.active || old.target!=widget.target){
-      if(!old.active && old.target==widget.target)return;
-      final cancelled=_running;
-      _cancelToken();
-      _token=widget.claim();
-      final generation=++_generation;
-      _running=true;
-      _post((){
-        if(cancelled)widget.onCancel();
-        widget.onStart();
-        if(widget.duration==Duration.zero && _running)_finish(generation);
-      },generation);
+    if (old.active && old.target == widget.target) return;
+    final from = _value;
+    final cancelled = _running;
+    _clock.stop();
+    _running = false;
+    _cancelToken();
+    // A release at the exact destination has no remaining visual distance.
+    // It can still complete the explicitly authorized gesture continuation.
+    final token = widget.claim();
+    if (!old.active && old.target == widget.target && token == null) return;
+    _token = token;
+    final generation = ++_generation;
+    _running = true;
+    _from = from;
+    _to = widget.target;
+    _curve = widget.curve;
+    final immediate = widget.duration == Duration.zero || from == _to;
+    _post(() {
+      if (cancelled) widget.onCancel();
+      widget.onStart();
+      if (immediate) _finish(generation);
+    }, generation);
+    if (immediate) {
+      // Complete after the start callback, not from a synchronous status
+      // notification while the widget tree is still being updated.
+      _running = false;
+      _snap(_to);
+      _running = true;
+    } else {
+      _clock.duration = widget.duration;
+      _clock.forward(from: 0);
     }
   }
-  void _finish(int generation){
-    if(!mounted || generation!=_generation || !_running)return;
-    _running=false;
-    _post((){
-      final token=_token;_token=null;
-      if(token!=null)widget.settle(token,true);
+
+  void _finish(int generation) {
+    if (!mounted || generation != _generation || !_running) return;
+    _running = false;
+    _post(() {
+      final token = _token;
+      _token = null;
+      if (token != null) widget.settle(token, true);
       widget.onComplete();
-    },generation);
+    }, generation);
   }
+
   @override
-  Widget build(BuildContext context){
-    final generation=_generation;
-    return TweenAnimationBuilder<double>(
-      key:ValueKey(_reset),
-      tween:Tween<double>(end:widget.target),
-      duration:widget.active?widget.duration:Duration.zero,
-      curve:widget.curve,child:widget.child,
-      onEnd:()=>_finish(generation),
-      builder:(_,value,child)=>widget.builder(value,child!),
-    );
+  void dispose() {
+    _cancelToken();
+    _clock.dispose();
+    super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _clock,
+    child: widget.child,
+    builder: (_, child) => widget.builder(_value, child!),
+  );
 }
 
 /// Local preview only: never send remote commands until a successful release.
