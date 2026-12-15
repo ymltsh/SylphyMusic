@@ -1371,8 +1371,10 @@ class PlaybackCoordinator extends ChangeNotifier {
             await Future<void>.delayed(const Duration(milliseconds: 300));
             if (generation != _loadGeneration) return;
           }
+          final intent = _playIntentGeneration;
+          final startPlaying = play && _playRequested && !_focusWasLost;
           await player
-              .open(media, play: play && _playRequested && !_focusWasLost)
+              .open(media, play: startPlaying)
               .timeout(const Duration(seconds: 25));
           if (generation != _loadGeneration) return;
           if (resumeMs > 0) {
@@ -1380,6 +1382,51 @@ class PlaybackCoordinator extends ChangeNotifier {
                 .seek(Duration(milliseconds: resumeMs))
                 .timeout(const Duration(seconds: 12));
           }
+          // media_kit 1.2.6 can pass a one-byte Bool to libmpv's
+          // four-byte MPV_FORMAT_FLAG (upstream issue #1482).
+          // Verify the actual engine state, not the optimistic Dart state.
+          // The string setter avoids that FFI flag conversion.
+          final native = player.platform;
+          bool mayStart() =>
+              startPlaying &&
+              generation == _loadGeneration &&
+              intent == _playIntentGeneration &&
+              _playRequested &&
+              !_userPaused &&
+              !_focusWasLost;
+          if (native is NativePlayer && mayStart()) {
+            try {
+              final paused = await native.getProperty('pause');
+              diagnostics?.record(
+                'playback',
+                'native_open_pause_readback',
+                details: {
+                  'load': generation,
+                  'paused': paused == 'yes',
+                  'known': paused == 'yes' || paused == 'no',
+                },
+              );
+              if (paused == 'yes' && mayStart()) {
+                await native.setProperty('pause', 'no');
+                final actual = await native.getProperty('pause');
+                diagnostics?.record(
+                  'playback',
+                  'native_open_unpause_readback',
+                  details: {
+                    'load': generation,
+                    'unpaused': actual == 'no',
+                  },
+                );
+              }
+            } catch (e) {
+              diagnostics?.record(
+                'playback',
+                'native_open_pause_readback_failed',
+                details: {'type': e.runtimeType.toString()},
+              );
+            }
+          }
+          if (generation != _loadGeneration) return;
           if (!_playRequested || _focusWasLost) {
             await player.pause().timeout(const Duration(seconds: 12));
           }
