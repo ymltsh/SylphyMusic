@@ -162,6 +162,37 @@ void main() {
   );
 
   test(
+    'manual queue skips through the plugin playback target start paused audio',
+    () async {
+      final player = app.playback;
+      await player.setQueue(tracks.map((t) => t.ref).toList(), autoplay: false);
+      expect(player.playing, isFalse);
+
+      await app.playbackTarget.next();
+      expect(player.currentRef, tracks[1].ref);
+      if (!player.player.state.playing) {
+        await player.player.stream.playing
+            .firstWhere((playing) => playing)
+            .timeout(const Duration(seconds: 10));
+      }
+      expect(player.player.state.playing, isTrue);
+
+      await player.pause();
+      expect(player.playing, isFalse);
+      await app.playbackTarget.previous();
+      expect(player.currentRef, tracks.first.ref);
+      if (!player.player.state.playing) {
+        await player.player.stream.playing
+            .firstWhere((playing) => playing)
+            .timeout(const Duration(seconds: 10));
+      }
+      expect(player.player.state.playing, isTrue);
+      await player.pause();
+    },
+    skip: !available ? 'Build Windows debug or set SYLPHY_MPV_LIBRARY' : false,
+  );
+
+  test(
     'combined modes preserve current audio, persist and restore queue traversal',
     () async {
       final player = app.playback;
