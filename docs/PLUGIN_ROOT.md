@@ -112,6 +112,10 @@ LocalPlaylistActions.create 接受 name 和可选 tracks，返回 {id,name,kind}
 
 插件通过普通 Bridge API 发起的嵌套调用不再次触发 Root 方法拦截。没有为某个业务方法注册 Hook 时，该方法通常直接进入原生实现，避免为大队列创建无用的参数快照。
 
+## 实际案例
+
+**实际案例：** 唱片主题精选 0.6.6 通过 `PluginPlaybackTarget.next/previous` 的 Root Hook，在暂停时手动切歌完成后调用普通 `player.play` 接口，修复了滑动唱片切歌后不自动播放的问题。维护者实机验证成功，宿主保持 1.1.28，仅更新插件，无需重新编译或发布客户端。
+
 ## 生成与扩展
 
 在仓库根目录执行以下命令，提交生成的 Dart 文件。生成工具独立锁定依赖，不进入应用运行时。
