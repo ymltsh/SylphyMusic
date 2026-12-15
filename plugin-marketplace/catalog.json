@@ -153,6 +153,17 @@
       "category": "播放增强",
       "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/75786f90f7f91ce5cdd6a75db7c70e9b2560281e/plugin-marketplace/plugins/record-themes-0.6.3.sylphyplugin",
       "sha256": "e8bfd0cccee1e38480e94c322e83936e9d3b77ce9311f3e9b70d414e34b46451"
+    },
+    {
+      "id": "org.sylphy.record_themes",
+      "name": "唱片主题精选",
+      "version": "0.6.4",
+      "apiVersion": "0.2.0",
+      "description": "保留滑动黑胶、经典黑胶、悬浮唱臂、发光黑胶和主题柔光。新增可选 Plugin Root 热修复：暂停时本机手动切歌后尝试一次自动播放，需单独开启高级模式并授权本插件；未授权时主题照常使用。新增一次性任务权限，建议 SylphyMusic 1.1.28。",
+      "author": "SylphyMusic",
+      "category": "播放增强",
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/b4288dccea28dad54c588320bf8e35ca93ccc7a2/plugin-marketplace/plugins/record-themes-0.6.4.sylphyplugin",
+      "sha256": "3a1a4ca612d4151f5cc437ee949a0d499e5c4fd8ebc1b0268587dab2e545ab71"
     }
   ]
 }
