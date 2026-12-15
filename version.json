@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.1.27",
-    "build": 142,
-    "name": "风灵音乐 v1.1.27",
+    "version": "1.1.28",
+    "build": 143,
+    "name": "风灵音乐 v1.1.28",
     "date": "2026-12-15",
-    "notes": "# 风灵音乐 1.1.27\n\n本次更新汇总 1.1.22 至 1.1.27 的主要变化。\n\n### 播放与唱片主题\n\n- 优化滑动黑胶的跟手位移、动画衔接与封面复用，解决切歌时背景取色导致播放页重新加载的问题，减少默认封面闪现。商店「唱片主题精选」0.6.3 已恢复滑动黑胶。\n- 改进暂停时手动切歌的自动播放，增加底层播放状态核对与恢复，改善滑动唱片或点击上一首、下一首后仍停在暂停状态的问题；切换过程中主动暂停仍优先。\n- 完善快速拖动、动画取消及切换衔接，保留原有播放控制授权。\n\n### 插件平台\n\n- 新增实验性 Plugin Root 高级扩展，支持已接入的宿主业务方法发现、调用、Before / After / Replace / Original Hook，以及状态读取、修改和订阅。首批覆盖播放、曲库、歌单、搜索历史、外观及播放页模板等能力。默认关闭，按插件独立授权，可撤销；不涉及 Android 系统 Root，内部接口不承诺跨版本兼容。\n- 支持通用属性过渡、条件动作、手势位移与速度、队列媒体绑定，以及真实手势授权的一次性过渡后播放动作；补充过渡曲线，优化动画资源复用。\n- 优化安装和更新流程，一次确认普通权限及是否启用；已启用插件更新时默认继续启用。\n- 改善商店读取、安装与插件启动失败的错误提示，取消所有安装记录合计容量限制。\n\n### 界面与外观\n\n- 优化顶部渐进模糊，使过渡更轻柔，保留更多封面和滚动内容细节。\n- 修复歌单详情歌曲标题与列表之间重复的顶部留白。\n- miuix 默认底部导航栏与迷你播放器统一类玻璃材质、实时模糊与浮层阴影，保留原有交互。\n\n已有插件与配置保留。使用滑动黑胶需要授予唱片主题精选的播放状态读取及播放控制权限；已安装 0.6.3 无须重新安装。Linux 和 macOS 安装包仍为实验性版本。\n",
+    "notes": "# 风灵音乐 1.1.28\n\n本次更新汇总 1.1.22 至 1.1.28 的主要变化。\n\n### 播放与唱片主题\n\n- 优化滑动黑胶的跟手位移、动画衔接与封面复用，解决切歌时背景取色导致播放页重新加载的问题，减少默认封面闪现。商店「唱片主题精选」0.6.3 已恢复滑动黑胶。\n- 恢复此前的音频焦点与原生播放器处理方式，移除未解决暂停切歌问题的临时调整。暂停切歌自动播放问题仍未解决。\n- 完善快速拖动、动画取消及切换衔接，保留原有播放控制授权。\n\n### 插件平台\n\n- 新增实验性 Plugin Root 高级扩展，支持已接入的宿主业务方法发现、调用、Before / After / Replace / Original Hook，以及状态读取、修改和订阅。首批覆盖播放、曲库、歌单、搜索历史、外观及播放页模板等能力。默认关闭，按插件独立授权，可撤销；不涉及 Android 系统 Root，内部接口不承诺跨版本兼容。\n- 支持通用属性过渡、条件动作、手势位移与速度、队列媒体绑定，以及真实手势授权的一次性过渡后播放动作；补充过渡曲线，优化动画资源复用。\n- 优化安装和更新流程，一次确认普通权限及是否启用；已启用插件更新时默认继续启用。\n- 改善商店读取、安装与插件启动失败的错误提示，取消所有安装记录合计容量限制。\n\n### 界面与外观\n\n- 优化顶部渐进模糊，使过渡更轻柔，保留更多封面和滚动内容细节。\n- 修复歌单详情歌曲标题与列表之间重复的顶部留白。\n- miuix 默认底部导航栏与迷你播放器统一类玻璃材质、实时模糊与浮层阴影，保留原有交互。\n\n已有插件与配置保留。使用滑动黑胶需要授予唱片主题精选的播放状态读取及播放控制权限；已安装 0.6.3 无须重新安装。Linux 和 macOS 安装包仍为实验性版本。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.27%2B142/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.27%2B142/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.27%2B142/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.27%2B142/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.27%2B142/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.28%2B143/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.28%2B143/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.28%2B143/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.28%2B143/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.28%2B143/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.27%2B142"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.28%2B143"
   },
   "history": [
+    {
+      "version": "1.1.27",
+      "build": 142,
+      "name": "风灵音乐 v1.1.27",
+      "date": "2026-12-15",
+      "notes": "# 风灵音乐 1.1.27\n\n本次更新汇总 1.1.22 至 1.1.27 的主要变化。\n\n### 播放与唱片主题\n\n- 优化滑动黑胶的跟手位移、动画衔接与封面复用，解决切歌时背景取色导致播放页重新加载的问题，减少默认封面闪现。商店「唱片主题精选」0.6.3 已恢复滑动黑胶。\n- 改进暂停时手动切歌的自动播放，增加底层播放状态核对与恢复，改善滑动唱片或点击上一首、下一首后仍停在暂停状态的问题；切换过程中主动暂停仍优先。\n- 完善快速拖动、动画取消及切换衔接，保留原有播放控制授权。\n\n### 插件平台\n\n- 新增实验性 Plugin Root 高级扩展，支持已接入的宿主业务方法发现、调用、Before / After / Replace / Original Hook，以及状态读取、修改和订阅。首批覆盖播放、曲库、歌单、搜索历史、外观及播放页模板等能力。默认关闭，按插件独立授权，可撤销；不涉及 Android 系统 Root，内部接口不承诺跨版本兼容。\n- 支持通用属性过渡、条件动作、手势位移与速度、队列媒体绑定，以及真实手势授权的一次性过渡后播放动作；补充过渡曲线，优化动画资源复用。\n- 优化安装和更新流程，一次确认普通权限及是否启用；已启用插件更新时默认继续启用。\n- 改善商店读取、安装与插件启动失败的错误提示，取消所有安装记录合计容量限制。\n\n### 界面与外观\n\n- 优化顶部渐进模糊，使过渡更轻柔，保留更多封面和滚动内容细节。\n- 修复歌单详情歌曲标题与列表之间重复的顶部留白。\n- miuix 默认底部导航栏与迷你播放器统一类玻璃材质、实时模糊与浮层阴影，保留原有交互。\n\n已有插件与配置保留。使用滑动黑胶需要授予唱片主题精选的播放状态读取及播放控制权限；已安装 0.6.3 无须重新安装。Linux 和 macOS 安装包仍为实验性版本。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.27%2B142/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.27%2B142/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.27%2B142/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.27%2B142/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.27%2B142/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.27%2B142"
+    },
     {
       "version": "1.1.26",
       "build": 141,
