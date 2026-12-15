@@ -17,7 +17,7 @@ class PluginVisualLayer {
     required this.motion, required this.period, required this.radial,
     required this.rotation,
     required this.circular,
-    this.asset, this.fit = 'contain', this.path = const [],
+    this.asset, this.media, this.fit = 'contain', this.path = const [],
     this.pathPaint = 'fill', this.strokeColor,
     this.children = const [], this.anchorX = .5, this.anchorY = .5,
     this.scaleX = 1, this.scaleY = 1,
@@ -33,6 +33,7 @@ class PluginVisualLayer {
   final List<Object> colors;
   final bool radial, circular;
   final String? asset;
+  final VisualMediaSource? media;
   final String fit, pathPaint;
   final List<List<Object>> path;
   final Object? strokeColor;
@@ -53,6 +54,9 @@ class PluginVisualLayer {
     if(onLongPress!=null)yield onLongPress!;
     if(onDrag!=null)yield onDrag!;
   }
+  bool get usesQueue => media!=null || bindings.values.any((e)=>e.usesQueue) ||
+      repeat?.count?.usesQueue==true || gestures.any((g)=>g.usesQueue) ||
+      transitions.values.any((t)=>t.events.any((e)=>e.usesQueue));
   final double translateX, translateY, progress;
   bool get usesPlayback => bindings.values.any((e) => e.usesPlayback) ||
       (bind?.startsWith('playback.') ?? false);
@@ -70,7 +74,7 @@ class PluginVisualLayer {
     final m = _object(raw);
     _keys(m, {'kind','x','y','width','height','colors','opacity','radius',
       'stroke','angle','motion','period','radial','circular','rotation',
-      'asset','fit','path','pathPaint','strokeColor','children','anchorX','anchorY','scaleX','scaleY',
+      'asset','media','fit','path','pathPaint','strokeColor','children','anchorX','anchorY','scaleX','scaleY',
       'text','bind','textStyle','textAlign','maxLines','bindings','translateX','translateY','progress','animation','transitions','repeat','onTap','onLongPress','onDrag','dragAxis'});
     final kind = _choice(m['kind'], {'rect','ellipse','ring','artwork','image','path','group','text'}, 'rect');
     final x = _number(m['x'], 0, 1, 0);
@@ -137,6 +141,11 @@ class PluginVisualLayer {
     } else if (['text','bind','textStyle','textAlign','maxLines'].any(m.containsKey)) {
       throw const FormatException('非文字图层不能声明文字属性');
     }
+    final media = m['media']==null?null:VisualMediaSource.parse(m['media'],scope);
+    if (media!=null && kind!='artwork' &&
+        !(kind=='text' && const {'track.title','track.artist','track.album'}.contains(bind))) {
+      throw const FormatException('媒体来源需要封面或曲目文字图层');
+    }
     final rawMaxLines = m['maxLines'] ?? 2;
     if (rawMaxLines is! int || rawMaxLines < 1 || rawMaxLines > 20) {
       throw const FormatException('文字行数无效');
@@ -157,7 +166,7 @@ class PluginVisualLayer {
       throw const FormatException('同一属性不能同时绑定数据与关键帧，关键帧不能与预设动画混用');
     }
     final transitions = parseVisualTransitions(m['transitions'], bindings,
-      declared: m.containsKey('transitions'),
+      declared: m.containsKey('transitions'),scope:scope,
       legacyRotation: animation == null &&
           bindings['rotation']?.isDiscretePlaybackValue == true);
     return PluginVisualLayer(
@@ -169,7 +178,7 @@ class PluginVisualLayer {
       text: text, bind: bind, textStyle: textStyle,
       textAlign: _choice(m['textAlign'], {'left','center','right','start','end'}, 'center'),
       maxLines: rawMaxLines,
-      asset: asset, fit: _choice(m['fit'], {'contain','cover','fill'}, 'contain'),
+      asset: asset, media: media, fit: _choice(m['fit'], {'contain','cover','fill'}, 'contain'),
       path: commands, pathPaint: _choice(m['pathPaint'], {'fill','stroke','both'}, 'fill'),
       strokeColor: m['strokeColor'] == null ? null : _color(m['strokeColor']),
       children: children,
@@ -208,6 +217,7 @@ class PluginVisualLayer {
     if(onLongPress!=null)'onLongPress':onLongPress!.toJson(),
     if(onDrag!=null)...{'onDrag':onDrag!.toJson(),'dragAxis':dragAxis},
     if (asset != null) ...{'asset': asset, 'fit': fit},
+    if (media != null) 'media': media!.toJson(),
     if (kind == 'path') ...{'path': path, 'pathPaint': pathPaint,
       if (strokeColor != null) 'strokeColor': strokeColor},
     if (kind == 'group') 'children': children.map((child) => child.toJson()).toList(),
@@ -400,7 +410,9 @@ class PluginPlayerStyle {
       count++;
       paths+=layer.path.length;
       expressions+=layer.bindings.values.fold<int>(0,(n,e)=>n+e.cost)
-          +(layer.repeat?.count?.cost??0)+layer.gestures.fold<int>(0,(n,g)=>n+g.cost);
+          +(layer.repeat?.count?.cost??0)+(layer.media?.index.cost??0)+
+          layer.gestures.fold<int>(0,(n,g)=>n+g.cost)+
+          layer.transitions.values.fold<int>(0,(n,t)=>n+t.events.fold<int>(0,(m,e)=>m+e.cost));
       frames+=layer.animation?.cost??0;
       if(count>128 || paths>4096 || expressions>4096 || frames>4096) {
         throw const FormatException('样式绘制预算不足');
@@ -636,6 +648,10 @@ Map<String, PluginPlayerStyle> parsePlayerStyles(Object? raw, Set<String> permis
       throw const FormatException('样式标识无效');
     }
     final style = PluginPlayerStyle.parse(entry.key, entry.value);
+    if (style.layers.expand((l)=>l.descendants).any((l)=>l.media!=null || l.usesQueue) &&
+        !permissions.contains('player.read')) {
+      throw const FormatException('队列媒体绑定需要 player.read 权限');
+    }
     if (style.target == PlayerStyleTarget.component) {
       throw const FormatException('独立视觉组件请使用 playerComponents');
     }

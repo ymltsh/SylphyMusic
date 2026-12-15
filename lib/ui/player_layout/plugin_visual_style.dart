@@ -280,10 +280,47 @@ class _PluginVisualRenderer extends StatelessWidget {
           key: ValueKey((style.id, i, layer.kind)),
           left: layer.x * width, top: layer.y * height,
           width: layer.width * width, height: layer.height * height,
-          child: _layer(context, layer, layer.width * width, layer.height * height, animate,scope),
+          child: _mediaLayer(context, layer, layer.width * width, layer.height * height, animate,scope),
         ),
     ],
   );
+
+  bool get canReadQueue => pluginId!=null && session!=null &&
+      app.plugins.canReadVisualQueue(pluginId!,session!);
+
+  Widget _mediaLayer(BuildContext context,PluginVisualLayer l,double w,double h,
+      bool animate,Map<String,Object> scope) {
+    final source=l.media;
+    if(source==null)return _layer(context,l,w,h,animate,scope);
+    final target=app.playbackTarget;
+    return ListenableBuilder(
+      listenable:Listenable.merge([target.viewState,app.plugins]),
+      builder:(context,_) {
+        if(preview || !pluginSurfaceVisible(context) || !canReadQueue ||
+            !target.available || target.switching) {
+          return _layer(context,l,w,h,animate,scope,selectedMedia:true);
+        }
+        final raw=source.index.evaluate((name)=>_lookup(name,w,h,scope));
+        final snap=target.snapshot;
+        final index=raw is num && raw.isFinite && raw.abs()<=9007199254740991
+            ? raw.truncate()+(source.relative?snap.index:0):null;
+        if(index==null || index<0 || index>=target.queueLength) {
+          return _layer(context,l,w,h,animate,scope,selectedMedia:true);
+        }
+        // Local queue identity is the actual reference at the requested index.
+        // Remote pages carry an epoch and target generation. Current remote
+        // media may be republished without a new queue revision.
+        final key=(target.targetEpoch,target.queueEpoch,index,
+          target.remote?null:snap.tracks[index],
+          index==snap.index?target.currentRef:null,
+          index==snap.index?target.current?.artworkVersion:null,
+          index==snap.index?target.current?.displayArtworkResource:null);
+        return _VisualQueueMedia(
+          key:ValueKey(key),target:target,index:index,
+          builder:(context,media)=>_layer(context,l,w,h,animate,scope,
+              selectedMedia:true,media:media));
+      });
+  }
 
   Object? _lookup(String name, double w, double h, Map<String,Object> scope) {
     if(scope.containsKey(name))return scope[name];
@@ -295,6 +332,8 @@ class _PluginVisualRenderer extends StatelessWidget {
       'interaction.dy'=>0.0,
       'interaction.progress'=>duration>0?(target.position.inMilliseconds/duration).clamp(0.0,1.0):null,
       'interaction.volume'=>(target.volume/100).clamp(0.0,1.0),
+      'queue.index' => canReadQueue && target.available && target.queueLength>0?target.snapshot.index:null,
+      'queue.length' => canReadQueue && target.available?target.queueLength:null,
       'playback.playing' => target.playing,
       'playback.hasDuration' => duration > 0,
       'playback.positionMs' => target.position.inMilliseconds,
@@ -325,7 +364,8 @@ class _PluginVisualRenderer extends StatelessWidget {
   }
 
   Widget _layer(BuildContext context, PluginVisualLayer l, double w, double h, bool animate,
-      Map<String,Object> scope) {
+      Map<String,Object> scope,{bool selectedMedia=false,Track? media}) {
+    final displayTrack=selectedMedia?media:track;
     final side = math.min(w,h);
     final colors = l.colors.map((v) => visualColor(context,v,Colors.transparent)).toList();
     final radius = BorderRadius.circular(side*l.radius);
@@ -360,7 +400,7 @@ class _PluginVisualRenderer extends StatelessWidget {
       child = l.circular ? ClipOval(child: content)
           : l.radius > 0 ? ClipRRect(borderRadius: radius, child: content) : content;
     } else if (l.kind == 'artwork') {
-      final current = track;
+      final current = displayTrack;
       final art = current == null
           ? ColoredBox(color: Theme.of(context).colorScheme.secondaryContainer,
               child: const Center(child: Icon(Icons.album_outlined)))
@@ -371,9 +411,9 @@ class _PluginVisualRenderer extends StatelessWidget {
           : ClipRRect(borderRadius: radius, child: art);
     } else if (l.kind == 'text') {
       String value() => switch (l.bind) {
-        'track.title' => track?.title ?? '',
-        'track.artist' => track?.artist ?? '',
-        'track.album' => track?.album ?? '',
+        'track.title' => displayTrack?.title ?? '',
+        'track.artist' => displayTrack?.artist ?? '',
+        'track.album' => displayTrack?.album ?? '',
         'playback.positionText' => _time(app.playbackTarget.position),
         'playback.durationText' => app.playbackTarget.duration > Duration.zero
             ? _time(app.playbackTarget.duration) : '—',
@@ -539,6 +579,15 @@ class _PluginVisualRenderer extends StatelessWidget {
         offset: Offset(property('translateX',l.translateX)*w,property('translateY',l.translateY)*h),
         child: rotated);
     }
+    void lifecycle(VisualTap? action) {
+      if(action==null || !interactive || !context.mounted ||
+          !pluginSurfaceVisible(context) || !(ModalRoute.isCurrentOf(context)??true) ||
+          !identical(app.plugins.uiSession(pluginId!),session))return;
+      final read=(String name)=>_lookup(name,w,h,scope);
+      final selected=action.resolve(read);
+      final value=selected?.value?.evaluate(read);
+      if(selected?.key!=null && value!=null)setValue(selected!.key!,value);
+    }
     // Retarget existing Flutter tweens from their current values. During a
     // recognized drag the selected bindings are immediate; release can ease
     // back to the next bound value. No guest execution on animation ticks.
@@ -554,12 +603,16 @@ class _PluginVisualRenderer extends StatelessWidget {
         final entry=entries[index],key=entry.key,spec=entry.value;
         final target=preview?fallback(key):_bound(l,key,fallback(key),w,h,scope);
         final enabled=animate && live && scope['interaction.dragging']!=true;
-        return TweenAnimationBuilder<double>(
+        return _VisualPropertyTransition(
           key:ValueKey('transition:$key'),
-          tween:Tween<double>(end:target),
+          target:target,
+          active:live && scope['interaction.dragging']!=true,
           duration:Duration(milliseconds:enabled?(spec.durationMs/speed).round():0),
           curve:curveFor(spec.curve),child:content,
-          builder:(_,value,child)=>buildAt(index+1,{...values,key:value},child!),
+          onStart:()=>lifecycle(spec.onStart),
+          onComplete:()=>lifecycle(spec.onComplete),
+          onCancel:()=>lifecycle(spec.onCancel),
+          builder:(value,child)=>buildAt(index+1,{...values,key:value},child),
         );
       }
       return buildAt(0,const {},content);
@@ -597,6 +650,94 @@ class _PluginVisualRenderer extends StatelessWidget {
         ? ListenableBuilder(listenable:live?app.playbackTarget:_idleVisualUpdates,
             child:content,builder:(_,child)=>render(child!))
         : render(content);
+  }
+}
+
+/// A layer requests only its selected entry. FutureBuilder is keyed by
+/// target/queue/index identity above, so stale results never paint a new slot.
+class _VisualQueueMedia extends StatefulWidget {
+  const _VisualQueueMedia({super.key,required this.target,required this.index,
+    required this.builder});
+  final PluginPlaybackTarget target;
+  final int index;
+  final Widget Function(BuildContext,Track?) builder;
+  @override
+  State<_VisualQueueMedia> createState()=>_VisualQueueMediaState();
+}
+class _VisualQueueMediaState extends State<_VisualQueueMedia>{
+  late final Future<Track?> _entry=widget.target.queueEntry(widget.index);
+  @override
+  Widget build(BuildContext context)=>FutureBuilder<Track?>(
+    future:_entry,
+    builder:(context,snapshot)=>widget.builder(context,
+      snapshot.connectionState==ConnectionState.done?snapshot.data:null));
+}
+
+/// Lifecycle of a bound property. Initial mount is not a transition.
+/// No periodic guest calls; callbacks are delivered outside build.
+class _VisualPropertyTransition extends StatefulWidget {
+  const _VisualPropertyTransition({super.key,required this.target,required this.active,
+    required this.duration,required this.curve,required this.child,
+    required this.builder,required this.onStart,required this.onComplete,
+    required this.onCancel});
+  final double target;
+  final bool active;
+  final Duration duration;
+  final Curve curve;
+  final Widget child;
+  final Widget Function(double,Widget) builder;
+  final VoidCallback onStart,onComplete,onCancel;
+  @override
+  State<_VisualPropertyTransition> createState()=>_VisualPropertyTransitionState();
+}
+class _VisualPropertyTransitionState extends State<_VisualPropertyTransition>{
+  int _generation=0,_reset=0;
+  bool _running=false;
+  void _post(VoidCallback callback,int generation){
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(mounted && generation==_generation)callback();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+  @override
+  void didUpdateWidget(covariant _VisualPropertyTransition old){
+    super.didUpdateWidget(old);
+    if(!widget.active){
+      if(_running){
+        _running=false;_generation++;
+        _post(widget.onCancel,_generation);
+      }
+      if(old.active || old.target!=widget.target)_reset++;
+      return;
+    }
+    if(!old.active || old.target!=widget.target){
+      if(!old.active && old.target==widget.target)return;
+      final cancelled=_running;
+      final generation=++_generation;
+      _running=true;
+      _post((){
+        if(cancelled)widget.onCancel();
+        widget.onStart();
+        if(widget.duration==Duration.zero && _running)_finish(generation);
+      },generation);
+    }
+  }
+  void _finish(int generation){
+    if(!mounted || generation!=_generation || !_running)return;
+    _running=false;
+    _post(widget.onComplete,generation);
+  }
+  @override
+  Widget build(BuildContext context){
+    final generation=_generation;
+    return TweenAnimationBuilder<double>(
+      key:ValueKey(_reset),
+      tween:Tween<double>(end:widget.target),
+      duration:widget.active?widget.duration:Duration.zero,
+      curve:widget.curve,child:widget.child,
+      onEnd:()=>_finish(generation),
+      builder:(_,value,child)=>widget.builder(value,child!),
+    );
   }
 }
 

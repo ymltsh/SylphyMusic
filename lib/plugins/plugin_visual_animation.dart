@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'plugin_visual_binding.dart';
+import 'plugin_visual_structure.dart';
 
 class VisualKeyframe {
   const VisualKeyframe(this.at,this.value);
@@ -82,13 +83,20 @@ class VisualAnimation {
 /// A declarative transition on an existing numeric binding, not a new clock
 /// or a guest callback. Each property may independently choose its timing.
 class VisualTransition {
-  const VisualTransition(this.durationMs, this.curve);
+  const VisualTransition(this.durationMs, this.curve,
+      {this.onStart, this.onComplete, this.onCancel});
   final int durationMs;
   final String curve;
+  final VisualTap? onStart, onComplete, onCancel;
+  Iterable<VisualTap> get events sync* {
+    if(onStart!=null)yield onStart!;
+    if(onComplete!=null)yield onComplete!;
+    if(onCancel!=null)yield onCancel!;
+  }
 
-  factory VisualTransition.parse(Object? raw) {
+  factory VisualTransition.parse(Object? raw, Map<String,bool> scope) {
     if (raw is! Map ||
-        raw.keys.any((key) => key != 'durationMs' && key != 'curve')) {
+        raw.keys.any((key) => !const {'durationMs','curve','onStart','onComplete','onCancel'}.contains(key))) {
       throw const FormatException('视觉属性过渡无效');
     }
     final duration = raw['durationMs'];
@@ -98,10 +106,23 @@ class VisualTransition {
             .contains(curve)) {
       throw const FormatException('视觉属性过渡无效');
     }
-    return VisualTransition(duration, curve as String);
+    VisualTap? event(String name) {
+      if(raw[name]==null)return null;
+      final action=VisualTap.parse(raw[name],scope);
+      if(action.leaves.any((leaf)=>leaf.nativeAction!=null)) {
+        throw const FormatException('动画生命周期只能更新实例状态');
+      }
+      return action;
+    }
+    return VisualTransition(duration, curve as String,
+        onStart:event('onStart'),onComplete:event('onComplete'),onCancel:event('onCancel'));
   }
 
-  Map<String, Object> toJson() => {'durationMs': durationMs, 'curve': curve};
+  Map<String, Object> toJson() => {'durationMs': durationMs, 'curve': curve,
+    if(onStart!=null)'onStart':onStart!.toJson(),
+    if(onComplete!=null)'onComplete':onComplete!.toJson(),
+    if(onCancel!=null)'onCancel':onCancel!.toJson(),
+  };
 }
 
 Map<String, VisualTransition> parseVisualTransitions(
@@ -109,6 +130,7 @@ Map<String, VisualTransition> parseVisualTransitions(
   Map<String, VisualExpression> bindings, {
   required bool declared,
   required bool legacyRotation,
+  Map<String,bool> scope=const {},
 }) {
   // Compatibility with approved 0.2.0 manifests that depended on the old
   // implicit playback-state rotation. An explicit map (including {}) opts
@@ -126,7 +148,7 @@ Map<String, VisualTransition> parseVisualTransitions(
         !bindings.containsKey(key)) {
       throw const FormatException('属性过渡需要对应的数值绑定');
     }
-    result[key] = VisualTransition.parse(entry.value);
+    result[key] = VisualTransition.parse(entry.value,scope);
   }
   return Map.unmodifiable(result);
 }

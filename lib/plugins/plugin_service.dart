@@ -203,6 +203,9 @@ class PluginService extends ChangeNotifier {
     await action(request);
   }
 
+  bool canReadVisualQueue(String id,Object identity) => enabled &&
+      _manager.activeSession(id,identity)?.permissions.contains('player.read')==true;
+
   bool canNativeAction(String id,Object identity,PluginNativeAction action) {
     final session=_manager.activeSession(id,identity);
     if(!enabled || session==null || !session.permissions.contains(action.kind.permission))return false;

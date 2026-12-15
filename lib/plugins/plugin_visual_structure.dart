@@ -68,6 +68,9 @@ class VisualTap {
     }
   }
 
+  bool get usesQueue => value?.usesQueue==true || condition?.usesQueue==true ||
+      thenAction?.usesQueue==true || otherwiseAction?.usesQueue==true;
+
   int get cost => 1 + (value?.cost ?? 0) + (condition?.cost ?? 0) +
       (thenAction?.cost ?? 0) + (otherwiseAction?.cost ?? 0);
 
@@ -126,4 +129,26 @@ class VisualTap {
       if(nativeAction!.value!=null)'value':nativeAction!.value!},
     if(nativeAction!=null && value!=null)'value':value!.toJson(),
   };
+}
+
+/// A reference into the foreground playback target, never a guest-owned
+/// resource handle. Index selection and wrapping policy belong to the plugin.
+class VisualMediaSource {
+  const VisualMediaSource(this.index, this.relative);
+  final VisualExpression index;
+  final bool relative;
+
+  factory VisualMediaSource.parse(Object? raw, Map<String,bool> scope) {
+    if (raw is! Map || raw.length != 1 ||
+        (!raw.containsKey('index') && !raw.containsKey('offset'))) {
+      throw const FormatException('视觉媒体来源无效');
+    }
+    final relative = raw.containsKey('offset');
+    final index = VisualExpression.parse(raw[relative ? 'offset' : 'index'],
+        scope: scope);
+    if (index.isBoolean) throw const FormatException('媒体索引需要数值');
+    return VisualMediaSource(index, relative);
+  }
+
+  Map<String,Object> toJson()=>{relative ? 'offset' : 'index':index.toJson()};
 }

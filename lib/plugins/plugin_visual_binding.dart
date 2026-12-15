@@ -3,6 +3,7 @@
 const visualNumericSources = {
   'playback.progress', 'playback.positionMs', 'playback.durationMs',
   'playback.speed', 'playback.volume', 'layout.width', 'layout.height',
+  'queue.index', 'queue.length',
   'interaction.x','interaction.y','interaction.dx','interaction.dy',
   'interaction.value','interaction.progress','interaction.volume',
 };
@@ -20,8 +21,11 @@ class VisualExpression {
   final bool isBoolean;
   int get cost => 1 + args.fold<int>(0, (n, a) => n + a.cost);
   bool get usesPlayback => kind == 'bind' && ((value as String).startsWith('playback.') ||
-      value=='interaction.progress' || value=='interaction.volume') ||
+      (value as String).startsWith('queue.') || value=='interaction.progress' || value=='interaction.volume') ||
       args.any((a) => a.usesPlayback);
+
+  bool get usesQueue => kind=='bind' && (value as String).startsWith('queue.') ||
+      args.any((a)=>a.usesQueue);
 
   /// Recognizes the legacy implicit rotation contract for manifest normalization.
   /// New explicit transitions can select any numeric bound property.

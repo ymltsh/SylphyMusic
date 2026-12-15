@@ -73,6 +73,9 @@ Map<String, PluginPlayerComponent> parsePlayerComponents(
       });
       if(refresh && visual.data.isEmpty)throw const FormatException('静态组件不刷新 Provider');
       for (final node in visual.layers.expand((l)=>l.descendants)) {
+        if(node.usesQueue && !permissions.contains('player.read')) {
+          throw const FormatException('队列媒体绑定需要 player.read 权限');
+        }
         for(final gesture in node.gestures.expand((g)=>g.leaves)){
           final action=gesture.nativeAction;
           if(action!=null && !permissions.contains(action.kind.permission)){

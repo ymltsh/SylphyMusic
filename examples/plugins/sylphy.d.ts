@@ -292,7 +292,7 @@ export type SylphyPathCommand =
   ["C",number,number,number,number,number,number] |
   ["A",number,number,number,0|1,0|1,number,number] | ["Z"];
 export type SylphyVisualSource = "playback.progress"|"playback.positionMs"|"playback.durationMs"|
-  "playback.speed"|"playback.volume"|"playback.playing"|"playback.hasDuration"|"layout.width"|"layout.height"|
+  "playback.speed"|"playback.volume"|"playback.playing"|"playback.hasDuration"|"layout.width"|"layout.height"|"queue.index"|"queue.length"|
   "repeat.index"|"repeat.count"|"repeat.fraction"|`state.${string}`|`params.${string}`|`data.${string}`|`repeat.item.${string}`|"gesture.x"|"gesture.y"|"gesture.dx"|"gesture.dy"|"gesture.velocityX"|"gesture.velocityY"|"interaction.dragging"|"interaction.x"|"interaction.y"|"interaction.dx"|"interaction.dy"|"interaction.value"|"interaction.progress"|"interaction.volume";
 export type SylphyVisualExpression = number | boolean | {bind:SylphyVisualSource} |
   {op:"abs"|"neg"|"not"|"clamp"|"lerp"|"if"|"add"|"sub"|"mul"|"div"|"mod"|
@@ -305,7 +305,12 @@ export interface SylphyVisualAnimation {
 }
 export interface SylphyVisualTransition {
   durationMs:number; curve?:"linear"|"easeIn"|"easeOut"|"easeInOut"|"easeInOutCubic";
+  onStart?:SylphyVisualStateAction; onComplete?:SylphyVisualStateAction; onCancel?:SylphyVisualStateAction;
 }
+export type SylphyVisualStateAction={label:string} & (
+  {set:string;value:SylphyVisualExpression} |
+  {when:SylphyVisualExpression;then:SylphyVisualStateAction;otherwise?:SylphyVisualStateAction});
+export type SylphyVisualMediaSource={index:SylphyVisualExpression}|{offset:SylphyVisualExpression};
 export type SylphyVisualGesture = {label:string} & (
   {set:string;value:SylphyVisualExpression} |
   {nativeAction:SylphyNativeAction} |
@@ -325,12 +330,13 @@ export interface SylphyVisualBase {
   onDrag?:SylphyVisualGesture; dragAxis?:"horizontal"|"vertical";
 }
 export type SylphyVisualLayer = SylphyVisualBase & (
-  | {kind:"rect"|"ellipse"|"artwork"}
+  | {kind:"rect"|"ellipse"}
+  | {kind:"artwork";media?:SylphyVisualMediaSource}
   | {kind:"ring";progress?:number}
   | {kind:"image";asset:`assets/${string}`;fit?:"contain"|"cover"|"fill"}
   | {kind:"path";path:SylphyPathCommand[];pathPaint?:"fill"|"stroke"|"both";strokeColor?:SylphyVisualColor}
   | {kind:"group";children:SylphyVisualLayer[];repeat?:({count:SylphyVisualExpression}|{source:`data.${string}`}) & {limit:number}}
-  | ({kind:"text";textStyle?:SylphyTextVisual;textAlign?:"left"|"right"|"center"|"start"|"end";maxLines?:number} &
+  | ({kind:"text";media?:SylphyVisualMediaSource;textStyle?:SylphyTextVisual;textAlign?:"left"|"right"|"center"|"start"|"end";maxLines?:number} &
       ({text:string;bind?:never}|{bind:"track.title"|"track.artist"|"track.album"|"playback.positionText"|"playback.durationText"|`params.${string}`|`data.${string}`|`repeat.item.${string}`;text?:never})));
 export type SylphyPlayerComponent = {label:string;aspectRatio?:number} & (
   | {visual:{layers:SylphyVisualLayer[];editable?:Record<string,string>;state?:Record<string,number|boolean>;parameters?:SylphyConfigField[];data?:{fields?:Record<string,'number'|'boolean'|'string'>;collections?:Record<string,Record<string,'number'|'boolean'|'string'>>}};canvas?:true;refreshOnTrackChange?:boolean;quickIcon?:never}
