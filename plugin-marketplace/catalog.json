@@ -146,13 +146,13 @@
     {
       "id": "org.sylphy.record_swipe_preview",
       "name": "滑动黑胶 · 切换测试",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "apiVersion": "0.2.0",
-      "description": "实验性测试版，用于复现并排查本地与商店安装差异。可能安装失败，不替代稳定唱片主题。",
+      "description": "滑动黑胶测试版，静止隐藏两侧唱片，跟手滑动与阻尼回正。",
       "author": "SylphyMusic",
       "category": "播放增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/5994bcfc093124109c244eba96b4129d8569c0fc/plugin-marketplace/plugins/record-swipe-preview-0.1.2.sylphyplugin",
-      "sha256": "ee40cd88b137337e61300eb368d30086d8c14ecbd6e5c38d58e14ca1c9fa6e33"
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/d181c90d27f04beca745f179cc09b171892270f1/plugin-marketplace/plugins/record-swipe-preview-0.1.3.sylphyplugin",
+      "sha256": "9a3616313ff465a67e64b041e30eb3a6a3dc4a9083a04f30fd9991e750e7acc6"
     }
   ]
 }
