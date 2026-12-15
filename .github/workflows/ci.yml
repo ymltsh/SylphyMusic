@@ -58,6 +58,27 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - name: Prefer Google's Central mirror for review runner
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/review.gradle <<'EOF'
+          def central = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          beforeSettings { settings ->
+            settings.pluginManagement.repositories {
+              maven { url = central }
+              google()
+              gradlePluginPortal()
+            }
+          }
+          beforeProject { project ->
+            project.buildscript.repositories.maven { url = central }
+            project.repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).all { repo ->
+              if (repo.url.toString().startsWith('https://repo.maven.apache.org/maven2')) {
+                repo.url = central
+              }
+            }
+          }
+          EOF
       - name: Build independent ARM64 review APK
         env:
           SYLPHY_INTERNAL_DEBUG_SIGNING: '1'
