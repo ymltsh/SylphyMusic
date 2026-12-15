@@ -332,7 +332,7 @@ class _PluginVisualRenderer extends StatelessWidget {
       }
       // TickerMode stops hidden clocks without switching their configuration
       // to disabled (which would reset phase and remount animated children).
-      final animate = motion && !preview && !MediaQuery.disableAnimationsOf(context);
+      final animate = motion && !preview;
       return _layers(context, style.layers, width, height, animate,
         {...data,...style.parameterScope,...drag,for(final entry in values.entries) 'state.${entry.key}':entry.value},clip: Clip.hardEdge);
     }),
