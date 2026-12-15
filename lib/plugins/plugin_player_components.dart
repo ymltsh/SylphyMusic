@@ -77,7 +77,7 @@ Map<String, PluginPlayerComponent> parsePlayerComponents(
           throw const FormatException('队列媒体绑定需要 player.read 权限');
         }
         for(final gesture in node.gestures.expand((g)=>g.leaves)){
-          final action=gesture.nativeAction;
+          final action=gesture.nativeAction??gesture.deferred?.action;
           if(action!=null && !permissions.contains(action.kind.permission)){
             throw const FormatException('视觉手势缺少相应权限');
           }

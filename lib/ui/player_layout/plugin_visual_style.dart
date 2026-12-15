@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'dart:async';
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show mapEquals,listEquals;
 import 'package:flutter/material.dart';
 
 import '../../core/app_controller.dart';
@@ -103,12 +103,71 @@ class PluginVisualLayers extends StatefulWidget {
   State<PluginVisualLayers> createState()=>_PluginVisualLayersState();
 }
 
+/// An in-memory, one-use gesture continuation. It never belongs to a guest,
+/// provider, persisted instance state, or animation lifecycle callback.
+class _DeferredVisualCommand {
+  _DeferredVisualCommand(this.name,this.action,this.target,this.session)
+      :epoch=target.targetEpoch,queueEpoch=target.queueEpoch,
+       ref=target.currentRef,index=target.snapshot.index,
+       tracks=List<String>.of(target.snapshot.tracks);
+  final String name;
+  final PluginNativeAction action;
+  final PluginPlaybackTarget target;
+  final Object session;
+  final int epoch,queueEpoch,index;
+  final TrackRef? ref;
+  final List<String> tracks;
+  bool claimed=false;
+  bool get current=>target.available && !target.switching &&
+      epoch==target.targetEpoch && queueEpoch==target.queueEpoch &&
+      ref==target.currentRef && index==target.snapshot.index &&
+      listEquals(tracks,target.snapshot.tracks);
+}
+
 class _PluginVisualLayersState extends State<PluginVisualLayers> {
   Map<String,Object> _values={};
   Object? _session;
   Map<String,Object> _data={};
   Object? _dragOwner;
   Map<String,Object> _drag={};
+  _DeferredVisualCommand? _deferred;
+  void _cancelDeferred(){_deferred=null;}
+  bool _canDefer(_DeferredVisualCommand command){
+    final id=widget.pluginId;
+    return mounted && _visible && !widget.preview && id!=null &&
+        identical(command.session,_session) && identical(_session,_currentSession) &&
+        identical(command.target,widget.app.playbackTarget) &&
+        command.current && (ModalRoute.isCurrentOf(context)??true) &&
+        widget.app.plugins.canNativeAction(id,command.session,command.action);
+  }
+  void _deferValue(String key,Object value,String name,PluginNativeAction action){
+    final owner=_session;
+    if(owner==null || _values[key]==value)return;
+    final command=_DeferredVisualCommand(name,action,widget.app.playbackTarget,owner);
+    if(!_canDefer(command))return;
+    setState((){_values[key]=value;_deferred=command;});
+    // Only a transition that actually starts during the gesture-triggered
+    // rebuild may claim this authorization. Never leave an armed command.
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(identical(_deferred,command) && !command.claimed)_cancelDeferred();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+  Object? _claimDeferred(String? name){
+    final command=_deferred;
+    if(command==null || command.claimed || name!=command.name || !_canDefer(command))return null;
+    command.claimed=true;
+    return command;
+  }
+  void _settleDeferred(Object? token,bool completed){
+    final command=_deferred;
+    if(command==null || !identical(command,token))return;
+    _cancelDeferred();
+    if(completed && _canDefer(command)){
+      unawaited(PluginNativeActions.run(context,widget.app.plugins,
+          widget.pluginId!,command.session,command.action));
+    }
+  }
   bool _dragChanged(Object owner,Map<String,Object>? values){
     if(!mounted)return false;
     if(values==null){
@@ -118,6 +177,7 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
     }
     if(widget.preview || !_visible || _session==null || !identical(_session,_currentSession))return false;
     if(_dragOwner!=null && !identical(_dragOwner,owner))return false;
+    if(_dragOwner==null)_cancelDeferred();
     if(!identical(_dragOwner,owner) || !mapEquals(_drag,values)){
       setState((){_dragOwner=owner;_drag=values;});
     }
@@ -190,13 +250,14 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
   void didChangeDependencies(){
     super.didChangeDependencies();
     final visible=pluginSurfaceVisible(context);
-    if(_visible!=visible){_visible=visible;_dragOwner=null;_drag={};_syncDataListeners();_schedule('open');}
+    if(_visible!=visible){_cancelDeferred();_visible=visible;_dragOwner=null;_drag={};_syncDataListeners();_schedule('open');}
   }
   @override
-  void dispose(){_generation++;_stopDataListeners();super.dispose();}
+  void dispose(){_cancelDeferred();_generation++;_stopDataListeners();super.dispose();}
   Object? get _currentSession=>widget.pluginId==null?null:
       widget.app.plugins.uiSession(widget.pluginId!);
   void _reset() {
+    _cancelDeferred();
     _values=Map.of(widget.style.state);
     _dragOwner=null;_drag={};
     _session=_currentSession;
@@ -210,7 +271,7 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
     if(old.pluginId!=widget.pluginId || old.style.id!=widget.style.id ||
         !identical(old.app,widget.app) || !mapEquals(old.style.state,widget.style.state) ||
         !identical(_session,_currentSession)){_reset();_schedule('open');}
-    else if(old.preview!=widget.preview || old.instanceId!=widget.instanceId){_dragOwner=null;_drag={};_schedule('open');}
+    else if(old.preview!=widget.preview || old.instanceId!=widget.instanceId){_cancelDeferred();_dragOwner=null;_drag={};_schedule('open');}
     else if(old.track?.ref!=widget.track?.ref &&
         widget.app.plugins.canRefreshComponentOnTrack(widget.pluginId,widget.style.id))_schedule('trackChanged');
     else if(!mapEquals(old.style.parameterValues,widget.style.parameterValues))_schedule('refresh');
@@ -225,6 +286,8 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
       speed:widget.speed,pluginId:widget.pluginId,session:session,
       values:Map.unmodifiable(_values),data:Map.unmodifiable(_data),
       drag:Map.unmodifiable(_drag),dragChanged:_dragChanged,
+      deferValue:_deferValue,cancelDeferred:_cancelDeferred,
+      claimDeferred:_claimDeferred,settleDeferred:_settleDeferred,
       setValue:(key,value){
         if(!mounted || widget.preview || session==null ||
             !identical(session,_currentSession) || !identical(session,_session) ||
@@ -241,7 +304,8 @@ class _PluginVisualRenderer extends StatelessWidget {
     required this.preview,required this.playing,required this.motion,required this.strength,
     required this.speed,required this.pluginId,required this.session,
     required this.values,required this.setValue,required this.data,
-    required this.drag,required this.dragChanged});
+    required this.drag,required this.dragChanged,required this.deferValue,
+    required this.cancelDeferred,required this.claimDeferred,required this.settleDeferred});
   final PluginPlayerStyle style;
   final SylphyApp app;
   final Track? track;
@@ -252,6 +316,10 @@ class _PluginVisualRenderer extends StatelessWidget {
   final Map<String,Object> values,data,drag;
   final bool Function(Object,Map<String,Object>?) dragChanged;
   final void Function(String,Object) setValue;
+  final void Function(String,Object,String,PluginNativeAction) deferValue;
+  final VoidCallback cancelDeferred;
+  final Object? Function(String?) claimDeferred;
+  final void Function(Object?,bool) settleDeferred;
   bool get interactive=>style.target==PlayerStyleTarget.component && !preview && session!=null;
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -285,7 +353,7 @@ class _PluginVisualRenderer extends StatelessWidget {
     ],
   );
 
-  bool get canReadQueue => pluginId!=null && session!=null &&
+  bool get canReadQueue => !preview && pluginId!=null && session!=null &&
       app.plugins.canReadVisualQueue(pluginId!,session!);
 
   Widget _mediaLayer(BuildContext context,PluginVisualLayer l,double w,double h,
@@ -294,7 +362,8 @@ class _PluginVisualRenderer extends StatelessWidget {
     if(source==null)return _layer(context,l,w,h,animate,scope);
     final target=app.playbackTarget;
     return ListenableBuilder(
-      listenable:Listenable.merge([target.viewState,app.plugins]),
+      listenable:preview || !pluginSurfaceVisible(context)?_idleVisualUpdates:
+          Listenable.merge([target.viewState,if(source.index.usesPlayback)target,app.plugins]),
       builder:(context,_) {
         if(preview || !pluginSurfaceVisible(context) || !canReadQueue ||
             !target.available || target.switching) {
@@ -310,11 +379,14 @@ class _PluginVisualRenderer extends StatelessWidget {
         // Local queue identity is the actual reference at the requested index.
         // Remote pages carry an epoch and target generation. Current remote
         // media may be republished without a new queue revision.
-        final key=(target.targetEpoch,target.queueEpoch,index,
+        final key=(target,target.targetEpoch,target.queueEpoch,index,
           target.remote?null:snap.tracks[index],
           index==snap.index?target.currentRef:null,
           index==snap.index?target.current?.artworkVersion:null,
-          index==snap.index?target.current?.displayArtworkResource:null);
+          index==snap.index?target.current?.displayArtworkResource:null,
+          index==snap.index?target.current?.title:null,
+          index==snap.index?target.current?.artist:null,
+          index==snap.index?target.current?.album:null);
         return _VisualQueueMedia(
           key:ValueKey(key),target:target,index:index,
           builder:(context,media)=>_layer(context,l,w,h,animate,scope,
@@ -474,7 +546,7 @@ class _PluginVisualRenderer extends StatelessWidget {
       final id=pluginId,owner=session;
       if(id==null || owner==null)return passive();
       bool canRun(VisualTap gesture) {
-        final action = gesture.nativeAction;
+        final action = gesture.nativeAction??gesture.deferred?.action;
         return action == null || app.plugins.canNativeAction(id, owner, action);
       }
       VisualTap? allowed(VisualTap? gesture) =>
@@ -502,6 +574,7 @@ class _PluginVisualRenderer extends StatelessWidget {
         final read=lookup(sample);
         final selected=gesture.resolve(read);
         if(selected==null || !canRun(selected))return;
+        cancelDeferred();
         final value=selected.value?.evaluate(read);
         final action=selected.nativeAction;
         if(action!=null){
@@ -510,7 +583,13 @@ class _PluginVisualRenderer extends StatelessWidget {
               value:(value as num).clamp(0.0,1.0).toDouble());
           unawaited(PluginNativeActions.run(context,app.plugins,id,owner,request));
         }else if(value!=null){
-          setValue(selected.key!,value);
+          final after=selected.deferred;
+          if(after==null){setValue(selected.key!,value);return;}
+          final argument=after.value?.evaluate(read);
+          if(after.value!=null && (argument is! num || !argument.isFinite))return;
+          final request=after.value==null?after.action:PluginNativeAction(
+              after.action.kind,after.action.id,value:(argument as num).clamp(0.0,1.0).toDouble());
+          deferValue(selected.key!,value,after.transition,request);
         }
       }
       Map<String,Object>? previewAt(_VisualGestureSample sample){
@@ -612,6 +691,7 @@ class _PluginVisualRenderer extends StatelessWidget {
           onStart:()=>lifecycle(spec.onStart),
           onComplete:()=>lifecycle(spec.onComplete),
           onCancel:()=>lifecycle(spec.onCancel),
+          claim:()=>claimDeferred(spec.id),settle:settleDeferred,
           builder:(value,child)=>buildAt(index+1,{...values,key:value},child),
         );
       }
@@ -679,7 +759,7 @@ class _VisualPropertyTransition extends StatefulWidget {
   const _VisualPropertyTransition({super.key,required this.target,required this.active,
     required this.duration,required this.curve,required this.child,
     required this.builder,required this.onStart,required this.onComplete,
-    required this.onCancel});
+    required this.onCancel,required this.claim,required this.settle});
   final double target;
   final bool active;
   final Duration duration;
@@ -687,12 +767,21 @@ class _VisualPropertyTransition extends StatefulWidget {
   final Widget child;
   final Widget Function(double,Widget) builder;
   final VoidCallback onStart,onComplete,onCancel;
+  final Object? Function() claim;
+  final void Function(Object?,bool) settle;
   @override
   State<_VisualPropertyTransition> createState()=>_VisualPropertyTransitionState();
 }
 class _VisualPropertyTransitionState extends State<_VisualPropertyTransition>{
   int _generation=0,_reset=0;
   bool _running=false;
+  Object? _token;
+  void _cancelToken(){
+    final token=_token;_token=null;
+    if(token!=null)widget.settle(token,false);
+  }
+  @override
+  void dispose(){_cancelToken();super.dispose();}
   void _post(VoidCallback callback,int generation){
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(mounted && generation==_generation)callback();
@@ -703,6 +792,7 @@ class _VisualPropertyTransitionState extends State<_VisualPropertyTransition>{
   void didUpdateWidget(covariant _VisualPropertyTransition old){
     super.didUpdateWidget(old);
     if(!widget.active){
+      _cancelToken();
       if(_running){
         _running=false;_generation++;
         _post(widget.onCancel,_generation);
@@ -713,6 +803,8 @@ class _VisualPropertyTransitionState extends State<_VisualPropertyTransition>{
     if(!old.active || old.target!=widget.target){
       if(!old.active && old.target==widget.target)return;
       final cancelled=_running;
+      _cancelToken();
+      _token=widget.claim();
       final generation=++_generation;
       _running=true;
       _post((){
@@ -725,7 +817,11 @@ class _VisualPropertyTransitionState extends State<_VisualPropertyTransition>{
   void _finish(int generation){
     if(!mounted || generation!=_generation || !_running)return;
     _running=false;
-    _post(widget.onComplete,generation);
+    _post((){
+      final token=_token;_token=null;
+      if(token!=null)widget.settle(token,true);
+      widget.onComplete();
+    },generation);
   }
   @override
   Widget build(BuildContext context){

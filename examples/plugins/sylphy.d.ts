@@ -304,6 +304,7 @@ export interface SylphyVisualAnimation {
   tracks:Partial<Record<SylphyAnimatedProperty,{at:number;value:number}[]>>;
 }
 export interface SylphyVisualTransition {
+  id?:string;
   durationMs:number; curve?:"linear"|"easeIn"|"easeOut"|"easeInOut"|"easeInOutCubic";
   onStart?:SylphyVisualStateAction; onComplete?:SylphyVisualStateAction; onCancel?:SylphyVisualStateAction;
 }
@@ -311,8 +312,11 @@ export type SylphyVisualStateAction={label:string} & (
   {set:string;value:SylphyVisualExpression} |
   {when:SylphyVisualExpression;then:SylphyVisualStateAction;otherwise?:SylphyVisualStateAction});
 export type SylphyVisualMediaSource={index:SylphyVisualExpression}|{offset:SylphyVisualExpression};
+export type SylphyVisualDeferredAction = {transition:string} & (
+  {nativeAction:Extract<SylphyNativeAction,{type:`player.${string}`}>} |
+  {nativeAction:{type:'player.seek'|'player.volume'};value:SylphyVisualExpression});
 export type SylphyVisualGesture = {label:string} & (
-  {set:string;value:SylphyVisualExpression} |
+  {set:string;value:SylphyVisualExpression;after?:SylphyVisualDeferredAction} |
   {nativeAction:SylphyNativeAction} |
   {nativeAction:{type:'player.seek'|'player.volume'};value:SylphyVisualExpression} |
   {when:SylphyVisualExpression;then:SylphyVisualGesture;otherwise?:SylphyVisualGesture});

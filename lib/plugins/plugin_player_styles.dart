@@ -404,6 +404,28 @@ class PluginPlayerStyle {
     if (target != PlayerStyleTarget.component && nodes.any((l)=>l.gestures.isNotEmpty)) {
       throw const FormatException('原生样式不能拦截交互');
     }
+    // A continuation must identify exactly one transition in this instance.
+    final named=<String>{};
+    void checkNames(PluginVisualLayer layer,{bool repeated=false}){
+      for(final transition in layer.transitions.values){
+        final id=transition.id;
+        if(id!=null && (repeated || !named.add(id))){
+          throw const FormatException('具名过渡必须在实例内唯一且不可重复展开');
+        }
+      }
+      for(final child in layer.children){
+        checkNames(child,repeated:repeated || (layer.repeat?.limit??1)>1);
+      }
+    }
+    for(final layer in layers){checkNames(layer);}
+    for(final node in nodes){
+      for(final gesture in node.gestures.expand((g)=>g.leaves)){
+        final after=gesture.deferred;
+        if(after!=null && !named.contains(after.transition)){
+          throw const FormatException('延迟动作引用未知过渡');
+        }
+      }
+    }
     // Count the maximum expanded workload, not merely the templates.
     var count=0,paths=0,expressions=0,frames=0;
     void budget(PluginVisualLayer layer) {

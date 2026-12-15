@@ -84,7 +84,8 @@ class VisualAnimation {
 /// or a guest callback. Each property may independently choose its timing.
 class VisualTransition {
   const VisualTransition(this.durationMs, this.curve,
-      {this.onStart, this.onComplete, this.onCancel});
+      {this.id,this.onStart, this.onComplete, this.onCancel});
+  final String? id;
   final int durationMs;
   final String curve;
   final VisualTap? onStart, onComplete, onCancel;
@@ -96,7 +97,7 @@ class VisualTransition {
 
   factory VisualTransition.parse(Object? raw, Map<String,bool> scope) {
     if (raw is! Map ||
-        raw.keys.any((key) => !const {'durationMs','curve','onStart','onComplete','onCancel'}.contains(key))) {
+        raw.keys.any((key) => !const {'id','durationMs','curve','onStart','onComplete','onCancel'}.contains(key))) {
       throw const FormatException('视觉属性过渡无效');
     }
     final duration = raw['durationMs'];
@@ -105,6 +106,58 @@ class VisualTransition {
         !const {'linear', 'easeIn', 'easeOut', 'easeInOut', 'easeInOutCubic'}
             .contains(curve)) {
       throw const FormatException('视觉属性过渡无效');
+    }
+    final id=raw['id'];
+    if(raw.containsKey('id') && (id is! String ||
+        !RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,63}
+      if(raw[name]==null)return null;
+      final action=VisualTap.parse(raw[name],scope);
+      if(action.leaves.any((leaf)=>leaf.nativeAction!=null || leaf.deferred!=null)) {
+        throw const FormatException('动画生命周期只能更新实例状态');
+      }
+      return action;
+    }
+    return VisualTransition(duration, curve as String,id:id as String?,
+        onStart:event('onStart'),onComplete:event('onComplete'),onCancel:event('onCancel'));
+  }
+
+  Map<String, Object> toJson() => {'durationMs': durationMs, 'curve': curve,
+    if(id!=null)'id':id!,
+    if(onStart!=null)'onStart':onStart!.toJson(),
+    if(onComplete!=null)'onComplete':onComplete!.toJson(),
+    if(onCancel!=null)'onCancel':onCancel!.toJson(),
+  };
+}
+
+Map<String, VisualTransition> parseVisualTransitions(
+  Object? raw,
+  Map<String, VisualExpression> bindings, {
+  required bool declared,
+  required bool legacyRotation,
+  Map<String,bool> scope=const {},
+}) {
+  // Compatibility with approved 0.2.0 manifests that depended on the old
+  // implicit playback-state rotation. An explicit map (including {}) opts
+  // out of that compatibility default. The renderer has no special case.
+  if (!declared) {
+    return legacyRotation
+        ? const {'rotation': VisualTransition(360, 'easeInOutCubic')}
+        : const {};
+  }
+  if (raw is! Map) throw const FormatException('视觉属性过渡无效');
+  final result = <String, VisualTransition>{};
+  for (final entry in raw.entries) {
+    final key = entry.key;
+    if (key is! String || !visualBoundRanges.containsKey(key) ||
+        !bindings.containsKey(key)) {
+      throw const FormatException('属性过渡需要对应的数值绑定');
+    }
+    result[key] = VisualTransition.parse(entry.value,scope);
+  }
+  return Map.unmodifiable(result);
+}
+).hasMatch(id))){
+      throw const FormatException('过渡标识无效');
     }
     VisualTap? event(String name) {
       if(raw[name]==null)return null;
