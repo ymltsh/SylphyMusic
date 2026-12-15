@@ -190,7 +190,7 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 
 ### 条件动作与拖动位移
 
-已有手势动作可组合为 `{label,when,then,otherwise?}`。when 使用已有布尔表达式，then/otherwise 为原有动作或同类条件声明；缺失条件值、未匹配且无 otherwise 均不执行。全部叶子动作安装时校验权限，释放执行时重新核验选中叶子；共享表达式及图层预算。没有增加专用切歌命令。拖动表达式可读取 `gesture.dx/dy`（从手势识别位置起的全局逻辑像素位移）及 `gesture.velocityX/Y`（释放时逻辑像素/秒，其他事件为零）；跟手图层可读取 `interaction.dx/dy`，非拖动时为零。保持单次释放提交、取消不提交与目标/曲目/会话失效保护。插件自行决定方向、距离、速度及动作。
+已有手势动作可组合为 `{label,when,then,otherwise?}`。when 使用已有布尔表达式，then/otherwise 为原有动作或同类条件声明；缺失条件值、未匹配且无 otherwise 均不执行。全部叶子动作安装时校验权限，释放执行时重新核验选中叶子；共享表达式及图层预算。没有增加专用切歌命令。拖动表达式可读取 `gesture.dx/dy`（从被接受手势的按下位置起的全局逻辑像素位移；释放采用最后一次已接受的拖动采样）及 `gesture.velocityX/Y`（释放时逻辑像素/秒，其他事件为零）；跟手图层可读取 `interaction.dx/dy`，非拖动时为零。保持单次释放提交、取消不提交与目标/曲目/会话失效保护。插件自行决定方向、距离、速度及动作。
 
 ### 弹层与视觉生命周期
 
@@ -210,4 +210,4 @@ iconScale 0.3–0.8、icons rounded/outlined/sharp。两类不接受绘制图层
 
 ### 手势授权的过渡后动作
 
-属性过渡可声明实例内唯一的 `id`（不可位于重复展开的子树）。手势状态赋值叶可附加 `after:{transition:"slide",nativeAction:{type:"player.next"}}`，例如 `{label:"确认滑动",set:"page",value:1,after:{transition:"slide",nativeAction:{type:"player.next"}}}`；同一个实例的目标属性可声明 `transitions:{translateX:{id:"slide",durationMs:250}}`。仅真实手势可授权这一播放命令，且须引起当帧目标属性变化，或从跟手状态释放时已达到该目标；未开始过渡或取消、重新定向、隐藏、目标/队列/曲目变化或会话失效时不得执行。新手势撤销旧授权。seek/volume 可像即时动作一样指定固定 value 或在 after 外层声明数值表达式，表达式在手势提交时求值并固定；实际完成时重新核验权限、路由及目标。命令至多执行一次，生命周期回调只可写实例状态，循环动画不能自动发命令。不提供延迟文件操作或目标切换。插件决定具体属性、曲线、条件、动作和状态复位策略。
+属性过渡可声明实例内唯一的 `id`（不可位于重复展开的子树）。手势状态赋值叶可附加 `after:{transition:"slide",nativeAction:{type:"player.next"}}`，例如 `{label:"确认滑动",set:"page",value:1,after:{transition:"slide",nativeAction:{type:"player.next"}}}`；同一个实例的目标属性可声明 `transitions:{translateX:{id:"slide",durationMs:250}}`。仅真实手势可授权这一播放命令，且须引起当帧目标属性变化，或从跟手状态释放时已达到该目标（包括拖动开始与释放被合并到同一构建帧的情况）。合法拖动可以再次赋相同状态值并授权新的具名过渡，空操作点击不会重新授权；未开始过渡或取消、重新定向、隐藏、目标/队列/曲目变化或会话失效时不得执行。新手势撤销旧授权。seek/volume 可像即时动作一样指定固定 value 或在 after 外层声明数值表达式，表达式在手势提交时求值并固定；实际完成时重新核验权限、路由及目标。命令至多执行一次，生命周期回调只可写实例状态，循环动画不能自动发命令。不提供延迟文件操作或目标切换。插件决定具体属性、曲线、条件、动作和状态复位策略。

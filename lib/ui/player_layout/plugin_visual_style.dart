@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:async';
 import 'package:flutter/foundation.dart' show mapEquals,listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 
 import '../../core/app_controller.dart';
 import '../../core/models.dart';
@@ -106,11 +107,13 @@ class PluginVisualLayers extends StatefulWidget {
 /// An in-memory, one-use gesture continuation. It never belongs to a guest,
 /// provider, persisted instance state, or animation lifecycle callback.
 class _DeferredVisualCommand {
-  _DeferredVisualCommand(this.name,this.action,this.target,this.session)
+  _DeferredVisualCommand(this.name,this.action,this.target,this.session,
+      {required this.fromDrag})
       :epoch=target.targetEpoch,queueEpoch=target.queueEpoch,
        ref=target.currentRef,index=target.snapshot.index,length=target.queueLength,
        tracks=List<String>.of(target.snapshot.tracks);
   final String name;
+  final bool fromDrag;
   final PluginNativeAction action;
   final PluginPlaybackTarget target;
   final Object session;
@@ -143,21 +146,35 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
   }
   void _deferValue(String key,Object value,String name,PluginNativeAction action){
     final owner=_session;
-    if(owner==null || _values[key]==value)return;
-    final command=_DeferredVisualCommand(name,action,widget.app.playbackTarget,owner);
-    if(!_canDefer(command))return;
+    final fromDrag=_dragOwner!=null;
+    // A real drag can end at the same state value as the preceding gesture.
+    // Its release still owns a new one-use authorization; taps with an
+    // unchanged state do not create a new continuation.
+    if(owner==null || (!fromDrag && _values[key]==value))return;
+    final command=_DeferredVisualCommand(name,action,widget.app.playbackTarget,owner,
+        fromDrag:fromDrag);
+    if(!_canDefer(command)){
+      widget.app.diagnostics.record('plugin_visual','continuation_rejected');
+      return;
+    }
+    widget.app.diagnostics.record('plugin_visual','continuation_armed');
     setState((){_values[key]=value;_deferred=command;});
     // Only a transition that actually starts during the gesture-triggered
     // rebuild may claim this authorization. Never leave an armed command.
     WidgetsBinding.instance.addPostFrameCallback((_){
-      if(identical(_deferred,command) && !command.claimed)_cancelDeferred();
+      if(identical(_deferred,command) && !command.claimed){
+        _cancelDeferred();
+        widget.app.diagnostics.record('plugin_visual','continuation_unclaimed');
+      }
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
-  Object? _claimDeferred(String? name){
+  Object? _claimDeferred(String? name,bool releaseOnly){
     final command=_deferred;
-    if(command==null || command.claimed || name!=command.name || !_canDefer(command))return null;
+    if(command==null || command.claimed || name!=command.name ||
+        (releaseOnly && !command.fromDrag) || !_canDefer(command))return null;
     command.claimed=true;
+    widget.app.diagnostics.record('plugin_visual','continuation_claimed');
     return command;
   }
   void _settleDeferred(Object? token,bool completed){
@@ -165,8 +182,12 @@ class _PluginVisualLayersState extends State<PluginVisualLayers> {
     if(command==null || !identical(command,token))return;
     _cancelDeferred();
     if(completed && _canDefer(command)){
+      widget.app.diagnostics.record('plugin_visual','continuation_dispatched');
       unawaited(PluginNativeActions.run(context,widget.app.plugins,
           widget.pluginId!,command.session,command.action));
+    }else{
+      widget.app.diagnostics.record('plugin_visual',
+          completed?'continuation_invalidated':'continuation_cancelled');
     }
   }
   bool _dragChanged(Object owner,Map<String,Object>? values){
@@ -319,7 +340,7 @@ class _PluginVisualRenderer extends StatelessWidget {
   final void Function(String,Object) setValue;
   final void Function(String,Object,String,PluginNativeAction) deferValue;
   final VoidCallback cancelDeferred;
-  final Object? Function(String?) claimDeferred;
+  final Object? Function(String?,bool) claimDeferred;
   final void Function(Object?,bool) settleDeferred;
   bool get interactive=>style.target==PlayerStyleTarget.component && !preview && session!=null;
   @override
@@ -581,7 +602,10 @@ class _PluginVisualRenderer extends StatelessWidget {
         if(!current())return;
         final read=lookup(sample);
         final selected=gesture.resolve(read);
-        if(selected==null || !canRun(selected))return;
+        if(selected==null || !canRun(selected)){
+          app.diagnostics.record('plugin_visual','gesture_no_authorized_action');
+          return;
+        }
         cancelDeferred();
         final value=selected.value?.evaluate(read);
         final action=selected.nativeAction;
@@ -699,7 +723,7 @@ class _PluginVisualRenderer extends StatelessWidget {
           onStart:()=>lifecycle(spec.onStart),
           onComplete:()=>lifecycle(spec.onComplete),
           onCancel:()=>lifecycle(spec.onCancel),
-          claim:()=>claimDeferred(spec.id),settle:settleDeferred,
+          claim:(releaseOnly)=>claimDeferred(spec.id,releaseOnly),settle:settleDeferred,
           builder:(value,child)=>buildAt(index+1,{...values,key:value},child),
         );
       }
@@ -775,7 +799,7 @@ class _VisualPropertyTransition extends StatefulWidget {
   final Widget child;
   final Widget Function(double,Widget) builder;
   final VoidCallback onStart,onComplete,onCancel;
-  final Object? Function() claim;
+  final Object? Function(bool releaseOnly) claim;
   final void Function(Object?,bool) settle;
   @override
   State<_VisualPropertyTransition> createState()=>_VisualPropertyTransitionState();
@@ -832,7 +856,7 @@ class _VisualPropertyTransitionState extends State<_VisualPropertyTransition>
     super.didUpdateWidget(old);
     if (!widget.active) {
       final cancelled = _running;
-      if (cancelled || _token != null) {
+      if (old.active || cancelled || _token != null) {
         _running = false;
         final generation = ++_generation;
         _cancelToken();
@@ -841,7 +865,18 @@ class _VisualPropertyTransitionState extends State<_VisualPropertyTransition>
       _snap(widget.target);
       return;
     }
-    if (old.active && old.target == widget.target) return;
+    // A short drag can begin and end between two Flutter builds. Its
+    // release is still a real gesture, but this transition never observed
+    // active=false. Only an idle, explicitly named transition may consume
+    // that release with zero remaining distance; never attach to an
+    // unrelated running animation.
+    final unchanged = old.active && old.target == widget.target;
+    Object? releaseToken;
+    if (unchanged) {
+      if (_running || _token != null) return;
+      releaseToken = widget.claim(true);
+      if (releaseToken == null) return;
+    }
     final from = _value;
     final cancelled = _running;
     _clock.stop();
@@ -849,7 +884,7 @@ class _VisualPropertyTransitionState extends State<_VisualPropertyTransition>
     _cancelToken();
     // A release at the exact destination has no remaining visual distance.
     // It can still complete the explicitly authorized gesture continuation.
-    final token = widget.claim();
+    final token = releaseToken ?? widget.claim(false);
     if (!old.active && old.target == widget.target && token == null) return;
     _token = token;
     final generation = ++_generation;
@@ -932,6 +967,7 @@ class _VisualGestureSurfaceState extends State<_VisualGestureSurface>{
   int? _epoch;
   TrackRef? _track;
   Offset _origin=Offset.zero;
+  _VisualGestureSample? _lastSample;
   PluginPlaybackTarget? _target;
   bool _valid()=>_owner!=null && widget.enabled && identical(_target,widget.target) &&
       _epoch==widget.target.targetEpoch && _track==widget.target.currentRef &&
@@ -941,6 +977,7 @@ class _VisualGestureSurfaceState extends State<_VisualGestureSurface>{
     final owner=_owner;
     if(owner==null)return;
     _owner=null;
+    _lastSample=null;
     _target?.removeListener(_targetChanged);
     _target=null;
     final notify=widget.previewChanged;
@@ -964,11 +1001,17 @@ class _VisualGestureSurfaceState extends State<_VisualGestureSurface>{
     if(!_valid()){_cancel();return;}
     final data=widget.previewAt(point);
     if(data==null){_cancel();return;}
-    if(!widget.previewChanged(_owner!,data))_cancel();
+    if(!widget.previewChanged(_owner!,data)){_cancel();return;}
+    _lastSample=point;
   }
   void _end(DragEndDetails details){
-    final sample=_VisualGestureSample(details.localPosition,
-        delta:details.globalPosition-_origin,velocity:details.velocity.pixelsPerSecond);
+    // Release carries velocity; position is the last accepted pointer
+    // sample, in the same coordinate system as the visible drag preview.
+    // Do not depend on a final coordinate from a transformed hit target.
+    final last=_lastSample;
+    if(last==null){_cancel();return;}
+    final sample=_VisualGestureSample(last.local,
+        delta:last.delta,velocity:details.velocity.pixelsPerSecond);
     final data=_valid()?widget.previewAt(sample):null;
     if(data!=null && widget.previewChanged(_owner!,data)){
       widget.onCommit?.call(sample);
@@ -987,6 +1030,7 @@ class _VisualGestureSurfaceState extends State<_VisualGestureSurface>{
     final horizontal=widget.enabled && widget.axis=='horizontal';
     final vertical=widget.enabled && widget.axis=='vertical';
     return GestureDetector(excludeFromSemantics:true,behavior:HitTestBehavior.opaque,
+      dragStartBehavior:DragStartBehavior.down,
       onTapUp:widget.onTapUp,onLongPressStart:widget.onLongPressStart,
       onHorizontalDragStart:horizontal?_start:null,
       onHorizontalDragUpdate:horizontal?(d)=>_update(_VisualGestureSample(d.localPosition,delta:d.globalPosition-_origin)):null,
