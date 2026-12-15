@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/root_contract.dart';
 import '../core/models.dart';
 import '../core/daily_model_record.dart';
 import '../core/recommendation_models.dart';
@@ -22,6 +23,7 @@ import 'diagnostic_logs.dart';
 enum DailyLetterStage { inviting, selecting, writing, sealing }
 
 /// Two independent daily snapshots, both based on the user's own library.
+@rootModule
 class RecommendationService {
   RecommendationService(
     this.db,

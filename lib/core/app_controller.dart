@@ -52,6 +52,8 @@ import 'models.dart';
 import 'recommendation_models.dart';
 import 'penpal_song_reference.dart';
 import 'appearance.dart';
+import 'local_playlist_actions.dart';
+import '../plugins/plugin_root_generated.dart';
 import 'desktop_preferences.dart';
 import 'listening_history.dart';
 import 'search_history.dart';
@@ -101,7 +103,7 @@ class SylphyApp extends ChangeNotifier {
   final DiagnosticLogs diagnostics;
   final MediaProxy proxy;
   final PlaybackCoordinator playback;
-  late final playbackTarget = PluginPlaybackTarget(playback, db, _pluginManager, plugins);
+  late final PluginPlaybackTarget playbackTarget = RootPluginPlaybackTarget(plugins.rootAccess, playback, db, _pluginManager, plugins);
   late final sleepTimer = PlaybackSleepTimer(onStop: playback.pause);
   AppLifecycleListener? _sleepLifecycle;
   final PlaylistSyncService cloud;
@@ -117,7 +119,12 @@ class SylphyApp extends ChangeNotifier {
   final Set<RefreshDomain> _reloadDomains = {};
   final ValueNotifier<int> recommendationListenable = ValueNotifier<int>(0);
   Future<void>? _backgroundResumeTask;
-  late final catalog = LibraryCatalog(db);
+  late final LibraryCatalog catalog = RootLibraryCatalog(plugins.rootAccess, db);
+  late final LocalPlaylistActions localPlaylists = RootLocalPlaylistActions(
+    plugins.rootAccess, db, cloud, () => reload(domains: {
+      RefreshDomain.playlists, RefreshDomain.recommendations,
+    }),
+  );
   late final _librarySortKeys = PluginLibrarySort(
     catalog: catalog,
     plugins: plugins,
@@ -125,8 +132,8 @@ class SylphyApp extends ChangeNotifier {
       if (!_disposed) catalogListenable.value = ++catalogRevision;
     },
   );
-  late final appearance = Appearance(db);
-  late final desktopPreferences = DesktopPreferences(db);
+  late final Appearance appearance = RootAppearance(plugins.rootAccess, db);
+  late final DesktopPreferences desktopPreferences = RootDesktopPreferences(plugins.rootAccess, db);
   late final desktopLyrics = DesktopLyrics(
     playback: playback,
     appearance: appearance,
@@ -135,9 +142,9 @@ class SylphyApp extends ChangeNotifier {
   late final apiSettings = ApiSettings(db, vault: vault);
   late final userProfile = RpUserProfileRepository(db);
   late final lrcApi = LrcApiClient(apiSettings, vault);
-  late final playerLayouts = PlayerLayoutStore(db);
+  late final PlayerLayoutStore playerLayouts = RootPlayerLayoutStore(plugins.rootAccess, db);
   late final history = ListeningHistory(db, playback);
-  late final searchHistory = SearchHistory(db);
+  late final SearchHistory searchHistory = RootSearchHistory(plugins.rootAccess, db);
   late final rpRuntime = RpRuntime(RpRepository(db));
   late final rpJournal = RpJournalService(
     RpJournalRepository(db),
@@ -167,7 +174,8 @@ class SylphyApp extends ChangeNotifier {
     playback,
     recommendationRepository,
   );
-  late final recommendations = RecommendationService(
+  late final RecommendationService recommendations = RootRecommendationService(
+    plugins.rootAccess,
     db,
     recommendationRepository,
     diagnostics: diagnostics,
@@ -343,6 +351,8 @@ class SylphyApp extends ChangeNotifier {
         int.tryParse(await db.setting('auto_sync_minutes') ?? '') ?? 360;
     app.autoSyncNotice = await db.setting('auto_sync_notice') == 'true';
     await app.reload();
+    app.plugins.rootAccess.musicDb = db;
+    app.plugins.rootAccess.target = app.playbackTarget;
     app.playbackTarget.register(app._pluginManager.host);
     PluginMusicApi(
       db: app.db,
@@ -408,6 +418,8 @@ class SylphyApp extends ChangeNotifier {
     );
     app._librarySortKeys.start();
     // Read the opt-in switch and activate plugins independently of playback.
+    app.localPlaylists;
+    app.recommendations; // Bind the generated query adapter before discovery.
     unawaited(app.plugins.startup());
     if (resumeBackground) {
       app._backgroundResumeTask = app._backgroundResume();
@@ -1107,7 +1119,8 @@ class SylphyApp extends ChangeNotifier {
   Future<void> toggleFavorite(Track track) async {
     if(track.displayOnly)throw StateError('此媒体未关联曲库');
     final id = favoritePlaylistId(track);
-    await cloud.toggleFavorite(track.ref, cloud: id != 'favorites');
+    if (id == 'favorites') return localPlaylists.toggleFavorite(track.ref);
+    await cloud.toggleFavorite(track.ref, cloud: true);
     await reload(domains: {
       RefreshDomain.playlists,
       RefreshDomain.recommendations,
@@ -1121,7 +1134,8 @@ class SylphyApp extends ChangeNotifier {
 
   Future<void> addPlaylist(String name, {SourceProfile? cloudSource}) async {
     if (cloudSource == null) {
-      await cloud.newLocal(name);
+      await localPlaylists.create(name);
+      return;
     } else {
       await cloud.createCloud(cloudSource, name);
     }

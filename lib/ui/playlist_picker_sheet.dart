@@ -27,14 +27,13 @@ Future<void> appendToPlaylistChoice(
 ) async {
   if (tracks.isEmpty) return;
   if (choice.newLocalName != null) {
-    await app.cloud.newLocal(
-      choice.newLocalName!,
-      keys: tracks.map((track) => track.key).toList(),
-    );
-    await app.reload();
+    await app.localPlaylists.create(choice.newLocalName!, tracks: tracks);
     return;
   }
   final target = choice.playlist!;
+  if (target.kind == PlaylistKind.local) {
+    return app.localPlaylists.append(target.id, tracks);
+  }
   final keys = await app.db.playlistKeys(target.id);
   if (target.kind == PlaylistKind.favorites) {
     final seen = keys.toSet();

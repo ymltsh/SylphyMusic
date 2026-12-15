@@ -1,5 +1,11 @@
 // Experimental SylphyMusic API 0.2.0. Bundled classic JS script; no Node globals.
 type SylphyJson = null | boolean | number | string | SylphyJson[] | {[key: string]: SylphyJson};
+type SylphyRootType = "bool" | "int" | "double" | "String" | "argb32" |
+  "TrackRef" | "CatalogQuery" | "milliseconds" | "LibraryViewPreferences" | "PlayerLayout" | string[] |
+  {nullable:SylphyRootType} | {list:SylphyRootType} | {map:SylphyRootType};
+type SylphyRootTrack = {ref:SylphyTrackRef|null; title:string; artist:string; album:string; durationMs:number; year:number; missing:boolean};
+type SylphyRootQuery = {view?:0|1|2|3; search?:string; sourceId?:string|null; sort?:string; descending?:boolean; groupKind?:"album"|"artist"|"folder"|null; groupKey?:string|null; blocked?:boolean; namedAlbumsOnly?:boolean};
+type SylphyRootPage = {total:number; rows:Array<{track:SylphyRootTrack; count:number; isFolder:boolean}>};
 type SylphyHandler = (payload: SylphyJson) => SylphyJson | void | Promise<SylphyJson | void>;
 interface SylphyHttpRequest {
   url: string;
@@ -69,7 +75,6 @@ type SylphyPageModel = {
   fields?: SylphyConfigField[];
   actions?: Record<string, string>;
 };
-interface SylphyTrackRef { sourceId: string; id: string }
 interface SylphyPortableTrackRef { version: 1; sourceKey: string; trackId: string }
 interface SylphyTrack {
   ref: SylphyTrackRef; title: string; artist: string; album: string;
@@ -242,6 +247,26 @@ interface SylphyApi {
   /** Own sort provider status; discover support using api.describe. */
   call(method: "library.sort.status", args?: Record<string, never>): Promise<{selected:boolean;active:boolean;status:"idle"|"preparing"|"ready"|"failed";completed:number;total:number|null}>;
   call(method: "log.write", args: {level: "info" | "warn" | "error"; message: string}): Promise<boolean>;
+  /** Experimental, requires host.root approval for this package. Restored after app.started. */
+  call(method: "root.discover", args?: Record<string, never>): Promise<{
+    methods: Record<string, {parameters: Record<string, SylphyRootType>; optional: Record<string,SylphyJson>; returns: string}>;
+    state: Record<string, string|null>;
+    stateTypes: Record<string, SylphyRootType>;
+  }>;
+  call(method: "root.open", args: {id:string; index?:number}): Promise<string>;
+  call(method: "root.snapshot", args: {handle:string}): Promise<SylphyJson>;
+  call(method: "root.release", args: {handle:string}): Promise<boolean>;
+  call(method: "root.original", args: {token:string}): Promise<SylphyJson>;
+  call<K extends keyof SylphyRootMethods>(method: "root.invoke", args: {id:K; args:SylphyRootMethods[K]["args"]}): Promise<SylphyRootMethods[K]["result"]>;
+  call<K extends keyof SylphyRootStates>(method: "root.get"|"root.watch", args:{id:K}):Promise<SylphyRootStates[K]>;
+  call(method: "root.invoke", args: {id: string; args?: Record<string, SylphyJson>}): Promise<SylphyJson>;
+  call(method: "root.get"|"root.watch", args: {id: string}): Promise<SylphyJson>;
+  call(method: "root.set", args: {id: string; value: SylphyJson}): Promise<null>;
+  call(method: "root.unwatch", args: {id: string}): Promise<null>;
+  hook(name: "root.changed", handler: (input: {id:string; value:SylphyJson}) => void|Promise<void>): void;
+  hook(name: `root.${"before"|"replace"|"after"}.${string}`, handler: (input: {
+    id:string; args: Record<string,SylphyJson>; value?:SylphyJson; token?:string
+  }) => SylphyJson|void|Promise<SylphyJson|void>): void;
   call(method: "api.describe", args?: Record<string, never>): Promise<{version: string; methods: string[]; networkOrigins?: string[] | null; events: string[]; extensions: {name: string; kind: "hook" | "provider"}[]}>;
   call(method: "tasks.schedule", args: {id: string; delayMs: number; intervalMs?: number; payload?: SylphyJson}): Promise<boolean>;
   call(method: "tasks.cancel", args: {id: string}): Promise<boolean>;
@@ -354,3 +379,107 @@ export type SylphyPlayerStyle = {editable?:Record<string,string>} & (
     thumbRadius?:number;amplitude?:number;wavelength?:number;segmentLength?:number;segmentGap?:number}}
   | {label:string;target:"controls";options?:{fill?:SylphyVisualColor;foreground?:SylphyVisualColor;
     radius?:number;iconScale?:number;icons?:"rounded"|"outlined"|"sharp"}});
+
+// Generated Root index. Do not edit below this line.
+type SylphyRootView = { view: number; sort: string; descending: boolean; songsByAdded: boolean; addedDescending: boolean };
+interface SylphyTrackRef { sourceId: string; id: string }
+interface SylphyRootMethods {
+  'Appearance.saveLibraryView': {args: {preferences: SylphyRootView}; result: null};
+  'Appearance.setLibraryCategory': {args: {index: number; enabled: boolean}; result: null};
+  'Appearance.setIconFamily': {args: {next: 'material'|'cupertino'|'pui'|'miui'}; result: null};
+  'Appearance.setUiStyle': {args: {next: 'material3'|'miuix'}; result: null};
+  'Appearance.setMiuixLiquidGlass': {args: {enabled: boolean}; result: null};
+  'Appearance.setSurfaceMaterial': {args: {material: 'standard'|'liquidGlass'|'hyperGlass'|'softGlass'}; result: null};
+  'Appearance.setOverflowDirection': {args: {direction: 'horizontal'|'vertical'}; result: null};
+  'Appearance.setMiuixDockWidth': {args: {width: 'short'|'long'}; result: null};
+  'Appearance.setStatusBarMode': {args: {mode: 'visible'|'hidden'|'nowPlaying'|'landscape'}; result: null};
+  'Appearance.setToolbarFoldMode': {args: {mode: 'always'|'automatic'|'never'}; result: null};
+  'Appearance.setArtistLibraryLayout': {args: {layout: 'list'|'grid'|'compact'}; result: null};
+  'Appearance.toggleCoverFlow': {args: {playlist: boolean}; result: null};
+  'Appearance.update': {args: {theme?: 'system'|'light'|'dark' | null; color?: number | null; visibility?: number | null; background?: boolean | null; frost?: boolean | null; solid?: boolean | null; playerFab?: boolean | null; miniPlayerBarStyle?: 'automatic'|'pc'|'standard' | null; lyricFont?: number | null; lyricPageWeight?: 'light'|'regular'|'standard'|'bold'|'heavy' | null; lyricSkyline?: boolean | null; lyricTheme?: 'classic'|'mist'|'ocean'|'sunset'|'neon'|'starlight'|'skyline' | null; miniLyricFont?: number | null; lyricPageColorMode?: 'album'|'system'|'fixed' | null; lyricPageFixedColor?: number | null; desktopLyricColorMode?: 'album'|'system'|'fixed' | null; desktopLyricFixedColor?: number | null; desktopLyricFontSize?: number | null}; result: null};
+  'DesktopPreferences.update': {args: {shortcuts?: boolean | null; volume?: boolean | null; extraControls?: boolean | null; compactCards?: boolean | null}; result: null};
+  'LocalPlaylistActions.create': {args: {name: string; tracks?: Array<SylphyTrackRef> | null}; result: {id:string; name:string; kind:"local"}};
+  'LocalPlaylistActions.rename': {args: {id: string; name: string}; result: null};
+  'LocalPlaylistActions.append': {args: {id: string; tracks: Array<SylphyTrackRef>}; result: null};
+  'LocalPlaylistActions.toggleFavorite': {args: {ref: SylphyTrackRef}; result: null};
+  'PlayerLayoutStore.save': {args: {layout: Record<string,SylphyJson>; asNew?: boolean}; result: null};
+  'PlayerLayoutStore.select': {args: {id: string | null}; result: null};
+  'SearchHistory.remember': {args: {value: string}; result: null};
+  'SearchHistory.remove': {args: {query: string}; result: null};
+  'SearchHistory.clear': {args: {}; result: null};
+  'LibraryCatalog.page': {args: {query: SylphyRootQuery; offset?: number; limit?: number}; result: SylphyRootPage};
+  'PluginPlaybackTarget.queueEntry': {args: {index: number}; result: SylphyRootTrack | null};
+  'PluginPlaybackTarget.play': {args: {}; result: null};
+  'PluginPlaybackTarget.pause': {args: {}; result: null};
+  'PluginPlaybackTarget.toggle': {args: {}; result: null};
+  'PluginPlaybackTarget.next': {args: {}; result: null};
+  'PluginPlaybackTarget.previous': {args: {}; result: null};
+  'PluginPlaybackTarget.seek': {args: {target: number}; result: null};
+  'PluginPlaybackTarget.setSpeed': {args: {value: number}; result: null};
+  'PluginPlaybackTarget.setVolume': {args: {value: number}; result: null};
+  'PluginPlaybackTarget.toggleMute': {args: {}; result: null};
+  'PluginPlaybackTarget.setPlaybackMode': {args: {mode: 'listLoop'|'singleLoop'|'shuffle'}; result: null};
+  'PluginPlaybackTarget.cyclePlaybackMode': {args: {}; result: null};
+  'PluginPlaybackTarget.setQueue': {args: {refs: Array<SylphyTrackRef>; start?: number; autoplay?: boolean}; result: null};
+  'PluginPlaybackTarget.enqueueAll': {args: {refs: Array<SylphyTrackRef>}; result: null};
+  'PluginPlaybackTarget.enqueueNextAll': {args: {refs: Array<SylphyTrackRef>}; result: null};
+  'PluginPlaybackTarget.enqueue': {args: {ref: SylphyTrackRef; next?: boolean}; result: null};
+  'PluginPlaybackTarget.jumpTo': {args: {index: number}; result: null};
+  'PluginPlaybackTarget.removeAt': {args: {index: number}; result: null};
+  'PluginPlaybackTarget.clearQueue': {args: {}; result: null};
+  'RecommendationService.dailyRefreshCount': {args: {}; result: number};
+}
+interface SylphyRootStates {
+  'Appearance.mode': 'system'|'light'|'dark';
+  'Appearance.uiStyle': 'material3'|'miuix';
+  'Appearance.seed': number;
+  'Appearance.lyricPageColorMode': 'album'|'system'|'fixed';
+  'Appearance.lyricPageFixedColor': number;
+  'Appearance.desktopLyricColorMode': 'album'|'system'|'fixed';
+  'Appearance.desktopLyricFixedColor': number;
+  'Appearance.desktopLyricFontSize': number;
+  'Appearance.backgroundVisibility': number;
+  'Appearance.albumCoverFlow': boolean;
+  'Appearance.playlistCoverFlow': boolean;
+  'Appearance.ambient': boolean;
+  'Appearance.glass': boolean;
+  'Appearance.solidBackground': boolean;
+  'Appearance.playerFab': boolean;
+  'Appearance.miniPlayerBarStyle': 'automatic'|'pc'|'standard';
+  'Appearance.lyricFontSize': number;
+  'Appearance.lyricPageWeight': 'light'|'regular'|'standard'|'bold'|'heavy';
+  'Appearance.lyricTheme': 'classic'|'mist'|'ocean'|'sunset'|'neon'|'starlight'|'skyline';
+  'Appearance.miniLyricFontSize': number;
+  'Appearance.iconFamily': 'material'|'cupertino'|'pui'|'miui';
+  'Appearance.libraryViewPreferences': SylphyRootView;
+  'Appearance.surfaceMaterial': 'standard'|'liquidGlass'|'hyperGlass'|'softGlass';
+  'Appearance.miuixLiquidGlass': boolean;
+  'Appearance.overflowDirection': 'horizontal'|'vertical';
+  'Appearance.miuixDockWidth': 'short'|'long';
+  'Appearance.statusBarMode': 'visible'|'hidden'|'nowPlaying'|'landscape';
+  'Appearance.toolbarFoldMode': 'always'|'automatic'|'never';
+  'Appearance.artistLibraryLayout': 'list'|'grid'|'compact';
+  'Appearance.seedHex': string;
+  'Appearance.libraryCategories': Array<number>;
+  'Appearance.lyricSkylineEnabled': boolean;
+  'DesktopPreferences.shortcutsEnabled': boolean;
+  'DesktopPreferences.showVolume': boolean;
+  'DesktopPreferences.showExtraControls': boolean;
+  'DesktopPreferences.compactPageCards': boolean;
+  'PlayerLayoutStore.loadFailed': boolean;
+  'PlayerLayoutStore.templates': Array<Record<string,SylphyJson>>;
+  'PlayerLayoutStore.active': Record<string,SylphyJson> | null;
+  'SearchHistory.entries': Array<string>;
+  'PluginPlaybackTarget.playbackMode': 'listLoop'|'singleLoop'|'shuffle';
+  'PluginPlaybackTarget.queueLength': number;
+  'PluginPlaybackTarget.hasMediaOrQueue': boolean;
+  'PluginPlaybackTarget.currentLibraryRef': SylphyTrackRef | null;
+  'PluginPlaybackTarget.remote': boolean;
+  'PluginPlaybackTarget.switching': boolean;
+  'PluginPlaybackTarget.available': boolean;
+  'PluginPlaybackTarget.playing': boolean;
+  'PluginPlaybackTarget.buffering': boolean;
+  'PluginPlaybackTarget.duration': number;
+  'PluginPlaybackTarget.speed': number;
+  'PluginPlaybackTarget.volume': number;
+}

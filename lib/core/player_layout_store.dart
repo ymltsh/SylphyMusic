@@ -5,9 +5,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import 'root_contract.dart';
 import '../data/app_db.dart';
 import 'player_layout.dart';
 
+@rootModule
 class PlayerLayoutStore extends ChangeNotifier {
   PlayerLayoutStore(this.db);
   final AppDb db;

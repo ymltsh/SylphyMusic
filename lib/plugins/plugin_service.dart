@@ -12,6 +12,7 @@ import '../core/models.dart';
 import '../services/sources.dart';
 import '../services/app_updates.dart';
 import 'plugin_manager.dart';
+import 'plugin_root.dart';
 import 'plugin_capabilities.dart';
 import 'plugin_resources.dart';
 import 'plugin_prompts.dart';
@@ -45,6 +46,7 @@ class PluginService extends ChangeNotifier {
         _store = PluginStore(root),
         _capabilities = PluginCapabilities(_db),
         _endpoints = PluginEndpoints(_db, vault) {
+    rootAccess = PluginRoot(_manager);
     prompts = PluginPrompts((owner,result) {
       if(!enabled || !owner.active)return;
       unawaited(_manager.request(owner.id,'event','ui.prompt.result',result,
@@ -168,6 +170,7 @@ class PluginService extends ChangeNotifier {
     });
   }
 
+  static const _rootKey = 'plugins.root.v1';
   static const _globalKey = 'plugins.enabled.v1';
   static const _registryKey = 'plugins.registry.v2';
   static const _legacyRegistryKey = 'plugins.registry.v1';
@@ -290,6 +293,81 @@ class PluginService extends ChangeNotifier {
   Future<void>? _shutdownTask;
   int _generation = 0;
   String? _notice;
+
+  late final PluginRoot rootAccess;
+
+  // One setting keeps the switch and approvals together. false means off,
+  // an object means on and maps each approved ID to its package digest.
+  Map<String, String> _rootGrants = {};
+
+  Future<void> _saveRoot(Map<String, String>? grants) async {
+    await _db.setSetting(_rootKey, jsonEncode(grants ?? false));
+    _rootGrants = grants ?? {};
+  }
+
+  Future<void> _pruneRootGrants(List<InstalledPlugin> records) async {
+    if (_rootGrants.isEmpty) return;
+    final retained = {
+      for (final plugin in records)
+        if (plugin.enabled &&
+            plugin.manifest.permissions.contains('host.root') &&
+            _rootGrants[plugin.id] == plugin.digest)
+          plugin.id: plugin.digest,
+    };
+    if (retained.length != _rootGrants.length) await _saveRoot(retained);
+  }
+
+  Future<void> _restoreRoot() async {
+    final saved = await _db.setting(_rootKey);
+    if (saved == null || saved == 'false') return;
+    try {
+      final grants = jsonDecode(saved);
+      if (grants is! Map<String, dynamic> ||
+          grants.values.any((value) => value is! String)) {
+        throw const FormatException();
+      }
+      _rootGrants = Map<String, String>.from(grants);
+      await _pruneRootGrants(_records);
+      if (!_closed) rootAccess.enable(true);
+    } on FormatException {
+      await _saveRoot(null);
+      _notice = '高级授权设置损坏，高级模式已关闭。';
+    }
+  }
+
+  Future<void> setRootMode(bool value) => _lock.synchronized(() async {
+    _requireEnabled();
+    if (value == rootAccess.enabled) return;
+    await _saveRoot(value ? <String, String>{} : null);
+    if (enabled) rootAccess.enable(value);
+    _notify();
+  });
+
+  Future<void> setRootGrant(InstalledPlugin plugin, Object identity, bool value) =>
+      _lock.synchronized(() async {
+    _requireEnabled();
+    final session = _manager.activeSession(plugin.id, identity);
+    if (!rootAccess.enabled || session == null ||
+        !identical(session, _manager.readySession(plugin.id)) ||
+        !_records.contains(plugin) || !plugin.enabled ||
+        !plugin.manifest.permissions.contains('host.root')) {
+      throw const PluginException('permission_denied');
+    }
+    final grants = {..._rootGrants};
+    if (value) {
+      grants[plugin.id] = plugin.digest;
+    } else {
+      grants.remove(plugin.id);
+    }
+    await _saveRoot(grants);
+    if (!value) {
+      rootAccess.revoke(plugin.id);
+    } else if (enabled && rootAccess.enabled &&
+        identical(session, _manager.readySession(plugin.id))) {
+      rootAccess.grant(session);
+    }
+    _notify();
+  });
 
   bool get enabled => _enabled && !_closed;
   bool get ready => _ready;
@@ -912,6 +990,7 @@ class PluginService extends ChangeNotifier {
         if (await _db.setting(_globalKey) != 'true' || _closed) return;
         if (await _db.setting(_activationKey) == 'true') {
           // A previous process stopped during activation. Fail closed.
+          await _saveRoot(null);
           await _db.setSetting(_globalKey, 'false');
           await _db.setSetting(_activationKey, 'false');
           _notice = '上次插件启动未正常结束，插件系统已关闭。';
@@ -923,7 +1002,8 @@ class PluginService extends ChangeNotifier {
         await _loadLegacyPluginNotice();
         await _loadPlayerShortcuts();
         if(_closed)return;
-        _enabled = true;
+        await _restoreRoot();
+        if (!_closed) _enabled = true;
       });
     } catch (_) {
       _enabled = false;
@@ -948,6 +1028,7 @@ class PluginService extends ChangeNotifier {
 
   Future<void> _setGlobalEnabled(bool value) async {
     if (!value) {
+      rootAccess.enable(false);
       // Revoke access before waiting for a queued settings write.
       _enabled = false;
       _endpoints.clearRoutes();
@@ -962,6 +1043,7 @@ class PluginService extends ChangeNotifier {
         // Shutdown drains this lock before closing the database. Do not
         // discard an explicit disable just because shutdown has started.
         await _db.setSetting(_globalKey, 'false');
+        await _saveRoot(null);
         final clean = await stopped;
         _records = [];
         _legacyNames=const {};
@@ -981,6 +1063,7 @@ class PluginService extends ChangeNotifier {
         return;
       }
       final records = _store.decode(await _db.setting(_registryKey));
+      await _saveRoot(null);
       await _db.setSetting(_globalKey, 'true');
       if (_closed) return;
       _records = records;
@@ -995,7 +1078,9 @@ class PluginService extends ChangeNotifier {
   }
 
   Future<void> _save(List<InstalledPlugin> records) async {
-    await _db.setSetting(_registryKey, _store.encode(records));
+    final encoded = _store.encode(records);
+    await _pruneRootGrants(records);
+    await _db.setSetting(_registryKey, encoded);
     _records = records;
     _notify();
   }
@@ -1109,7 +1194,12 @@ class PluginService extends ChangeNotifier {
         throw const PluginException('manifest_source_action_missing');
       }
       await _manager.request(plugin.id, 'event', 'app.started', null);
-      if (enabled) _manager.enableEvents(plugin.id);
+      if (enabled) {
+        _manager.enableEvents(plugin.id);
+        if (rootAccess.enabled && _rootGrants[plugin.id] == plugin.digest) {
+          rootAccess.grant(_manager.readySession(plugin.id)!);
+        }
+      }
     } catch (_) {
       _errors[plugin.id] = '启动失败，插件已停止。';
       try {
@@ -1330,7 +1420,7 @@ class PluginService extends ChangeNotifier {
     _requireEnabled();
     final current = _records.firstWhere((item) => item.id == expected.id);
     if (!identical(current, expected)) throw StateError('插件授权已变化');
-    if (!current.manifest.permissions.containsAll(grants)) {
+    if (grants.contains('host.root') || !current.manifest.permissions.containsAll(grants)) {
       throw const PluginException('permission_denied');
     }
     final origins = replaceNetworkOrigins
@@ -1545,6 +1635,7 @@ class PluginService extends ChangeNotifier {
   Future<void> _shutdown() async {
     _closed = true;
     _enabled = false;
+    rootAccess.enable(false);
     librarySortStatus.dispose();
     uiInvalidations.dispose();
     prompts.dispose();

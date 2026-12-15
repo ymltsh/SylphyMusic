@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 import 'package:flutter/material.dart';
 
+import 'root_contract.dart';
 import '../data/app_db.dart';
 
 /// Colour policy for a lyric surface. The desktop overlay currently supports
@@ -63,6 +64,7 @@ enum UiSurfaceMaterial { standard, liquidGlass, hyperGlass, softGlass }
 enum OverflowIconDirection { horizontal, vertical }
 
 /// The last main-library category and its existing shared sort preferences.
+@rootModel
 class LibraryViewPreferences {
   const LibraryViewPreferences({
     this.view = 0,
@@ -109,6 +111,7 @@ class LibraryViewPreferences {
   });
 }
 
+@rootModule
 class Appearance extends ChangeNotifier {
   Appearance(this.db);
   final AppDb db;

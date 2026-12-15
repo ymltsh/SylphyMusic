@@ -85,6 +85,12 @@ class PluginHost {
   }
   final int maxConcurrentCalls;
 
+  bool Function(PluginSession)? rootAccess;
+  bool _allows(PluginSession session, String? permission) =>
+      permission == 'host.root'
+          ? rootAccess?.call(session) == true
+          : permission == null || session.permissions.contains(permission);
+
   /// Only methods visible to this active, host-issued session are advertised.
   List<String> availableMethods(PluginSession session) {
     if (_closed || !identical(_sessions[session.id], session)) {
@@ -92,8 +98,7 @@ class PluginHost {
     }
     return [
       for (final entry in _methods.entries)
-        if (entry.value.permission == null ||
-            session.permissions.contains(entry.value.permission)) entry.key,
+        if (_allows(session, entry.value.permission)) entry.key,
     ]..sort();
   }
   final _methods = <String, _Method>{};
@@ -150,8 +155,7 @@ class PluginHost {
     }
     final entry = _methods[method];
     if (entry == null) throw const PluginException('unknown_method');
-    if (entry.permission != null &&
-        !session.permissions.contains(entry.permission)) {
+    if (!_allows(session, entry.permission)) {
       throw const PluginException('permission_denied');
     }
     final pending = _calls.putIfAbsent(session, () => <PluginCall>{});
@@ -165,7 +169,9 @@ class PluginHost {
     // triggers a lifecycle transition. A revoked queued call never starts.
     final work = Future<Object?>.microtask(() {
       call.checkActive();
-      return entry.handler(call, arguments);
+      // Keep nested public API calls out of the Root hook chain. A guest
+      // waiting on the bridge cannot service a new synchronous request.
+      return runZoned(() => entry.handler(call, arguments), zoneValues: {PluginCall: true});
     });
     void release() {
       call._cancelHandlers.clear();
