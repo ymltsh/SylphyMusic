@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.1.24",
-    "build": 139,
-    "name": "风灵音乐 v1.1.24",
+    "version": "1.1.25",
+    "build": 140,
+    "name": "风灵音乐 v1.1.25",
     "date": "2026-12-15",
-    "notes": "### 插件平台\n\n- 新增实验性 Plugin Root 高级扩展模式：默认关闭，开启需确认，按插件和安装包独立授权，支持撤销。\n- 支持已接入的宿主内部业务方法发现、调用、Before / After / Replace / Original Hook，以及状态读取、修改和订阅。\n- 首批覆盖播放目标、曲库、本地歌单、搜索历史、外观偏好、播放页模板等业务能力；同步自动生成器、SDK 与开发文档。内部契约不承诺跨版本兼容，不涉及 Android 系统 Root。\n\n### 稳定性修复\n\n- 优化插件视觉图层的动画生命周期，避免拖动过程中反复重建子树和重新加载封面。\n- 修复手势释放、快速拖动与具名动画过渡的授权衔接，改善相同状态下的连续切换与取消处理。\n- 对齐插件动画与原生播放设置，补充切换诊断信息。\n- 保持普通插件原有授权，滑动黑胶商店组件暂不恢复。\n\nLinux 和 macOS 安装包仍为实验性版本。\n",
+    "notes": "# 风灵音乐 1.1.25\n\n- 优化插件安装与更新：在商店直接获取或更新，一次确认普通权限及是否启用；已启用插件更新时默认继续启用。\n- 安装、仓库读取和插件启动失败时显示更具体的原因，便于定位清单、视觉组件、版本和权限问题；不再因其他插件的安装记录占用而限制正常安装。\n- 改善滑动黑胶切歌时的封面衔接，减少默认封面闪现；补充视觉过渡曲线支持。\n- 本机手动切换上一首或下一首（包括滑动黑胶）后自动播放新歌曲，即使切换前处于暂停状态；切换过程中主动暂停仍优先。\n- miuix 风格下默认底部导航栏与迷你播放器共用类玻璃材质，统一实时模糊与浮层阴影，保留原有导航交互。\n\n已有插件及配置保留，高级扩展仍需单独授权；唱片主题精选 0.6.3 无须重新安装。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.24%2B139/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.24%2B139/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.24%2B139/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.24%2B139/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.24%2B139/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.25%2B140/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.25%2B140/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.25%2B140/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.25%2B140/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.25%2B140/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.24%2B139"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.25%2B140"
   },
   "history": [
+    {
+      "version": "1.1.24",
+      "build": 139,
+      "name": "风灵音乐 v1.1.24",
+      "date": "2026-12-15",
+      "notes": "### 插件平台\n\n- 新增实验性 Plugin Root 高级扩展模式：默认关闭，开启需确认，按插件和安装包独立授权，支持撤销。\n- 支持已接入的宿主内部业务方法发现、调用、Before / After / Replace / Original Hook，以及状态读取、修改和订阅。\n- 首批覆盖播放目标、曲库、本地歌单、搜索历史、外观偏好、播放页模板等业务能力；同步自动生成器、SDK 与开发文档。内部契约不承诺跨版本兼容，不涉及 Android 系统 Root。\n\n### 稳定性修复\n\n- 优化插件视觉图层的动画生命周期，避免拖动过程中反复重建子树和重新加载封面。\n- 修复手势释放、快速拖动与具名动画过渡的授权衔接，改善相同状态下的连续切换与取消处理。\n- 对齐插件动画与原生播放设置，补充切换诊断信息。\n- 保持普通插件原有授权，滑动黑胶商店组件暂不恢复。\n\nLinux 和 macOS 安装包仍为实验性版本。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.24%2B139/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.24%2B139/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.24%2B139/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.24%2B139/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.24%2B139/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.24%2B139"
+    },
     {
       "version": "1.1.23",
       "build": 138,
