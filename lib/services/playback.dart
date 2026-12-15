@@ -2621,9 +2621,9 @@ class PlaybackCoordinator extends ChangeNotifier {
   }
 
   Future<void> next({bool manual = true}) async {
+    final wasRequested = _playRequested;
     if (manual) {
       _cancelFocusResume();
-      _userPaused = false;
     }
     diagnostics?.record(
       'playback',
@@ -2673,7 +2673,8 @@ class PlaybackCoordinator extends ChangeNotifier {
       // A user pause during cache.cancel must not be undone by the skip.
       if (navigationEpoch != _navigationEpoch) return;
       final autoplay =
-          (manual || _playRequested) &&
+          wasRequested &&
+          _playRequested &&
           !_userPaused &&
           intentGeneration == _playIntentGeneration;
       await _loadCurrent(autoplay: autoplay, manual: manual);
@@ -2684,8 +2685,8 @@ class PlaybackCoordinator extends ChangeNotifier {
 
   Future<void> previous() async {
     if (snapshot.tracks.isEmpty) return;
+    final wasRequested = _playRequested;
     _cancelFocusResume();
-    _userPaused = false;
     int? index;
     var hist = [...snapshot.history];
     if (hist.isNotEmpty) {
@@ -2714,7 +2715,10 @@ class PlaybackCoordinator extends ChangeNotifier {
       position = Duration.zero;
       cache.invalidatePreview();
       await _loadCurrent(
-        autoplay: !_userPaused && intentGeneration == _playIntentGeneration,
+        autoplay: wasRequested &&
+            _playRequested &&
+            !_userPaused &&
+            intentGeneration == _playIntentGeneration,
         manual: true,
       );
     } finally {

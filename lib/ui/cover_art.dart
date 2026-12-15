@@ -99,6 +99,10 @@ class _CoverArtState extends State<CoverArt> {
               ? fallback
               : Image.file(
                   snapshot.data!,
+                  // Retain the decoded image during a refresh of this
+                  // track only; a different identity must not show it.
+                  key: ValueKey(widget.track.ref),
+                  gaplessPlayback: true,
                   fit: BoxFit.cover,
                   cacheWidth:
                       (widget.size * MediaQuery.devicePixelRatioOf(context))

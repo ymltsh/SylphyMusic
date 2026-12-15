@@ -401,23 +401,19 @@ class _PluginVisualRenderer extends StatelessWidget {
         // Local queue identity is the actual reference at the requested index.
         // Remote pages carry an epoch and target generation. Current remote
         // media may be republished without a new queue revision.
-        // The currently published track already has its authoritative metadata.
-        // Avoid a new async lookup (and a placeholder) for that same entry.
+        // Becoming the current entry must not replace the queue-media
+        // subtree or release its decoded artwork. Published metadata is
+        // an update to that same entry, not a different widget identity.
         final current = target.current;
-        if (index == snap.index && current != null &&
-            current.ref == target.currentRef) {
-          return _layer(context,l,w,h,animate,scope,selectedMedia:true,media:current);
-        }
-        final key=(target,target.targetEpoch,target.queueEpoch,index,
-          target.remote?null:snap.tracks[index],
-          index==snap.index?target.currentRef:null,
-          index==snap.index?target.current?.artworkVersion:null,
-          index==snap.index?target.current?.displayArtworkResource:null,
-          index==snap.index?target.current?.title:null,
-          index==snap.index?target.current?.artist:null,
-          index==snap.index?target.current?.album:null);
+        final published = index == snap.index && current != null &&
+                current.ref == target.currentRef
+            ? current
+            : null;
+        final key = (target, target.targetEpoch, target.queueEpoch, index,
+            target.remote ? null : snap.tracks[index]);
         return _VisualQueueMedia(
-          key:ValueKey(key),target:target,index:index,
+          key: ValueKey(key), target: target, index: index,
+          published: published,
           builder:(context,media)=>_layer(context,l,w,h,animate,scope,
               selectedMedia:true,media:media));
       });
@@ -765,24 +761,45 @@ class _PluginVisualRenderer extends StatelessWidget {
   }
 }
 
-/// A layer requests only its selected entry. FutureBuilder is keyed by
-/// target/queue/index identity above, so stale results never paint a new slot.
+/// A layer requests only its selected entry. Its identity is the
+/// target/queue/index key above, not whether the entry is currently playing.
+/// Keep the same image subtree while authoritative current metadata arrives.
 class _VisualQueueMedia extends StatefulWidget {
-  const _VisualQueueMedia({super.key,required this.target,required this.index,
-    required this.builder});
+  const _VisualQueueMedia({
+    super.key,
+    required this.target,
+    required this.index,
+    required this.published,
+    required this.builder,
+  });
   final PluginPlaybackTarget target;
   final int index;
-  final Widget Function(BuildContext,Track?) builder;
+  final Track? published;
+  final Widget Function(BuildContext, Track?) builder;
   @override
-  State<_VisualQueueMedia> createState()=>_VisualQueueMediaState();
+  State<_VisualQueueMedia> createState() => _VisualQueueMediaState();
 }
-class _VisualQueueMediaState extends State<_VisualQueueMedia>{
-  late final Future<Track?> _entry=widget.target.queueEntry(widget.index);
+
+class _VisualQueueMediaState extends State<_VisualQueueMedia> {
+  late Track? _published = widget.published;
+  late final Future<Track?> _entry = _published != null
+      ? Future<Track?>.value(_published)
+      : widget.target.queueEntry(widget.index);
+
   @override
-  Widget build(BuildContext context)=>FutureBuilder<Track?>(
-    future:_entry,
-    builder:(context,snapshot)=>widget.builder(context,
-      snapshot.connectionState==ConnectionState.done?snapshot.data:null));
+  void didUpdateWidget(covariant _VisualQueueMedia oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Keep the last published metadata when the same entry leaves the
+    // current position. A new entry/revision gets a fresh keyed state.
+    if (widget.published != null) _published = widget.published;
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Track?>(
+    future: _entry,
+    builder: (context, snapshot) =>
+        widget.builder(context, _published ?? snapshot.data),
+  );
 }
 
 /// Lifecycle of a bound property. Initial mount is not a transition.
