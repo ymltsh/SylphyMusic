@@ -48,13 +48,13 @@
     {
       "id": "org.sylphy.record_themes",
       "name": "唱片主题精选",
-      "version": "0.6.6",
+      "version": "0.6.7",
       "apiVersion": "0.2.0",
-      "description": "修复实机诊断中 unchanged 阻止播放的问题：暂停状态手动切歌完成后直接请求播放，不再要求曲目快照先变化。保留所有主题、动画及诊断工具；更新后需重新授权 Root。",
+      "description": "新增唱片机：悬浮唱臂结合滑动黑胶，支持左右滑动切歌、唱片跟手滑入及唱臂自动抬起落针。保留经典黑胶、悬浮唱臂、发光黑胶、滑动黑胶及原有切歌热修复；更新后需重新授权 Root。",
       "author": "SylphyMusic",
       "category": "播放增强",
-      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/b607f371f0d04be9dff58558337d13bde7b48703/plugin-marketplace/plugins/record-themes-0.6.6.sylphyplugin",
-      "sha256": "1b65b85c87a39bdac3fa2bb7c0c0097d9b06e138970a63996cb0f453aaaff54c"
+      "url": "https://raw.githubusercontent.com/ymltsh/SylphyMusic/4857a411c64f9b4e738bb5c3de8dd990e0589213/plugin-marketplace/plugins/record-themes-0.6.7.sylphyplugin",
+      "sha256": "a803270548a5f9897eeb2b8ca2cfc76e41928a3a5c43fd74b38b2114533943a7"
     }
   ]
 }
