@@ -12,6 +12,7 @@ env:
   SYLPHY_PLUGIN_STORE_PUBLIC_KEY: ${{ vars.SYLPHY_PLUGIN_STORE_PUBLIC_KEY }}
 jobs:
   desktop:
+    if: github.ref != 'refs/heads/review/previous-track-arm64'
     strategy:
       fail-fast: false
       matrix:
@@ -60,4 +61,40 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: bash tool/ci_retry_maven.sh flutter build apk --debug --dart-define="SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$SYLPHY_PLUGIN_STORE_PUBLIC_KEY"
+      - name: Prefer Google's Central mirror for review runner
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/review.gradle <<'EOF'
+          def central = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          beforeSettings { settings ->
+            settings.pluginManagement.repositories {
+              maven { url = central }
+              google()
+              gradlePluginPortal()
+            }
+          }
+          beforeProject { project ->
+            project.buildscript.repositories.maven { url = central }
+            project.repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).all { repo ->
+              if (repo.url.toString().startsWith('https://repo.maven.apache.org/maven2')) {
+                repo.url = central
+              }
+            }
+          }
+          EOF
+      - name: Build independent ARM64 review APK
+        env:
+          SYLPHY_INTERNAL_DEBUG_SIGNING: '1'
+        run: |
+          bash tool/ci_retry_maven.sh flutter build apk --release --target-platform android-arm64 --dart-define="SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$SYLPHY_PLUGIN_STORE_PUBLIC_KEY"
+          mkdir review
+          cp build/app/outputs/flutter-apk/app-release.apk review/Sylphy-Previous-arm64.apk
+          cd review
+          sha256sum *.apk | tee SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Sylphy-Previous-arm64
+          path: review/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
