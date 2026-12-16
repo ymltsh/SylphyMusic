@@ -1,9 +1,11 @@
-# 唱片主题精选 0.6.6
+# 唱片主题精选 0.6.7
 
-0.6.5 实机诊断：Root 已授权，before/after 各触发一次，playCount=0，last.stage=unchanged；独立的 player.play 测试可以开始播放。撤销暂停状态下按曲目 ID 与队列索引是否变化否决播放的判断。暂停时手动上下首 Hook 完成后，当前曲目存在且未报告错误、仍是本机播放目标、没有检测到新的控制命令，即直接请求一次播放。不使用延迟任务、轮询或重试。对于原本正在播放且曲目未变化的操作，仍不补发。由于 Hook 不区分滑动和原生上下首，暂停时原生上下首即使因队列边界未切换，也可能重新播放当前曲目；未达到滑动阈值则不触发切歌 Hook。保留授权、现有防护、诊断工具、全部视觉定义。更新后需重新授权 Root。宿主不变，0.6.6 已经维护者实机验证有效。
+新增「唱片机」组件：在悬浮唱臂的唱盘外观基础上加入滑动黑胶的左右切歌、相邻唱片滑入、阻尼及边界回弹，沿用 280ms 切歌过渡。唱臂固定在上方，拖动及切歌过渡时抬起，结束后按播放状态落针。
+
+保留 0.6.6 全部四种组件、柔光背景、暂停时手动切歌自动播放热修复及诊断工具；插件 ID、API 0.2.0、JS 和权限不变。更新后需重新授权 Root。新版已完成静态结构、表达式与打包检查，尚未进行宿主实机测试。
 
 重新打包：
 
-    node tool/plugins/pack.mjs plugin-marketplace/plugins/record-themes-0.6.6.manifest.json plugin-marketplace/plugins/record-themes-0.6.6.js <新输出文件>
+    node tool/plugins/pack.mjs plugin-marketplace/plugins/record-themes-0.6.7.manifest.json plugin-marketplace/plugins/record-themes-0.6.7.js <新输出文件>
 
-安装包 33474 字节，SHA-256：`1b65b85c87a39bdac3fa2bb7c0c0097d9b06e138970a63996cb0f453aaaff54c`。
+安装包 62447 字节，SHA-256：`a803270548a5f9897eeb2b8ca2cfc76e41928a3a5c43fd74b38b2114533943a7`。
