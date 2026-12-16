@@ -67,6 +67,10 @@ jobs:
           cat > ~/.gradle/init.d/review.gradle <<'EOF'
           def central = 'https://maven-central.storage-download.googleapis.com/maven2/'
           beforeSettings { settings ->
+            settings.dependencyResolutionManagement.repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).all { repo ->
+              if (repo.url.toString().startsWith('https://repo.maven.apache.org/maven2')) repo.url = central
+            }
+            settings.buildscript.repositories.maven { url = central }
             settings.pluginManagement.repositories {
               maven { url = central }
               google()
@@ -75,6 +79,7 @@ jobs:
           }
           beforeProject { project ->
             project.buildscript.repositories.maven { url = central }
+            project.repositories.maven { url = central }
             project.repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).all { repo ->
               if (repo.url.toString().startsWith('https://repo.maven.apache.org/maven2')) {
                 repo.url = central
