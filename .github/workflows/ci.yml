@@ -79,7 +79,6 @@ jobs:
           }
           beforeProject { project ->
             project.buildscript.repositories.maven { url = central }
-            project.repositories.maven { url = central }
             project.repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).all { repo ->
               if (repo.url.toString().startsWith('https://repo.maven.apache.org/maven2')) {
                 repo.url = central
