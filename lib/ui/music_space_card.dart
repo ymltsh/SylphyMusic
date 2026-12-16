@@ -184,7 +184,7 @@ class _MusicSpaceCardState extends State<MusicSpaceCard>
                                 ValueListenableBuilder<String>(
                                   valueListenable: widget.preferredName,
                                   builder: (context, name, _) => Text(
-                                    name.isEmpty ? '我的音乐空间' : '$name的音乐空间',
+                                    name.isEmpty ? '我的音乐空间' : '${name}的音乐空间',
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.titleLarge?.copyWith(

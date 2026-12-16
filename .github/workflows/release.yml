@@ -30,7 +30,7 @@ env:
 
 concurrency:
   group: sylphy-standard-release
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' && github.event.before == '52b48b6a1fe88d161c4a1eb8955cdb8b7ec510c0' }}
 
 jobs:
   prepare:
