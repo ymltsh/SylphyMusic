@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import 'design_system/iconography.dart';
@@ -14,12 +15,14 @@ class MusicSpaceCard extends StatefulWidget {
   const MusicSpaceCard({
     super.key,
     required this.sources,
+    required this.preferredName,
     required this.playlistCount,
     this.compact = false,
     required this.onTap,
   });
 
   final List<SourceProfile> sources;
+  final ValueListenable<String> preferredName;
   final bool compact;
   final int playlistCount;
   final VoidCallback onTap;
@@ -178,10 +181,15 @@ class _MusicSpaceCardState extends State<MusicSpaceCard>
                                   ),
                                 ),
                                 SizedBox(height: widget.compact ? 6 : 12),
-                                Text(
-                                  '我的音乐空间',
-                                  style: theme.textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w600,
+                                ValueListenableBuilder<String>(
+                                  valueListenable: widget.preferredName,
+                                  builder: (context, name, _) => Text(
+                                    name.isEmpty ? '我的音乐空间' : '$name的音乐空间',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleLarge?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                                 SizedBox(height: widget.compact ? 4 : 8),

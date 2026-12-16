@@ -333,6 +333,7 @@ class SylphyApp extends ChangeNotifier {
       onHide: app._pluginBackgrounded,
     );
     await app.appearance.initialize();
+    await app.userProfile.loadPreferredName();
     await app.desktopPreferences.initialize();
     app.apiSettings.addListener(app._apiChanged);
     await app.apiSettings.initialize();
@@ -1723,6 +1724,7 @@ class SylphyApp extends ChangeNotifier {
     await rpJournal.shutdown();
     await apiSettings.cards.shutdown();
     apiSettings.dispose();
+    userProfile.dispose();
     await listeningAnalytics.shutdown();
     await recommendations.shutdown();
     await penpalMemory.shutdown();

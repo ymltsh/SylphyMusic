@@ -1149,6 +1149,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           ),
           children: [
             MusicSpaceCard(
+              preferredName: app.userProfile.preferredName,
               compact: compact,
               sources: app.sources,
               playlistCount: app.playlists.length,

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -27,9 +28,16 @@ class RpUserProfile {
 /// Keeps explicit user profile separate from inferred RP journal memories.
 /// Stored in the existing local settings table; no schema migration required.
 class RpUserProfileRepository {
-  const RpUserProfileRepository(this.database);
+  RpUserProfileRepository(this.database);
 
   final AppDb database;
+  final preferredName = ValueNotifier<String>('');
+
+  Future<void> loadPreferredName() async {
+    preferredName.value = (await database.setting(_nameKey) ?? '').trim();
+  }
+
+  void dispose() => preferredName.dispose();
   static const nameLimit = 40;
   static const biographyLimit = 800;
   static const _nameKey = 'rp_user_preferred_name';
@@ -78,6 +86,7 @@ class RpUserProfileRepository {
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
     });
+    this.preferredName.value = preferredName.trim();
   }
 
   static String? _validate(
