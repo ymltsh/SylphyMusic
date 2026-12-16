@@ -326,19 +326,6 @@ class _RecommendationLettersPageState extends State<RecommendationLettersPage> {
                 ),
               ),
             ),
-          SylphyPopupMenuButton<bool>(
-            tooltip: '切换来信来源',
-            icon: const SylphyNavigationGlyph(Icons.more_horiz_rounded),
-            onSelected: (legacy) {
-              if (_showLegacy == legacy) return;
-              _showLegacy = legacy;
-              _resetList();
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: false, child: Text('当前角色的来信')),
-              PopupMenuItem(value: true, child: Text('旧版未归属来信')),
-            ],
-          ),
           IconButton(
             tooltip: '关于我的音乐笔友',
             icon: const Icon(Icons.auto_stories_outlined),
@@ -355,6 +342,19 @@ class _RecommendationLettersPageState extends State<RecommendationLettersPage> {
             onPressed: _showLegacy || _letters.isEmpty || _loading
                 ? null
                 : _clearLetters,
+          ),
+          SylphyPopupMenuButton<bool>(
+            tooltip: '切换来信来源',
+            icon: const SylphyNavigationGlyph(Icons.more_horiz_rounded),
+            onSelected: (legacy) {
+              if (_showLegacy == legacy) return;
+              _showLegacy = legacy;
+              _resetList();
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: false, child: Text('当前角色的来信')),
+              PopupMenuItem(value: true, child: Text('旧版未归属来信')),
+            ],
           ),
         ],
       ),

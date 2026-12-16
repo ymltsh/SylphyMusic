@@ -80,10 +80,12 @@ class _HeaderControlSurface extends StatelessWidget {
     required this.child,
     required this.count,
     this.backdrop,
+    this.subtle = false,
   });
 
   final Widget child;
   final int count;
+  final bool subtle;
   final MiuixBackdrop? backdrop;
 
   @override
@@ -93,10 +95,14 @@ class _HeaderControlSurface extends StatelessWidget {
     final miuix = SylphyMiuixStyle.enabled(context);
     final palette = miuix ? MiuixTheme.of(context).colors : null;
     final surface = _headerControlColor(palette?.surface ?? scheme.surface);
+    final highContrast = MediaQuery.highContrastOf(context);
+    final soften = subtle && !highContrast;
     final shape = StadiumBorder(
-      side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .45)),
+      side: BorderSide(
+        color: scheme.outlineVariant.withValues(alpha: soften ? .16 : .45),
+      ),
     );
-    final useGlass = !MediaQuery.highContrastOf(context) &&
+    final useGlass = !highContrast &&
         SylphyIconScope.materialOf(context) != UiSurfaceMaterial.standard &&
         (backdrop != null || miuix);
     final contents = useGlass
@@ -108,7 +114,10 @@ class _HeaderControlSurface extends StatelessWidget {
             child: child,
           )
         : DecoratedBox(
-            decoration: ShapeDecoration(shape: shape, color: surface),
+            decoration: ShapeDecoration(
+              shape: shape,
+              color: soften ? surface.withValues(alpha: .24) : surface,
+            ),
             child: child,
           );
     // AppBar and MenuAnchor may impose a taller slot. The actual painted
@@ -180,17 +189,20 @@ class SylphyHeaderAction extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.backdrop,
+    this.subtle = false,
   });
 
   final MiuixBackdrop? backdrop;
   final IconData icon;
   final String tooltip;
   final VoidCallback onPressed;
+  final bool subtle;
 
   @override
   Widget build(BuildContext context) => _HeaderControlSurface(
     count: 1,
     backdrop: backdrop,
+    subtle: subtle,
     child: _HeaderControlTarget(
       icon: icon,
       tooltip: tooltip,
@@ -365,11 +377,13 @@ class SylphyFoldedMoreMenu extends StatefulWidget {
     required this.items,
     this.tooltip = '更多操作',
     this.backdrop,
+    this.subtle = false,
   });
 
   final MiuixBackdrop? backdrop;
   final List<Widget> items;
   final String tooltip;
+  final bool subtle;
 
   @override
   State<SylphyFoldedMoreMenu> createState() => _SylphyFoldedMoreMenuState();
@@ -485,6 +499,7 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
       return SylphyHeaderAction(
         key: _anchorKey,
         icon: Icons.more_horiz_rounded,
+        subtle: widget.subtle,
         tooltip: widget.tooltip,
         backdrop: widget.backdrop,
         onPressed: () => _openGlassMenu(
@@ -510,6 +525,7 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
             key: const ValueKey('sylphy-folded-more'),
             child: SylphyHeaderAction(
               icon: Icons.more_horiz_rounded,
+              subtle: widget.subtle,
               tooltip: widget.tooltip,
               backdrop: widget.backdrop,
               onPressed: () {

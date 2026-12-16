@@ -4,7 +4,6 @@ import '../services/llm_lyric_translation.dart';
 import '../services/api_settings.dart';
 
 import 'design_system/iconography.dart';
-import 'design_system/glass_surface.dart';
 
 import '../core/app_controller.dart';
 import '../core/appearance.dart';
@@ -374,6 +373,7 @@ class _LyricsPageState extends State<LyricsPage> {
     final appearance = widget.app.appearance;
     return SylphyFoldedMoreMenu(
       tooltip: '歌词更多',
+      subtle: true,
       items: [
         MenuItemButton(
           leadingIcon: const SylphyIcon(Icons.translate_rounded),
@@ -439,10 +439,11 @@ class _LyricsPageState extends State<LyricsPage> {
     padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
     child: Row(
       children: [
-        IconButton(
+        SylphyHeaderAction(
           tooltip: '返回播放页',
           onPressed: () => Navigator.maybePop(context),
-          icon: const SylphyNavigationGlyph(Icons.arrow_back_rounded),
+          icon: Icons.arrow_back_rounded,
+          subtle: true,
         ),
         const SizedBox(width: 4),
         PlayerCover(
