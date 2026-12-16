@@ -72,7 +72,7 @@ class FlutterMediaControllerBridge(private val app: SylphyApplication, engine: F
                         }
                         "jump" -> perform(value, result, Player.COMMAND_SEEK_TO_MEDIA_ITEM, Player.COMMAND_PLAY_PAUSE) { value.seekTo(args.getInt("index"), 0); value.play() }
                         "next" -> perform(value, result, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM) { value.seekToNextMediaItem() }
-                        "previous" -> perform(value, result, Player.COMMAND_SEEK_TO_PREVIOUS) { value.seekToPrevious() }
+                        "previous" -> perform(value, result, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM) { value.seekToPreviousMediaItem() }
                         "stop" -> perform(value, result, Player.COMMAND_STOP) { value.stop() }
                         "rate" -> perform(value, result, Player.COMMAND_SET_SPEED_AND_PITCH) { value.playbackParameters = PlaybackParameters(args.getDouble("value").toFloat()) }
                         "volume" -> perform(value, result, Player.COMMAND_SET_VOLUME) { value.volume = args.getDouble("value").toFloat() / 100 }

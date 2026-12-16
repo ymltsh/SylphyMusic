@@ -187,7 +187,9 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
         file?.delete()
         if (key != null) app.playbackLeaseReleased(key)
     }
-    private fun remember(index: Int) {
+    private fun rememberBeforeMovingTo(target: Int) {
+        // Only shuffle retraces listening history. Ordered playback follows queue neighbors even after a jump.
+        if (!shuffled || target == index) return
         history.add(index)
         if (history.size > 300) history.removeAt(0)
     }
@@ -699,7 +701,7 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
             } else {
                 val next = nextIndex(1)
                 if (next == null) { event(PlaybackEvent.NativeEnded(core.loadEpoch, core.intentEpoch)); abandonFocus(); notifyState(); saveCheckpoint() }
-                else { boundary = "completed"; remember(index); open(next, 0, core.desiredPlay) }
+                else { boundary = "completed"; rememberBeforeMovingTo(next); open(next, 0, core.desiredPlay) }
             }
             return
         }
@@ -811,14 +813,16 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
         if (queue.isEmpty()) return Futures.immediateVoidFuture()
         val target = when (seekCommand) {
             Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> nextIndex(1)
-            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> if (core.positionMs > 3000) index else nextIndex(-1)
+            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> nextIndex(-1)
             else -> mediaItemIndex
         }
         if (target != null && target in queue.indices) {
             val position = if (positionMs == C.TIME_UNSET) 0 else positionMs.coerceAtLeast(0)
             if (target != index || !loaded) {
                 boundary = "manualSkip"
-                if (seekCommand != Player.COMMAND_SEEK_TO_PREVIOUS && seekCommand != Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM) remember(index)
+                if (seekCommand != Player.COMMAND_SEEK_TO_PREVIOUS && seekCommand != Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM) {
+                    rememberBeforeMovingTo(target)
+                }
                 open(target, position, core.desiredPlay)
                 if (seekCommand == Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM) beginSeek(position, opening = true)
             }
@@ -835,6 +839,8 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
     }
     override fun handleSetRepeatMode(repeatMode: Int): ListenableFuture<*> { repeat = repeatMode; revision++; notifyState(); saveCheckpoint(); return Futures.immediateVoidFuture() }
     override fun handleSetShuffleModeEnabled(shuffleModeEnabled: Boolean): ListenableFuture<*> {
+        if (shuffled == shuffleModeEnabled) return Futures.immediateVoidFuture()
+        history.clear()
         shuffled = shuffleModeEnabled; revision++; order = queue.indices.toMutableList()
         if (shuffled && order.isNotEmpty()) { order.remove(index); order.shuffle(); order.add(0, index) }
         notifyState(); saveCheckpoint(); return Futures.immediateVoidFuture()
