@@ -207,7 +207,7 @@ Android 通过文件选择器导入的音乐会复制到应用管理目录；桌
 
 ## 许可证
 
-自有代码采用 [双重许可](LICENSE)。所有人均可选择 [AGPL-3.0-only](LICENSES/AGPL-3.0-only.txt)。符合条件的使用者也可选择 [MITNC-1.0](LICENSES/MITNC-1.0.txt)。MITNC 的限制不适用于 AGPL 授权。
+项目源码采用 [双重许可](LICENSE):[AGPL-3.0-only](LICENSES/AGPL-3.0-only.txt) OR [MITNC-1.0](LICENSES/MITNC-1.0.txt)
 
 libmpv、FFmpeg 等第三方依赖遵循各自许可证，详见 [原生依赖记录](docs/NATIVE_DEPENDENCIES.md)。
 
