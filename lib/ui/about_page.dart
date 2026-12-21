@@ -149,7 +149,7 @@ class _AboutPageState extends State<AboutPage> {
                               icon: Icons.album_outlined,
                               label: '纯粹',
                             ),
-                            _AboutPill(icon: Icons.code_rounded, label: '开源'),
+                            _AboutPill(icon: Icons.code_rounded, label: '源码公开'),
                           ],
                         ),
                         const SizedBox(height: 16),
@@ -190,7 +190,7 @@ class _AboutPageState extends State<AboutPage> {
                         ),
                         const SizedBox(height: 10),
                         const Text(
-                          '风灵音乐是一款免费、开源的私人音乐播放器，支持 Emby、Jellyfin、Plex、Navidrome / OpenSubsonic、WebDAV、飞牛音乐、本地音乐及第三方插件音源。你可以统一浏览音乐库、管理歌单，并通过可选的音乐笔友功能与喜欢的角色交流音乐。',
+                          '风灵音乐是一款免费、源码公开的私人音乐播放器，支持 Emby、Jellyfin、Plex、Navidrome / OpenSubsonic、WebDAV、飞牛音乐、本地音乐及第三方插件音源。你可以统一浏览音乐库、管理歌单，并通过可选的音乐笔友功能与喜欢的角色交流音乐。',
                           style: TextStyle(height: 1.65),
                         ),
                         const SizedBox(height: 10),
@@ -278,8 +278,8 @@ class _AboutPageState extends State<AboutPage> {
                         leading: const _AboutLeadingIcon(
                           icon: Icons.article_outlined,
                         ),
-                        title: const Text('开源许可证'),
-                        subtitle: const Text('查看本应用及依赖项的许可信息'),
+                        title: const Text('软件许可证'),
+                        subtitle: const Text('本应用采用 MITNC-1.0，点击查看依赖许可'),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => showLicensePage(
                           context: context,

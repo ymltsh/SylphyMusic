@@ -13,7 +13,7 @@
   <a href="https://sylphy.ymltsh.com/"><img src="https://img.shields.io/badge/%E5%AE%98%E7%BD%91-sylphy.ymltsh.com-5094B2?style=flat-square" alt="官网"></a>
   <a href="https://github.com/ymltsh/SylphyMusic/releases/latest"><img src="https://img.shields.io/github/v/release/ymltsh/SylphyMusic?label=%E6%AD%A3%E5%BC%8F%E7%89%88&color=5094B2&style=flat-square" alt="正式版"></a>
   <img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Android%20%7C%20Windows-5094B2?style=flat-square" alt="Android / Windows">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-5094B2?style=flat-square" alt="MIT License"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MITNC--1.0-5094B2?style=flat-square" alt="MITNC-1.0"></a>
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@
 
 <p align="center"><sub>音乐首页 · 沉浸播放 · 歌单封面流</sub></p>
 
-风灵音乐是一款免费、开源的私人音乐播放器，将**多来源音乐库、个性化播放与音乐笔友**融为一体。连接自己的音乐服务器、NAS 或本地收藏，让喜欢的角色从你的曲库中挑选音乐，与你交换关于音乐的信。
+风灵音乐是一款免费、源码公开的私人音乐播放器，将**多来源音乐库、个性化播放与音乐笔友**融为一体。连接自己的音乐服务器、NAS 或本地收藏，让喜欢的角色从你的曲库中挑选音乐，与你交换关于音乐的信。
 
 不内置在线曲库；AI 与插件均为可选功能。即使不开启它们，也可以使用完整的原生播放器。
 
@@ -207,11 +207,11 @@ Android 通过文件选择器导入的音乐会复制到应用管理目录；桌
 
 ## 许可证
 
-自有代码以 [MIT 许可证](LICENSE) 发布。libmpv、FFmpeg 等第三方依赖遵循各自许可证，详见 [原生依赖记录](docs/NATIVE_DEPENDENCIES.md)。
+自有代码采用 [MITNC-1.0（MIT + NO CLAUDE）](LICENSE)。libmpv、FFmpeg 等第三方依赖遵循各自许可证，详见 [原生依赖记录](docs/NATIVE_DEPENDENCIES.md)。
 
 > 每一封信，都是别人重要的思念，不存在不必送达的信件。
 >
 > ——《紫罗兰永恒花园》
 
 <p align="center"><sub>音乐与书信交织的浪漫，至死不渝。<br>
-© 2026 Sylphy Music · <a href="https://sylphy.ymltsh.com/">官网</a> · <a href="https://github.com/ymltsh/SylphyMusic">GitHub</a> · <a href="LICENSE">MIT License</a></sub></p>
+© 2026 Sylphy Music · <a href="https://sylphy.ymltsh.com/">官网</a> · <a href="https://github.com/ymltsh/SylphyMusic">GitHub</a> · <a href="LICENSE">MITNC-1.0</a></sub></p>
