@@ -47,6 +47,9 @@ flutter:
   shaders:
     - shaders/progressive_header_blur.frag
   assets:
+    - LICENSE
+    - LICENSES/AGPL-3.0-only.txt
+    - LICENSES/MITNC-1.0.txt
     - assets/icon.png
     - assets/about.png
     - assets/launcher_icons/

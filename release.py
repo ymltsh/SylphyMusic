@@ -262,7 +262,8 @@ def package_windows(windows, output, version, build, *, iscc=None):
         for path in sorted(windows.rglob('*')):
             if path.is_file() and path.suffix.lower() not in ('.pdb', '.zip'):
                 package.write(path, path.relative_to(windows))
-        for name in ['LICENSE', 'docs/THIRD_PARTY_LICENSES.txt', 'docs/NATIVE_DEPENDENCIES.md']:
+        for name in ['LICENSE', 'LICENSES/AGPL-3.0-only.txt', 'LICENSES/MITNC-1.0.txt',
+                     'docs/THIRD_PARTY_LICENSES.txt', 'docs/NATIVE_DEPENDENCIES.md']:
             package.write(ROOT / name, name)
         for path in (ROOT / 'docs/native_licenses').rglob('*'):
             if path.is_file():

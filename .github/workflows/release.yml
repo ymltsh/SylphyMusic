@@ -291,6 +291,7 @@ jobs:
           lipo -archs "$bundle/Contents/MacOS/$binary"
           mkdir -p dist/macos/payload
           cp LICENSE dist/macos/payload/
+          cp -R LICENSES dist/macos/payload/
           cp docs/THIRD_PARTY_LICENSES.txt docs/NATIVE_DEPENDENCIES.md dist/macos/payload/
           cp -R docs/native_licenses dist/macos/payload/
           printf '%s\n' 'Experimental macOS build. Not notarized. In-app updates are not supported.' > dist/macos/payload/README.txt

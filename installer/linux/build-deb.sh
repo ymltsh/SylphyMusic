@@ -27,6 +27,7 @@ ln -s ../lib/sylphy-music/sylphy_music "$root/usr/bin/sylphy-music"
 install -m 644 "$repo/assets/icon.png" "$root/usr/share/pixmaps/sylphy-music.png"
 install -m 644 "$repo/LICENSE" "$root/usr/share/doc/sylphy-music/copyright"
 cp "$repo/docs/THIRD_PARTY_LICENSES.txt" "$repo/docs/NATIVE_DEPENDENCIES.md" "$root/usr/share/doc/sylphy-music/"
+cp -a "$repo/LICENSES" "$root/usr/share/doc/sylphy-music/"
 cp -a "$repo/docs/native_licenses" "$root/usr/share/doc/sylphy-music/"
 cat >"$root/usr/share/applications/sylphy-music.desktop" <<'DESKTOP'
 [Desktop Entry]
