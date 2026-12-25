@@ -17,6 +17,7 @@ import 'package:synchronized/synchronized.dart';
 import '../core/models.dart';
 import '../data/app_db.dart';
 import 'audio_output_recovery_policy.dart';
+import 'audio_output_precision.dart';
 import 'early_resume_recovery_policy.dart';
 import 'artwork.dart';
 import 'cache.dart';
@@ -100,6 +101,8 @@ class PlaybackCoordinator extends ChangeNotifier {
   String replayGain = 'no';
   bool mixWithOthers = false;
   bool usbAudioConnected = false;
+  AudioOutputPrecision outputPrecision = AudioOutputPrecision.auto;
+  Future<void> setOutputPrecision(AudioOutputPrecision value) async {}
   bool eqEnabled = false;
   bool eqCanUndo = false;
   String eqPreset = 'flat';

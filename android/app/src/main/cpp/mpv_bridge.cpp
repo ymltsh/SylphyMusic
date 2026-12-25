@@ -37,12 +37,16 @@ struct Engine {
     void (*free_mem)(void*);
     bool loaded = false, diagnostics = false, eq_applied = false;
     bool ended = false, error = false, seek = false, restarted = false;
+    bool ao_init_failed = false, float_attempt = false;
+    int float_option_status = 0, format_status = 0, ao_status = 0;
+    std::string precision = "auto", requested_format = "unset", fallback_reason = "none";
     int reconfigs = 0;
     uint64_t diagnostic_sequence = 0;
     std::deque<std::string> records;
 };
 static double number(Engine* e, const char* property, double fallback = -1) {
-    double value = fallback; e->get(e->handle, property, 5, &value); return value;
+    double value = fallback;
+    return e->get(e->handle, property, 5, &value) >= 0 && std::isfinite(value) ? value : fallback;
 }
 static std::string token(Engine* e, const char* property) {
     char* raw = e->get_string(e->handle, property);
@@ -55,13 +59,27 @@ static void record(Engine* e, const char* event) {
     if (!e->diagnostics) return;
     std::ostringstream out;
     double position = number(e,"time-pos");
+    const auto backend = token(e,"current-ao");
+    const auto format = token(e,"audio-out-params/format");
+    const auto observed_fallback = e->fallback_reason != "none" ? e->fallback_reason
+        : backend == "opensles" ? "audiotrack_init_failed"
+        : format != "unknown" && e->requested_format != "unset" && format != e->requested_format
+            ? "negotiated_format_differs" : "none";
     out << "{\"event\":\"" << event << "\",\"native_seq\":" << ++e->diagnostic_sequence
         << ",\"native_uptime_ms\":" << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()
         << ",\"position_ms\":" << (std::isfinite(position) ? static_cast<int64_t>(position*1000) : -1)
         << ",\"sample_rate\":" << static_cast<int>(number(e,"audio-out-params/samplerate",0))
+        << ",\"decoded_sample_rate\":" << static_cast<int>(number(e,"audio-params/samplerate",0))
         << ",\"channels\":" << static_cast<int>(number(e,"audio-out-params/channel-count",0))
-        << ",\"audio_mode\":\"" << token(e,"current-ao") << "\",\"format\":\"" << token(e,"audio-out-params/format")
-        << "\",\"eq_active\":" << (e->eq_applied ? "true":"false")
+        << ",\"audio_mode\":\"" << backend << "\",\"format\":\"" << format
+        << "\",\"decoded_format\":\"" << token(e,"audio-params/format")
+        << "\",\"precision_mode\":\"" << e->precision
+        << "\",\"requested_format\":\"" << e->requested_format
+        << "\",\"fallback_reason\":\"" << observed_fallback
+        << "\",\"float_option_error\":" << std::max(0,-e->float_option_status)
+        << ",\"format_option_error\":" << std::max(0,-e->format_status)
+        << ",\"ao_option_error\":" << std::max(0,-e->ao_status)
+        << ",\"eq_active\":" << (e->eq_applied ? "true":"false")
         << ",\"output_reconfigs\":" << e->reconfigs << "}";
     if (e->records.size() == 128) e->records.pop_front();
     e->records.push_back(out.str());
@@ -79,7 +97,12 @@ static void events(Engine* e) {
         case 7: {
             auto* end = static_cast<mpv_event_end_file*>(event->data);
             if (end && end->reason == 0 && e->loaded) e->ended = true;
-            if (end && end->reason == 4) e->error = true;
+            if (end && end->reason == 4) {
+                e->error = true;
+                // MPV_ERROR_AO_INIT_FAILED from the public client ABI.
+                e->ao_init_failed = end->error == -14;
+                if (e->ao_init_failed) record(e,"mpv_audio_init_failed");
+            }
             e->loaded = false; break;
         }
         case 5: if (event->error < 0) e->error = true; break;
@@ -174,11 +197,47 @@ Java_com_ymltsh_sylphymusic_playback_NativeMpvEngine_create(JNIEnv* env, jobject
          {"pause", "yes"}, {"keep-open", "no"}, {"terminal", "no"},
          {"msg-level", "all=no"}, {"ao", "audiotrack,opensles"},
          {"gapless-audio", "no"}, {"sub-auto", "no"}, {"audio-pitch-correction", "yes"},
-         {"network-timeout", "15"}}) e->option(e->handle, pair.first, pair.second);
+         {"network-timeout", "15"}, {"audio-fallback-to-null", "no"}}) e->option(e->handle, pair.first, pair.second);
+    // Pinned mpv supports this option; explicitly request it and retain the
+    // result for diagnostics. Never assume an accepted option proves output.
+    e->float_option_status = e->option(e->handle, "audiotrack-pcm-float", "yes");
     if (e->initialize(e->handle) < 0) {
         e->destroy(e->handle); dlclose(e->library); delete e; fail(env); return 0;
     }
     return reinterpret_cast<jlong>(e);
+}
+
+// Called on the serialized worker after the old decoder has stopped, before
+// loadfile. Float is tried on AudioTrack first: if it cannot initialize then
+// Kotlin reopens once with s16 and the normal AudioTrack/OpenSL ES list.
+extern "C" JNIEXPORT void JNICALL
+Java_com_ymltsh_sylphymusic_playback_NativeMpvEngine_configurePrecision(
+    JNIEnv* env, jobject, jlong ptr, jstring mode, jboolean prefer_float, jboolean retry) {
+    auto* e = reinterpret_cast<Engine*>(ptr);
+    e->precision = utf(env, mode);
+    if (e->precision != "auto" && e->precision != "high" &&
+        e->precision != "compatible") { fail(env); return; }
+    e->fallback_reason = retry ? "float_ao_init_failed" : "none";
+    e->float_attempt = prefer_float && !retry && e->float_option_status >= 0;
+    if (prefer_float && !retry && e->float_option_status < 0)
+        e->fallback_reason = "float_option_unavailable";
+    if (e->float_attempt) {
+        e->requested_format = "float";
+        e->format_status = e->set(e->handle, "audio-format", "float");
+        e->ao_status = e->set(e->handle, "ao", "audiotrack");
+        if (e->format_status < 0 || e->ao_status < 0) {
+            e->fallback_reason = "float_option_rejected";
+            record(e,"audio_precision_option_rejected");
+            e->float_attempt = false;
+        }
+    }
+    if (!e->float_attempt) {
+        e->format_status = e->set(e->handle, "audio-format", "s16");
+        e->ao_status = e->set(e->handle, "ao", "audiotrack,opensles");
+    }
+    e->requested_format = e->float_attempt ? "float" : "s16";
+    record(e,"audio_precision_configured");
+    if (e->format_status < 0 || e->ao_status < 0) fail(env);
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_ymltsh_sylphymusic_playback_NativeMpvEngine_stop(JNIEnv* env, jobject, jlong ptr) {
@@ -225,7 +284,7 @@ Java_com_ymltsh_sylphymusic_playback_NativeMpvEngine_command(JNIEnv* env, jobjec
     values.push_back(nullptr);
     if (!strings.empty() && strings[0]=="loadfile") {
         // `af` is a persistent mpv property: retain EQ through seek and switch.
-        e->ended=false; e->error=false; e->seek=false; e->restarted=false;
+        e->ended=false; e->error=false; e->seek=false; e->restarted=false; e->ao_init_failed=false;
         record(e,"load_requested");
     }
     if (e->command(e->handle, 0, values.data()) < 0) fail(env);
@@ -240,8 +299,8 @@ Java_com_ymltsh_sylphymusic_playback_NativeMpvEngine_sample(JNIEnv* env, jobject
     e->get(e->handle, "duration", 5, &duration);
     e->get(e->handle, "pause", 3, &paused); // MPV_FORMAT_FLAG
     e->get(e->handle, "paused-for-cache", 3, &buffering);
-    double values[] = {pos * 1000, duration * 1000, double(paused), double(buffering), double(e->ended), double(e->error), double(e->loaded), double(e->seek), double(e->restarted)};
-    e->ended=false; e->error=false; e->seek=false; e->restarted=false;
+    double values[] = {pos * 1000, duration * 1000, double(paused), double(buffering), double(e->ended), double(e->error), double(e->loaded), double(e->seek), double(e->restarted), double(e->ao_init_failed), double(e->float_attempt)};
+    e->ended=false; e->error=false; e->seek=false; e->restarted=false; e->ao_init_failed=false;
     constexpr jsize count = sizeof(values) / sizeof(values[0]);
     auto result = env->NewDoubleArray(count);
     env->SetDoubleArrayRegion(result, 0, count, values);

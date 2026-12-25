@@ -14,6 +14,7 @@ import '../core/app_controller.dart';
 import '../core/appearance.dart';
 import '../core/player_layout.dart';
 import '../services/api_settings.dart' show LlmTier, SavedLlmModel;
+import '../services/audio_output_precision.dart';
 import '../services/llm_recommendations.dart';
 import 'about_page.dart';
 import 'app_background.dart';
@@ -895,6 +896,27 @@ class _SettingsPageState extends State<SettingsPage> {
           value: app.playback.mixWithOthers,
           onChanged: (value) =>
               _act(() => app.playback.setMixWithOthers(value)),
+        ),
+      ]),
+    if (_isAndroid)
+      _group('音频输出', [
+        SettingsSelect<AudioOutputPrecision>(
+          title: '音频输出精度',
+          description: switch (app.playback.outputPrecision) {
+            AudioOutputPrecision.auto => '根据音源选择 PCM 格式，优先保留精度，必要时回退。',
+            AudioOutputPrecision.high => '优先使用 32 位浮点 PCM，设备不支持时回退。',
+            AudioOutputPrecision.compatible => '优先使用 16 位 PCM，兼顾设备兼容性。',
+          },
+          value: app.playback.outputPrecision,
+          labels: const {
+            AudioOutputPrecision.auto: '自动（推荐）',
+            AudioOutputPrecision.high: '高精度模式',
+            AudioOutputPrecision.compatible: '兼容模式',
+          },
+          onChanged: (value) => _act(() => app.playback.setOutputPrecision(value)),
+        ),
+        const ListTile(
+          subtitle: Text('不强制升采样，也不保证绕过系统混音或重采样。'),
         ),
       ]),
     if (_isAndroid)

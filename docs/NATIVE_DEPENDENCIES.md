@@ -1,5 +1,7 @@
 # 原生媒体依赖记录
 
+Android 音频输出精度（1.1.30-beta）：继续使用下述固定的 mpv v0.41.0-1049-g0b7ed670f / FFmpeg 原生库，不更换播放器内核。该版本的 [AudioTrack 实现](https://github.com/mpv-player/mpv/blob/0b7ed670f/audio/out/ao_audiotrack.c) 默认允许 Float PCM，但仅在协商格式为浮点时采用它，并将采样率限制为请求值与系统原生采样率中的较小值。应用明确设置 `audio-format=float/s16`、`audiotrack-pcm-float=yes` 并记录返回值，不设置 `audio-samplerate`。Float 初始化失败时仅一次同曲目 s16 回退，仍优先 AudioTrack，随后 OpenSL ES；不承诺系统混音后的输出精度。
+
 2026-12-11 插件开发分支：新增 QuickJS-NG v0.16.2（[固定源码提交](https://github.com/quickjs-ng/quickjs/commit/1ab8676f4b6d6d669baeb5f21790fb9734636a20)，MIT），CMake 构建静态 qjs 并链接自有 sylphy_qjs 共享桥；不链接 quickjs-libc、不向脚本暴露 OS 或 native 模块。Android / Windows / Linux 云编译及实际加载尚待确认。原版许可证随现有 Flutter 原生许可资源目录分发：[许可证](../assets/native_licenses/quickjs-ng-LICENSE.txt)。未更换任何 mpv / FFmpeg 二进制。
 
 2026-11-13 De-click 更新：Android 使用固定的 mpv-android 2026-09-17 原生库（mpv v0.41.0-1049-g0b7ed670f），通过本地 media_kit_libs_android_audio 包装包提供三个 ABI；逐个核对上游 APK 的 SHA-256 后仅提取列出的原生依赖，不导入上游播放器应用、权限或 libplayer.so。替换旧精简库以获得 afade、ashowinfo 等音频滤镜。来源、对应源代码与完整依赖版本见 [新运行库说明](native_licenses/mpv-android-2026-09-17-NOTICE.md)，保留 GPL / LGPL 版权及许可证文本；原有 LGPL-only 构建记录属于历史。VM 注册改用 FFmpeg 的 av_jni_set_java_vm，仍只有 Media3 服务创建一个 mpv context。Windows 运行库未更换。

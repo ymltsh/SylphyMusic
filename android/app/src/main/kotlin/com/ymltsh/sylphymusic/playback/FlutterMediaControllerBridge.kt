@@ -89,7 +89,7 @@ class FlutterMediaControllerBridge(private val app: SylphyApplication, engine: F
                         }
                         "queue", "queue.append", "queue.insertNext", "queue.remove", "queue.clear",
                         "gain", "art", "invalidate", "retry", "mixWithOthers",
-                        "eqEnabled", "eqPreset", "eqBand", "eqUndo", "audioDiagnostics" -> custom(value, call.method, args, result)
+                        "eqEnabled", "eqPreset", "eqBand", "eqUndo", "audioDiagnostics", "outputPrecision" -> custom(value, call.method, args, result)
                         else -> result.notImplemented()
                     }
                 } catch (_: Exception) { result.error("media3_command", "媒体操作失败", null) }

@@ -48,6 +48,8 @@ class NativeMpvEngine(private val observed: (Long, DoubleArray) -> Unit,
         }
     }
     fun property(name: String, value: String) = set(handle, name, value)
+    fun configureOutput(mode: String, preferFloat: Boolean, retry: Boolean) =
+        configurePrecision(handle, mode, preferFloat, retry)
     fun command(vararg args: String) = command(handle, arrayOf(*args))
     fun stopAndDrain() = stop(handle)
     fun close(done: () -> Unit) {
@@ -60,6 +62,7 @@ class NativeMpvEngine(private val observed: (Long, DoubleArray) -> Unit,
     }
     private external fun create(): Long
     private external fun set(handle: Long, name: String, value: String)
+    private external fun configurePrecision(handle: Long, mode: String, preferFloat: Boolean, retry: Boolean)
     private external fun command(handle: Long, args: Array<String>)
     private external fun sample(handle: Long): DoubleArray
     private external fun stop(handle: Long)

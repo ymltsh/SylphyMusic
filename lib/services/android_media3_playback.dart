@@ -14,6 +14,7 @@ import 'package:uuid/uuid.dart';
 
 import '../core/models.dart';
 import 'artwork.dart';
+import 'audio_output_precision.dart';
 import 'listening_events.dart';
 import 'playback.dart';
 import 'sources.dart';
@@ -155,6 +156,7 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
     replayGain,
     mixWithOthers,
     usbAudioConnected,
+    outputPrecision,
     eqEnabled,
     eqCanUndo,
     eqPreset,
@@ -208,6 +210,7 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
     volume = (data['volume'] as num).toDouble();
     replayGain = data['gain'] as String? ?? 'no';
     mixWithOthers = data['mixWithOthers'] == true;
+    outputPrecision = AudioOutputPrecision.parse(data['outputPrecision']);
     eqEnabled = data['eqEnabled'] == true;
     eqCanUndo = data['eqCanUndo'] == true;
     eqPreset = data['eqPreset'] as String? ?? 'flat';
@@ -296,6 +299,7 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
           'lease': marker.path,
           'leaseRoot': p.join(cache.root.path, 'native-leases'),
           'leaseKey': sha256.convert(utf8.encode(ref.key)).toString(),
+          'known16BitLossless': isKnown16BitLossless(track.remote),
         };
       }
       if (track.missing) throw StateError('Missing remote audio');
@@ -305,7 +309,11 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
         final uri = await adapter.mediaUrl(track);
         final headers = await adapter.mediaHeaders();
         if (!valid()) throw StateError('Source changed');
-        return {'uri': uri.toString(), 'headers': headers};
+        return {
+          'uri': uri.toString(),
+          'headers': headers,
+          'known16BitLossless': isKnown16BitLossless(track.remote),
+        };
       } finally {
         _adapters.remove(adapter);
         adapter.close();
@@ -408,6 +416,10 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
   @override
   Future<void> setMixWithOthers(bool enabled) =>
       _command('mixWithOthers', {'value': enabled});
+
+  @override
+  Future<void> setOutputPrecision(AudioOutputPrecision value) =>
+      _command('outputPrecision', {'value': value.name});
 
   @override
   Future<void> setEqEnabled(bool enabled) =>
