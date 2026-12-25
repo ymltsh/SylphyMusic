@@ -447,7 +447,6 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         app.appearance.miuixLiquidGlass &&
         !MediaQuery.highContrastOf(context);
     final glassBackdrop = glassEnabled ? _dockBackdrop : null;
-    final plainHeaderBlur = !wide && app.appearance.glass;
     final extendNavigation = miuixPortrait || (!wide && glassEnabled);
     final dockReserve = miuixPortrait
         ? MiuixDockNavigation.reserveHeight(context)
@@ -575,11 +574,10 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     onSearch: _openSearch,
                     onSettings: _openSettings,
                     backdrop: glassBackdrop,
-                    plainBlur: plainHeaderBlur,
+                    reuseHeaderBackdrop: true,
                   ),
                   SylphyFoldedHeaderSlot(
                     visible: foldedHeader,
-                    plainBlur: plainHeaderBlur,
                     child: tab == 1
                         ? ValueListenableBuilder<LibraryCollapsedActions?>(
                             valueListenable: _libraryToolbarActions,
@@ -587,14 +585,14 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                                 SylphyFoldedMoreMenu(
                                   tooltip: '音乐库更多操作',
                                   backdrop: glassBackdrop,
-                                  plainBlur: plainHeaderBlur,
+                                  reuseHeaderBackdrop: true,
                                   items: _libraryMenuItems(actions),
                                 ),
                           )
                         : SylphyFoldedMoreMenu(
                             tooltip: '歌单更多操作',
                             backdrop: glassBackdrop,
-                            plainBlur: plainHeaderBlur,
+                            reuseHeaderBackdrop: true,
                             items: _playlistMenuItems(),
                           ),
                   ),

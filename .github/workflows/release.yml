@@ -1,10 +1,10 @@
 name: Publish standard release
 
 on:
-  # One-time 1.1.31 all-platform publication; other releases remain manual.
+  # One-time 1.1.30 all-platform publication; other releases remain manual.
   push:
     branches: [main]
-    paths: ['docs/releases/1.1.31.md']
+    paths: ['docs/releases/1.1.30.md']
   workflow_dispatch:
     inputs:
       mode:
@@ -57,15 +57,17 @@ jobs:
           version, build = m[1], int(m[2])
           beta = version.endswith('-beta')
           android_only = (version, build) == ('1.1.31-beta', 146)
-          if os.environ.get('GITHUB_EVENT_NAME') == 'push' and (version, build) != ('1.1.31', 147):
-              raise SystemExit('One-time push release is only for 1.1.31+147')
-          manifests = ['version.json', 'version-beta.json'] if beta or os.environ.get('GITHUB_EVENT_NAME') == 'push' else ['version.json']
+          if os.environ.get('GITHUB_EVENT_NAME') == 'push' and (version, build) != ('1.1.30', 148):
+              raise SystemExit('One-time push release is only for 1.1.30+148')
+          manifests = ['version.json', 'version-beta.json']
           for manifest in manifests:
               older = release.read_manifest(Path(manifest))['latest']
               if not (1 <= build <= 65535 and build > int(older['build']) and
-                      all(int(n) <= 65535 for n in version.split('-')[0].split('.')) and
-                      release.release_order({'version': version, 'build': build}) > release.release_order(older)):
-                  raise SystemExit('pubspec version/build must be newer than the relevant manifests and fit Windows version fields')
+                      all(int(n) <= 65535 for n in version.split('-')[0].split('.'))):
+                  raise SystemExit('Build must exceed both channel builds and fit Windows version fields')
+              # Stable releases advance the stable series independently of beta names.
+              if (beta or manifest == 'version.json') and release.release_order({'version': version, 'build': build}) <= release.release_order(older):
+                  raise SystemExit('Release version must be newer than the relevant channel')
           notes = Path('docs/releases') / (version + '.md')
           if not notes.is_file() or not notes.read_text(encoding='utf-8').strip():
               raise SystemExit(f'Missing release notes: {notes}')

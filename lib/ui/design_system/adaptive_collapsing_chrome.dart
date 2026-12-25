@@ -81,13 +81,13 @@ class _HeaderControlSurface extends StatelessWidget {
     required this.count,
     this.backdrop,
     this.subtle = false,
-    this.plainBlur = false,
+    this.reuseHeaderBackdrop = false,
   });
 
   final Widget child;
   final int count;
   final bool subtle;
-  final bool plainBlur;
+  final bool reuseHeaderBackdrop;
   final MiuixBackdrop? backdrop;
 
   @override
@@ -105,28 +105,28 @@ class _HeaderControlSurface extends StatelessWidget {
       ),
     );
     final material = SylphyIconScope.materialOf(context);
-    final defaultBlur = plainBlur &&
-        material == UiSurfaceMaterial.standard && !highContrast;
+    final reuseBackdrop = reuseHeaderBackdrop && !highContrast;
     final useGlass = !highContrast &&
         material != UiSurfaceMaterial.standard &&
         (backdrop != null || miuix);
-    final contents = useGlass
+    final contents = reuseBackdrop
+        ? SylphyFloatingSurface(
+            shape: const StadiumBorder(),
+            blur: false,
+            // The header already paints the backdrop. All materials keep
+            // only the outline and shadow here, without filtering it again.
+            child: DecoratedBox(
+              decoration: ShapeDecoration(shape: shape),
+              child: child,
+            ),
+          )
+        : useGlass
         ? SylphyGlassSurface(
             enabled: true,
             backdrop: backdrop,
             radius: _headerActionSize / 2,
             color: surface,
             child: child,
-          )
-        : defaultBlur
-        ? SylphyFloatingSurface(
-            shape: const StadiumBorder(),
-            blur: true,
-            // Paint the existing outline after blurring, so it stays crisp.
-            child: DecoratedBox(
-              decoration: ShapeDecoration(shape: shape),
-              child: child,
-            ),
           )
         : DecoratedBox(
             decoration: ShapeDecoration(
@@ -205,7 +205,7 @@ class SylphyHeaderAction extends StatelessWidget {
     required this.onPressed,
     this.backdrop,
     this.subtle = false,
-    this.plainBlur = false,
+    this.reuseHeaderBackdrop = false,
   });
 
   final MiuixBackdrop? backdrop;
@@ -213,14 +213,14 @@ class SylphyHeaderAction extends StatelessWidget {
   final String tooltip;
   final VoidCallback onPressed;
   final bool subtle;
-  final bool plainBlur;
+  final bool reuseHeaderBackdrop;
 
   @override
   Widget build(BuildContext context) => _HeaderControlSurface(
     count: 1,
     backdrop: backdrop,
     subtle: subtle,
-    plainBlur: plainBlur,
+    reuseHeaderBackdrop: reuseHeaderBackdrop,
     child: _HeaderControlTarget(
       icon: icon,
       tooltip: tooltip,
@@ -236,11 +236,11 @@ class SylphyHeaderActionCapsule extends StatelessWidget {
     required this.onSearch,
     required this.onSettings,
     this.backdrop,
-    this.plainBlur = false,
+    this.reuseHeaderBackdrop = false,
   });
 
   final MiuixBackdrop? backdrop;
-  final bool plainBlur;
+  final bool reuseHeaderBackdrop;
   final VoidCallback onSearch;
   final VoidCallback onSettings;
 
@@ -249,7 +249,7 @@ class SylphyHeaderActionCapsule extends StatelessWidget {
     key: const ValueKey('sylphy-header-action-capsule'),
     count: 2,
     backdrop: backdrop,
-    plainBlur: plainBlur,
+    reuseHeaderBackdrop: reuseHeaderBackdrop,
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -274,12 +274,10 @@ class SylphyFoldedHeaderSlot extends StatelessWidget {
     super.key,
     required this.visible,
     required this.child,
-    this.plainBlur = false,
   });
 
   final bool visible;
   final Widget child;
-  final bool plainBlur;
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
@@ -308,8 +306,7 @@ class SylphyFoldedHeaderSlot extends StatelessWidget {
               excluding: !visible,
               // A live backdrop filter should not be put inside an opacity
               // save layer or scaled during the width reveal.
-              child: SylphyIconScope.materialOf(context) == UiSurfaceMaterial.standard &&
-                  (!plainBlur || MediaQuery.highContrastOf(context))
+              child: SylphyIconScope.materialOf(context) == UiSurfaceMaterial.standard
                   ? Opacity(
                       opacity: progress,
                       child: Transform.scale(scale: .8 + .2 * progress, child: child),
@@ -404,14 +401,14 @@ class SylphyFoldedMoreMenu extends StatefulWidget {
     this.tooltip = '更多操作',
     this.backdrop,
     this.subtle = false,
-    this.plainBlur = false,
+    this.reuseHeaderBackdrop = false,
   });
 
   final MiuixBackdrop? backdrop;
   final List<Widget> items;
   final String tooltip;
   final bool subtle;
-  final bool plainBlur;
+  final bool reuseHeaderBackdrop;
 
   @override
   State<SylphyFoldedMoreMenu> createState() => _SylphyFoldedMoreMenuState();
@@ -528,6 +525,7 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
         key: _anchorKey,
         icon: Icons.more_horiz_rounded,
         subtle: widget.subtle,
+        reuseHeaderBackdrop: widget.reuseHeaderBackdrop,
         tooltip: widget.tooltip,
         backdrop: widget.backdrop,
         onPressed: () => _openGlassMenu(
@@ -554,7 +552,7 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
             child: SylphyHeaderAction(
               icon: Icons.more_horiz_rounded,
               subtle: widget.subtle,
-              plainBlur: widget.plainBlur,
+              reuseHeaderBackdrop: widget.reuseHeaderBackdrop,
               tooltip: widget.tooltip,
               backdrop: widget.backdrop,
               onPressed: () {
