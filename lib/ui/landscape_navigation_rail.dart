@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'design_system/iconography.dart';
+import 'design_system/sync_progress_ring.dart';
 
 /// Compact rail for Android landscape: main tabs scroll when height is short,
 /// while global actions remain reachable at the bottom without an AppBar.
@@ -13,6 +14,7 @@ class LandscapeNavigationRail extends StatelessWidget {
     required this.onSearch,
     required this.onSettings,
     this.backgroundColor,
+    this.showSyncProgress = false,
   });
 
   final List<NavigationRailDestination> destinations;
@@ -21,6 +23,7 @@ class LandscapeNavigationRail extends StatelessWidget {
   final VoidCallback onSearch;
   final VoidCallback onSettings;
   final Color? backgroundColor;
+  final bool showSyncProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +42,12 @@ class LandscapeNavigationRail extends StatelessWidget {
                 minWidth: 72,
                 backgroundColor: Colors.transparent,
                 selectedIndex: selectedIndex,
+                leading: showSyncProgress
+                    ? const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: SyncProgressRing(),
+                      )
+                    : null,
                 onDestinationSelected: onDestinationSelected,
                 destinations: destinations,
                 // Side icons only: no page titles in landscape.

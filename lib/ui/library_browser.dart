@@ -17,6 +17,7 @@ import 'cover_flow.dart';
 import 'cover_art.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 import 'design_system/miuix_adaptive.dart';
+import 'design_system/sync_progress_ring.dart';
 import 'playing_song_tile.dart';
 import 'library_group_page.dart';
 import 'route_player_bar.dart';
@@ -69,6 +70,7 @@ class LibraryBrowser extends StatefulWidget {
     this.songActions,
     this.viewControls,
     this.compactToolbar = false,
+    this.showSyncProgress = false,
     this.drawBehindHeader = false,
     this.onToolbarActionsChanged,
     this.coverFlow = false,
@@ -88,6 +90,7 @@ class LibraryBrowser extends StatefulWidget {
   final Widget? songActions;
   final Widget? viewControls;
   final bool compactToolbar;
+  final bool showSyncProgress;
   final bool drawBehindHeader;
   final ValueChanged<LibraryCollapsedActions>? onToolbarActionsChanged;
   final bool coverFlow;
@@ -1184,10 +1187,20 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
               icon: const SylphyIcon(Icons.close),
               onPressed: batch!.clear,
             ),
-            title: Text(
-              '已选 ${batch!.count} ${widget.query.countUnit}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            title: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    '已选 ${batch!.count} ${widget.query.countUnit}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (widget.showSyncProgress && !_toolbarFolded) ...[
+                  const SizedBox(width: 8),
+                  const SyncProgressRing(),
+                ],
+              ],
             ),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
@@ -1225,7 +1238,12 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
               icon: const SylphyIcon(Icons.play_circle, highlighted: true),
               onPressed: canAct ? () => _act(_play) : null,
             ),
-            title: Text(result == null ? '—' : '${result.total}', maxLines: 1),
+            title: widget.showSyncProgress && !_toolbarFolded
+                ? const Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: SyncProgressRing(),
+                  )
+                : Text(result == null ? '—' : '${result.total}', maxLines: 1),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

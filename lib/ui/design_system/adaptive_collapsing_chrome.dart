@@ -81,11 +81,13 @@ class _HeaderControlSurface extends StatelessWidget {
     required this.count,
     this.backdrop,
     this.subtle = false,
+    this.plainBlur = false,
   });
 
   final Widget child;
   final int count;
   final bool subtle;
+  final bool plainBlur;
   final MiuixBackdrop? backdrop;
 
   @override
@@ -102,8 +104,11 @@ class _HeaderControlSurface extends StatelessWidget {
         color: scheme.outlineVariant.withValues(alpha: soften ? .16 : .45),
       ),
     );
+    final material = SylphyIconScope.materialOf(context);
+    final defaultBlur = plainBlur &&
+        material == UiSurfaceMaterial.standard && !highContrast;
     final useGlass = !highContrast &&
-        SylphyIconScope.materialOf(context) != UiSurfaceMaterial.standard &&
+        material != UiSurfaceMaterial.standard &&
         (backdrop != null || miuix);
     final contents = useGlass
         ? SylphyGlassSurface(
@@ -112,6 +117,16 @@ class _HeaderControlSurface extends StatelessWidget {
             radius: _headerActionSize / 2,
             color: surface,
             child: child,
+          )
+        : defaultBlur
+        ? SylphyFloatingSurface(
+            shape: const StadiumBorder(),
+            blur: true,
+            // Paint the existing outline after blurring, so it stays crisp.
+            child: DecoratedBox(
+              decoration: ShapeDecoration(shape: shape),
+              child: child,
+            ),
           )
         : DecoratedBox(
             decoration: ShapeDecoration(
@@ -190,6 +205,7 @@ class SylphyHeaderAction extends StatelessWidget {
     required this.onPressed,
     this.backdrop,
     this.subtle = false,
+    this.plainBlur = false,
   });
 
   final MiuixBackdrop? backdrop;
@@ -197,12 +213,14 @@ class SylphyHeaderAction extends StatelessWidget {
   final String tooltip;
   final VoidCallback onPressed;
   final bool subtle;
+  final bool plainBlur;
 
   @override
   Widget build(BuildContext context) => _HeaderControlSurface(
     count: 1,
     backdrop: backdrop,
     subtle: subtle,
+    plainBlur: plainBlur,
     child: _HeaderControlTarget(
       icon: icon,
       tooltip: tooltip,
@@ -218,9 +236,11 @@ class SylphyHeaderActionCapsule extends StatelessWidget {
     required this.onSearch,
     required this.onSettings,
     this.backdrop,
+    this.plainBlur = false,
   });
 
   final MiuixBackdrop? backdrop;
+  final bool plainBlur;
   final VoidCallback onSearch;
   final VoidCallback onSettings;
 
@@ -229,6 +249,7 @@ class SylphyHeaderActionCapsule extends StatelessWidget {
     key: const ValueKey('sylphy-header-action-capsule'),
     count: 2,
     backdrop: backdrop,
+    plainBlur: plainBlur,
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -253,10 +274,12 @@ class SylphyFoldedHeaderSlot extends StatelessWidget {
     super.key,
     required this.visible,
     required this.child,
+    this.plainBlur = false,
   });
 
   final bool visible;
   final Widget child;
+  final bool plainBlur;
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
@@ -283,7 +306,10 @@ class SylphyFoldedHeaderSlot extends StatelessWidget {
             ignoring: !visible,
             child: ExcludeSemantics(
               excluding: !visible,
-              child: SylphyIconScope.materialOf(context) == UiSurfaceMaterial.standard
+              // A live backdrop filter should not be put inside an opacity
+              // save layer or scaled during the width reveal.
+              child: SylphyIconScope.materialOf(context) == UiSurfaceMaterial.standard &&
+                  (!plainBlur || MediaQuery.highContrastOf(context))
                   ? Opacity(
                       opacity: progress,
                       child: Transform.scale(scale: .8 + .2 * progress, child: child),
@@ -378,12 +404,14 @@ class SylphyFoldedMoreMenu extends StatefulWidget {
     this.tooltip = '更多操作',
     this.backdrop,
     this.subtle = false,
+    this.plainBlur = false,
   });
 
   final MiuixBackdrop? backdrop;
   final List<Widget> items;
   final String tooltip;
   final bool subtle;
+  final bool plainBlur;
 
   @override
   State<SylphyFoldedMoreMenu> createState() => _SylphyFoldedMoreMenuState();
@@ -526,6 +554,7 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
             child: SylphyHeaderAction(
               icon: Icons.more_horiz_rounded,
               subtle: widget.subtle,
+              plainBlur: widget.plainBlur,
               tooltip: widget.tooltip,
               backdrop: widget.backdrop,
               onPressed: () {

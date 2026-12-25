@@ -9,6 +9,7 @@ import '../core/recommendation_models.dart';
 import '../core/penpal_mailbox_models.dart';
 import 'app_db.dart';
 import 'listening_report_repository.dart';
+import 'rp_journal_repository.dart';
 
 /// Only metadata and source-scoped identities are read here; no audio downloads.
 class RecommendationRepository {
@@ -710,6 +711,56 @@ class RecommendationRepository {
     } catch (_) {
       return const [];
     }
+  }
+
+  /// Remove one archived letter and only its own attached conversation.
+  /// Recommendation snapshots, listening statistics and sent notes remain.
+  Future<void> deleteLetter({required int id, required String cardId}) async {
+    await database.db.transaction((tx) async {
+      final rows = await tx.query(
+        'recommendation_letters',
+        columns: ['local_day', 'generation'],
+        where: 'id=? AND card_id=?',
+        whereArgs: [id, cardId],
+        limit: 1,
+      );
+      if (rows.isEmpty) return;
+      final row = rows.single;
+      final letterKey = '${row['local_day']}:${row['generation']}';
+      await tx.delete(
+        'recommendation_letters',
+        where: 'id=? AND card_id=?',
+        whereArgs: [id, cardId],
+      );
+      await tx.update(
+        'penpal_outbox',
+        {'reply_letter_id': null},
+        where: 'card_id=? AND reply_letter_id=?',
+        whereArgs: [cardId, id],
+      );
+      await tx.rawDelete('''
+        DELETE FROM penpal_memory_events
+        WHERE card_id=? AND (related_letter_key=? OR
+          (kind='chat_preference' AND source_key IN (
+            SELECT 'chat:' || id FROM penpal_chat_messages
+            WHERE persona_key=? AND letter_key=?
+          )))
+      ''', [cardId, letterKey, cardId, letterKey]);
+      await tx.delete(
+        'penpal_chat_messages',
+        where: 'persona_key=? AND letter_key=?',
+        whereArgs: [cardId, letterKey],
+      );
+      final removedEvidence = await tx.delete(
+        'rp_journal_queue',
+        where: 'card_id=? AND conversation_key=?',
+        whereArgs: [cardId, letterKey],
+      );
+      if (removedEvidence > 0) {
+        // Keep other source evidence and rebuild summaries without this letter.
+        await RpJournalRepository.discardAndRequeue(tx, cardId);
+      }
+    });
   }
 
   Future<void> clearLetters({String? cardId}) async {

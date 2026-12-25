@@ -25,8 +25,30 @@ class PlayerMetadataLinks extends StatelessWidget {
   final bool preview;
   final PluginTextEffects? effects;
 
-  void _open(BuildContext context, bool album) {
-    final t = track!;
+  Future<void> _open(BuildContext context, bool album) async {
+    var t = track!;
+    if (!album) {
+      final artists = t.artistNames;
+      if (artists.length > 1) {
+        final selected = await showDialog<String>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: const Text('选择艺术家'),
+            children: [
+              for (final artist in artists)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, artist),
+                  child: Text(artist),
+                ),
+            ],
+          ),
+        );
+        if (selected == null || !context.mounted) return;
+        t = t.forArtist(selected);
+      } else if (artists.isNotEmpty) {
+        t = t.forArtist(artists.single);
+      }
+    }
     // Match the catalog's normalization of each field independently.
     final key = album
         ? '${(t.albumArtist.isEmpty ? t.artist : t.albumArtist).trim().toLowerCase()}|${t.album.trim().toLowerCase()}'
@@ -38,9 +60,8 @@ class PlayerMetadataLinks extends StatelessWidget {
           app: app,
           track: t,
           album: album,
-          query: CatalogQuery(sort: album ? 'track_number' : 'name').songsIn(
-            album ? 'album' : 'artist', key,
-          ),
+          query: CatalogQuery(sort: album ? 'track_number' : 'name')
+              .songsIn(album ? 'album' : 'artist', key),
           onAction: (action, track) =>
               performTrackAction(context, app, action, track),
         ),

@@ -34,6 +34,11 @@ class PluginLibrarySort {
     SELECT t.artist FROM tracks t JOIN sources s ON s.id=t.source_id
       WHERE t.missing=0 AND s.enabled=1 AND t.artist IS NOT NULL
     UNION
+    SELECT a.name FROM track_artists a JOIN tracks t
+      ON t.source_id=a.source_id AND t.id=a.id
+      JOIN sources s ON s.id=t.source_id
+      WHERE t.missing=0 AND s.enabled=1
+    UNION
     SELECT t.album FROM tracks t JOIN sources s ON s.id=t.source_id
       WHERE t.missing=0 AND s.enabled=1 AND t.album IS NOT NULL
   ''';

@@ -31,6 +31,7 @@ class _RecommendationLettersPageState extends State<RecommendationLettersPage> {
   static const _pageSize = 30;
   final List<RecommendationLetter> _letters = [];
   bool _loading = false;
+  bool _deletingLetter = false;
   bool _hasMore = true;
   bool _showLegacy = false;
   int _epoch = 0;
@@ -94,7 +95,7 @@ class _RecommendationLettersPageState extends State<RecommendationLettersPage> {
   }
 
   Future<void> _clearLetters() async {
-    if (_loading || _showLegacy) return;
+    if (_loading || _showLegacy || _deletingLetter) return;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -171,26 +172,96 @@ class _RecommendationLettersPageState extends State<RecommendationLettersPage> {
     ),
   );
 
-  Widget _letterMore(RecommendationLetter letter) =>
-      letter.cardId != _currentCard
-      ? const SizedBox.shrink()
-      : SylphyPopupMenuButton<String>(
-          tooltip: '更多',
-          icon: const SylphyIcon(Icons.more_horiz_rounded),
-          onSelected: (action) =>
-              action == 'chat' ? _replyToLetter(letter) : _leaveNote(letter),
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'chat', child: Text('与笔友聊天')),
-            PopupMenuItem(value: 'mailbox', child: Text('给笔友留言')),
+  Future<void> _deleteLetter(
+    RecommendationLetter letter, {
+    BuildContext? detailContext,
+  }) async {
+    if (_deletingLetter || _loading || !mounted) return;
+    setState(() => _deletingLetter = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: detailContext ?? context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('删除这封信？'),
+          content: const Text(
+            '这封信及关联的聊天和记忆将被删除，其他信件和推荐曲目不受影响。此操作无法撤销。',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('删除'),
+            ),
           ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      // Invalidate any pending reply before removing its underlying letter.
+      widget.app.penpalMemory.revision++;
+      await widget.app.recommendationRepository.deleteLetter(
+        id: letter.id,
+        cardId: letter.cardId,
+      );
+      if (!mounted) return;
+      if (letter.cardId == (_showLegacy ? '' : _currentCard)) {
+        // An offset-based page already in flight must not append stale rows.
+        _resetList();
+      }
+      if (detailContext != null &&
+          detailContext.mounted &&
+          ModalRoute.of(detailContext)?.isCurrent == true) {
+        Navigator.of(detailContext).pop();
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('删除失败，请稍后重试')),
         );
+      }
+    } finally {
+      if (mounted) setState(() => _deletingLetter = false);
+    }
+  }
+
+  Widget _letterMore(
+    RecommendationLetter letter, {
+    BuildContext? detailContext,
+  }) => SylphyPopupMenuButton<String>(
+    tooltip: '更多',
+    icon: const SylphyIcon(Icons.more_horiz_rounded),
+    enabled: !_deletingLetter,
+    onSelected: (action) {
+      switch (action) {
+        case 'chat':
+          unawaited(_replyToLetter(letter));
+        case 'mailbox':
+          unawaited(_leaveNote(letter));
+        case 'delete':
+          unawaited(_deleteLetter(letter, detailContext: detailContext));
+      }
+    },
+    itemBuilder: (_) => [
+      if (letter.cardId == _currentCard) ...const <PopupMenuItem<String>>[
+        PopupMenuItem(value: 'chat', child: Text('与笔友聊天')),
+        PopupMenuItem(value: 'mailbox', child: Text('给笔友留言')),
+      ],
+      PopupMenuItem<String>(
+        value: 'delete',
+        enabled: !_loading,
+        child: const Text('删除这封信'),
+      ),
+    ],
+  );
 
   void _openLetter(RecommendationLetter letter) {
     final coversFuture = _coversForLetter(letter);
     Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
+        builder: (detailContext) => Scaffold(
           appBar: sylphyGradientAppBar(
             title: Text('${letter.day} · 第 ${letter.generation + 1} 封信'),
           ),
@@ -291,7 +362,10 @@ class _RecommendationLettersPageState extends State<RecommendationLettersPage> {
                                           .join('\n'),
                                     ),
                                   ),
-                                  _letterMore(letter),
+                                  _letterMore(
+                                    letter,
+                                    detailContext: detailContext,
+                                  ),
                                 ],
                               ),
                             ),
@@ -339,7 +413,8 @@ class _RecommendationLettersPageState extends State<RecommendationLettersPage> {
           IconButton(
             tooltip: '清空文案存档',
             icon: const Icon(Icons.delete_outline),
-            onPressed: _showLegacy || _letters.isEmpty || _loading
+            onPressed:
+                _showLegacy || _letters.isEmpty || _loading || _deletingLetter
                 ? null
                 : _clearLetters,
           ),

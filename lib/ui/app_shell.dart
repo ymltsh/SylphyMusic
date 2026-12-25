@@ -43,6 +43,7 @@ import '../data/library_catalog.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 import 'design_system/glass_surface.dart';
 import 'design_system/ui_style_availability.dart';
+import 'design_system/sync_progress_ring.dart';
 import 'design_system/miuix_adaptive.dart';
 import 'miuix/miuix_ambient_background.dart';
 import 'miuix/miuix_dock_navigation.dart';
@@ -446,6 +447,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         app.appearance.miuixLiquidGlass &&
         !MediaQuery.highContrastOf(context);
     final glassBackdrop = glassEnabled ? _dockBackdrop : null;
+    final plainHeaderBlur = !wide && app.appearance.glass;
     final extendNavigation = miuixPortrait || (!wide && glassEnabled);
     final dockReserve = miuixPortrait
         ? MiuixDockNavigation.reserveHeight(context)
@@ -480,7 +482,6 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     final main = Column(
       key: _mainContentKey,
       children: [
-        if (app.busy && wide) const LinearProgressIndicator(),
         Expanded(
           // Navigation width does not force the user's normal floating bar
           // into the dedicated PC footer.
@@ -566,12 +567,6 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                 flexibleSpace: !wide || (!solidBackground && !customBackground)
                     ? SylphyGradientHeader(solidBackground: solidBackground, contentBehind: !wide)
                     : null,
-                bottom: !wide && app.busy
-                    ? const PreferredSize(
-                        preferredSize: Size.fromHeight(4),
-                        child: LinearProgressIndicator(minHeight: 4),
-                      )
-                    : null,
                 title: _headerTitle(showCount: foldedHeader),
                 actionsPadding: const EdgeInsetsDirectional.only(end: 16),
                 actions: [
@@ -580,9 +575,11 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     onSearch: _openSearch,
                     onSettings: _openSettings,
                     backdrop: glassBackdrop,
+                    plainBlur: plainHeaderBlur,
                   ),
                   SylphyFoldedHeaderSlot(
                     visible: foldedHeader,
+                    plainBlur: plainHeaderBlur,
                     child: tab == 1
                         ? ValueListenableBuilder<LibraryCollapsedActions?>(
                             valueListenable: _libraryToolbarActions,
@@ -590,12 +587,14 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                                 SylphyFoldedMoreMenu(
                                   tooltip: '音乐库更多操作',
                                   backdrop: glassBackdrop,
+                                  plainBlur: plainHeaderBlur,
                                   items: _libraryMenuItems(actions),
                                 ),
                           )
                         : SylphyFoldedMoreMenu(
                             tooltip: '歌单更多操作',
                             backdrop: glassBackdrop,
+                            plainBlur: plainHeaderBlur,
                             items: _playlistMenuItems(),
                           ),
                   ),
@@ -616,6 +615,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     children: [
                       if (androidLandscape)
                         LandscapeNavigationRail(
+                          showSyncProgress: app.busy && tab != 1,
                           backgroundColor: solidBackground
                               ? Colors.transparent
                               : null,
@@ -826,6 +826,24 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           : FontWeight.w600,
     );
     final titleOnly = Text(title, style: style);
+    // The expanded library toolbar already has a dedicated count position.
+    if (app.busy && (tab != 1 || showCount)) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              title,
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 8),
+          const SyncProgressRing(),
+        ],
+      );
+    }
     if (!showCount) return titleOnly;
 
     final theme = Theme.of(context);
@@ -1019,6 +1037,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
             viewControls: _libraryFilterBar(),
             songActions: _sortControls(),
             compactToolbar: toolbarFolded,
+            showSyncProgress: app.busy,
             onToolbarActionsChanged: _updateLibraryToolbarActions,
           ),
         );

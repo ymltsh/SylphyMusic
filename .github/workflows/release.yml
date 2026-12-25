@@ -4,7 +4,7 @@ on:
   # One-time Android-only test-channel publication; other releases remain manual.
   push:
     branches: [main]
-    paths: ['docs/releases/1.1.30-beta.md']
+    paths: ['docs/releases/1.1.31-beta.md']
   workflow_dispatch:
     inputs:
       mode:
@@ -30,7 +30,7 @@ env:
 
 concurrency:
   group: sylphy-standard-release
-  cancel-in-progress: ${{ github.event_name == 'push' && github.event.before == '52b48b6a1fe88d161c4a1eb8955cdb8b7ec510c0' }}
+  cancel-in-progress: false
 
 jobs:
   prepare:
@@ -56,9 +56,9 @@ jobs:
               raise SystemExit('main must contain x.y.z[\x2dbeta]+build')
           version, build = m[1], int(m[2])
           beta = version.endswith('-beta')
-          android_only = (version, build) == ('1.1.30-beta', 145)
+          android_only = (version, build) == ('1.1.31-beta', 146)
           if os.environ.get('GITHUB_EVENT_NAME') == 'push' and not android_only:
-              raise SystemExit('One-time push release is only for 1.1.30-beta+145')
+              raise SystemExit('One-time push release is only for 1.1.31-beta+146')
           manifests = ['version.json', 'version-beta.json'] if beta or os.environ.get('GITHUB_EVENT_NAME') == 'push' else ['version.json']
           for manifest in manifests:
               older = release.read_manifest(Path(manifest))['latest']

@@ -80,8 +80,13 @@ class CatalogQuery {
 
 class CatalogRow {
   CatalogRow(Map<String, Object?> row, {Track? portrait})
-    : track = Track.fromRow(row),
-      _portrait = portrait,
+    : track = Track.fromRow({
+        ...row,
+        if (row['catalog_artist'] != null) 'artist': row['catalog_artist'],
+      }),
+      _portrait = portrait == null || row['catalog_artist'] == null
+          ? portrait
+          : portrait.forArtist(row['catalog_artist'] as String),
       key = row['catalog_key'] as String? ?? '',
       count = row['catalog_count'] as int? ?? 1,
       sources = row['catalog_sources'] as int? ?? 1,
@@ -152,7 +157,8 @@ class LibraryCatalog {
         'lower($column))) COLLATE BINARY';
   }
 
-  static final _artist = catalogArtistKey('t.');
+  static const _artistName = 'COALESCE(a.name,t.artist)';
+  static const _artist = 'lower(trim($_artistName))';
   static final _album = catalogAlbumKey('t.');
 
   // SQLite JSON1-free catalog compatibility (Android 13).
@@ -248,10 +254,15 @@ class LibraryCatalog {
       args.add(query.groupKey);
     }
     final folders = query.view == 3 || query.groupKind == 'folder';
+    final artists =
+        query.view == 2 ||
+        (query.groupKey != null &&
+            query.groupKind != 'album' &&
+            query.groupKind != 'folder');
     return (
       prefix: folders ? _folderPrefix : '',
       from:
-          'FROM tracks t JOIN sources s ON s.id=t.source_id ${folders ? 'JOIN folders f ON f.source_id=t.source_id AND f.id=t.id' : ''} LEFT JOIN blacklist b ON b.source_id=t.source_id AND b.id=t.id WHERE ${conditions.join(' AND ')}',
+          'FROM tracks t JOIN sources s ON s.id=t.source_id ${folders ? 'JOIN folders f ON f.source_id=t.source_id AND f.id=t.id' : ''} ${artists ? 'LEFT JOIN track_artists a ON a.source_id=t.source_id AND a.id=t.id' : ''} LEFT JOIN blacklist b ON b.source_id=t.source_id AND b.id=t.id WHERE ${conditions.join(' AND ')}',
       args: args,
     );
   }
@@ -270,13 +281,16 @@ class LibraryCatalog {
       'year' => grouped ? 'MAX(t.year)' : 't.year',
       'duration' => grouped ? 'SUM(t.duration_ms)' : 't.duration_ms',
       'track_number' => 't.disc,t.number',
-      'artist' => _nameOrder('t.artist', custom: !query.blocked),
+      'artist' => _nameOrder(
+        query.view == 2 ? _artistName : 't.artist',
+        custom: !query.blocked,
+      ),
       'album' => _nameOrder('t.album', custom: !query.blocked),
       _ =>
         query.view == 1
             ? _nameOrder('t.album', custom: !query.blocked)
             : query.view == 2
-            ? _nameOrder('t.artist', custom: !query.blocked)
+            ? _nameOrder(_artistName, custom: !query.blocked)
             : query.view == 3
             ? 'f.directory COLLATE NOCASE'
             : _nameOrder('t.title', custom: !query.blocked),
@@ -302,7 +316,7 @@ class LibraryCatalog {
         sql.args,
       );
       final rows = await tx.rawQuery(
-        '${sql.prefix}SELECT t.*${query.view == 0 ? '' : ', $group AS catalog_key,COUNT(*) AS catalog_count, COUNT(DISTINCT t.source_id) AS catalog_sources'}${query.view == 2 ? ", MIN((CASE WHEN s.kind IN ('emby','jellyfin','plex','subsonic') THEN '0' ELSE '1' END) || hex(t.source_id) || '|' || hex(t.id)) AS catalog_portrait_ref" : ''} ${sql.from}$groupSql ORDER BY $order LIMIT ? OFFSET ?',
+        '${sql.prefix}SELECT t.*${query.view == 0 ? '' : ', $group AS catalog_key,COUNT(*) AS catalog_count, COUNT(DISTINCT t.source_id) AS catalog_sources'}${query.view == 2 ? ", $_artistName AS catalog_artist, MIN((CASE WHEN s.kind IN ('emby','jellyfin','plex','subsonic') THEN '0' ELSE '1' END) || hex(t.source_id) || '|' || hex(t.id)) AS catalog_portrait_ref" : ''} ${sql.from}$groupSql ORDER BY $order LIMIT ? OFFSET ?',
         [...sql.args, limit, offset],
       );
       final portraits = <String, Track>{};
