@@ -1,10 +1,10 @@
 name: Publish standard release
 
 on:
-  # One-time Android-only test-channel publication; other releases remain manual.
+  # One-time 1.1.31 all-platform publication; other releases remain manual.
   push:
     branches: [main]
-    paths: ['docs/releases/1.1.31-beta.md']
+    paths: ['docs/releases/1.1.31.md']
   workflow_dispatch:
     inputs:
       mode:
@@ -57,8 +57,8 @@ jobs:
           version, build = m[1], int(m[2])
           beta = version.endswith('-beta')
           android_only = (version, build) == ('1.1.31-beta', 146)
-          if os.environ.get('GITHUB_EVENT_NAME') == 'push' and not android_only:
-              raise SystemExit('One-time push release is only for 1.1.31-beta+146')
+          if os.environ.get('GITHUB_EVENT_NAME') == 'push' and (version, build) != ('1.1.31', 147):
+              raise SystemExit('One-time push release is only for 1.1.31+147')
           manifests = ['version.json', 'version-beta.json'] if beta or os.environ.get('GITHUB_EVENT_NAME') == 'push' else ['version.json']
           for manifest in manifests:
               older = release.read_manifest(Path(manifest))['latest']
@@ -313,7 +313,7 @@ jobs:
 
   publish:
     if: >-
-      ${{ !cancelled() && (inputs.mode == 'publish' || (github.event_name == 'push' && needs.prepare.outputs.android_only == 'true')) && github.ref == 'refs/heads/main'
+      ${{ !cancelled() && (inputs.mode == 'publish' || github.event_name == 'push') && github.ref == 'refs/heads/main'
           && needs.prepare.result == 'success' && needs.android.result == 'success'
           && (needs.windows.result == 'success' || (needs.prepare.outputs.android_only == 'true' && needs.windows.result == 'skipped'))
           && (((!inputs.include_linux_deb && github.event_name != 'push') || endsWith(needs.prepare.outputs.version, '-beta')) || needs.linux.result == 'success')
