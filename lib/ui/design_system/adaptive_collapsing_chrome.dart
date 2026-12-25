@@ -105,20 +105,19 @@ class _HeaderControlSurface extends StatelessWidget {
       ),
     );
     final material = SylphyIconScope.materialOf(context);
-    final reuseBackdrop = reuseHeaderBackdrop && !highContrast;
+    final reuseBackdrop = reuseHeaderBackdrop &&
+        material == UiSurfaceMaterial.standard &&
+        !highContrast;
     final useGlass = !highContrast &&
         material != UiSurfaceMaterial.standard &&
         (backdrop != null || miuix);
     final contents = reuseBackdrop
-        ? SylphyFloatingSurface(
-            shape: const StadiumBorder(),
-            blur: false,
-            // The header already paints the backdrop. All materials keep
-            // only the outline and shadow here, without filtering it again.
-            child: DecoratedBox(
-              decoration: ShapeDecoration(shape: shape),
-              child: child,
-            ),
+        ? DecoratedBox(
+            // The default header already paints the backdrop. A floating
+            // shadow darkens a transparent interior and gets clipped by the
+            // toolbar, so paint just the capsule outline here.
+            decoration: ShapeDecoration(shape: shape),
+            child: child,
           )
         : useGlass
         ? SylphyGlassSurface(

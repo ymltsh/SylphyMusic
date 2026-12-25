@@ -1,10 +1,10 @@
 name: Publish standard release
 
 on:
-  # One-time 1.1.30 all-platform publication; other releases remain manual.
+  # One-time 1.1.30+149 all-platform rebuild; other releases remain manual.
   push:
     branches: [main]
-    paths: ['docs/releases/1.1.30.md']
+    paths: ['.github/workflows/release.yml']
   workflow_dispatch:
     inputs:
       mode:
@@ -57,8 +57,8 @@ jobs:
           version, build = m[1], int(m[2])
           beta = version.endswith('-beta')
           android_only = (version, build) == ('1.1.31-beta', 146)
-          if os.environ.get('GITHUB_EVENT_NAME') == 'push' and (version, build) != ('1.1.30', 148):
-              raise SystemExit('One-time push release is only for 1.1.30+148')
+          if os.environ.get('GITHUB_EVENT_NAME') == 'push' and (version, build) != ('1.1.30', 149):
+              raise SystemExit('One-time push release is only for 1.1.30+149')
           manifests = ['version.json', 'version-beta.json']
           for manifest in manifests:
               older = release.read_manifest(Path(manifest))['latest']
