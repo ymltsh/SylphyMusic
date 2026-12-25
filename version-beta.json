@@ -1,18 +1,31 @@
 {
   "latest": {
-    "version": "1.1.30-beta",
-    "build": 145,
-    "name": "风灵音乐 v1.1.30-beta",
+    "version": "1.1.31-beta",
+    "build": 146,
+    "name": "风灵音乐 v1.1.31-beta",
     "date": "2026-12-25",
-    "notes": "# Android 音频输出精度测试版\n\n- 新增「设置 → 播放与音效 → 音频输出精度」，可选择自动、高精度或兼容模式。\n- 优先保留高位深音源及音频处理后的精度；设备不支持浮点 PCM 输出时，尝试兼容格式。\n- 切换精度时尽量保留播放进度和播放状态。\n\n本次仅提供 Android 测试更新。实际输出采样率和格式取决于设备与系统音频路径，不保证 Hi-Res、Bit-perfect 或独占输出。\n",
+    "notes": "# 风灵音乐 1.1.31-beta\n\n- 同步时以标题旁的环形进度指示器替代顶部加载条，音乐库及歌单同步完毕后恢复数量统计。\n- 默认材质下，首页按钮胶囊与底栏共用磨砂模糊效果，保留细边框。\n- 每日推荐文案存档支持删除单封信件。\n- 精简音频输出精度设置说明。\n- 修复 Emby / Jellyfin 多艺术家歌曲被合并为单一艺术家的问题；已有来源需重新同步以更新艺术家分类。\n\n本次仅提供 Android 测试更新。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30-beta%2B145/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30-beta%2B145/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30-beta%2B145/sylphy-music-x86_64.apk"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.31-beta%2B146/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.31-beta%2B146/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.31-beta%2B146/sylphy-music-x86_64.apk"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.30-beta%2B145"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.31-beta%2B146"
   },
   "history": [
+    {
+      "version": "1.1.30-beta",
+      "build": 145,
+      "name": "风灵音乐 v1.1.30-beta",
+      "date": "2026-12-25",
+      "notes": "# Android 音频输出精度测试版\n\n- 新增「设置 → 播放与音效 → 音频输出精度」，可选择自动、高精度或兼容模式。\n- 优先保留高位深音源及音频处理后的精度；设备不支持浮点 PCM 输出时，尝试兼容格式。\n- 切换精度时尽量保留播放进度和播放状态。\n\n本次仅提供 Android 测试更新。实际输出采样率和格式取决于设备与系统音频路径，不保证 Hi-Res、Bit-perfect 或独占输出。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30-beta%2B145/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30-beta%2B145/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30-beta%2B145/sylphy-music-x86_64.apk"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.30-beta%2B145"
+    },
     {
       "version": "1.1.21-beta",
       "build": 135,
