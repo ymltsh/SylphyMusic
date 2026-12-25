@@ -1,20 +1,33 @@
 {
   "latest": {
-    "version": "1.1.21-beta",
-    "build": 135,
-    "name": "风灵音乐 v1.1.21-beta",
-    "date": "2026-12-14",
-    "notes": "### 顶部模糊测试版\n\n- 调整顶部栏的背景模糊，使滚动内容从强模糊自然过渡到清晰，不再使用横向分段。\n- 修正可能导致重复文字轮廓和纹理方向异常的问题，保留清晰的标题和操作按钮。\n- Windows 恢复 Flutter 默认的 Impeller 渲染器。如遇到图形异常或内存异常，可使用 `sylphy_music.exe --sylphy-skia` 启动。\n\n此版本仅在测试频道提供，请留意滚动时的模糊效果及 Windows 播放页内存表现。",
+    "version": "1.1.30-beta",
+    "build": 145,
+    "name": "风灵音乐 v1.1.30-beta",
+    "date": "2026-12-25",
+    "notes": "# Android 音频输出精度测试版\n\n- 新增「设置 → 播放与音效 → 音频输出精度」，可选择自动、高精度或兼容模式。\n- 优先保留高位深音源及音频处理后的精度；设备不支持浮点 PCM 输出时，尝试兼容格式。\n- 切换精度时尽量保留播放进度和播放状态。\n\n本次仅提供 Android 测试更新。实际输出采样率和格式取决于设备与系统音频路径，不保证 Hi-Res、Bit-perfect 或独占输出。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.21-beta%2B135/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.21-beta%2B135/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.21-beta%2B135/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.21-beta%2B135/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.21-beta%2B135/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30-beta%2B145/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30-beta%2B145/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30-beta%2B145/sylphy-music-x86_64.apk"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.21-beta%2B135"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.30-beta%2B145"
   },
   "history": [
+    {
+      "version": "1.1.21-beta",
+      "build": 135,
+      "name": "风灵音乐 v1.1.21-beta",
+      "date": "2026-12-14",
+      "notes": "### 顶部模糊测试版\n\n- 调整顶部栏的背景模糊，使滚动内容从强模糊自然过渡到清晰，不再使用横向分段。\n- 修正可能导致重复文字轮廓和纹理方向异常的问题，保留清晰的标题和操作按钮。\n- Windows 恢复 Flutter 默认的 Impeller 渲染器。如遇到图形异常或内存异常，可使用 `sylphy_music.exe --sylphy-skia` 启动。\n\n此版本仅在测试频道提供，请留意滚动时的模糊效果及 Windows 播放页内存表现。",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.21-beta%2B135/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.21-beta%2B135/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.21-beta%2B135/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.21-beta%2B135/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.21-beta%2B135/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.21-beta%2B135"
+    },
     {
       "version": "1.0.13-beta",
       "build": 25,
