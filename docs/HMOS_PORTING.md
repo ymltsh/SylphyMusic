@@ -13,7 +13,7 @@ HarmonyOS SDK 包含在华为 [官方 Command Line Tools](https://developer.huaw
 | Secret | `DEVECO_COMMAND_LINE_TOOLS_URL` | 官方工具包下载地址（由维护者授权取得；如果是短效链接，须在有效期内运行） |
 | Variable | `DEVECO_COMMAND_LINE_TOOLS_SHA256` | 对应官方完整 ZIP 的 64 位十六进制 SHA-256 |
 
-配置上述两项时，工作流校验 SHA-256 和 SDK API，使用华为 SDK 运行 Flutter 插件解析与 HAP 构建，URL、官方 SDK、签名私钥不进入公开 Git/Artifact/cache。两项未配置时，实验性备选从 OpenHarmony 7.0 Release 官方公开分发下载 API 26 SDK，使用华为公开 OHPM 与固定 SHA-512 的 Hvigor 6.26.9，按 OpenHarmony 模式尝试编译同一 ARM64 手机入口。两条路径使用同一份应用、原生 libmpv、必需插件与产物检查。不把 Dart/AOT 产物、仅能编译的声明或 OpenHarmony 的 default 设备类型伪装成已完成的手机 HAP。
+配置上述两项时，工作流校验 SHA-256 和 SDK API，使用华为 SDK 运行 Flutter 插件解析与 HAP 构建，URL、官方 SDK、签名私钥不进入公开 Git/Artifact/cache。两项未配置时，实验性备选从 OpenHarmony 7.0 Release 官方公开分发下载 API 26 SDK，使用华为公开 OHPM 与固定 SHA-512 的 Hvigor 6.26.9，按 OpenHarmony 模式尝试编译同一 ARM64 手机入口。若 Flutter 插件生成器要求华为 SDK 描述文件，使用华为云公开发布的 5.1 CLI 生成原生插件注册表，不用旧 SDK 编译应用。两条路径使用同一份应用、原生 libmpv、必需插件与产物检查。不把 Dart/AOT 产物、仅能编译的声明或 OpenHarmony 的 default 设备类型伪装成已完成的手机 HAP。
 
 参考公开 [同栈侧载项目的编译边界](https://github.com/eeetechen/dsh-Go-Plus/blob/main/app/ohos/README.md)：其维护者报告使用 OpenHarmony SDK 的完整 HAP 已在 HarmonyOS 手机侧载；不能替代本应用的编译与真机结果。
 
