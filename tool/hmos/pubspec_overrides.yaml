@@ -8,3 +8,20 @@ dependency_overrides:
       path: media_kit
   media_kit_libs_android_audio:
     path: third_party/media_kit_libs_android_audio
+  path_provider:
+    git:
+      url: https://atomgit.com/oh-flutter/path_provider.git
+      ref: 2.1.6-ohos.2
+  sqflite:
+    git:
+      url: https://atomgit.com/oh-flutter/sqflite.git
+      ref: 2.4.5-ohos.1
+      path: sqflite
+  flutter_secure_storage:
+    git:
+      url: https://atomgit.com/oh-flutter/flutter_secure_storage.git
+      ref: 11.2.0-ohos.1
+  package_info_plus:
+    git:
+      url: https://atomgit.com/oh-flutter/package_info_plus.git
+      ref: 10.2.2-ohos.1

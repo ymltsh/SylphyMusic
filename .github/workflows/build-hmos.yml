@@ -1,0 +1,115 @@
+name: HarmonyOS experimental ARM64 HAP
+on:
+  push:
+    branches: [feature/hmos]
+    paths:
+      - '.github/workflows/build-hmos.yml'
+      - 'tool/prepare_hmos.sh'
+      - 'tool/hmos/**'
+      - 'lib/**'
+      - 'pubspec.yaml'
+      - 'ohos/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sylphy-hmos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.repository == 'ymltsh/SylphyMusic' && github.ref == 'refs/heads/feature/hmos'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    env:
+      HMOS_FLUTTER_TAG: '3.50.0+ohos-1.4.3'
+      HMOS_SDK_API: '26'
+      PUB_CACHE: ${{ runner.temp }}/sylphy-hmos-pub
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Linux build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev ninja-build clang cmake unzip zip file
+      - name: Fetch pinned OH-Flutter SDK
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/flutter-ohos"
+          git clone --depth 1 --branch "$HMOS_FLUTTER_TAG" https://atomgit.com/oh-flutter/flutter_flutter.git "$sdk"
+          git -C "$sdk" rev-parse HEAD
+          echo "HMOS_FLUTTER=$sdk/bin/flutter" >> "$GITHUB_ENV"
+          echo "$sdk/bin" >> "$GITHUB_PATH"
+          "$sdk/bin/flutter" --version
+      - name: Prepare isolated real application and resolve dependencies
+        run: |
+          set -euo pipefail
+          bash tool/prepare_hmos.sh "$RUNNER_TEMP/sylphy-hmos" "$GITHUB_SHA"
+          cd "$RUNNER_TEMP/sylphy-hmos"
+          "$HMOS_FLUTTER" pub get
+          "$HMOS_FLUTTER" doctor -v || true
+      - name: Cache official HarmonyOS command line tools archive
+        id: hmos_sdk
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/commandline-tools-linux.zip
+          key: sylphy-hmos-official-cli-api26-${{ vars.DEVECO_COMMAND_LINE_TOOLS_SHA256 }}
+      - name: Download authorized official Huawei SDK
+        if: steps.hmos_sdk.outputs.cache-hit != 'true'
+        env:
+          DEVECO_URL: ${{ secrets.DEVECO_COMMAND_LINE_TOOLS_URL }}
+          DEVECO_SHA256: ${{ vars.DEVECO_COMMAND_LINE_TOOLS_SHA256 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DEVECO_URL" || ! "$DEVECO_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            echo "::error::Configure authorized Huawei Linux x64 API 26 Command Line Tools download URL as DEVECO_COMMAND_LINE_TOOLS_URL secret and official SHA256 as DEVECO_COMMAND_LINE_TOOLS_SHA256 variable."
+            exit 1
+          fi
+          DEVECO_URL="$(printf '%s' "$DEVECO_URL" | tr -d '\r\n')"
+          echo "::add-mask::$DEVECO_URL"
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' "$DEVECO_URL" -o "$RUNNER_TEMP/commandline-tools-linux.zip"
+          printf '%s  %s\n' "$DEVECO_SHA256" "$RUNNER_TEMP/commandline-tools-linux.zip" | sha256sum --check --strict -
+      - name: Save official tools cache
+        if: steps.hmos_sdk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/commandline-tools-linux.zip
+          key: sylphy-hmos-official-cli-api26-${{ vars.DEVECO_COMMAND_LINE_TOOLS_SHA256 }}
+      - name: Install HarmonyOS SDK
+        env:
+          DEVECO_SHA256: ${{ vars.DEVECO_COMMAND_LINE_TOOLS_SHA256 }}
+        run: |
+          set -euo pipefail
+          [[ "$DEVECO_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]
+          printf '%s  %s\n' "$DEVECO_SHA256" "$RUNNER_TEMP/commandline-tools-linux.zip" | sha256sum --check --strict -
+          unzip -q "$RUNNER_TEMP/commandline-tools-linux.zip" -d "$RUNNER_TEMP/deveco"
+          cli="$RUNNER_TEMP/deveco/command-line-tools"
+          test -d "$cli/sdk/default/openharmony/native"
+          test -d "$cli/sdk/default/hms"
+          api="$(jq -r '.data.apiVersion' "$cli/sdk/default/sdk-pkg.json")"
+          test "$api" = "$HMOS_SDK_API"
+          "$cli/bin/hvigorw" --version
+          echo "DEVECO_SDK_HOME=$cli/sdk" >> "$GITHUB_ENV"
+          echo "HOS_SDK_HOME=$cli/sdk" >> "$GITHUB_ENV"
+          echo "OHOS_NDK_HOME=$cli/sdk/default/openharmony" >> "$GITHUB_ENV"
+          echo "NODE_HOME=$cli/tool/node" >> "$GITHUB_ENV"
+          echo "$cli/bin" >> "$GITHUB_PATH"
+          echo "$cli/tool/node/bin" >> "$GITHUB_PATH"
+      - name: Build ordinary release entry
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/sylphy-hmos"
+          "$HMOS_FLUTTER" doctor -v
+          "$HMOS_FLUTTER" build hap --release --target-platform ohos-arm64 --no-codesign --no-pub -t lib/main.dart
+      - name: Collect verified ARM64 release HAP
+        run: |
+          set -euo pipefail
+          python3 tool/hmos/collect_hap.py "$RUNNER_TEMP/sylphy-hmos" "$RUNNER_TEMP/hmos-output"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sylphy-music-hmos-arm64-${{ github.sha }}
+          path: ${{ runner.temp }}/hmos-output/
+          if-no-files-found: error
+          retention-days: 14

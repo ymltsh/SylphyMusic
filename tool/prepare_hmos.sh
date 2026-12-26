@@ -24,7 +24,7 @@ trap 'rm -rf "$template"' EXIT
 git -C "$root" archive "$ref" | tar -xf - -C "$stage"
 if [[ ! -d "$stage/ohos" ]]; then
   "$flutter_bin" create --no-pub --platforms=ohos --org com.ymltsh \
-    --project-name sylphymusic "$template/runner"
+    --project-name sylphy_music "$template/runner"
   cp -R "$template/runner/ohos" "$stage/ohos"
 fi
 
@@ -67,8 +67,6 @@ PY
 
 # Preserve the existing override when adding the candidate OHOS media_kit fork.
 # Other native plugin overrides will be added after resolving their actual APIs.
-if [[ ! -f "$stage/pubspec_overrides.yaml" ]]; then
-  cp "$stage/tool/hmos/pubspec_overrides.yaml" "$stage/pubspec_overrides.yaml"
-fi
+cp "$stage/tool/hmos/pubspec_overrides.yaml" "$stage/pubspec_overrides.yaml"
 printf '\nHMOS staging directory: %s\nSource commit: %s\n' "$stage" "$ref"
 printf 'Next: cd into staging, run the OHOS Flutter SDK pub get and build hap.\n'
