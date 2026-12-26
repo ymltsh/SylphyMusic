@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'design_system/iconography.dart';
+
 import 'package:flutter_miuix/miuix.dart';
 
 import '../core/app_controller.dart';
@@ -22,6 +23,7 @@ class PlayingSongTile extends StatefulWidget {
     required this.title,
     required this.subtitle,
     this.leading,
+    this.trackPosition,
     this.trailing,
     this.onTap,
     this.onLongPress,
@@ -33,6 +35,7 @@ class PlayingSongTile extends StatefulWidget {
   final Track track;
   final String title, subtitle;
   final Widget? leading, trailing;
+  final int? trackPosition;
   final VoidCallback? onTap, onLongPress;
   final bool selectedInBatch;
   final EdgeInsetsGeometry? contentPadding;
@@ -97,6 +100,49 @@ class _PlayingSongTileState extends State<PlayingSongTile> {
         : _isCurrent
         ? scheme.primary.withValues(alpha: .09)
         : Colors.transparent;
+    final artwork = SizedBox.square(
+      dimension: 48,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child:
+                widget.leading ??
+                CoverArt(
+                  app: widget.app,
+                  track: widget.track,
+                  borderRadius: miuix ? MiuixSongRowStyle.coverRadius : 10,
+                ),
+          ),
+          if (_isCurrent)
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: DecoratedBox(
+                decoration: miuix
+                    ? ShapeDecoration(
+                        color: palette!.primary,
+                        shape: const MiuixSquircleBorder(cornerRadius: 5),
+                      )
+                    : BoxDecoration(
+                        color: scheme.primary,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 3,
+                    vertical: 2,
+                  ),
+                  child: PlaybackEqualizer(
+                    playing: _isPlaying,
+                    color: palette?.onPrimary ?? scheme.onPrimary,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
     return AnimatedContainer(
       duration: miuix && MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -118,51 +164,26 @@ class _PlayingSongTileState extends State<PlayingSongTile> {
           // The outer Squircle owns the only row highlight in Miuix mode.
           tileColor: miuix ? Colors.transparent : null,
           selectedTileColor: miuix ? Colors.transparent : null,
-          leading: SizedBox.square(
-            dimension: 48,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(
-                  child:
-                      widget.leading ??
-                      CoverArt(
-                        app: widget.app,
-                        track: widget.track,
-                        borderRadius: miuix
-                            ? MiuixSongRowStyle.coverRadius
-                            : 10,
-                      ),
-                ),
-                if (_isCurrent)
-                  Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: DecoratedBox(
-                      decoration: miuix
-                          ? ShapeDecoration(
-                              color: palette!.primary,
-                              shape: const MiuixSquircleBorder(cornerRadius: 5),
-                            )
-                          : BoxDecoration(
-                              color: scheme.primary,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 3,
-                          vertical: 2,
-                        ),
-                        child: PlaybackEqualizer(
-                          playing: _isPlaying,
-                          color: palette?.onPrimary ?? scheme.onPrimary,
-                        ),
+          leading: widget.trackPosition == null
+              ? artwork
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 24,
+                      child: Text(
+                        '${widget.trackPosition}',
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
                       ),
                     ),
-                  ),
-              ],
-            ),
-          ),
+                    const SizedBox(width: 8),
+                    artwork,
+                  ],
+                ),
           title: Text(
             widget.title,
             maxLines: 1,

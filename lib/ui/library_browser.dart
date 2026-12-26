@@ -594,13 +594,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         subtitle: widget.albumDetail
             ? track.artist
             : '${track.artist} · ${track.album} · ${_source(track)}',
-        leading: widget.albumDetail && index != null
-            ? Center(
-                child: Text('${index + 1}', style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                )),
-              )
-            : null,
+        trackPosition: widget.albumDetail && index != null ? index + 1 : null,
         contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 16),
         selectedInBatch: selecting && batch!.contains(batchKey),
         onLongPress: batch == null ? null : () => batch.toggle(batchKey),
