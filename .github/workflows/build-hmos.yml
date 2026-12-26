@@ -43,21 +43,7 @@ jobs:
           echo "HMOS_FLUTTER=$sdk/bin/flutter" >> "$GITHUB_ENV"
           echo "$sdk/bin" >> "$GITHUB_PATH"
           "$sdk/bin/flutter" --version
-      - name: Prepare isolated real application and resolve dependencies
-        run: |
-          set -euo pipefail
-          bash tool/prepare_hmos.sh "$RUNNER_TEMP/sylphy-hmos" "$GITHUB_SHA"
-          cd "$RUNNER_TEMP/sylphy-hmos"
-          "$HMOS_FLUTTER" pub get
-          "$HMOS_FLUTTER" doctor -v || true
-      - name: Cache official HarmonyOS command line tools archive
-        id: hmos_sdk
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ runner.temp }}/commandline-tools-linux.zip
-          key: sylphy-hmos-official-cli-api26-${{ vars.DEVECO_COMMAND_LINE_TOOLS_SHA256 }}
       - name: Download authorized official Huawei SDK
-        if: steps.hmos_sdk.outputs.cache-hit != 'true'
         env:
           DEVECO_URL: ${{ secrets.DEVECO_COMMAND_LINE_TOOLS_URL }}
           DEVECO_SHA256: ${{ vars.DEVECO_COMMAND_LINE_TOOLS_SHA256 }}
@@ -71,12 +57,6 @@ jobs:
           echo "::add-mask::$DEVECO_URL"
           curl --fail --silent --show-error --location --retry 3 --proto '=https' "$DEVECO_URL" -o "$RUNNER_TEMP/commandline-tools-linux.zip"
           printf '%s  %s\n' "$DEVECO_SHA256" "$RUNNER_TEMP/commandline-tools-linux.zip" | sha256sum --check --strict -
-      - name: Save official tools cache
-        if: steps.hmos_sdk.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ runner.temp }}/commandline-tools-linux.zip
-          key: sylphy-hmos-official-cli-api26-${{ vars.DEVECO_COMMAND_LINE_TOOLS_SHA256 }}
       - name: Install HarmonyOS SDK
         env:
           DEVECO_SHA256: ${{ vars.DEVECO_COMMAND_LINE_TOOLS_SHA256 }}
@@ -97,6 +77,13 @@ jobs:
           echo "NODE_HOME=$cli/tool/node" >> "$GITHUB_ENV"
           echo "$cli/bin" >> "$GITHUB_PATH"
           echo "$cli/tool/node/bin" >> "$GITHUB_PATH"
+      - name: Prepare isolated real application and resolve dependencies
+        run: |
+          set -euo pipefail
+          bash tool/prepare_hmos.sh "$RUNNER_TEMP/sylphy-hmos" "$GITHUB_SHA"
+          cd "$RUNNER_TEMP/sylphy-hmos"
+          "$HMOS_FLUTTER" pub get
+          "$HMOS_FLUTTER" doctor -v || true
       - name: Stage verified OHOS libmpv
         run: bash tool/hmos/prepare_mpv.sh "$RUNNER_TEMP/sylphy-hmos"
       - name: Build ordinary release entry
