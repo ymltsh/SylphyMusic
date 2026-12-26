@@ -1,20 +1,35 @@
 {
   "latest": {
     "version": "1.1.30",
-    "build": 149,
+    "build": 150,
     "name": "风灵音乐 v1.1.30",
-    "date": "2026-12-25",
-    "notes": "# 风灵音乐 1.1.30\n\n### 播放与音乐库\n\n- Android 新增音频输出精度选项：自动（推荐）、高精度、兼容。尽可能保留音源精度，设备不支持时回退兼容格式。\n- 修复 Emby / Jellyfin 多艺术家歌曲被合并为单一艺术家的问题；已有来源重新同步即可刷新艺术家分类，无需清空曲库。\n\n### 界面与每日推荐\n\n- 同步时改为环形进度指示器，音乐库和歌单同步时替代数量统计，完成后恢复原数量。\n- 主界面四种材质的顶部按钮胶囊共享顶栏背景模糊，避免重复模糊与采样，保留细边框和阴影。\n- 每日推荐文案存档支持删除单封信件。\n- 精简音频输出精度设置说明。\n\n已安装 1.1.31-beta 的 Android 用户可手动下载安装正式 APK。\n\n提供 Android、Windows 正式更新；Linux DEB 和未公证的 macOS ZIP 为实验性附件，不支持应用内更新。\n",
+    "date": "2026-12-26",
+    "notes": "# 风灵音乐 1.1.30\n\n### 播放与音乐库\n\n- Android 新增音频输出精度选项：自动（推荐）、高精度、兼容。尽可能保留音源精度，设备不支持时回退兼容格式。\n- 修复 Emby / Jellyfin 多艺术家歌曲被合并为单一艺术家的问题；已有来源重新同步即可刷新艺术家分类，无需清空曲库。\n- 专辑详情页恢复歌曲封面，同时保留曲目序号和正在播放标识。\n\n### 界面与每日推荐\n\n- 同步时改为环形进度指示器，音乐库和歌单同步时替代数量统计，完成后恢复原数量。\n- 默认材质的顶部按钮胶囊复用顶栏背景模糊，修复异常阴影并保留细边框；其他玻璃材质保留原有效果。\n- 每日推荐文案存档支持删除单封信件。\n- 精简音频输出精度设置说明。\n\n已安装 1.1.31-beta 的 Android 用户可手动下载安装正式 APK。\n\n提供 Android、Windows 正式更新；Linux DEB 和未公证的 macOS ZIP 为实验性附件，不支持应用内更新。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30%2B149/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30%2B149/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30%2B149/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30%2B149/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30%2B149/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30%2B150/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30%2B150/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30%2B150/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30%2B150/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30%2B150/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.30%2B149"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.30%2B150"
   },
   "history": [
+    {
+      "version": "1.1.30",
+      "build": 149,
+      "name": "风灵音乐 v1.1.30",
+      "date": "2026-12-25",
+      "notes": "# 风灵音乐 1.1.30\n\n### 播放与音乐库\n\n- Android 新增音频输出精度选项：自动（推荐）、高精度、兼容。尽可能保留音源精度，设备不支持时回退兼容格式。\n- 修复 Emby / Jellyfin 多艺术家歌曲被合并为单一艺术家的问题；已有来源重新同步即可刷新艺术家分类，无需清空曲库。\n\n### 界面与每日推荐\n\n- 同步时改为环形进度指示器，音乐库和歌单同步时替代数量统计，完成后恢复原数量。\n- 主界面四种材质的顶部按钮胶囊共享顶栏背景模糊，避免重复模糊与采样，保留细边框和阴影。\n- 每日推荐文案存档支持删除单封信件。\n- 精简音频输出精度设置说明。\n\n已安装 1.1.31-beta 的 Android 用户可手动下载安装正式 APK。\n\n提供 Android、Windows 正式更新；Linux DEB 和未公证的 macOS ZIP 为实验性附件，不支持应用内更新。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30%2B149/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30%2B149/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30%2B149/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30%2B149/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30%2B149/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.30%2B149"
+    },
     {
       "version": "1.1.30",
       "build": 148,
