@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build:
     if: github.repository == 'ymltsh/SylphyMusic' && github.ref == 'refs/heads/feature/hmos'
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 120
     env:
       HMOS_FLUTTER_TAG: '3.50.0+ohos-1.4.3'
@@ -32,7 +32,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Install Linux build dependencies
-        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev ninja-build clang cmake unzip zip file
+        run: sudo apt-get update && sudo apt-get install -y libgl1 libgl-dev ninja-build clang cmake unzip zip file
       - name: Fetch pinned OH-Flutter SDK
         run: |
           set -euo pipefail
