@@ -1,0 +1,10 @@
+# Copied to pubspec_overrides.yaml only in the disposable HMOS checkout.
+# Candidate, not yet compiled against SylphyMusic.
+dependency_overrides:
+  media_kit:
+    git:
+      url: https://atomgit.com/oh-flutter/media-kit.git
+      ref: 1.2.6-ohos-1.0.0-beta.1
+      path: media_kit
+  media_kit_libs_android_audio:
+    path: third_party/media_kit_libs_android_audio
