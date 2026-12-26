@@ -1,5 +1,5 @@
 # Copied to pubspec_overrides.yaml only in the disposable HMOS checkout.
-# Candidate, not yet compiled against SylphyMusic.
+# Core forks resolved on CI; keep all overrides out of the main package graph.
 dependency_overrides:
   media_kit:
     git:
@@ -30,3 +30,7 @@ dependency_overrides:
     git:
       url: https://atomgit.com/oh-flutter/disk_space_2.git
       ref: feat/ohos_disk_space_2_1.0.13
+  file_picker:
+    git:
+      url: https://atomgit.com/oh-flutter/file_picker.git
+      ref: 13.1.0-ohos.2

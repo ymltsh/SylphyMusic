@@ -32,47 +32,51 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Install Linux build dependencies
-        run: sudo apt-get update && sudo apt-get install -y libgl1 libgl-dev ninja-build clang cmake unzip zip file
+        run: sudo apt-get update && sudo apt-get install -y libgl1 libgl-dev ninja-build clang cmake unzip zip file python3-yaml
       - name: Fetch pinned OH-Flutter SDK
         run: |
           set -euo pipefail
           sdk="$RUNNER_TEMP/flutter-ohos"
           echo "PUB_CACHE=$RUNNER_TEMP/sylphy-hmos-pub" >> "$GITHUB_ENV"
           git clone --depth 1 --branch "$HMOS_FLUTTER_TAG" https://atomgit.com/oh-flutter/flutter_flutter.git "$sdk"
-          git -C "$sdk" rev-parse HEAD
+          test "$(git -C "$sdk" rev-parse HEAD)" = bb9d925b9ef471de9a13e266bf6567a390a98d1f
           echo "HMOS_FLUTTER=$sdk/bin/flutter" >> "$GITHUB_ENV"
           echo "$sdk/bin" >> "$GITHUB_PATH"
           "$sdk/bin/flutter" --version
-      - name: Compile Dart entry when official SDK is not configured
+      - name: Choose authorized SDK source
+        id: sdk_source
         env:
-          OFFICIAL_SDK_CONFIGURED: ${{ secrets.DEVECO_COMMAND_LINE_TOOLS_URL != '' && vars.DEVECO_COMMAND_LINE_TOOLS_SHA256 != '' }}
+          HAS_HUAWEI_SDK: ${{ secrets.DEVECO_COMMAND_LINE_TOOLS_URL != '' && vars.DEVECO_COMMAND_LINE_TOOLS_SHA256 != '' }}
+        run: |
+          if [[ "$HAS_HUAWEI_SDK" == true ]]; then
+            echo "kind=huawei" >> "$GITHUB_OUTPUT"
+          else
+            echo "kind=public" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore public OpenHarmony SDK cache
+        id: public_cache
+        if: steps.sdk_source.outputs.kind == 'public'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/public-ohos/sdk
+          key: openharmony-api26-linux-public-20260829-v1
+      - name: Install verified public OpenHarmony API 26 build tools
+        if: steps.sdk_source.outputs.kind == 'public'
+        run: bash tool/hmos/public_sdk.sh "$RUNNER_TEMP/public-ohos"
+      - name: Cache only public OpenHarmony SDK
+        if: steps.sdk_source.outputs.kind == 'public' && steps.public_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/public-ohos/sdk
+          key: openharmony-api26-linux-public-20260829-v1
+      - name: Build real phone entry with public SDK
+        if: steps.sdk_source.outputs.kind == 'public'
         run: |
           set -euo pipefail
-          if [[ "$OFFICIAL_SDK_CONFIGURED" == true ]]; then
-            exit 0
-          fi
-          # This compiles the real entry to a Dart kernel, not a HAP. The SDK
-          # step below must still fail explicitly when credentials are missing.
           bash tool/prepare_hmos.sh "$RUNNER_TEMP/sylphy-hmos" "$GITHUB_SHA"
-          cd "$RUNNER_TEMP/sylphy-hmos"
-          export FLUTTER_ROOT="$(cd "$(dirname "$HMOS_FLUTTER")/.." && pwd)"
-          "$FLUTTER_ROOT/bin/dart" pub get
-          "$HMOS_FLUTTER" assemble --no-version-check \
-            -dTargetPlatform=ohos-arm64 -dBuildMode=release \
-            -dTargetFile=lib/main.dart --output="$RUNNER_TEMP/hmos-kernel" \
-            kernel_snapshot_program
-          kernel="$(find .dart_tool/flutter_build "$RUNNER_TEMP/hmos-kernel" -type f -name app.dill -size +0c -print -quit)"
-          test -n "$kernel"
-          echo "Dart kernel compiled: $(stat -c %s "$kernel") bytes"
-          # Use this fork's matching OHOS ARM64 precompiler, not the host VM.
-          engine="$FLUTTER_ROOT/bin/cache/artifacts/engine/ohos-arm64-release"
-          gen_snapshot="$(find "$engine" -type f -name gen_snapshot -executable -print -quit)"
-          test -n "$gen_snapshot"
-          aot="$RUNNER_TEMP/hmos-kernel/libapp.so"
-          "$gen_snapshot" --deterministic --strip --snapshot_kind=app-aot-elf --elf="$aot" "$kernel"
-          readelf -h "$aot" | grep -F AArch64
-          echo "ARM64 release AOT compiled: $(stat -c %s "$aot") bytes"
+          bash tool/hmos/public_hap.sh "$RUNNER_TEMP/sylphy-hmos" "$RUNNER_TEMP/public-ohos"
       - name: Download authorized official Huawei SDK
+        if: steps.sdk_source.outputs.kind == 'huawei'
         env:
           DEVECO_URL: ${{ secrets.DEVECO_COMMAND_LINE_TOOLS_URL }}
           DEVECO_SHA256: ${{ vars.DEVECO_COMMAND_LINE_TOOLS_SHA256 }}
@@ -87,6 +91,7 @@ jobs:
           curl --fail --silent --show-error --location --retry 3 --proto '=https' "$DEVECO_URL" -o "$RUNNER_TEMP/commandline-tools-linux.zip"
           printf '%s  %s\n' "$DEVECO_SHA256" "$RUNNER_TEMP/commandline-tools-linux.zip" | sha256sum --check --strict -
       - name: Install HarmonyOS SDK
+        if: steps.sdk_source.outputs.kind == 'huawei'
         env:
           DEVECO_SHA256: ${{ vars.DEVECO_COMMAND_LINE_TOOLS_SHA256 }}
         run: |
@@ -107,6 +112,7 @@ jobs:
           echo "$cli/bin" >> "$GITHUB_PATH"
           echo "$cli/tool/node/bin" >> "$GITHUB_PATH"
       - name: Prepare isolated real application and resolve dependencies
+        if: steps.sdk_source.outputs.kind == 'huawei'
         run: |
           set -euo pipefail
           bash tool/prepare_hmos.sh "$RUNNER_TEMP/sylphy-hmos" "$GITHUB_SHA"
@@ -114,8 +120,10 @@ jobs:
           "$HMOS_FLUTTER" pub get
           "$HMOS_FLUTTER" doctor -v || true
       - name: Stage verified OHOS libmpv
+        if: steps.sdk_source.outputs.kind == 'huawei'
         run: bash tool/hmos/prepare_mpv.sh "$RUNNER_TEMP/sylphy-hmos"
       - name: Build ordinary release entry
+        if: steps.sdk_source.outputs.kind == 'huawei'
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/sylphy-hmos"

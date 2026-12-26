@@ -1,0 +1,79 @@
+"""Wire existing Flutter-generated OHOS modules into the *public* Hvigor toolchain."""
+import json
+from pathlib import Path
+import re
+import shutil
+import sys
+
+stage, tools, flutter = map(Path, sys.argv[1:])
+project = stage / 'ohos'
+entry = project / 'entry'
+aot = stage / 'build/ohos-aot'
+modules = tools / 'tools/node_modules'
+sdk = tools / 'sdk'
+# Use real SDK/embedding metadata and real plugins. No vendor types or mock APIs.
+(project / 'node_modules').symlink_to(modules, target_is_directory=True) if not (project / 'node_modules').exists() else None
+(project / 'local.properties').write_text(f'sdk.dir={sdk}\nflutter.sdk={flutter}\n')
+def load(path):
+    return json.loads(path.read_text())
+def write(path, obj):
+    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + '\n')
+def subst(path, pattern, replacement):
+    text, count = re.subn(pattern, replacement, path.read_text())
+    if not count:
+        raise SystemExit(f'Unexpected template: {path.name} has no {pattern}')
+    path.write_text(text)
+
+profile = project / 'build-profile.json5'
+subst(profile, r'("runtimeOS"\s*:\s*)"HarmonyOS"', r'\1"OpenHarmony"')
+# Compiler and target are API 26; public SDK names do not carry HarmonyOS suffixes.
+s=profile.read_text()
+s=re.sub(r'"(compileSdkVersion|compatibleSdkVersion|targetSdkVersion)"\s*:\s*("[^"]+"|\d+)',r'"\1": "26.0.0"',s)
+if '"compileSdkVersion"' not in s:
+    s=s.replace('"compatibleSdkVersion"','"compileSdkVersion": "26.0.0",\n        "compatibleSdkVersion"',1)
+profile.write_text(s)
+entry_profile = entry / 'build-profile.json5'
+entry_profile.write_text(entry_profile.read_text().replace('"HarmonyOS"', '"OpenHarmony"'))
+for path in (project / 'hvigor/hvigor-config.json5', project / 'oh-package.json5'):
+    subst(path, r'("modelVersion"\s*:\s*)"[^"]+"', r'\1"6.0.0"')
+(project / 'hvigorfile.ts').write_text("import { appTasks } from '@ohos/hvigor-ohos-plugin';\nexport default { system: appTasks, plugins: [] };\n")
+(entry / 'hvigorfile.ts').write_text("import { hapTasks } from '@ohos/hvigor-ohos-plugin';\nexport default { system: hapTasks, plugins: [] };\n")
+engine = flutter / 'bin/cache/artifacts/engine'
+def har(name):
+    found = list(engine.rglob(name))
+    if len(found)!=1:
+        raise SystemExit(f'Expected exactly one {name} in engine cache, found {found}')
+    return found[0]
+ep = entry / 'oh-package.json5'
+# Flutter generates plugin imports/registrant. Inspect, don't rewrite their code.
+plugin_map = load(stage / '.flutter-plugins-dependencies')['plugins']['ohos']
+native = [p for p in plugin_map if p.get('native_build',True)]
+if not {'path_provider','sqflite_ohos','flutter_secure_storage_ohos'} <= {p['name'] for p in native}:
+    raise SystemExit(f'Missing core native plugins: {[p["name"] for p in native]}')
+deps = {'@ohos/flutter_ohos':'file:'+str(har('flutter_embedding_release.har')),
+        'flutter_native_arm64_v8a':'file:'+str(har('arm64_v8a_release.har'))}
+for p in native:
+    source = Path(p['path']) / 'ohos'
+    m = re.search(r'["\']name["\']\s*:\s*["\']([^"\']+)', (source / 'oh-package.json5').read_text())
+    if not m:
+        raise SystemExit('Missing OHPM name: '+p['name'])
+    deps[m[1]]='file:'+str(source)
+# Stage's oh-package uses JSON5 syntax. Insert/replace dependencies via the
+# JSON5 parser already shipped by the pinned hvigor plugin, without executing it.
+import subprocess
+json5 = modules / '@ohos/hvigor-ohos-plugin/node_modules/json5'
+def load5(path):
+    return json.loads(subprocess.check_output(['node','-e',
+        'console.log(JSON.stringify(require(process.argv[1]).parse(require("fs").readFileSync(process.argv[2],"utf8"))))',
+        str(json5),str(path)]))
+manifest = load5(ep)
+manifest.setdefault('dependencies',{}).update(deps)
+write(ep,manifest)
+raw = entry / 'src/main/resources/rawfile';raw.mkdir(parents=True,exist_ok=True)
+shutil.copytree(aot / 'flutter_assets',raw / 'flutter_assets',dirs_exist_ok=True)
+libs = entry / 'libs/arm64-v8a';libs.mkdir(parents=True,exist_ok=True)
+shutil.copy2(aot / 'arm64-v8a/app.so',libs / 'libapp.so')
+for name in ('buildinfo.json5','framesconfig.json'):
+    src=entry/'src/main/resources/base/profile'/name
+    if src.exists(): shutil.copy2(src, raw/name)
+print('Public OpenHarmony API 26, original phone-only module, native plugins:',sorted(deps))

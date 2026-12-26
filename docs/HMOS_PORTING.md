@@ -13,7 +13,9 @@ HarmonyOS SDK 包含在华为 [官方 Command Line Tools](https://developer.huaw
 | Secret | `DEVECO_COMMAND_LINE_TOOLS_URL` | 官方工具包下载地址（由维护者授权取得；如果是短效链接，须在有效期内运行） |
 | Variable | `DEVECO_COMMAND_LINE_TOOLS_SHA256` | 对应官方完整 ZIP 的 64 位十六进制 SHA-256 |
 
-工作流校验 SHA-256 和 SDK API，解压设置 `HOS_SDK_HOME`、`DEVECO_SDK_HOME`、`OHOS_NDK_HOME`，再运行 Flutter 插件解析与 HAP 构建。不会将下载 URL、官方 SDK 或签名私钥放进公开 Git/Artifact/cache。SDK 不可用时，单独编译 Dart 入口只用于发现代码编译错误，不替代 HAP。
+配置上述两项时，工作流校验 SHA-256 和 SDK API，使用华为 SDK 运行 Flutter 插件解析与 HAP 构建，URL、官方 SDK、签名私钥不进入公开 Git/Artifact/cache。两项未配置时，实验性备选从 OpenHarmony 7.0 Release 官方公开分发下载 API 26 SDK，使用华为公开 OHPM 与固定 SHA-512 的 Hvigor 6.26.9，按 OpenHarmony 模式尝试编译同一 ARM64 手机入口。两条路径使用同一份应用、原生 libmpv、必需插件与产物检查。不把 Dart/AOT 产物、仅能编译的声明或 OpenHarmony 的 default 设备类型伪装成已完成的手机 HAP。
+
+参考公开 [同栈侧载项目的编译边界](https://github.com/eeetechen/dsh-Go-Plus/blob/main/app/ohos/README.md)：其维护者报告使用 OpenHarmony SDK 的完整 HAP 已在 HarmonyOS 手机侧载；不能替代本应用的编译与真机结果。
 
 完整构建结束后，Artifact 应仅含 ARM64 unsigned Release HAP、`SHA256SUMS.txt` 与 `BUILD.txt`；收集脚本检查实际 ZIP 中的包名、设备类型、ELF 架构及 libapp/libmpv，缺失即失败。用户需自行签名才能在真机安装，包名固定 `com.ymltsh.sylphymusic`；覆盖安装需要相同签名身份。
 
@@ -45,5 +47,6 @@ cd /tmp/sylphy-hmos
 - [SDK 配置检查](https://github.com/ymltsh/SylphyMusic/actions/runs/51936503550)：GitHub Actions 的官方下载地址 Secret 和 SHA-256 Variable 均为空；尚未取得官方 SDK。
 - 已核验原生 libmpv 的真实 ELF64 AArch64 格式、OHOS 系统动态库依赖和哈希；未在手机实际加载/播放。
 - [Dart 入口编译](https://github.com/ymltsh/SylphyMusic/actions/runs/51936749067)：`flutter assemble ... kernel_snapshot_program` 成功完成；CI 此后在官方 SDK 配置检查失败。
+- [原生 AOT 编译记录](https://github.com/ymltsh/SylphyMusic/actions/runs/51937343255)：在排除桌面 SQLite FFI、关闭不可用插件后的真实应用入口产出 14,697,432 字节 AArch64 Release ELF。
 - 尚未成功构建 HAP、未签名、未进行真机测试，不将 SDK/内核编译或原生库静态核验视作完整交付。
 - 首包使用 Material 3；由于没有原生 QuickJS-NG 桥，OHOS 不恢复或启用插件并隐藏插件入口，但保留已有偏好。桌面 SQLite FFI / sqlite3 原生构建钩子从暂存副本排除，改用 sqflite_ohos，保留相同 SQL、事务及迁移。后台媒体会话、文件选择、分享等非核心能力未做真机验证。
