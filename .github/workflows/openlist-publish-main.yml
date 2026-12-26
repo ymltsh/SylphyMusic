@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: Signed OpenList build run ID (blank recovers release 119)
+        description: Signed OpenList build run ID (blank selects a publish-request build of the current OpenList branch)
         required: false
         type: string
 permissions:
@@ -39,11 +39,35 @@ jobs:
       - name: Verify and publish OpenList from trusted main code
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD_RUN: ${{ github.event.workflow_run.id || inputs.run_id || '48960343396' }}
+          BUILD_RUN: ${{ github.event.workflow_run.id || inputs.run_id || '' }}
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then sdkmanager 'build-tools;36.0.0'; fi
           export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          # A push to the publisher (or dispatch without an ID) recovers a
+          # publish-request artifact of the current feature tip, never a preview
+          # or an old release. The trusted publisher still validates independently.
+          if [[ -z "$BUILD_RUN" ]]; then
+            prefix="repos/$GITHUB_REPOSITORY"
+            branch='feature/android-openlist-lite'
+            head="$(git ls-remote origin "refs/heads/$branch" | cut -f1)"
+            [[ "$head" =~ ^[0-9a-f]{40}$ ]]
+            runs="$(gh api --paginate "$prefix/actions/workflows/openlist-release.yml/runs?branch=feature%2Fandroid-openlist-lite&status=success&head_sha=$head&per_page=100" \
+              --jq '.workflow_runs[] | select(.head_branch == "feature/android-openlist-lite" and .conclusion == "success") | .id')"
+            while IFS= read -r candidate; do
+              [[ "$candidate" =~ ^[0-9]+$ ]] || continue
+              count="$(gh api "$prefix/actions/runs/$candidate/artifacts?per_page=100" \
+                --jq '[.artifacts[] | select(.name == "openlist-signed" and .expired == false)] | length')"
+              if [[ "$count" == 1 ]]; then
+                BUILD_RUN="$candidate"
+                break
+              fi
+            done <<< "$runs"
+            : "${BUILD_RUN:?No successful publish-request OpenList build for the current branch tip}"
+          fi
+          [[ "$BUILD_RUN" =~ ^[0-9]+$ ]]
+          export BUILD_RUN
+          echo "Publishing verified OpenList build run $BUILD_RUN"
           python3 tool/publish_openlist_main.py
