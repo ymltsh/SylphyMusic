@@ -48,6 +48,6 @@ if [[ ! -f "$tools/ohpm-path" ]]; then
   echo "$hash  $root/$fn" | sha256sum --check --strict -
   unzip -qo "$root/$fn" -d "$tools/ohpm-dist"
   bin="$(find "$tools/ohpm-dist" -type f -path '*/ohpm/bin/ohpm' -print -quit)"
-  test -f "$bin"; dirname "$bin" > "$tools/ohpm-path"
+  test -f "$bin"; chmod u+x "$bin"; dirname "$bin" > "$tools/ohpm-path"
 fi
 echo "Public SDK $(jq -r .version "$out/26.0.0/ets/oh-uni-package.json"), hvigor 6.26.9"

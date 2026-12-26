@@ -46,6 +46,10 @@ if ! "$HMOS_FLUTTER" pub get --offline; then
     fi
     generator_sdk="$(dirname "$(dirname "$descriptor")")"
     generator_cli="$(dirname "$generator_sdk")"
+    # Prefer this newer genuine OHPM for local HAR management.
+    if [[ -x "$generator_cli/bin/ohpm" ]]; then
+      export PATH="$generator_cli/bin:$generator_cli/tool/node/bin:$PATH"
+    fi
     env HOS_SDK_HOME="$generator_sdk" DEVECO_SDK_HOME="$generator_sdk" \
         OHOS_SDK_HOME="$generator_sdk" NODE_HOME="$generator_cli/tool/node" \
         PATH="$generator_cli/bin:$generator_cli/tool/node/bin:$PATH" \

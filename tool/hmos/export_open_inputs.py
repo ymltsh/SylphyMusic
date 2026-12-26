@@ -17,7 +17,7 @@ stage, flutter, output = map(Path, sys.argv[1:])
 out = output / "input"
 out.mkdir(parents=True)
 omit = shutil.ignore_patterns(".git", ".hvigor", "build", "node_modules", "oh_modules",
-                             ".cxx", "local.properties", ".npmrc", ".ohpmrc", ".env*",
+                             ".cxx", ".native-plugins", "local.properties", ".npmrc", ".ohpmrc", ".env*",
                              "*.p12", "*.pfx", "*.pem", "*.key", "*.p7b", "*.jks",
                              "oh-package-lock.json5", "*.har")
 shutil.copytree(stage / "ohos", out / "ohos", ignore=omit, symlinks=True)

@@ -60,12 +60,6 @@ if not {'path_provider','sqflite_ohos','flutter_secure_storage_ohos'} <= {p['nam
     raise SystemExit(f'Missing core native plugins: {[p["name"] for p in native]}')
 deps = {'@ohos/flutter_ohos':'file:'+str(har('flutter_embedding_release.har')),
         'flutter_native_arm64_v8a':'file:'+str(har('arm64_v8a_release.har'))}
-for p in native:
-    source = Path(p['path']) / 'ohos'
-    m = re.search(r'["\']name["\']\s*:\s*["\']([^"\']+)', (source / 'oh-package.json5').read_text())
-    if not m:
-        raise SystemExit('Missing OHPM name: '+p['name'])
-    deps[m[1]]='file:'+str(source)
 # Stage's oh-package uses JSON5 syntax. Insert/replace dependencies via the
 # JSON5 parser already shipped by the pinned hvigor plugin, without executing it.
 import subprocess
@@ -74,6 +68,26 @@ def load5(path):
     return json.loads(subprocess.check_output(['node','-e',
         'console.log(JSON.stringify(require(process.argv[1]).parse(require("fs").readFileSync(process.argv[2],"utf8"))))',
         str(json5),str(path)]))
+# All Flutter build inputs are staged already. The stock hook only injects
+# native modules during a conventional Flutter/Hvigor build.
+hook=project / 'hvigorconfig.ts'
+if hook.exists():
+    if 'injectNativeModules' not in hook.read_text():
+        raise SystemExit('Unrecognized Flutter Hvigor hook')
+    hook.unlink()
+for p in native:
+    source=project/'.native-plugins'/p['name']
+    shutil.copytree(Path(p['path'])/'ohos',source,dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns('oh_modules','node_modules','build','.hvigor','har'))
+    plugin_manifest=source/'oh-package.json5'
+    plugin=load5(plugin_manifest)
+    plugin.setdefault('dependencies',{})['@ohos/flutter_ohos']=deps['@ohos/flutter_ohos']
+    write(plugin_manifest,plugin)
+    deps[plugin['name']]='file:'+str(source)
+root_manifest=project/'oh-package.json5'
+obj=load5(root_manifest)
+obj.pop('devDependencies',None)
+write(root_manifest,obj)
 manifest = load5(ep)
 manifest.setdefault('dependencies',{}).update(deps)
 write(ep,manifest)
