@@ -49,5 +49,21 @@ cd /tmp/sylphy-hmos
 - [Dart 入口编译](https://github.com/ymltsh/SylphyMusic/actions/runs/51936749067)：`flutter assemble ... kernel_snapshot_program` 成功完成；CI 此后在官方 SDK 配置检查失败。
 - [原生 AOT 编译记录](https://github.com/ymltsh/SylphyMusic/actions/runs/51937343255)：在排除桌面 SQLite FFI、关闭不可用插件后的真实应用入口产出 14,697,432 字节 AArch64 Release ELF。
 - 已从华为官方下载并独立验证 Linux x64 Command Line Tools 26.0.1.450 / HarmonyOS 26.0.1 Release（API 26.0.1.130，Hvigor 6.26.22，OHPM 26.0.1.220）。ZIP SHA-256 为 `a884ba67162d1678a352fbe4eddb233042953429b5bd93802232e0feeb2022c3`，分离 PGP 签名通过华为[指纹说明](https://support.huaweicloud.com/intl/en-us/instg-cent-arm-atlas300app3000/atlasdca_03_0010.html)公布的完整指纹 `B1000AC38C41525A19BDC08799AD81DF27A74824` 核验。官方 SDK 保留在获授权的构建机，不上传至仓库或 Artifact。
-- 尚未成功构建 HAP、未签名、未进行真机测试，不将 SDK/内核编译或原生库静态核验视作完整交付。
+- **首个完整 unsigned Release HAP 已实际生成**：[CI 输入 c8fbf819](https://github.com/ymltsh/SylphyMusic/actions/runs/51939770516) 编译真实 Dart AOT/Flutter 资源及 6 个原生插件的注册表；官方 SDK 在授权本机完成 ArkTS、原生打包及 PackingCheck，Hvigor 81 个任务成功。该 CI 自身的公开 SDK 打包步骤失败，不能把它写为该轮绿灯。
+- HAP `sylphy-music-ohos-arm64-unsigned.hap`：**72,818,207 B**；SHA-256 `41ff168e6647f7de3f8f30fbff26efb7f31e665adb2ce73843626126912d8d34`。实际 manifest：HarmonyOS 26.0.1.130，`com.ymltsh.sylphymusic` 1.1.30+150、`phone`、`debug=false`、`buildMode=release`、INTERNET。实际包内 ArkTS `ets/modules.abc` 913,500 B，仅 AArch64：libapp.so 14,713,816 B、libflutter.so 18,422,296 B、libmpv.so 33,496,216 B、libc++_shared.so 1,262,504 B。
+- 应用源码精确提交 `c8fbf819e67796a4bcc16f1a16857755aa09cc8a`；正式 SDK 不上传 CI，用户自行签名并验证安装、启动、账户连接、曲库及音频播放。已用下述入库脚本在全新目录按相同 CI 输入完成第二次正式构建（88 个 Hvigor 任务、相同字节数，ZIP 含打包时间及工具生成的资源/元数据差异，不保证逐字节可复现；上列校验值专属首包）。未运行额外自动测试，也未进行真机验收。
+
+### 本地结束 CI 分阶段构建
+
+无官方 SDK Secrets 且公开 SDK 原生编译失败时，CI 的短效 `hmos-open-build-inputs-<sha>` 仅含公开编译输入（不是可安装包）；不传 SDK、密钥、完整缓存或设备数据。在私有构建机校验 Artifact 中的 SHA256SUMS，并解包到新目录：
+
+```sh
+sha256sum --check --strict SHA256SUMS.txt
+tar -xzf open-build-inputs.tar.gz
+GITHUB_SHA=c8fbf819e67796a4bcc16f1a16857755aa09cc8a python3 /path/to/SylphyMusic/tool/hmos/official_local_build.py \
+  ./input /path/to/command-line-tools ./hmos-output
+```
+
+示例 SHA 对应首包输入；处理其他输入时改用对应提交，新版 Artifact 自带 SOURCE.txt。官方 CLI 必须完整安装，包括 previewer。脚本只修改一次性输入（不会改原应用或 SDK），用同一真实 release embedding、SQLite、secure storage、文件选择等插件。原生构建命令为 `hvigorw --mode module -p product=default -p module=entry@default -p buildMode=release assembleHap --no-daemon --no-parallel --no-incremental`。
+- 公开 SDK 的替代路线尚未取得独立的绿色 GitHub Actions HAP：[最近一次日志](https://github.com/ymltsh/SylphyMusic/actions/runs/51940869024) 中 OHPM 依赖安装成功，但 Hvigor 找不到 build plugin；后续已修正模块搜索路径，等待 CI 验证。该路线不是本次官方 SDK 首包的来源。
 - 首包使用 Material 3；由于没有原生 QuickJS-NG 桥，OHOS 不恢复或启用插件并隐藏插件入口，但保留已有偏好。桌面 SQLite FFI / sqlite3 原生构建钩子从暂存副本排除，改用 sqflite_ohos，保留相同 SQL、事务及迁移。后台媒体会话、文件选择、分享等非核心能力未做真机验证。

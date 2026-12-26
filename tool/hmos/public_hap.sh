@@ -76,6 +76,8 @@ find "$FLUTTER_ROOT/bin/cache" -name '*.har' -printf 'engine HAR: %P\n' | sort
 python3 tool/hmos/public_project.py "$stage" "$root" "$FLUTTER_ROOT"
 cd ohos
 ohpm install --all --registry https://ohpm.openharmony.cn/ohpm/
+export NODE_PATH="$root/tools/node_modules"
+node -e "require.resolve('@ohos/hvigor-ohos-plugin')"
 HVIGOR_USER_HOME="$root/hvigor-home" node --max-old-space-size=3072 \
   "$root/tools/node_modules/@ohos/hvigor/bin/hvigor.js" \
   --mode module -p product=default -p module=entry@default -p buildMode=release \

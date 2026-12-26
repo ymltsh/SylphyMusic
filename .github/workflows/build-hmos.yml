@@ -79,7 +79,7 @@ jobs:
       # tools only, allow a one-day handoff of explicitly selected open inputs.
       - name: Prepare portable open inputs for locally licensed SDK
         id: open_inputs
-        if: always() && steps.sdk_source.outputs.kind == 'public'
+        if: failure() && steps.sdk_source.outputs.kind == 'public'
         run: |
           set -euo pipefail
           stage="$RUNNER_TEMP/sylphy-hmos"

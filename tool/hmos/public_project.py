@@ -1,5 +1,6 @@
 """Wire existing Flutter-generated OHOS modules into the *public* Hvigor toolchain."""
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -12,7 +13,13 @@ aot = stage / 'build/ohos-aot'
 modules = tools / 'tools/node_modules'
 sdk = tools / 'sdk'
 # Use real SDK/embedding metadata and real plugins. No vendor types or mock APIs.
-(project / 'node_modules').symlink_to(modules, target_is_directory=True) if not (project / 'node_modules').exists() else None
+# Flutter may already have a local node_modules for its own Hvigor hook.
+# Link the installed packages explicitly, rather than skipping that directory.
+scope=project/'node_modules/@ohos'
+scope.mkdir(parents=True,exist_ok=True)
+for pkg in ('hvigor','hvigor-ohos-plugin'):
+    link=scope/pkg
+    if not link.exists(): link.symlink_to(modules/'@ohos'/pkg,target_is_directory=True)
 (project / 'local.properties').write_text(f'sdk.dir={sdk}\nflutter.sdk={flutter}\n')
 def load(path):
     return json.loads(path.read_text())
@@ -75,6 +82,7 @@ if hook.exists():
     if 'injectNativeModules' not in hook.read_text():
         raise SystemExit('Unrecognized Flutter Hvigor hook')
     hook.unlink()
+native_modules=[]
 for p in native:
     source=project/'.native-plugins'/p['name']
     shutil.copytree(Path(p['path'])/'ohos',source,dirs_exist_ok=True,
@@ -84,6 +92,11 @@ for p in native:
     plugin.setdefault('dependencies',{})['@ohos/flutter_ohos']=deps['@ohos/flutter_ohos']
     write(plugin_manifest,plugin)
     deps[plugin['name']]='file:'+str(source)
+    native_modules.append({'name':plugin['name'],'srcPath':os.path.relpath(source,project),
+        'targets':[{'name':'default','applyToProducts':['default']}]})
+app=load5(profile)
+app['modules']=[m for m in app['modules'] if m['name']=='entry']+native_modules
+write(profile,app)
 root_manifest=project/'oh-package.json5'
 obj=load5(root_manifest)
 obj.pop('devDependencies',None)

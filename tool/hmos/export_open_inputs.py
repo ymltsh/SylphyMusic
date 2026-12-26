@@ -5,6 +5,7 @@ credentials, full Pub caches or a repository checkout.
 """
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -16,6 +17,7 @@ import yaml
 stage, flutter, output = map(Path, sys.argv[1:])
 out = output / "input"
 out.mkdir(parents=True)
+(out / "SOURCE.txt").write_text(os.environ["GITHUB_SHA"]+"\n")
 omit = shutil.ignore_patterns(".git", ".hvigor", "build", "node_modules", "oh_modules",
                              ".cxx", ".native-plugins", "local.properties", ".npmrc", ".ohpmrc", ".env*",
                              "*.p12", "*.pfx", "*.pem", "*.key", "*.p7b", "*.jks",

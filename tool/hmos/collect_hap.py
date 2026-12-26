@@ -42,7 +42,7 @@ with zipfile.ZipFile(source) as archive:
         raise SystemExit("Unexpected bundle name")
     if manifest.get("module", {}).get("deviceTypes") != ["phone"]:
         raise SystemExit("Unexpected device types")
-    if manifest.get("app", {}).get("debug") is True:
+    if manifest.get("app", {}).get("debug") is True or manifest.get("app", {}).get("buildMode") != "release":
         raise SystemExit("Debug HAP is not a release artifact")
 output.mkdir(parents=True, exist_ok=True)
 hap = output / "sylphy-music-ohos-arm64-unsigned.hap"
