@@ -1,16 +1,27 @@
 {
   "latest": {
-    "version": "1.1.4-openlist.68",
-    "build": 119,
-    "name": "风灵音乐 OpenList-Lite 特别版 1.1.4-openlist.68 (arm64-v8a)",
-    "date": "2026-12-12",
-    "notes": "### 网盘管理\n\n- 改进 OpenList 服务启停，减少快速关闭、重新启用或智能运行恢复时出现端口占用的情况。\n- 精简网盘管理界面和错误提示，清晰显示已关闭、待启动、运行中及处理中。\n\n### 插件与音乐源\n\n- 新增插件管理及社区插件仓库，支持可信第三方音源、歌词扩展、工具页面、播放页组件及音源地址切换。插件系统默认关闭，安装需确认权限。\n- 音乐库支持按添加时间排序，艺术家支持网格视图，歌单支持搜索及定位当前播放歌曲。\n\n### 播放与体验\n\n- 改进播放队列、曲库同步及歌单操作，优化歌词编码兼容和每日精选体验。\n- 更新播放页编辑器，支持组件样式、图层及独立竖屏、宽屏布局。\n- 从旧版播放布局升级时需要重新布置模板；已有音乐源、曲库、歌单和收藏不因布局更新而清除。\n",
+    "version": "1.1.30-openlist.69",
+    "build": 151,
+    "name": "风灵音乐 OpenList-Lite 特别版 1.1.30-openlist.69 (arm64-v8a)",
+    "date": "2026-12-26",
+    "notes": "# 风灵音乐 OpenList 特别版 1.1.30\n\n### 播放与音乐库\n\n- Android 新增音频输出精度选项，可选择自动、高精度或兼容模式。\n- 改进手动切歌及播放队列的连续性，修复上一首操作及封面显示问题。\n- 修复 Emby / Jellyfin 多艺术家歌曲分类异常；重新同步原有音乐源即可刷新，无需清空曲库。\n- 专辑详情显示歌曲封面、曲目序号与正在播放标识。\n\n### 界面与插件\n\n- 优化顶部标题栏模糊、按钮胶囊、歌词界面和底部播放器，曲库及歌单同步时显示环形进度。\n- 播放页编辑器与插件视觉组件采用统一视觉能力，扩展图层、动画、模板及交互。插件安装与更新提供更清晰的授权与错误提示。\n- 每日推荐文案存档支持删除单封信件。\n\n### 升级提示\n\n- 保留 OpenList 特别版的独立网盘管理与内置服务。已有音乐源、歌单及收藏继续使用。\n- 播放页布局采用 v6 格式，从旧版升级需重新布置模板；旧版视觉插件如不兼容，请更新对应插件。\n- 仅提供 Android ARM64 特别版更新，不替换普通版。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.4-openlist.68%2B119/sylphy-music-arm64-v8a.apk"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30-openlist.69%2B151/sylphy-music-arm64-v8a.apk"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.4-openlist.68%2B119"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.30-openlist.69%2B151"
   },
   "history": [
+    {
+      "version": "1.1.4-openlist.68",
+      "build": 119,
+      "name": "风灵音乐 OpenList-Lite 特别版 1.1.4-openlist.68 (arm64-v8a)",
+      "date": "2026-12-12",
+      "notes": "### 网盘管理\n\n- 改进 OpenList 服务启停，减少快速关闭、重新启用或智能运行恢复时出现端口占用的情况。\n- 精简网盘管理界面和错误提示，清晰显示已关闭、待启动、运行中及处理中。\n\n### 插件与音乐源\n\n- 新增插件管理及社区插件仓库，支持可信第三方音源、歌词扩展、工具页面、播放页组件及音源地址切换。插件系统默认关闭，安装需确认权限。\n- 音乐库支持按添加时间排序，艺术家支持网格视图，歌单支持搜索及定位当前播放歌曲。\n\n### 播放与体验\n\n- 改进播放队列、曲库同步及歌单操作，优化歌词编码兼容和每日精选体验。\n- 更新播放页编辑器，支持组件样式、图层及独立竖屏、宽屏布局。\n- 从旧版播放布局升级时需要重新布置模板；已有音乐源、曲库、歌单和收藏不因布局更新而清除。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.4-openlist.68%2B119/sylphy-music-arm64-v8a.apk"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.4-openlist.68%2B119"
+    },
     {
       "version": "1.0.87-openlist.67",
       "build": 100,
