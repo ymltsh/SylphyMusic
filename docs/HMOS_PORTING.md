@@ -44,9 +44,10 @@ cd /tmp/sylphy-hmos
 
 - OH-Flutter 3.50.0+ohos-1.4.3 / Dart 3.14.0 在 GitHub Ubuntu 26.04 runner 实际启动，OHOS Runner 模板生成成功。
 - [依赖解析日志](https://github.com/ymltsh/SylphyMusic/actions/runs/51935991486)：media_kit、path_provider、sqflite、flutter_secure_storage、package_info_plus、disk_space_2 的 OHOS Git 依赖实际求解完成；Flutter 后续注册插件时要求官方 SDK。
-- [SDK 配置检查](https://github.com/ymltsh/SylphyMusic/actions/runs/51936503550)：GitHub Actions 的官方下载地址 Secret 和 SHA-256 Variable 均为空；尚未取得官方 SDK。
+- [SDK 配置检查](https://github.com/ymltsh/SylphyMusic/actions/runs/51936503550)：GitHub Actions 的官方下载地址 Secret 和 SHA-256 Variable 均为空；当时未取得官方 SDK。
 - 已核验原生 libmpv 的真实 ELF64 AArch64 格式、OHOS 系统动态库依赖和哈希；未在手机实际加载/播放。
 - [Dart 入口编译](https://github.com/ymltsh/SylphyMusic/actions/runs/51936749067)：`flutter assemble ... kernel_snapshot_program` 成功完成；CI 此后在官方 SDK 配置检查失败。
 - [原生 AOT 编译记录](https://github.com/ymltsh/SylphyMusic/actions/runs/51937343255)：在排除桌面 SQLite FFI、关闭不可用插件后的真实应用入口产出 14,697,432 字节 AArch64 Release ELF。
+- 已从华为官方下载并独立验证 Linux x64 Command Line Tools 26.0.1.450 / HarmonyOS 26.0.1 Release（API 26.0.1.130，Hvigor 6.26.22，OHPM 26.0.1.220）。ZIP SHA-256 为 `a884ba67162d1678a352fbe4eddb233042953429b5bd93802232e0feeb2022c3`，分离 PGP 签名通过华为[指纹说明](https://support.huaweicloud.com/intl/en-us/instg-cent-arm-atlas300app3000/atlasdca_03_0010.html)公布的完整指纹 `B1000AC38C41525A19BDC08799AD81DF27A74824` 核验。官方 SDK 保留在获授权的构建机，不上传至仓库或 Artifact。
 - 尚未成功构建 HAP、未签名、未进行真机测试，不将 SDK/内核编译或原生库静态核验视作完整交付。
 - 首包使用 Material 3；由于没有原生 QuickJS-NG 桥，OHOS 不恢复或启用插件并隐藏插件入口，但保留已有偏好。桌面 SQLite FFI / sqlite3 原生构建钩子从暂存副本排除，改用 sqflite_ohos，保留相同 SQL、事务及迁移。后台媒体会话、文件选择、分享等非核心能力未做真机验证。

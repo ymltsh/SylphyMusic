@@ -75,6 +75,28 @@ jobs:
           set -euo pipefail
           bash tool/prepare_hmos.sh "$RUNNER_TEMP/sylphy-hmos" "$GITHUB_SHA"
           bash tool/hmos/public_hap.sh "$RUNNER_TEMP/sylphy-hmos" "$RUNNER_TEMP/public-ohos"
+      # Private Huawei SDKs never leave their host. When CI is using public
+      # tools only, allow a one-day handoff of explicitly selected open inputs.
+      - name: Prepare portable open inputs for locally licensed SDK
+        id: open_inputs
+        if: always() && steps.sdk_source.outputs.kind == 'public'
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/sylphy-hmos"
+          test -s "$stage/build/ohos-aot/arm64-v8a/app.so"
+          "$HMOS_FLUTTER" precache --ohos || echo "Precache incomplete; inspect exact available release archives below."
+          flutter_root="$(cd "$(dirname "$HMOS_FLUTTER")/.." && pwd)"
+          /usr/bin/python3 tool/hmos/export_open_inputs.py "$stage" "$flutter_root" "$RUNNER_TEMP/open-handoff"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.open_inputs.outcome == 'success'
+        with:
+          name: hmos-open-build-inputs-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/open-handoff/open-build-inputs.tar.gz
+            ${{ runner.temp }}/open-handoff/SHA256SUMS.txt
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
       - name: Download authorized official Huawei SDK
         if: steps.sdk_source.outputs.kind == 'huawei'
         env:

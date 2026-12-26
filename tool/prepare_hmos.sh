@@ -102,6 +102,12 @@ pubtext = pubspec.read_text(encoding='utf-8')
 pubtext, count = re.subn(r'(?m)^  sqflite_common_ffi: .+\n', '', pubtext)
 if count != 1:
     raise SystemExit('Expected exactly one desktop SQLite FFI dependency')
+# The facade's versioned fork is federated: resolving the facade alone does
+# not register an OHOS implementation. Explicitly depend on the matching
+# platform package, using the exact same fork revision from the staging override.
+pubtext, count = re.subn(r'(?m)^dependencies:\s*$', 'dependencies:\n  flutter_secure_storage_ohos: any', pubtext)
+if count != 1: raise SystemExit('Missing Flutter dependency section')
+pubtext = pubtext.replace('  integration_test:\n    sdk: flutter\n', '')
 pubspec.write_text(pubtext, encoding='utf-8')
 for relative in ('lib/data/app_db.dart', 'lib/data/rp_user_profile_repository.dart',
                  'lib/services/cache.dart', 'lib/services/media_assets.dart'):
