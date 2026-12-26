@@ -39,18 +39,20 @@
 
 ## 下载
 
-前往 [官网](https://sylphy.ymltsh.com/) 或 [GitHub Releases](https://github.com/ymltsh/SylphyMusic/releases/latest) 获取最新版本。Android 与 Windows 为正式支持平台；Linux 和 macOS 提供实验性构建。
+前往 [官网](https://sylphy.ymltsh.com/) 或 [GitHub Releases](https://github.com/ymltsh/SylphyMusic/releases/latest) 获取最新版本。Android 与 Windows 为正式支持平台；Linux、macOS 和 HarmonyOS（HMOS）提供实验性构建。
 
 | 平台 | 文件 | 适合 |
 |---|---|---|
 | Android | [sylphy-music-arm64-v8a.apk](https://github.com/ymltsh/SylphyMusic/releases/latest/download/sylphy-music-arm64-v8a.apk) | 大多数手机 |
 | Android | [sylphy-music-armeabi-v7a.apk](https://github.com/ymltsh/SylphyMusic/releases/latest/download/sylphy-music-armeabi-v7a.apk) | 32 位 ARM 设备 |
 | Android | [sylphy-music-x86_64.apk](https://github.com/ymltsh/SylphyMusic/releases/latest/download/sylphy-music-x86_64.apk) | 对应设备与模拟器 |
+| HMOS（实验性） | [sylphy-music-ohos-arm64-unsigned.hap](https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30-hmos.2%2B150/sylphy-music-ohos-arm64-unsigned.hap) | 鸿蒙原生手机（HarmonyOS 7，API 26.0.1），需自行签名侧载 |
 | Windows | [sylphy-music-setup.exe](https://github.com/ymltsh/SylphyMusic/releases/latest/download/sylphy-music-setup.exe) | 安装程序 |
 | Windows | [sylphy-music-windows.zip](https://github.com/ymltsh/SylphyMusic/releases/latest/download/sylphy-music-windows.zip) | 便携版，解压即用 |
 | Linux（实验性） | [sylphy-music-linux-amd64.deb](https://github.com/ymltsh/SylphyMusic/releases/latest/download/sylphy-music-linux-amd64.deb) | amd64 Debian 系发行版 |
 | macOS（实验性） | [sylphy-music-macos-experimental.zip](https://github.com/ymltsh/SylphyMusic/releases/latest/download/sylphy-music-macos-experimental.zip) | Apple Silicon / Intel |
 
+- HMOS 版为未签名 HAP，请使用小白调试助手签名安装；后续更新使用相同签名覆盖安装。详见 [HMOS 安装说明](https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.30-hmos.2%2B150)。
 - Android 与 Windows 可在「设置 → 关于风灵音乐 → 检查更新」手动检查版本；Linux 与 macOS 以发布页实际附件为准。
 - 发布页附带 `SHA256SUMS.txt`，可校验安装包。Windows 安装包暂未代码签名，macOS 实验包未公证，请从可信发布渠道获取。
 - 网盘扩展可通过官网提供的 OpenList Lite 特别版使用，支持范围以对应驱动为准。
