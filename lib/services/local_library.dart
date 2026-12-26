@@ -121,10 +121,10 @@ class LocalLibrary {
     }
   }
 
-  /// Android pickers may return an evictable provider copy. Own an import copy
+  /// Mobile pickers may return an evictable provider copy. Own an import copy
   /// so playback survives a provider grant or temporary-file cleanup.
   Future<File> ownAndroidImport(File file) async {
-    if (!Platform.isAndroid) return file;
+    if (!Platform.isAndroid && Platform.operatingSystem != 'ohos') return file;
     final directory = await Directory(p.join(root.path, 'local'))
         .create(recursive: true);
     final digest = await sha256.bind(file.openRead()).first;
