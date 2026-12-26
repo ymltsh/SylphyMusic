@@ -30,8 +30,10 @@ fi
 
 # Only modify the disposable HMOS copy. Keep any existing permissions.
 python3 - "$stage" <<'PY'
+import json
 import pathlib
 import re
+import shutil
 import sys
 
 root = pathlib.Path(sys.argv[1])
@@ -62,6 +64,63 @@ text, count = re.subn(
     r'\g<1>"com.ymltsh.sylphymusic"', text, count=1)
 if count != 1:
     raise SystemExit('Unrecognized bundleName in the OHOS template')
+# Synchronize launcher identity with the actual Flutter application.
+version = re.search(r'(?m)^version: (\d+\.\d+\.\d+)\+(\d+)\s*$',
+                    (root / 'pubspec.yaml').read_text(encoding='utf-8'))
+if version is None:
+    raise SystemExit('Unexpected application version format')
+for key, value in [('versionName', json.dumps(version[1])),
+                   ('versionCode', version[2]),
+                   ('label', '"$string:sylphy_app_name"'),
+                   ('icon', '"$media:sylphy_app_icon"')]:
+    text, count = re.subn(
+        rf'(["\']?{key}["\']?\s*:\s*)(?:"[^"]*"|\'[^\']*\'|\d+)',
+        lambda match: match[1] + value, text, count=1)
+    if count != 1:
+        raise SystemExit(f'Unrecognized {key} in OHOS app template')
+for base, prefix in ((root / 'ohos/AppScope/resources/base', 'sylphy_app'),
+                     (root / 'ohos/entry/src/main/resources/base', 'sylphy_entry')):
+    for subdir in ('element', 'media'):
+        (base / subdir).mkdir(parents=True, exist_ok=True)
+    (base / f'element/{prefix}_name.json').write_text(
+        json.dumps({'string': [{'name': f'{prefix}_name', 'value': '风灵音乐'}]},
+                   ensure_ascii=False), encoding='utf-8')
+    shutil.copyfile(root / 'assets/icon.png', base / f'media/{prefix}_icon.png')
+module_text = manifest.read_text(encoding='utf-8')
+for key, value in [('label', '"$string:sylphy_entry_name"'),
+                   ('icon', '"$media:sylphy_entry_icon"')]:
+    module_text = re.sub(
+        rf'(["\']?{key}["\']?\s*:\s*)(?:"[^"]*"|\'[^\']*\')',
+        lambda match: match[1] + value, module_text, count=1)
+manifest.write_text(module_text, encoding='utf-8')
+
+# The OHOS build uses sqflite_ohos, not the desktop-only SQLite FFI
+# engine (whose native build hooks do not target OHOS). Keep all SQL and
+# migrations untouched, and make this substitution only in the staged tree.
+pubspec = root / 'pubspec.yaml'
+pubtext = pubspec.read_text(encoding='utf-8')
+pubtext, count = re.subn(r'(?m)^  sqflite_common_ffi: .+\n', '', pubtext)
+if count != 1:
+    raise SystemExit('Expected exactly one desktop SQLite FFI dependency')
+pubspec.write_text(pubtext, encoding='utf-8')
+for relative in ('lib/data/app_db.dart', 'lib/data/rp_user_profile_repository.dart',
+                 'lib/services/cache.dart', 'lib/services/media_assets.dart'):
+    dart = root / relative
+    source = dart.read_text(encoding='utf-8')
+    source, count = re.subn(r'package:sqflite_common_ffi/sqflite_ffi.dart',
+                            'package:sqflite/sqflite.dart', source)
+    if count != 1:
+        raise SystemExit(f'Unexpected SQLite import: {relative}')
+    if relative == 'lib/data/app_db.dart':
+        source, count = re.subn(
+            r'(?m)^    if \(!kIsWeb &&\n        \(Platform.isWindows \|\| Platform.isLinux\) &&\n        !_desktopInitialized\) \{\n'
+            r'      sqfliteFfiInit\(\);\n      databaseFactory = databaseFactoryFfi;\n'
+            r'      _desktopInitialized = true;\n    \}\n', '', source)
+        if count != 1:
+            raise SystemExit('Unexpected desktop SQLite initialization block')
+        source = source.replace('  static bool _desktopInitialized = false;\n', '')
+        source = source.replace("import 'package:flutter/foundation.dart';\n", '')
+    dart.write_text(source, encoding='utf-8')
 app.write_text(text, encoding='utf-8')
 PY
 

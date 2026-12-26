@@ -45,11 +45,10 @@ jobs:
           "$sdk/bin/flutter" --version
       - name: Compile Dart entry when official SDK is not configured
         env:
-          DEVECO_URL: ${{ secrets.DEVECO_COMMAND_LINE_TOOLS_URL }}
-          DEVECO_SHA256: ${{ vars.DEVECO_COMMAND_LINE_TOOLS_SHA256 }}
+          OFFICIAL_SDK_CONFIGURED: ${{ secrets.DEVECO_COMMAND_LINE_TOOLS_URL != '' && vars.DEVECO_COMMAND_LINE_TOOLS_SHA256 != '' }}
         run: |
           set -euo pipefail
-          if [[ -n "$DEVECO_URL" && "$DEVECO_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]; then
+          if [[ "$OFFICIAL_SDK_CONFIGURED" == true ]]; then
             exit 0
           fi
           # This compiles the real entry to a Dart kernel, not a HAP. The SDK
@@ -62,6 +61,17 @@ jobs:
             -dTargetPlatform=ohos-arm64 -dBuildMode=release \
             -dTargetFile=lib/main.dart --output="$RUNNER_TEMP/hmos-kernel" \
             kernel_snapshot_program
+          kernel="$(find .dart_tool/flutter_build "$RUNNER_TEMP/hmos-kernel" -type f -name app.dill -size +0c -print -quit)"
+          test -n "$kernel"
+          echo "Dart kernel compiled: $(stat -c %s "$kernel") bytes"
+          # Use this fork's matching OHOS ARM64 precompiler, not the host VM.
+          engine="$FLUTTER_ROOT/bin/cache/artifacts/engine/ohos-arm64-release"
+          gen_snapshot="$(find "$engine" -type f -name gen_snapshot -executable -print -quit)"
+          test -n "$gen_snapshot"
+          aot="$RUNNER_TEMP/hmos-kernel/libapp.so"
+          "$gen_snapshot" --deterministic --strip --snapshot_kind=app-aot-elf --elf="$aot" "$kernel"
+          readelf -h "$aot" | grep -F AArch64
+          echo "ARM64 release AOT compiled: $(stat -c %s "$aot") bytes"
       - name: Download authorized official Huawei SDK
         env:
           DEVECO_URL: ${{ secrets.DEVECO_COMMAND_LINE_TOOLS_URL }}

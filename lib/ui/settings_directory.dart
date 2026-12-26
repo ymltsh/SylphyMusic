@@ -53,6 +53,8 @@ class _SettingEntry {
   String get title => label ?? destination.title;
 
   bool get available {
+    if (!kIsWeb && Platform.operatingSystem == 'ohos' &&
+        destination == _Destination.plugins) return false;
     if (availability == _Availability.all) return true;
     if (kIsWeb) return false;
     return switch (defaultTargetPlatform) {

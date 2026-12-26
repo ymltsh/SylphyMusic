@@ -1,28 +1,49 @@
 # HMOS 手机实验构建
 
-目标：仅最新正式版 HarmonyOS 原生手机，ARM64 Release HAP，侧载分发，用户自行签名。先让现有应用启动、连接音源并播放；不要求旧系统、PC、平板、应用市场、平台功能对等。Android、Windows 等继续使用原工具链和锁文件。
+目标：仅最新正式版 HarmonyOS 原生手机、ARM64、Release HAP，由用户自行签名侧载。优先复用普通 SylphyMusic 入口、Flutter UI、Dart 业务及非 Android media_kit 播放架构；不发布正式版本，不合并 main，不修改其他平台的依赖或发布流程。
 
-## 首轮构建准备
+## GitHub Actions（feature/hmos）
 
-候选 SDK：[OH-Flutter 3.50.0+ohos-1.4.3](https://gitcode.com/oh-flutter/flutter_flutter)，Dart 3.14.0，满足当前项目 Dart 下限。参照对应发布说明配置 Linux 宿主引擎、HarmonyOS SDK、JDK 17、Node、Hvigor 和 OHPM；尚未完成本项目的构建验证。
+[HarmonyOS experimental ARM64 HAP](../.github/workflows/build-hmos.yml) 仅对 `feature/hmos` 的相关提交执行，采用 Ubuntu 26.04、JDK 21、OH-Flutter `3.50.0+ohos-1.4.3`（实际 Dart 3.14.0）。Ubuntu 22.04 上的 OH-Flutter 宿主 Dart 二进制需要更高版本 glibc，不能使用该旧 runner。
 
-使用配置好的 OHOS Flutter SDK 在独立目录准备提交快照，避免覆盖项目现有定制 Runner 或修改其他平台依赖：
+HarmonyOS SDK 包含在华为 [官方 Command Line Tools](https://developer.huawei.com/consumer/cn/download/command-line-tools-for-hmos) 中；官方下载中心要求登录华为账号。使用合法授权的 Linux x64 API 26 正式版工具包，在仓库 Settings → Secrets and variables → Actions 配置：
+
+| 类型 | 名称 | 值 |
+| --- | --- | --- |
+| Secret | `DEVECO_COMMAND_LINE_TOOLS_URL` | 官方工具包下载地址（由维护者授权取得；如果是短效链接，须在有效期内运行） |
+| Variable | `DEVECO_COMMAND_LINE_TOOLS_SHA256` | 对应官方完整 ZIP 的 64 位十六进制 SHA-256 |
+
+工作流校验 SHA-256 和 SDK API，解压设置 `HOS_SDK_HOME`、`DEVECO_SDK_HOME`、`OHOS_NDK_HOME`，再运行 Flutter 插件解析与 HAP 构建。不会将下载 URL、官方 SDK 或签名私钥放进公开 Git/Artifact/cache。SDK 不可用时，单独编译 Dart 入口只用于发现代码编译错误，不替代 HAP。
+
+完整构建结束后，Artifact 应仅含 ARM64 unsigned Release HAP、`SHA256SUMS.txt` 与 `BUILD.txt`；收集脚本检查实际 ZIP 中的包名、设备类型、ELF 架构及 libapp/libmpv，缺失即失败。用户需自行签名才能在真机安装，包名固定 `com.ymltsh.sylphymusic`；覆盖安装需要相同签名身份。
+
+## 本地正式 SDK 构建
+
+准备同版本 OH-Flutter、JDK 21 和官方 API 26 Command Line Tools，配置相同环境变量及 CLI/Node PATH。确保 `HOS_SDK_HOME` 指向官方工具包的 `sdk` 目录。
 
 ```bash
 export HMOS_FLUTTER=/path/to/flutter_ohos/bin/flutter
+export HOS_SDK_HOME=/path/to/command-line-tools/sdk
+export DEVECO_SDK_HOME="$HOS_SDK_HOME"
+export OHOS_NDK_HOME="$HOS_SDK_HOME/default/openharmony"
+export NODE_HOME=/path/to/command-line-tools/tool/node
+export PATH=/path/to/command-line-tools/bin:"$NODE_HOME/bin":$PATH
+"$HMOS_FLUTTER" doctor -v
 bash tool/prepare_hmos.sh /tmp/sylphy-hmos
+bash tool/hmos/prepare_mpv.sh /tmp/sylphy-hmos
 cd /tmp/sylphy-hmos
 "$HMOS_FLUTTER" pub get
-"$HMOS_FLUTTER" build hap --release --target-platform ohos-arm64
+"$HMOS_FLUTTER" build hap --release --target-platform ohos-arm64 --no-codesign --no-pub -t lib/main.dart
 ```
 
-准备脚本只读取指定 Git 提交（默认 HEAD），生成或复用 OHOS Runner，仅修改快照内的手机设备声明、网络权限和包名 com.ymltsh.sylphymusic，复制鸿蒙专用依赖覆盖。生成的 Runner 和重新解析的锁文件仅存在构建目录。首次构建时记录 SDK 版本、依赖锁定结果和实际 HAP 输出；未确认无签名之前不将产物标记为 unsigned。签名配置不进入仓库。
+脚本仅修改指定 Git 提交的独立暂存副本，不覆盖 Android/Windows 等定制 Runner 或根锁文件。依赖覆盖见 `tool/hmos/pubspec_overrides.yaml`；OHOS ARM64 原生 libmpv 来源、SHA-256、许可证见 [原生依赖文档](NATIVE_DEPENDENCIES.md) 和 `tool/hmos/mpv-ohos-20260702-NOTICE.md`。
 
-## 当前状态和下一步
+## 已验证与未验证
 
-- 已加入 [media_kit 1.2.6 OHOS 候选覆盖](https://gitcode.com/oh-flutter/media-kit)。上游验证环境与本项目候选 SDK 不完全相同，音频专用 libmpv/FFmpeg 打包尚未核实，不使用 Android ABI 库替代。
-- 必须补齐 path_provider、sqflite、flutter_secure_storage 等启动依赖。保留真实安全存储及 SQLite schema，不能使用明文凭据或清空数据库规避适配。
-- 优先复用非 Android PlaybackCoordinator、MediaProxy 和缓存。手机本地文件导入使用应用自有副本。其他插件及系统功能根据实际阻塞情况处理。
-- QuickJS、后台媒体会话、文件选择、分享等非首包阻塞功能可逐步补齐；未支持的功能应隐藏或明确不可用，而非报告成功。
-- Linux 云构建环境、SDK 获取方式及原生音频库需要实际确认后再增加独立 GitHub Actions 工作流。不要修改正式发布工作流或更新清单。
-- 当前未运行 HAP 编译、签名或真机测试，无可安装产物。
+- OH-Flutter 3.50.0+ohos-1.4.3 / Dart 3.14.0 在 GitHub Ubuntu 26.04 runner 实际启动，OHOS Runner 模板生成成功。
+- [依赖解析日志](https://github.com/ymltsh/SylphyMusic/actions/runs/51935991486)：media_kit、path_provider、sqflite、flutter_secure_storage、package_info_plus、disk_space_2 的 OHOS Git 依赖实际求解完成；Flutter 后续注册插件时要求官方 SDK。
+- [SDK 配置检查](https://github.com/ymltsh/SylphyMusic/actions/runs/51936503550)：GitHub Actions 的官方下载地址 Secret 和 SHA-256 Variable 均为空；尚未取得官方 SDK。
+- 已核验原生 libmpv 的真实 ELF64 AArch64 格式、OHOS 系统动态库依赖和哈希；未在手机实际加载/播放。
+- [Dart 入口编译](https://github.com/ymltsh/SylphyMusic/actions/runs/51936749067)：`flutter assemble ... kernel_snapshot_program` 成功完成；CI 此后在官方 SDK 配置检查失败。
+- 尚未成功构建 HAP、未签名、未进行真机测试，不将 SDK/内核编译或原生库静态核验视作完整交付。
+- 首包使用 Material 3；由于没有原生 QuickJS-NG 桥，OHOS 不恢复或启用插件并隐藏插件入口，但保留已有偏好。桌面 SQLite FFI / sqlite3 原生构建钩子从暂存副本排除，改用 sqflite_ohos，保留相同 SQL、事务及迁移。后台媒体会话、文件选择、分享等非核心能力未做真机验证。

@@ -986,6 +986,12 @@ class PluginService extends ChangeNotifier {
 
   Future<void> startup() async {
     try {
+      // The initial OHOS HAP has no compatible QuickJS-NG runtime.
+      // Never restore a persisted enabled switch into an unsupported engine.
+      if (!kIsWeb && Platform.operatingSystem == 'ohos') {
+        _notice = 'HarmonyOS 实验版暂不支持插件运行。';
+        return;
+      }
       await _lock.synchronized(() async {
         if (_closed) return;
         if (await _db.setting(_globalKey) != 'true' || _closed) return;
@@ -1017,6 +1023,9 @@ class PluginService extends ChangeNotifier {
   }
 
   Future<void> setGlobalEnabled(bool value) async {
+    if (value && !kIsWeb && Platform.operatingSystem == 'ohos') {
+      throw StateError('HarmonyOS 实验版暂不支持插件运行。');
+    }
     if (_closed || !_ready || _switching) return;
     _switching = true;
     try {
