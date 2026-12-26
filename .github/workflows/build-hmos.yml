@@ -23,7 +23,6 @@ jobs:
     env:
       HMOS_FLUTTER_TAG: '3.50.0+ohos-1.4.3'
       HMOS_SDK_API: '26'
-      PUB_CACHE: ${{ runner.temp }}/sylphy-hmos-pub
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,6 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           sdk="$RUNNER_TEMP/flutter-ohos"
+          echo "PUB_CACHE=$RUNNER_TEMP/sylphy-hmos-pub" >> "$GITHUB_ENV"
           git clone --depth 1 --branch "$HMOS_FLUTTER_TAG" https://atomgit.com/oh-flutter/flutter_flutter.git "$sdk"
           git -C "$sdk" rev-parse HEAD
           echo "HMOS_FLUTTER=$sdk/bin/flutter" >> "$GITHUB_ENV"
