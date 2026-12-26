@@ -68,5 +68,6 @@ PY
 # Preserve the existing override when adding the candidate OHOS media_kit fork.
 # Other native plugin overrides will be added after resolving their actual APIs.
 cp "$stage/tool/hmos/pubspec_overrides.yaml" "$stage/pubspec_overrides.yaml"
+cp "$stage/tool/hmos/mpv-ohos-20260702-NOTICE.md" "$stage/assets/native_licenses/mpv-ohos-20260702-NOTICE.md"
 printf '\nHMOS staging directory: %s\nSource commit: %s\n' "$stage" "$ref"
 printf 'Next: cd into staging, run the OHOS Flutter SDK pub get and build hap.\n'

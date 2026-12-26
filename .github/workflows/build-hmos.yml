@@ -97,6 +97,8 @@ jobs:
           echo "NODE_HOME=$cli/tool/node" >> "$GITHUB_ENV"
           echo "$cli/bin" >> "$GITHUB_PATH"
           echo "$cli/tool/node/bin" >> "$GITHUB_PATH"
+      - name: Stage verified OHOS libmpv
+        run: bash tool/hmos/prepare_mpv.sh "$RUNNER_TEMP/sylphy-hmos"
       - name: Build ordinary release entry
         run: |
           set -euo pipefail

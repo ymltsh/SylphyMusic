@@ -40,3 +40,7 @@ Windows 当前 `libmpv-2.dll` SHA-256：
 进一步追溯发现：Windows 二进制发布标签 `2023-09-24` 对应的仓库提交 `f0f6ac7483396f345820660176cc84e2dd6ba220` **只有 version 文件**，并非完整构建输入快照。发布页标明 mpv 提交 `652a1dd90711839acdccc08004056d25514ef2d8`，但不能据此还原全部静态依赖。当前 master 配方仅作调查线索，不能视为该历史二进制的对应源码证明。正式分发前需要获得完整可核对的历史构建输入，或自行从固定源码和补丁重建；现有机器还缺少该交叉构建所需的 Linux 环境。
 
 Android 发布标签 `v1.1.8` 对应构建仓库提交 `87744be8b337c50ed54961249b7a97c5e8cc37c9`；该引用可直接读取脚本和补丁，版本表标明 mbedTLS 3.6.1、libxml2 2.10.3、FFmpeg 6.0、mpv 0.35.1。仍需对实际各 ABI 库与构建输入逐一核对。
+
+## HMOS ARM64 实验分支
+
+仅 feature/hmos 的独立 staging 构建使用 [20260702 OHOS libmpv 源码构建](https://github.com/ErBWs/libmpv-ohos-build/tree/642acf26bccb7c9336ef31f5161faa6abde92467)。[原生库告知](../tool/hmos/mpv-ohos-20260702-NOTICE.md) 记录来源、实际 ZIP/ELF SHA256 与对应构建参数；构建时复制进既有许可资源目录。实际下载并验证了 AArch64 ELF、SONAME、mpv_create 和 libohaudio.so 等 OHOS 依赖，尚未验证真机播放。不得用 Android .so 替代；只在 OHOS 应用入口明确加载该库。尚未完成正式发布所需的全部传递依赖许可审计。

@@ -19,6 +19,23 @@ void registerAndroidNativeLicenses() {
   });
 }
 
+void registerHmosNativeLicenses() {
+  const files = [
+    'mpv-ohos-20260702-NOTICE.md',
+    'mpv-LGPL-2.1.txt',
+    'mpv-GPL-2.txt',
+    'ffmpeg-LGPL-3.txt',
+    'ffmpeg-GPL-3.txt',
+  ];
+  LicenseRegistry.addLicense(() async* {
+    for (final name in files) {
+      yield LicenseEntryWithLineBreaks([
+        'HarmonyOS mpv / FFmpeg',
+      ], await rootBundle.loadString('assets/native_licenses/$name'));
+    }
+  });
+}
+
 void registerLyricEncodingLicense() {
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(

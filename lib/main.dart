@@ -25,7 +25,12 @@ Future<void> main() async {
   if (Platform.isAndroid) {
     registerAndroidNativeLicenses();
   } else {
-    MediaKit.ensureInitialized();
+    if (Platform.operatingSystem == 'ohos') {
+      registerHmosNativeLicenses();
+      MediaKit.ensureInitialized(libmpv: 'libmpv.so');
+    } else {
+      MediaKit.ensureInitialized();
+    }
   }
   registerLyricEncodingLicense();
   registerPuiIconLicense();

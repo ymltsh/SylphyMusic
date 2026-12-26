@@ -21,7 +21,12 @@ dependency_overrides:
     git:
       url: https://atomgit.com/oh-flutter/flutter_secure_storage.git
       ref: 11.2.0-ohos.1
+      path: flutter_secure_storage
   package_info_plus:
     git:
       url: https://atomgit.com/oh-flutter/package_info_plus.git
       ref: 10.2.2-ohos.1
+  disk_space_2:
+    git:
+      url: https://atomgit.com/oh-flutter/disk_space_2.git
+      ref: feat/ohos_disk_space_2_1.0.13
