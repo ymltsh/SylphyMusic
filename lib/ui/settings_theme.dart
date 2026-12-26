@@ -57,6 +57,43 @@ extension _ThemeSettings on _SettingsPageState {
           ],
         ),
       SettingsGroup(
+        title: '图标风格',
+        icon: Icons.widgets_outlined,
+        children: [
+          for (final family in UiIconFamily.values)
+            _themeChoice(
+              key: ValueKey('icon-family-${family.name}'),
+              leading: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final glyph in const [
+                    Icons.home_outlined,
+                    Icons.library_music_outlined,
+                    Icons.favorite_outline,
+                  ]) ...[
+                    SylphyIcon(glyph, family: family, size: 20),
+                    const SizedBox(width: 4),
+                  ],
+                ],
+              ),
+              title: switch (family) {
+                UiIconFamily.material => 'Material',
+                UiIconFamily.cupertino => 'Cupertino',
+                UiIconFamily.pui => 'PUI',
+                UiIconFamily.miui => 'MIUI',
+              },
+              subtitle: switch (family) {
+                UiIconFamily.material => '经典 Material 图标',
+                UiIconFamily.cupertino => '类苹果风格图标',
+                UiIconFamily.pui => '双色实心图标',
+                UiIconFamily.miui => 'Miuix 矢量图标',
+              },
+              selected: appearance.iconFamily == family,
+              onTap: () => _act(() => appearance.setIconFamily(family)),
+            ),
+        ],
+      ),
+      SettingsGroup(
         title: '页面背景',
         icon: Icons.wallpaper_outlined,
         children: _backgroundControls(),
@@ -66,26 +103,56 @@ extension _ThemeSettings on _SettingsPageState {
         icon: Icons.dock_outlined,
         children: [
           if (SylphyMiuixStyle.enabled(context)) ...[
-            MiuixWindowDropdownPreference(
+            SettingsSelect<MiuixDockWidth>(
               title: '悬浮 Dock 栏宽度',
-              summary: '长款与迷你播放器等宽',
-              startAction: const SettingsIcon(Icons.width_normal_rounded),
-              items: const ['短款', '长款'],
-              selectedIndex: appearance.miuixDockWidth.index,
-              onSelectedIndexChange: (index) => _act(
-                () =>
-                    appearance.setMiuixDockWidth(MiuixDockWidth.values[index]),
-              ),
-            ),
-            MiuixSwitchPreference(
-              title: '液态玻璃',
-              summary: '用于竖屏悬浮 Dock',
-              startAction: const SettingsIcon(Icons.blur_on_rounded),
-              value: appearance.miuixLiquidGlass,
-              onChanged: (enabled) =>
-                  _act(() => appearance.setMiuixLiquidGlass(enabled)),
+              description: '长款与迷你播放器等宽',
+              icon: Icons.width_normal_rounded,
+              value: appearance.miuixDockWidth,
+              labels: const {
+                MiuixDockWidth.short: '短款',
+                MiuixDockWidth.long: '长款',
+              },
+              onChanged: (width) =>
+                  _act(() => appearance.setMiuixDockWidth(width)),
             ),
           ],
+          if (UiStyleAvailability.miuixAvailable)
+            SettingsSelect<UiSurfaceMaterial>(
+              title: '材质',
+              description: '悬浮导航、迷你播放器、工具栏与更多菜单',
+              icon: Icons.blur_on_rounded,
+              value: appearance.surfaceMaterial,
+              labels: const {
+                UiSurfaceMaterial.standard: '标准',
+                UiSurfaceMaterial.liquidGlass: 'Liquid Glass',
+                UiSurfaceMaterial.hyperGlass: 'Hyper Glass',
+                UiSurfaceMaterial.softGlass: '柔光玻璃',
+              },
+              onChanged: (value) => _act(() => appearance.setSurfaceMaterial(value)),
+            ),
+          SettingsSelect<OverflowIconDirection>(
+            title: '更多按钮方向',
+            icon: Icons.more_horiz_rounded,
+            value: appearance.overflowDirection,
+            labels: const {
+              OverflowIconDirection.horizontal: '横向',
+              OverflowIconDirection.vertical: '纵向',
+            },
+            onChanged: (value) => _act(() => appearance.setOverflowDirection(value)),
+          ),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+            SettingsSelect<StatusBarMode>(
+              title: '隐藏状态栏',
+              icon: Icons.fullscreen_rounded,
+              value: appearance.statusBarMode,
+              labels: const {
+                StatusBarMode.visible: '不隐藏',
+                StatusBarMode.hidden: '全局隐藏',
+                StatusBarMode.nowPlaying: '仅正在播放界面隐藏',
+                StatusBarMode.landscape: '仅横屏模式隐藏',
+              },
+              onChanged: (mode) => _act(() => appearance.setStatusBarMode(mode)),
+            ),
           _toolbarFoldSetting(),
         ],
       ),
@@ -101,24 +168,42 @@ extension _ThemeSettings on _SettingsPageState {
     Key? checkKey,
     required VoidCallback onTap,
   }) {
-    final scheme = Theme.of(context).colorScheme;
-    return ListTile(
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final miuix = SylphyMiuixStyle.enabled(context);
+    final tile = ListTile(
       key: key,
       leading: leading,
-      title: Text(title),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
       subtitle: subtitle == null ? null : Text(subtitle),
       selected: selected,
       selectedColor: scheme.onSurface,
-      selectedTileColor: scheme.primary.withValues(alpha: .08),
-      trailing: selected
-          ? SettingsIcon(
-              Icons.check_rounded,
-              key: checkKey,
-              color: scheme.primary,
-            )
-          : const SizedBox(width: 24),
+      tileColor: miuix ? Colors.transparent : null,
+      selectedTileColor: miuix
+          ? Colors.transparent
+          : scheme.primary.withValues(alpha: .07),
+      shape: miuix
+          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))
+          : null,
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: miuix ? 10 : 16,
+        vertical: miuix ? 0 : 2,
+      ),
+      trailing: SizedBox.square(
+        dimension: 24,
+        child: selected
+            ? SettingsIcon(
+                Icons.check_rounded,
+                key: checkKey,
+                color: scheme.primary,
+                size: 22,
+              )
+            : null,
+      ),
       onTap: onTap,
     );
+    if (!miuix) return tile;
+    return SettingsChoiceHighlight(selected: selected, child: tile);
   }
 
   Widget _toolbarFoldSetting() {
@@ -291,7 +376,7 @@ class _ThemeAppearancePreview extends StatelessWidget {
                       child: Text(
                         '主题预览',
                         style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -427,7 +512,7 @@ class _ThemeAppearancePreview extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Row(
         children: [
-          Icon(Icons.music_note_rounded, size: 14, color: scheme.primary),
+          SylphyIcon(Icons.music_note_rounded, size: 14, color: scheme.primary),
           const SizedBox(width: 7),
           Expanded(
             child: LinearProgressIndicator(
@@ -438,9 +523,9 @@ class _ThemeAppearancePreview extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Icon(Icons.play_circle_fill_rounded, size: 21, color: scheme.primary),
+          SylphyIcon(Icons.play_circle_fill_rounded, size: 21, color: scheme.primary),
           const SizedBox(width: 6),
-          Icon(Icons.skip_next_rounded, size: 15, color: scheme.onSurface),
+          SylphyIcon(Icons.skip_next_rounded, size: 15, color: scheme.onSurface),
         ],
       ),
     ),
@@ -468,7 +553,7 @@ class _ThemeAppearancePreview extends StatelessWidget {
               Icons.queue_music_rounded,
               Icons.person_rounded,
             ].indexed)
-              Icon(
+              SylphyIcon(
                 icon,
                 size: 16,
                 color: index == 0 ? scheme.primary : scheme.onSurfaceVariant,
@@ -528,7 +613,7 @@ class _PreviewRecord extends StatelessWidget {
                       shape: BoxShape.circle,
                       color: scheme.primary,
                     ),
-                    child: Icon(
+                    child: SylphyIcon(
                       Icons.music_note_rounded,
                       size: 12,
                       color: scheme.onPrimary,

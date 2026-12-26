@@ -1,0 +1,30 @@
+{
+  "id": "org.sylphytest.endpoint_switch",
+  "name": "内外网音源自动切换",
+  "version": "0.5.0",
+  "apiVersion": "0.2.0",
+  "permissions": [
+    "sources.read",
+    "sources.configure",
+    "sources.endpoint.probe",
+    "sources.endpoint.route",
+    "tasks.schedule"
+  ],
+  "sourceEditor": {
+    "kinds": [
+      "emby",
+      "jellyfin",
+      "plex",
+      "subsonic",
+      "webdav",
+      "fnMusic"
+    ],
+    "fields": [],
+    "endpointMode": "preferred"
+  },
+  "ui": {
+    "pages": {
+      "routes": "主备状态"
+    }
+  }
+}

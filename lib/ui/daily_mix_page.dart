@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
+import 'design_system/iconography.dart';
 
 import '../core/app_controller.dart';
 import '../core/recommendation_models.dart';
@@ -76,7 +78,7 @@ class _DailyMixPageState extends State<DailyMixPage>
   Future<void> _play(DailyMix mix, {int start = 0}) async {
     if (mix.items.isEmpty) return;
     try {
-      await widget.app.playback.setQueue(mix.refs, start: start);
+      await widget.app.playbackTarget.setQueue(mix.refs, start: start);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -170,7 +172,8 @@ class _DailyMixPageState extends State<DailyMixPage>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: sylphyGradientAppBar(
+    extendBodyBehindAppBar: true,
+    appBar: sylphyGradientAppBar(contentBehind: true,
       title: const Text('每日精选'),
       actions: [
         IconButton(
@@ -211,7 +214,7 @@ class _DailyMixPageState extends State<DailyMixPage>
           );
         }
         return ListView.builder(
-          padding: const EdgeInsets.only(bottom: 116),
+          padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: 116),
           itemCount: mix.items.length + 1,
           itemBuilder: (context, index) {
             if (index == 0) {
@@ -240,9 +243,10 @@ class _DailyMixPageState extends State<DailyMixPage>
                       icon: const Icon(Icons.thumb_up_outlined),
                     ),
                   ],
-                  footerTrailingAction: PopupMenuButton<String>(
+                  footerTrailingAction: SylphyPopupMenuButton<String>(
                     enabled: !_working,
                     tooltip: '更多',
+                    icon: const SylphyIcon(Icons.more_horiz_rounded),
                     onSelected: (action) => unawaited(_action(action, mix)),
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 'chat', child: Text('与笔友聊天')),
@@ -267,8 +271,9 @@ class _DailyMixPageState extends State<DailyMixPage>
               title: item.track.title,
               subtitle: '${item.track.artist} · ${item.reason}',
               onTap: () => unawaited(_play(mix, start: trackIndex)),
-              trailing: PopupMenuButton<String>(
+              trailing: SylphyPopupMenuButton<String>(
                 tooltip: '推荐反馈',
+                icon: const SylphyIcon(Icons.more_horiz_rounded),
                 onSelected: (value) async {
                   if (value != 'hide') return;
                   await widget.app.recommendations.hide(item.track.ref);

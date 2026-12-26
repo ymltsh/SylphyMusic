@@ -339,6 +339,32 @@ class AppDb {
       'id TEXT NOT NULL,path TEXT NOT NULL,'
       'PRIMARY KEY(run_id,source_id,id))';
 
+  static const _trackArtists =
+      'CREATE TABLE IF NOT EXISTS track_artists('
+      'source_id TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL COLLATE NOCASE,'
+      'PRIMARY KEY(source_id,id,name))';
+  static const _indexArtists =
+      'CREATE TABLE IF NOT EXISTS index_artists('
+      'run_id TEXT NOT NULL,source_id TEXT NOT NULL,id TEXT NOT NULL,'
+      'name TEXT NOT NULL COLLATE NOCASE,PRIMARY KEY(run_id,source_id,id,name))';
+
+  static void _stageArtists(
+    Batch batch,
+    Track track,
+    SourceKind kind, {
+    String? runId,
+  }) {
+    if (kind != SourceKind.emby && kind != SourceKind.jellyfin) return;
+    for (final name in track.artistNames) {
+      batch.insert(runId == null ? 'track_artists' : 'index_artists', {
+        if (runId != null) 'run_id': runId,
+        'source_id': track.ref.sourceId,
+        'id': track.ref.id,
+        'name': name,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+  }
+
   AppDb(this.root);
   final Directory root;
   late final Database db;
@@ -714,10 +740,13 @@ class AppDb {
     // Additive, empty side tables; no schema-version bump or old-data scan.
     await db.execute(_trackFolderPaths);
     await db.execute(_indexFolderPaths);
+    await db.execute(_trackArtists);
+    await db.execute(_indexArtists);
     // A killed process never exposes an incomplete remote snapshot. Its staging
     // data is discarded; the next sync starts a fresh server pagination pass.
     await db.delete('index_tracks');
     await db.delete('index_folder_paths');
+    await db.delete('index_artists');
     await db.insert(
       'playlists',
       const PlaylistModel(
@@ -803,6 +832,7 @@ class AppDb {
         where: 'source_id=?',
         whereArgs: [id],
       );
+      await tx.delete('track_artists', where: 'source_id=?', whereArgs: [id]);
       final batch = tx.batch();
       for (final track in tracks) {
         batch.insert(
@@ -810,6 +840,7 @@ class AppDb {
           track.toRow(),
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
+        _stageArtists(batch, track, kind);
         final path = _catalogPath(track, kind);
         if (path != null) {
           batch.insert('track_folder_paths', {
@@ -849,6 +880,7 @@ class AppDb {
           ...track.toRow(),
           'resource_version': track.resourceVersion,
         });
+        _stageArtists(batch, track, kind, runId: runId);
         final path = _catalogPath(track, kind);
         if (path != null) {
           batch.insert('index_folder_paths', {
@@ -866,6 +898,7 @@ class AppDb {
   Future<void> discardIndex(String runId) async {
     await db.transaction((tx) async {
       await tx.delete('index_tracks', where: 'run_id=?', whereArgs: [runId]);
+      await tx.delete('index_artists', where: 'run_id=?', whereArgs: [runId]);
       await tx.delete(
         'index_folder_paths',
         where: 'run_id=?',
@@ -935,6 +968,18 @@ class AppDb {
       ''',
         [runId, original.id],
       );
+      // Artist memberships commit with the same successful library snapshot.
+      await tx.delete(
+        'track_artists',
+        where: 'source_id=?',
+        whereArgs: [original.id],
+      );
+      await tx.rawInsert(
+        'INSERT INTO track_artists(source_id,id,name) '
+        'SELECT source_id,id,name FROM index_artists WHERE run_id=? AND source_id=?',
+        [runId, original.id],
+      );
+      await tx.delete('index_artists', where: 'run_id=?', whereArgs: [runId]);
       await tx.delete(
         'index_folder_paths',
         where: 'run_id=?',
@@ -1065,14 +1110,20 @@ class AppDb {
     return a.isEmpty ? null : Track.fromRow(a.first);
   }
 
+  /// Fetch indexed tracks by their full identity, reusing bounded SQL batches.
+  Future<Map<TrackRef, Track>> tracksByRefs(
+    Iterable<TrackRef> refs, {void Function()? checkActive}
+  ) => _tracksByRefs(db, refs, checkActive: checkActive);
+
   /// Read full track rows in bounded batches, without collapsing playlist entries.
   Future<Map<TrackRef, Track>> _tracksByRefs(
     DatabaseExecutor executor,
-    Iterable<TrackRef> refs,
+    Iterable<TrackRef> refs, {void Function()? checkActive}
   ) async {
     final unique = refs.toSet().toList();
     final result = <TrackRef, Track>{};
     for (var offset = 0; offset < unique.length; offset += 400) {
+      checkActive?.call();
       final batch = unique.skip(offset).take(400).toList();
       final pairs = List.filled(batch.length, '(?, ?)').join(', ');
       final rows = await executor.rawQuery(
@@ -1086,6 +1137,7 @@ class AppDb {
         result[track.ref] = track;
       }
     }
+    checkActive?.call();
     return result;
   }
 
@@ -1306,6 +1358,31 @@ class AppDb {
           where: 'playlist_id=? AND track_key=?',
           whereArgs: ['favorites', ref.key], limit: 1)).isNotEmpty;
 
+  /// Plugin-facing local-only mutations enforce the kind inside the same
+  /// transaction as the write. Never convert or remove a cloud/favorites list.
+  Future<bool> replaceLocalPlaylistEntries(String id, List<String> keys, {void Function()? checkActive}) =>
+      db.transaction((tx) async {
+        final rows = await tx.query('playlists', columns: ['kind'],
+          where: 'id=?', whereArgs: [id], limit: 1);
+        if (rows.isEmpty || rows.single['kind'] != PlaylistKind.local.name) return false;
+        checkActive?.call();
+        await _replacePlaylistKeys(tx, id, keys);
+        return true;
+      });
+
+  Future<bool> deleteLocalPlaylist(String id, {void Function()? checkActive}) =>
+      db.transaction((tx) async {
+        if (id == 'favorites') return false;
+        final rows = await tx.query('playlists', columns: ['kind'],
+          where: 'id=?', whereArgs: [id], limit: 1);
+        if (rows.isEmpty || rows.single['kind'] != PlaylistKind.local.name) return false;
+        checkActive?.call();
+        await tx.delete('sync_intents', where: 'playlist_id=?', whereArgs: [id]);
+        await tx.delete('playlist_items', where: 'playlist_id=?', whereArgs: [id]);
+        await tx.delete('playlists', where: 'id=?', whereArgs: [id]);
+        return true;
+      });
+
   Future<void> replacePlaylistKeys(String id, List<String> keys) async {
     await db.transaction((tx) => _replacePlaylistKeys(tx, id, keys));
   }
@@ -1520,6 +1597,41 @@ class AppDb {
     {'key': key, 'value': value},
     conflictAlgorithm: ConflictAlgorithm.replace,
   );
+  // Prefixes below are trusted ASCII namespaces ending in '/'. The indexed
+  // range is exact (the next character after '/' is '0'), not a LIKE pattern.
+  String _settingsEnd(String prefix)=>prefix.substring(0,prefix.length-1)+'0';
+
+  Future<void> migratePluginStorage(String legacy,String prefix,Map<String,String> values,
+      {required void Function() checkActive})=>db.transaction((tx)async{
+    checkActive();
+    final old=await tx.query('settings',where:'key=?',whereArgs:[legacy],limit:1);
+    if(old.isEmpty)return;
+    for(final entry in values.entries){
+      checkActive();
+      await tx.insert('settings',{'key':prefix+entry.key,'value':entry.value},
+        conflictAlgorithm:ConflictAlgorithm.ignore);
+    }
+    checkActive();
+    await tx.delete('settings',where:'key=?',whereArgs:[legacy]);
+  });
+
+  Future<List<String>> pluginStorageKeys(String prefix,{int offset=0,int? limit})async{
+    final rows=await db.query('settings',columns:['key'],where:'key>=? AND key<?',
+      whereArgs:[prefix,_settingsEnd(prefix)],orderBy:'key',offset:offset==0?null:offset,limit:limit);
+    return [for(final row in rows)(row['key'] as String).substring(prefix.length)];
+  }
+
+  Future<void> removeSetting(String key)async{
+    await db.delete('settings',where:'key=?',whereArgs:[key]);
+  }
+
+  Future<void> clearPluginStorage(String legacy,String prefix,
+      {void Function()? checkActive})=>db.transaction((tx)async{
+    checkActive?.call();
+    await tx.delete('settings',where:'key=? OR (key>=? AND key<?)',
+      whereArgs:[legacy,prefix,_settingsEnd(prefix)]);
+  });
+
   Future<QueueSnapshot> queue() async {
     try {
       return QueueSnapshot.fromJson(
@@ -1551,6 +1663,8 @@ class AppDb {
         whereArgs: [pluginPrefix.length, pluginPrefix]);
       await tx.delete('sources', where: 'id=?', whereArgs: [id]);
       await tx.delete('tracks', where: 'source_id=?', whereArgs: [id]);
+      await tx.delete('track_artists', where: 'source_id=?', whereArgs: [id]);
+      await tx.delete('index_artists', where: 'source_id=?', whereArgs: [id]);
       await tx.delete(
         'track_folder_paths',
         where: 'source_id=?',

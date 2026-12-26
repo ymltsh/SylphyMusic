@@ -41,8 +41,9 @@ class PluginManager {
     this.startBudget = const Duration(seconds: 5),
     this.dispatchBudget = const Duration(seconds: 30),
     this.maxQueued = 32,
+    this.maxRunning = 32,
   }) : host = host ?? PluginHost() {
-    if (maxQueued < 1 || startBudget <= Duration.zero ||
+    if (maxQueued < 1 || maxRunning < 1 || startBudget <= Duration.zero ||
         dispatchBudget <= Duration.zero) {
       throw ArgumentError('Invalid plugin budgets');
     }
@@ -52,7 +53,7 @@ class PluginManager {
   final PluginHost host;
   final PluginWireCodec codec;
   final Duration startBudget, dispatchBudget;
-  final int maxQueued;
+  final int maxQueued, maxRunning;
   final _plugins = <String, _RunningPlugin>{};
   final diagnostics = PluginDiagnostics();
   void Function()? onStateChanged;
@@ -73,6 +74,18 @@ class PluginManager {
   Object? sessionIdentity(String id) {
     final slot = _plugins[id];
     return slot != null && slot.ready && slot.session.active ? slot : null;
+  }
+
+  /// Trusted host access only. Never expose a session object to the bridge.
+  PluginSession? activeSession(String id, Object identity) {
+    final slot = _plugins[id];
+    return identical(slot, identity) && slot != null && slot.ready && slot.session.active
+        ? slot.session : null;
+  }
+
+  PluginSession? readySession(String id) {
+    final slot=_plugins[id];
+    return slot!=null && slot.eventsReady && slot.session.active ? slot.session : null;
   }
 
   PluginRegistrations? registrations(String id) {
@@ -97,11 +110,11 @@ class PluginManager {
         hasHandler(id, 'provider', handler);
   }
 
-  bool canUsePlayerComponent(String id, String handler) {
+  bool canUsePlayerComponent(String id, String handler, {bool requiresProvider = true}) {
     final slot = _plugins[id];
     return slot != null && slot.eventsReady && slot.session.active &&
         slot.session.permissions.contains('player.components') &&
-        hasHandler(id, 'provider', handler);
+        (!requiresProvider || hasHandler(id, 'provider', handler));
   }
 
   bool canUseExtension(String id, PluginExtensionPoint point) {
@@ -136,10 +149,12 @@ class PluginManager {
     required String entry,
     String? verifiedSource,
     required Set<String> grantedPermissions,
+    Set<String>? networkOrigins,
   }) => start(
     id: id,
     entry: entry,
     grantedPermissions: grantedPermissions,
+    networkOrigins: networkOrigins,
     runtime: QuickJsRuntime(verifiedSource: verifiedSource),
   );
 
@@ -150,11 +165,15 @@ class PluginManager {
     required String entry,
     required Set<String> grantedPermissions,
     required PluginRuntime runtime,
+    Set<String>? networkOrigins,
   }) async {
     if (_closed || hasQuarantined || _plugins.containsKey(id)) {
       throw const PluginException('plugin_unavailable');
     }
-    final session = host.open(id, grantedPermissions);
+    // Installed packages do not consume runtime slots. This is the previous
+    // active-instance ceiling, not an installation or business restriction.
+    if (_plugins.length >= maxRunning) throw const PluginException('runtime_capacity');
+    final session = host.open(id, grantedPermissions, networkOrigins: networkOrigins);
     final slot = _RunningPlugin(session, runtime);
     _plugins[id] = slot;
     if (runtime is PluginRuntimeHealth) {
@@ -195,6 +214,13 @@ class PluginManager {
     final slot = _plugins[id];
     if (_closed || slot == null || !slot.ready || !slot.session.active) {
       return Future<Object?>.error(const PluginException('plugin_unavailable'));
+    }
+    if (kind == 'event') {
+      final permission = pluginEvents[name];
+      if (!pluginEvents.containsKey(name) ||
+          (permission != null && !slot.session.permissions.contains(permission))) {
+        return Future<Object?>.value(null);
+      }
     }
     if (slot.registrations != null &&
         !slot.registrations!.contains(kind, name)) {

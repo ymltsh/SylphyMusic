@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import '../services/llm_lyric_translation.dart';
+import '../services/api_settings.dart';
+
+import 'design_system/iconography.dart';
 
 import '../core/app_controller.dart';
 import '../core/appearance.dart';
@@ -7,7 +12,9 @@ import '../core/player_layout.dart';
 import 'cover_palette.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 import 'lyrics_view.dart';
+import 'lyric_theme_visuals.dart';
 import 'playback_controls.dart';
+import 'player_layout/layout_renderer.dart';
 import 'player_cover.dart';
 import 'player_visuals.dart';
 import 'settings_controls.dart';
@@ -41,6 +48,74 @@ class _LyricsPageState extends State<LyricsPage> {
   Track? _track;
   Future<String?>? _lyrics;
   Future<String?>? _refreshing;
+  http.Client? _translationClient;
+  String? _translatedSource, _translatedText;
+  bool _showTranslation = false;
+  void _resetTranslation() {
+    _translationClient?.close();
+    _translationClient = null;
+    _translatedSource = null;
+    _translatedText = null;
+    _showTranslation = false;
+  }
+
+  Future<void> _translate() async {
+    if (_translationClient != null) return;
+    final original = _lyrics;
+    final track = _track;
+    if (original == null || track == null) return;
+    if (_translatedText != null) {
+      setState(() => _showTranslation = !_showTranslation);
+      return;
+    }
+    final settings = widget.app.apiSettings;
+    if (settings.llmRoute(LlmTier.light).primary == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('请先在设置 → 模型连接中选择轻需求主模型'),
+      ));
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('大模型歌词翻译'),
+        content: const Text('将当前歌词文本发送至你配置的轻需求模型，翻译为简体中文。不会发送音频或音源凭据，模型服务可能收费。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('翻译')),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !identical(original, _lyrics) || _translationClient != null) return;
+    final client = http.Client();
+    setState(() => _translationClient = client);
+    bool current() => mounted && identical(_translationClient, client) && identical(_lyrics, original);
+    try {
+      final source = await original;
+      if (!current()) return;
+      if (source == null || source.trim().isEmpty) throw const FormatException('没有可用歌词');
+      final result = await translateLyricsWithLightModel(
+        source: source, settings: settings, vault: widget.app.vault,
+        client: client, isCurrent: current,
+      );
+      if (!current()) return;
+      setState(() {
+        _translatedSource = source.trim();
+        _translatedText = result;
+        _showTranslation = true;
+      });
+      if (result == source.trimRight()) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('歌词无需新增译文')));
+      }
+    } catch (_) {
+      if (current()) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('翻译未完成，请检查轻需求模型或歌词格式后重试'),
+      ));
+    } finally {
+      client.close();
+      if (current()) setState(() => _translationClient = null);
+    }
+  }
   (TrackRef, String, int, Brightness)? _paletteKey;
   Future<CoverPalette?>? _paletteFuture;
   bool _useOpeningTheme = true;
@@ -53,10 +128,20 @@ class _LyricsPageState extends State<LyricsPage> {
           )
           .firstOrNull;
 
+  PlayerElement? get _playProgress =>
+      (widget.app.playerLayouts.active ?? playerTemplate()).elements
+          .where((element) => element.type == PlayerPart.progress && !element.hidden)
+          .firstOrNull;
+
+  PlayerElement? get _playAudioInfo =>
+      (widget.app.playerLayouts.active ?? playerTemplate()).elements
+          .where((element) => element.type == PlayerPart.audioInfo && !element.hidden)
+          .firstOrNull;
+
   @override
   void initState() {
     super.initState();
-    final track = widget.app.playback.current ?? widget.track;
+    final track = widget.app.playbackTarget.current ?? widget.track;
     _track = track;
     _useOpeningTheme =
         track.ref == widget.track.ref &&
@@ -66,7 +151,7 @@ class _LyricsPageState extends State<LyricsPage> {
             track.resourceVersion == widget.track.resourceVersion
         ? widget.lyrics ?? widget.app.loadDisplayLyrics(track)
         : widget.app.loadDisplayLyrics(track);
-    widget.app.playback.viewState.addListener(_trackChanged);
+    widget.app.playbackTarget.viewState.addListener(_trackChanged);
     widget.app.assets.addListener(_assetChanged);
     widget.app.plugins.extensionRevision.addListener(_extensionChanged);
   }
@@ -76,6 +161,7 @@ class _LyricsPageState extends State<LyricsPage> {
     final track = _track;
     setState(() {
       _refreshing = null;
+      _resetTranslation();
       _lyrics = track == null ? null : widget.app.loadDisplayLyrics(track);
     });
   }
@@ -98,21 +184,23 @@ class _LyricsPageState extends State<LyricsPage> {
         _paletteKey = null;
       }
       if (lyricsChanged && _refreshing == null) {
+        _resetTranslation();
         _lyrics = widget.app.loadDisplayLyrics(track);
       }
     });
   }
 
   void _trackChanged() {
-    final current = widget.app.playback.current;
+    final current = widget.app.playbackTarget.current;
     final previous = _track;
     if (!mounted || identical(current, previous)) return;
     final changedSong = current?.ref != previous?.ref;
     setState(() {
       _track = current;
       if (changedSong ||
-          current?.resourceVersion != previous?.resourceVersion) {
+          current?.resourceVersion != previous?.resourceVersion || current?.displayLyrics != previous?.displayLyrics) {
         _refreshing = null;
+        _resetTranslation();
         _lyrics = current == null ? null : widget.app.loadDisplayLyrics(current);
       }
       if (changedSong || current?.artworkVersion != previous?.artworkVersion) {
@@ -139,8 +227,8 @@ class _LyricsPageState extends State<LyricsPage> {
         () =>
             mounted &&
             _paletteKey == key &&
-            widget.app.playback.currentRef == track.ref &&
-            widget.app.playback.current?.artworkVersion ==
+            widget.app.playbackTarget.currentRef == track.ref &&
+            widget.app.playbackTarget.current?.artworkVersion ==
                 track.artworkVersion &&
             widget.app.artwork.revision(track) == key.$3,
       );
@@ -161,7 +249,8 @@ class _LyricsPageState extends State<LyricsPage> {
 
   @override
   void dispose() {
-    widget.app.playback.viewState.removeListener(_trackChanged);
+    _resetTranslation();
+    widget.app.playbackTarget.viewState.removeListener(_trackChanged);
     widget.app.assets.removeListener(_assetChanged);
     widget.app.plugins.extensionRevision.removeListener(_extensionChanged);
     super.dispose();
@@ -170,7 +259,7 @@ class _LyricsPageState extends State<LyricsPage> {
   Future<void> _seek(TrackRef ref, Duration position) async {
     if (_track?.ref != ref) return;
     try {
-      await widget.app.playback.seek(position);
+      await widget.app.playbackTarget.seek(position);
     } catch (_) {
       if (mounted && _track?.ref == ref) {
         ScaffoldMessenger.of(context)
@@ -185,6 +274,7 @@ class _LyricsPageState extends State<LyricsPage> {
     final next = widget.app.loadDisplayLyrics(track, forceRefresh: true);
     setState(() {
       _refreshing = next;
+      _resetTranslation();
       _lyrics = next;
     });
     try {
@@ -215,7 +305,7 @@ class _LyricsPageState extends State<LyricsPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.lyrics_outlined, size: 40),
+                      const SylphyIcon(Icons.lyrics_outlined, size: 40),
                       const SizedBox(height: 16),
                       Text(
                         snapshot.hasError
@@ -226,7 +316,7 @@ class _LyricsPageState extends State<LyricsPage> {
                       const SizedBox(height: 8),
                       TextButton.icon(
                         onPressed: _refreshing == null ? _reload : null,
-                        icon: const Icon(Icons.refresh),
+                        icon: const SylphyIcon(Icons.refresh),
                         label: const Text('重试'),
                       ),
                     ],
@@ -234,8 +324,10 @@ class _LyricsPageState extends State<LyricsPage> {
                 ),
               );
             }
+            final displayed = _showTranslation && _translatedSource == text
+                ? _translatedText ?? text : text;
             final appearance = widget.app.appearance;
-            final playback = widget.app.playback;
+            final playback = widget.app.playbackTarget;
             final highlightColor = switch (appearance.lyricPageColorMode) {
               LyricColorMode.album => Theme.of(context).colorScheme.primary,
               LyricColorMode.system =>
@@ -250,16 +342,17 @@ class _LyricsPageState extends State<LyricsPage> {
                 final standard = LyricsView(
                   key: ValueKey('lyrics/${track.ref.key}'),
                   showToolbar: false,
-                  text: text,
+                  text: displayed,
                   position: playback.position,
                   initialFontSize: appearance.lyricFontSize,
                   fontWeight: appearance.lyricPageWeight.fontWeight,
                   highlightColor: highlightColor,
+                  visualTheme: appearance.lyricTheme,
                   onSeek: (position) => _seek(track.ref, position),
                 );
                 if (!appearance.lyricSkylineEnabled) return standard;
                 return SkylineLyrics(
-                  text: text,
+                  text: displayed,
                   position: playback.position,
                   duration: playback.duration > Duration.zero
                       ? playback.duration
@@ -280,18 +373,32 @@ class _LyricsPageState extends State<LyricsPage> {
     final appearance = widget.app.appearance;
     return SylphyFoldedMoreMenu(
       tooltip: '歌词更多',
+      subtle: true,
       items: [
         MenuItemButton(
-          leadingIcon: const Icon(Icons.auto_awesome_outlined),
-          trailingIcon: appearance.lyricSkylineEnabled
-              ? const Icon(Icons.check_rounded)
-              : null,
-          onPressed: () =>
-              appearance.update(lyricSkyline: !appearance.lyricSkylineEnabled),
-          child: const Text('浮光沉际'),
+          leadingIcon: const SylphyIcon(Icons.translate_rounded),
+          onPressed: _track == null || _refreshing != null ? null :
+              _translationClient != null ? () => setState(_resetTranslation) : _translate,
+          child: Text(_translationClient != null ? '取消歌词翻译' :
+              _translatedText != null ? (_showTranslation ? '隐藏模型译文' : '显示模型译文') : '大模型歌词翻译'),
+        ),
+        SubmenuButton(
+          animated: !MediaQuery.disableAnimationsOf(context),
+          leadingIcon: const SylphyIcon(Icons.auto_awesome_outlined),
+          menuChildren: [
+            for (final theme in LyricVisualTheme.values)
+              MenuItemButton(
+                trailingIcon: appearance.lyricTheme == theme
+                    ? const SylphyIcon(Icons.check_rounded)
+                    : null,
+                onPressed: () => appearance.update(lyricTheme: theme),
+                child: Text(theme.label),
+              ),
+          ],
+          child: const Text('歌词主题'),
         ),
         MenuItemButton(
-          leadingIcon: Icon(
+          leadingIcon: SylphyIcon(
             _immersive
                 ? Icons.fullscreen_exit_rounded
                 : Icons.fullscreen_rounded,
@@ -311,12 +418,12 @@ class _LyricsPageState extends State<LyricsPage> {
         ),
         SubmenuButton(
           animated: !MediaQuery.disableAnimationsOf(context),
-          leadingIcon: const Icon(Icons.format_bold_rounded),
+          leadingIcon: const SylphyIcon(Icons.format_bold_rounded),
           menuChildren: [
             for (final weight in LyricPageWeight.values)
               MenuItemButton(
                 trailingIcon: appearance.lyricPageWeight == weight
-                    ? const Icon(Icons.check_rounded)
+                    ? const SylphyIcon(Icons.check_rounded)
                     : null,
                 onPressed: () => appearance.update(lyricPageWeight: weight),
                 child: Text(weight.label),
@@ -332,10 +439,11 @@ class _LyricsPageState extends State<LyricsPage> {
     padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
     child: Row(
       children: [
-        IconButton(
+        SylphyHeaderAction(
           tooltip: '返回播放页',
           onPressed: () => Navigator.maybePop(context),
-          icon: const Icon(Icons.arrow_back_rounded),
+          icon: Icons.arrow_back_rounded,
+          subtle: true,
         ),
         const SizedBox(width: 4),
         PlayerCover(
@@ -384,7 +492,26 @@ class _LyricsPageState extends State<LyricsPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            PlayerProgress(app: widget.app),
+            PlayerProgress(
+              app: widget.app,
+              style: _playProgress?.progressStyle ?? PlayerProgressStyle.classic,
+              thickness: _playProgress?.progressThickness ?? 2,
+              waveAmplitude: _playProgress?.waveAmplitude ?? 4,
+              waveLength: _playProgress?.waveLength ?? 24,
+              color: _playProgress?.color,
+            ),
+            if (_playAudioInfo case final element?)
+              SizedBox(
+                height: (element.fontSize * 1.4).clamp(24.0, 56.0).toDouble(),
+                width: double.infinity,
+                child: Builder(
+                  builder: (context) => PlayerWidgetRegistry.build(
+                    context,
+                    element,
+                    PlayerWidgetContext(app: widget.app, track: _track),
+                  ),
+                ),
+              ),
             SizedBox(
               height: 72,
               child: PlayerControls(
@@ -418,7 +545,7 @@ class _LyricsPageState extends State<LyricsPage> {
           data: theme,
           child: AnimatedBuilder(
             animation: Listenable.merge([
-              widget.app.playback.viewState,
+              widget.app.playbackTarget.viewState,
               widget.app.appearance,
               widget.app.playerLayouts,
             ]),
@@ -431,6 +558,7 @@ class _LyricsPageState extends State<LyricsPage> {
 
   Widget _buildPage(BuildContext context, Track? track) => AppSystemBars(
     immersive: _immersive,
+    nowPlaying: true,
     child: Scaffold(
       key: const ValueKey('lyrics-page'),
       backgroundColor: Colors.transparent,
@@ -445,6 +573,11 @@ class _LyricsPageState extends State<LyricsPage> {
                 opacity: widget.backgroundOpacity,
                 layoutOwnsBlur: true,
               ),
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: LyricThemeBackdrop(theme: widget.app.appearance.lyricTheme),
             ),
           ),
           SafeArea(

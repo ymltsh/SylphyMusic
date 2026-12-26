@@ -102,7 +102,7 @@ class _PlaybackShortcutsState extends State<PlaybackShortcuts> {
         keyboard.isMetaPressed ||
         keyboard.isShiftPressed)
       return false;
-    final player = widget.app.playback;
+    final player = widget.app.playbackTarget;
     final key = event.logicalKey;
     final control = keyboard.isControlPressed;
     Future<void> Function()? command;
@@ -123,7 +123,7 @@ class _PlaybackShortcutsState extends State<PlaybackShortcuts> {
     } else if (!control && key == LogicalKeyboardKey.keyM) {
       if (event is KeyRepeatEvent) return true;
       command = player.toggleMute;
-    } else if (player.snapshot.tracks.isNotEmpty) {
+    } else if (player.hasMediaOrQueue) {
       if (!control && key == LogicalKeyboardKey.space) {
         if (_focusedButton()) return false;
         if (event is KeyRepeatEvent) return true;

@@ -29,3 +29,12 @@ void registerLyricEncodingLicense() {
     );
   });
 }
+
+void registerPuiIconLicense() {
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+      ['PUI Demo — duotone vector icons'],
+      await rootBundle.loadString('assets/native_licenses/PUI-Demo-MIT.txt'),
+    );
+  });
+}

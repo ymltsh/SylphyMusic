@@ -16,12 +16,25 @@ class PluginException implements Exception {
 }
 
 class PluginSession {
-  PluginSession._(this.id, Set<String> permissions)
-    : permissions = Set.unmodifiable(permissions);
+  PluginSession._(this.id, Set<String> permissions, Set<String>? origins)
+    : permissions = Set.unmodifiable(permissions),
+      networkOrigins = origins == null ? null : Set.unmodifiable(origins);
   final String id;
   final Set<String> permissions;
+  final Set<String>? networkOrigins;
   bool _active = true;
   bool get active => _active;
+  final _revokeHandlers = <void Function()>{};
+
+  /// Host-only ownership hook for resources that outlive a single API call.
+  void Function() onRevoke(void Function() handler) {
+    if (!_active) {
+      handler();
+      return () {};
+    }
+    _revokeHandlers.add(handler);
+    return () { _revokeHandlers.remove(handler); };
+  }
 }
 
 class PluginCall {
@@ -72,6 +85,12 @@ class PluginHost {
   }
   final int maxConcurrentCalls;
 
+  bool Function(PluginSession)? rootAccess;
+  bool _allows(PluginSession session, String? permission) =>
+      permission == 'host.root'
+          ? rootAccess?.call(session) == true
+          : permission == null || session.permissions.contains(permission);
+
   /// Only methods visible to this active, host-issued session are advertised.
   List<String> availableMethods(PluginSession session) {
     if (_closed || !identical(_sessions[session.id], session)) {
@@ -79,8 +98,7 @@ class PluginHost {
     }
     return [
       for (final entry in _methods.entries)
-        if (entry.value.permission == null ||
-            session.permissions.contains(entry.value.permission)) entry.key,
+        if (_allows(session, entry.value.permission)) entry.key,
     ]..sort();
   }
   final _methods = <String, _Method>{};
@@ -103,12 +121,12 @@ class PluginHost {
   }
 
   /// Only trusted host code supplies user-approved permissions.
-  PluginSession open(String id, Set<String> grantedPermissions) {
+  PluginSession open(String id, Set<String> grantedPermissions, {Set<String>? networkOrigins}) {
     if (_closed || id.isEmpty || _sessions.containsKey(id) ||
         _calls.keys.any((session) => session.id == id)) {
       throw StateError('Invalid, duplicate or draining plugin session');
     }
-    final session = PluginSession._(id, grantedPermissions);
+    final session = PluginSession._(id, grantedPermissions, networkOrigins);
     _sessions[id] = session;
     return session;
   }
@@ -117,6 +135,11 @@ class PluginHost {
     if (!identical(_sessions[session.id], session)) return;
     session._active = false;
     _sessions.remove(session.id);
+    final handlers = session._revokeHandlers.toList();
+    session._revokeHandlers.clear();
+    for (final handler in handlers) {
+      try { handler(); } catch (_) {}
+    }
     for (final call in _calls[session] ?? const <PluginCall>{}) {
       call._cancel();
     }
@@ -132,8 +155,7 @@ class PluginHost {
     }
     final entry = _methods[method];
     if (entry == null) throw const PluginException('unknown_method');
-    if (entry.permission != null &&
-        !session.permissions.contains(entry.permission)) {
+    if (!_allows(session, entry.permission)) {
       throw const PluginException('permission_denied');
     }
     final pending = _calls.putIfAbsent(session, () => <PluginCall>{});
@@ -147,7 +169,9 @@ class PluginHost {
     // triggers a lifecycle transition. A revoked queued call never starts.
     final work = Future<Object?>.microtask(() {
       call.checkActive();
-      return entry.handler(call, arguments);
+      // Keep nested public API calls out of the Root hook chain. A guest
+      // waiting on the bridge cannot service a new synchronous request.
+      return runZoned(() => entry.handler(call, arguments), zoneValues: {PluginCall: true});
     });
     void release() {
       call._cancelHandlers.clear();

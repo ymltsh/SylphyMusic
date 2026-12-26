@@ -9,8 +9,6 @@ import 'package:path/path.dart' as p;
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
-import '../core/player_layout.dart';
-import '../core/player_layout_store.dart';
 import 'api_settings.dart';
 
 const _bundleVersion = 1;
@@ -27,20 +25,26 @@ const transferConfigKeys = <String>{
   'api_llm_system_prompt',
   'api_llm_user_prompt',
   'ui_theme',
+  'ui_surface_material',
+  'ui_overflow_direction',
   'ui_mini_player_bar_style',
   'ui_seed',
   'ui_background_visibility',
   'ui_lyrics_font_size',
   'ui_lyric_page_weight',
   'ui_lyric_skyline_enabled',
+  'ui_lyric_theme',
   'ui_mini_lyrics_font_size',
   'ui_lyric_page_color_mode',
   'ui_lyric_page_fixed_color',
   'ui_desktop_lyric_color_mode',
   'ui_desktop_lyric_fixed_color',
   'ui_desktop_lyrics_font_size',
-  PlayerLayoutStore.settingsKey,
 };
+
+// Old senders included these private playback-layout settings by mistake.
+// Discard them at the receiving boundary without decoding their contents.
+const _excludedLayoutKeys = {'player_layouts_v2', 'player_layouts_v3'};
 
 enum TransferScope { sources, all }
 
@@ -100,7 +104,10 @@ class TransferBundle {
       });
     }
 
-    final settings = strings(json['settings']);
+    final rawSettings = json['settings'];
+    final settings = strings(rawSettings is Map
+        ? (Map.of(rawSettings)..removeWhere((key, _) => _excludedLayoutKeys.contains(key)))
+        : rawSettings);
     final keys = strings(json['keys']);
     final images = strings(json['images']);
     final rawCards = json['cards'];
@@ -382,18 +389,6 @@ class DeviceTransferConfig {
             throw const FormatException('迷你播放器横条样式无效');
           }
           break;
-        case PlayerLayoutStore.settingsKey:
-          final layout = jsonDecode(value);
-          if (layout is! Map ||
-              layout['templates'] is! List ||
-              (layout['templates'] as List).length > 20 ||
-              layout['version'] != PlayerLayoutStore.storageVersion) {
-            throw const FormatException('播放器布局版本不兼容');
-          }
-          for (final template in layout['templates'] as List) {
-            PlayerLayout.fromJson(Map<String, dynamic>.from(template as Map));
-          }
-          break;
         default:
           if (value.length > 256) {
             throw const FormatException('外观字段过大');
@@ -599,7 +594,6 @@ class DeviceTransferConfig {
       if (bundle.scope == TransferScope.all) {
         await app.appearance.initialize();
         await app.apiSettings.initialize();
-        await app.playerLayouts.initialize();
       }
       // Import background via the existing safe image normalization workflow.
       final encodedBackground = bundle.images['background'];

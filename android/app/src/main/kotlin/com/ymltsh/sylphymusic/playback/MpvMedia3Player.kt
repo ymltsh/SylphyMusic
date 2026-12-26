@@ -69,6 +69,7 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
     private var stallReported = false
     // One automatic same-item reopen per user intent/item. Never auto-skip or loop retries.
     private var stallReopens = 0
+    private var precisionRetried = false
     private var pausedAt = SystemClock.elapsedRealtime()
     private var currentLease: File? = null
     private var currentLeaseKey: String? = null
@@ -86,6 +87,7 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
         "treble" to listOf(0, 0, 0, -1, -1, 0, 1, 3, 4, 2),
     )
     private var mixWithOthers = audioPreferences.getBoolean("mix_with_others", false)
+    private var outputPrecision = AudioOutputPrecision.parse(audioPreferences.getString("output_precision", null))
     private var eqEnabled = audioPreferences.getBoolean("eq_enabled", false)
     private var eqProfile = EqProfile(
         audioPreferences.getString("eq_preset", "flat")
@@ -187,7 +189,9 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
         file?.delete()
         if (key != null) app.playbackLeaseReleased(key)
     }
-    private fun remember(index: Int) {
+    private fun rememberBeforeMovingTo(target: Int) {
+        // Only shuffle retraces listening history. Ordered playback follows queue neighbors even after a jump.
+        if (!shuffled || target == index) return
         history.add(index)
         if (history.size > 300) history.removeAt(0)
     }
@@ -311,6 +315,7 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
         .put("loaded", loaded).put("duration", queue.getOrNull(index)?.optLong("duration") ?: 0)
         .put("error", core.errorCode ?: JSONObject.NULL).put("rate", rate).put("volume", level * 100).put("gain", gain)
         .put("mixWithOthers", mixWithOthers).put("eqEnabled", eqEnabled)
+        .put("outputPrecision", outputPrecision.wire)
         .put("eqPreset", eqProfile.preset).put("eqGains", JSONArray(currentEqGains))
         .put("eqCanUndo", previousEqProfile != null)
         .put("usbAudioConnected", usbOutputConnected()).toString()
@@ -445,6 +450,21 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
                 updateEq(EqProfile("custom", edited))
             }
             "eqUndo" -> previousEqProfile?.let { updateEq(it, remember = false) }
+            "outputPrecision" -> {
+                val value = data.getString("value")
+                val next = AudioOutputPrecision.parse(value)
+                require(next.wire == value)
+                if (next == outputPrecision) return
+                outputPrecision = next
+                audioPreferences.edit().putString("output_precision", next.wire).apply()
+                trace("audio_precision_changed", JSONObject().put("precision_mode", next.wire))
+                // A saved, metadata-only paused queue must remain unopened.
+                // Live/starting playback uses the existing lease-safe reopen path.
+                if (queue.isNotEmpty() && (loaded || openPending)) {
+                    open(index, pendingSeek ?: core.positionMs, core.desiredPlay,
+                        outputReconfigure = true)
+                } else notifyState()
+            }
             "audioDiagnostics" -> {
                 val enabled = data.getBoolean("value")
                 app.setNativeDiagnosticsEnabled(enabled)
@@ -585,22 +605,31 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
         }
         notifyState(); saveCheckpoint()
     }
-    private fun open(target: Int, position: Long, play: Boolean, stallRecovery: Boolean = false) {
+    private fun open(target: Int, position: Long, play: Boolean, stallRecovery: Boolean = false,
+                     outputReconfigure: Boolean = false, precisionRetry: Boolean = false) {
         if (target !in queue.indices) return
-        if (!stallRecovery) stallReopens = 0
+        if (!stallRecovery && !precisionRetry) {
+            stallReopens = 0
+            precisionRetried = false
+        }
+        if (precisionRetry) precisionRetried = true
         val switching = loaded || openPending
         cancelSeek()
-        transition++; revision++
+        // Reconfiguring the same item is not a manual skip or listening boundary.
+        if (!outputReconfigure) { transition++; revision++ }
         index = target; loaded = false; openPending = true; pendingSeek = null
         progressedSinceOpen = false
         lastNativeBuffering = false
         stallReported = false
         val startedAt = SystemClock.elapsedRealtime()
         lastPosition = -1; lastProgress = SystemClock.elapsedRealtime()
+        val retainTransient = outputReconfigure && play && core.desiredPlay &&
+            core.focus == FocusPhase.TRANSIENT_LOSS && focusListener != null
         val retainFocus = play && core.desiredPlay && core.focus == FocusPhase.HELD &&
             (mixWithOthers || focusListener != null)
         event(PlaybackEvent.SetMedia(queue[index].getString("key"), position, play))
-        if (!retainFocus) {
+        if (retainTransient) core = core.copy(focus = FocusPhase.TRANSIENT_LOSS)
+        if (!retainFocus && !retainTransient) {
             abandonFocus()
             if (play && core.focus == FocusPhase.HELD) {
                 core = core.copy(focus = FocusPhase.REQUESTED, output = OutputPhase.UNVERIFIED)
@@ -632,7 +661,8 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
                     val file = File(path)
                     require(file.isFile && file.canRead() && file.length() == descriptor.getLong("bytes"))
                     entry.put("local", JSONObject().put("file", path).put("bytes", file.length()).put("modified", file.lastModified())
-                        .put("leaseRoot", descriptor.optString("leaseRoot")).put("leaseKey", descriptor.optString("leaseKey")))
+                        .put("leaseRoot", descriptor.optString("leaseRoot")).put("leaseKey", descriptor.optString("leaseKey"))
+                        .put("known16BitLossless", descriptor.optBoolean("known16BitLossless")))
                     file.absolutePath
                 } else {
                     entry.remove("local")
@@ -642,9 +672,18 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
                 currentLease = lease; currentLeaseKey = key
                 val start = core.positionMs
                 val paused = !core.desiredPlay || core.focus != FocusPhase.HELD
+                val precision = outputPrecision
+                val retry = precisionRetried
+                // Known 16-bit lossless audio with no DSP can use s16 in Auto.
+                // Unknown/lossy/high-depth audio or DSP prefers Float PCM.
+                val unprocessed16 = descriptor.optBoolean("known16BitLossless") &&
+                    !eqEnabled && !ducked && level == 1f && rate == 1f && gain == "no"
+                val preferFloat = precision.preferFloat(unprocessed16)
                 val commandEpoch = ++nativeEpoch
                 engine.execute(commandEpoch) {
-                    property("pause", "yes"); property("speed", rate.toString()); property("volume", (level * 100).toString())
+                    property("pause", "yes")
+                    configureOutput(precision.wire, preferFloat, retry)
+                    property("speed", rate.toString()); property("volume", (level * if (ducked) 25 else 100).toString())
                     property("replaygain", gain)
                     // Bundled mpv 0.35 predates loadfile's playlist-index argument.
                     property("start", (start / 1000.0).toString())
@@ -689,7 +728,17 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
         lastNativeBuffering = values[3] != 0.0
         val now = SystemClock.elapsedRealtime()
         if (pendingSeek != null) seekObserved = seekObserved || values[7] != 0.0 || values.getOrElse(8) { 0.0 } != 0.0
-        if (values[5] != 0.0) { fail("native_stream"); return }
+        if (values[5] != 0.0) {
+            if ((loaded || openPending) && AudioOutputPrecision.shouldFallback(
+                    values.getOrElse(9) { 0.0 } != 0.0,
+                    values.getOrElse(10) { 0.0 } != 0.0, precisionRetried)) {
+                trace("audio_precision_fallback", JSONObject().put("precision_mode", outputPrecision.wire)
+                    .put("fallback_reason", "float_ao_init_failed"))
+                open(index, pendingSeek ?: core.positionMs, core.desiredPlay,
+                    outputReconfigure = true, precisionRetry = true)
+            } else fail("native_stream")
+            return
+        }
         if (values[4] != 0.0) {
             trace("native_eof")
             if (repeat == Player.REPEAT_MODE_ONE) {
@@ -699,7 +748,7 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
             } else {
                 val next = nextIndex(1)
                 if (next == null) { event(PlaybackEvent.NativeEnded(core.loadEpoch, core.intentEpoch)); abandonFocus(); notifyState(); saveCheckpoint() }
-                else { boundary = "completed"; remember(index); open(next, 0, core.desiredPlay) }
+                else { boundary = "completed"; rememberBeforeMovingTo(next); open(next, 0, core.desiredPlay) }
             }
             return
         }
@@ -811,14 +860,16 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
         if (queue.isEmpty()) return Futures.immediateVoidFuture()
         val target = when (seekCommand) {
             Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> nextIndex(1)
-            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> if (core.positionMs > 3000) index else nextIndex(-1)
+            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> nextIndex(-1)
             else -> mediaItemIndex
         }
         if (target != null && target in queue.indices) {
             val position = if (positionMs == C.TIME_UNSET) 0 else positionMs.coerceAtLeast(0)
             if (target != index || !loaded) {
                 boundary = "manualSkip"
-                if (seekCommand != Player.COMMAND_SEEK_TO_PREVIOUS && seekCommand != Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM) remember(index)
+                if (seekCommand != Player.COMMAND_SEEK_TO_PREVIOUS && seekCommand != Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM) {
+                    rememberBeforeMovingTo(target)
+                }
                 open(target, position, core.desiredPlay)
                 if (seekCommand == Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM) beginSeek(position, opening = true)
             }
@@ -835,6 +886,8 @@ class MpvMedia3Player(private val app: SylphyApplication) : SimpleBasePlayer(Loo
     }
     override fun handleSetRepeatMode(repeatMode: Int): ListenableFuture<*> { repeat = repeatMode; revision++; notifyState(); saveCheckpoint(); return Futures.immediateVoidFuture() }
     override fun handleSetShuffleModeEnabled(shuffleModeEnabled: Boolean): ListenableFuture<*> {
+        if (shuffled == shuffleModeEnabled) return Futures.immediateVoidFuture()
+        history.clear()
         shuffled = shuffleModeEnabled; revision++; order = queue.indices.toMutableList()
         if (shuffled && order.isNotEmpty()) { order.remove(index); order.shuffle(); order.add(0, index) }
         notifyState(); saveCheckpoint(); return Futures.immediateVoidFuture()

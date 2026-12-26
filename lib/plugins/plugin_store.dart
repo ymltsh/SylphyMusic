@@ -7,39 +7,70 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'plugin_configuration.dart';
+import 'plugin_failures.dart';
+import 'plugin_package_archive.dart';
+export 'plugin_package_archive.dart' show pluginPackageLimit;
+import 'plugin_network_scope.dart';
+import 'plugin_services.dart';
 import 'plugin_ui.dart';
 import 'plugin_extension_points.dart';
 import 'plugin_player_components.dart';
+import 'plugin_player_styles.dart';
 import 'plugin_source_adapter.dart';
 import 'plugin_source_ui.dart';
 
-const pluginApiVersion = '0.1.0';
-const pluginPackageLimit = 2 * 1024 * 1024;
+const pluginApiVersion = '0.2.0';
 const pluginScriptLimit = 1024 * 1024;
 const supportedPluginPermissions = {
+  'host.root',
   'sources.read',
   'storage.readwrite',
+  'files.import',
+  'files.export',
   'network.access',
+  'network.websocket',
+  'network.download',
+  'network.tcp',
+  'network.listen',
+  'network.udp',
   'sources.endpoint.probe',
   'sources.endpoint.route',
   'sources.provide',
   'sources.configure',
   'library.read',
+  'library.sort',
+  'history.read',
+  'listening.read',
   'player.read',
   'player.components',
+  'player.styles',
+  'ui.contribute',
+  'ui.prompt',
+  'services.call',
+  'services.provide',
+  'recommendations.order',
+  'recommendations.provide',
+  'search.provide',
+  'artwork.provide',
+  'lyrics.write',
   'player.control',
+  'player.delegate',
   'playlists.read',
   'playlists.write',
   'playlists.edit',
+  'playlists.delete',
   'favorites.read',
   'favorites.write',
   'lyrics.read',
   'lyrics.provide',
   'lyrics.transform',
   'artwork.read',
+  'media.read',
   'tasks.schedule',
 };
-const _maxPlugins = 32;
+
+// Only existing records may contain retired permissions. Never grant them.
+const retiredPluginPermissions = {'lan.discover', 'lan.connect', 'lan.advertise'};
 
 String _field(Object? value, int max) {
   if (value is! String || value.trim().isEmpty || value.length > max ||
@@ -59,22 +90,30 @@ class PluginManifest {
     required this.configuration,
     required this.ui,
     required this.playerComponents,
+    required this.playerStyles,
+    required this.playerTargetPicker,
     required this.sourceProviders,
     required this.sourceEditor,
     required this.sourceConfiguration,
+    required this.serviceExports,
   });
 
   final String id, name, version;
   final Set<String> permissions;
+  final Map<String,Set<String>> serviceExports;
   final Map<String, String> commands;
   final List<PluginConfigField> configuration;
   final PluginUiContributions ui;
   final Map<String, PluginPlayerComponent> playerComponents;
+  final Map<String, PluginPlayerStyle> playerStyles;
+  final bool playerTargetPicker;
   final Map<String, String> sourceProviders;
   final PluginSourceEditor? sourceEditor;
   final Map<String, List<PluginConfigField>> sourceConfiguration;
 
-  factory PluginManifest.parse(Object? raw) {
+  bool get requiresRetiredCapabilities => permissions.any(retiredPluginPermissions.contains);
+
+  factory PluginManifest.parse(Object? raw, {bool installedRecord = false}) {
     if (raw is! Map || raw['apiVersion'] != pluginApiVersion) {
       throw const FormatException('插件 API 版本不兼容');
     }
@@ -87,14 +126,20 @@ class PluginManifest {
       throw const FormatException('插件版本无效');
     }
     final requested = raw['permissions'];
-    if (requested is! List || requested.length > 32 ||
+    if (requested is! List ||
         requested.any((item) => item is! String ||
-            !supportedPluginPermissions.contains(item))) {
+            (!supportedPluginPermissions.contains(item) &&
+              !(installedRecord && retiredPluginPermissions.contains(item))))) {
       throw const FormatException('插件请求了当前版本不支持的权限');
+    }
+    final playerTargetPicker = raw['playerTargetPicker'] ?? true;
+    if (playerTargetPicker is! bool ||
+        (!playerTargetPicker && !requested.contains('player.delegate'))) {
+      throw const FormatException('播放目标入口声明无效');
     }
     final commands = <String, String>{};
     final entries = raw['commands'] ?? const <String, Object?>{};
-    if (entries is! Map || entries.length > 16) {
+    if (entries is! Map) {
       throw const FormatException('插件命令清单无效');
     }
     for (final item in entries.entries) {
@@ -105,6 +150,17 @@ class PluginManifest {
       commands[key] = _field(item.value, 80);
     }
     final providers = parseSourceProviders(raw['sourceProviders'], requested.cast<String>().toSet());
+    final ui = PluginUiContributions.parse(raw['ui'], commands);
+    if (ui.hasNativeActions &&
+        !requested.contains('ui.contribute')) {
+      throw const FormatException('宿主菜单贡献需要 ui.contribute 权限');
+    }
+    if (ui.trackActions.isNotEmpty && !requested.contains('library.read')) {
+      throw const FormatException('歌曲菜单贡献需要 library.read 权限');
+    }
+    if (ui.playlistActions.isNotEmpty && !requested.contains('playlists.read')) {
+      throw const FormatException('歌单菜单贡献需要 playlists.read 权限');
+    }
     return PluginManifest._(
       id: id,
       name: _field(raw['name'], 80),
@@ -112,11 +168,16 @@ class PluginManifest {
       permissions: Set.unmodifiable(requested.cast<String>()),
       commands: Map.unmodifiable(commands),
       configuration: PluginConfigField.parseList(raw['configuration']),
-      ui: PluginUiContributions.parse(raw['ui'], commands),
-      playerComponents: parsePlayerComponents(raw['playerComponents'], requested.cast<String>().toSet()),
+      ui: ui,
+      playerTargetPicker: playerTargetPicker,
+      playerComponents: pluginFormatAt('playerComponents', () =>
+          parsePlayerComponents(raw['playerComponents'], requested.cast<String>().toSet())),
+      playerStyles: pluginFormatAt('playerStyles', () =>
+          parsePlayerStyles(raw['playerStyles'], requested.cast<String>().toSet())),
       sourceProviders: providers,
       sourceEditor: PluginSourceEditor.parse(raw['sourceEditor'], requested.cast<String>().toSet()),
       sourceConfiguration: parseSourceConfiguration(raw['sourceConfiguration'], providers),
+      serviceExports: parseServiceExports(raw['services'],requested.cast<String>().toSet()),
     );
   }
 
@@ -127,6 +188,7 @@ class PluginManifest {
     'apiVersion': pluginApiVersion,
     'permissions': permissions.toList(),
     'commands': commands,
+    if(serviceExports.isNotEmpty) 'services': {for(final e in serviceExports.entries)e.key:e.value.toList()},
     if (!ui.isEmpty) 'ui': ui.toJson(),
     if (sourceProviders.isNotEmpty) 'sourceProviders': sourceProviders,
     if (sourceEditor != null) 'sourceEditor': sourceEditor!.toJson(),
@@ -134,8 +196,12 @@ class PluginManifest {
       for (final item in sourceConfiguration.entries)
         item.key: item.value.map((field) => field.toJson()).toList(),
     },
+    if (!playerTargetPicker) 'playerTargetPicker': false,
     if (playerComponents.isNotEmpty) 'playerComponents': {
       for (final item in playerComponents.entries) item.key: item.value.toJson(),
+    },
+    if (playerStyles.isNotEmpty) 'playerStyles': {
+      for (final item in playerStyles.entries) item.key: item.value.toJson(),
     },
     if (configuration.isNotEmpty)
       'configuration': configuration.map((field) => field.toJson()).toList(),
@@ -143,18 +209,22 @@ class PluginManifest {
 }
 
 class PluginPackage {
-  PluginPackage._(this.manifest, this.script, this.digest, Uint8List bytes)
-      : _bytes = Uint8List.fromList(bytes);
+  PluginPackage._(this.manifest, this.script, this.digest, this._bytes, this._assets);
   final PluginManifest manifest;
   final String script, digest;
   final Uint8List _bytes;
+  final Map<String, Uint8List> _assets;
 
-  /// Original package, not reconstructed from installed settings or script.
+  /// The digest identifies the entire approved package, including assets.
   Uint8List exportBytes() => Uint8List.fromList(_bytes);
-  String get packageDigest => sha256.convert(_bytes).toString();
+  String get packageDigest => digest;
+  Uint8List? asset(String path) {
+    final bytes = _assets[path];
+    return bytes == null ? null : Uint8List.fromList(bytes);
+  }
+  bool hasAsset(String path) => _assets.containsKey(path);
 
-  /// Parse off the UI isolate. This first format is a bounded, single-file
-  /// JSON package, not a ZIP; no arbitrary archive extraction is involved.
+  /// Package parsing, integrity checking and text decoding run off the UI isolate.
   static Future<PluginPackage> read(String path) => compute(_readPackage, path);
 
   static Future<PluginPackage> fromBytes(Uint8List bytes) =>
@@ -175,24 +245,36 @@ Future<Uint8List> _boundedRead(File file, int limit) async {
 Future<PluginPackage> _readPackage(String path) async =>
     _parsePackage(await _boundedRead(File(path), pluginPackageLimit));
 
-PluginPackage _parsePackage(Uint8List bytes) {
-  if (bytes.length > pluginPackageLimit) {
+PluginPackage _parsePackage(Uint8List input) {
+  if (input.length > pluginPackageLimit) {
     throw const FormatException('插件文件过大');
   }
-  final raw = jsonDecode(utf8.decode(bytes));
-  if (raw is! Map || raw['format'] != 'sylphy.plugin.v1') {
-    throw const FormatException('不支持的插件包格式');
+  final bytes = Uint8List.fromList(input);
+  final entries = pluginFormatAt('ZIP 安装包', () => readPluginArchive(bytes));
+  final manifestBytes = entries.remove('manifest.json')!;
+  final scriptBytes = entries.remove('main.js')!;
+  if (manifestBytes.length > pluginScriptLimit ||
+      scriptBytes.isEmpty || scriptBytes.length > pluginScriptLimit) {
+    throw const FormatException('插件清单或脚本无效');
   }
-  final manifest = PluginManifest.parse(raw['manifest']);
-  final script = raw['script'];
-  if (script is! String || script.isEmpty || script.length > pluginScriptLimit) {
-    throw const FormatException('插件脚本无效');
+  final manifest = pluginFormatAt('manifest.json', () =>
+      PluginManifest.parse(decodePluginJson(manifestBytes, 'JSON')));
+  final styles = <PluginPlayerStyle>[
+    ...manifest.playerStyles.values,
+    for (final component in manifest.playerComponents.values)
+      if (component.visual != null) component.visual!,
+  ];
+  for (final style in styles) {
+    for (final layer in style.layers.expand((node) => node.descendants)) {
+      if (layer.asset != null && !entries.containsKey(layer.asset)) {
+        throw const FormatException('视觉样式引用了不存在的包内资源');
+      }
+    }
   }
-  final scriptBytes = utf8.encode(script);
-  if (scriptBytes.length > pluginScriptLimit) {
-    throw const FormatException('插件脚本过大');
-  }
-  return PluginPackage._(manifest, script, sha256.convert(scriptBytes).toString(), bytes);
+  final script = pluginFormatAt('main.js', () => utf8.decode(scriptBytes));
+  if (script.trim().isEmpty) throw const FormatException('插件脚本无效');
+  return PluginPackage._(manifest, script, sha256.convert(bytes).toString(),
+      bytes, Map.unmodifiable(entries));
 }
 
 class InstalledPlugin {
@@ -204,7 +286,13 @@ class InstalledPlugin {
     this.previous,
     this.catalogSource,
     Set<String> selectedExtensions = const {},
-  }) : values = Map.unmodifiable(values),
+    Set<String>? grantedPermissions,
+    Set<String>? networkOrigins,
+  }) : networkOrigins = networkOrigins == null ? null : Set.unmodifiable(networkOrigins), values = Map.unmodifiable(values),
+       grantedPermissions = Set.unmodifiable(
+         (grantedPermissions ?? manifest.permissions)
+             .intersection(manifest.permissions).difference({'host.root'}),
+       ),
        selectedExtensions = Set.unmodifiable(selectedExtensions);
   final PluginManifest manifest;
   final String digest;
@@ -213,6 +301,10 @@ class InstalledPlugin {
   final InstalledPlugin? previous;
   final String? catalogSource;
   final Set<String> selectedExtensions;
+  /// User approvals, independent of package declarations.
+  final Set<String> grantedPermissions;
+  /// Null = broad grant; empty = deny all destinations.
+  final Set<String>? networkOrigins;
   String get id => manifest.id;
 
   factory InstalledPlugin.parse(Object? raw, {bool allowPrevious = true}) {
@@ -221,7 +313,13 @@ class InstalledPlugin {
         raw['enabled'] is! bool) {
       throw const FormatException('插件安装记录无效');
     }
-    final manifest = PluginManifest.parse(raw['manifest']);
+    final manifest = PluginManifest.parse(raw['manifest'], installedRecord: true);
+    final grants = raw.containsKey('grantedPermissions')
+        ? raw['grantedPermissions'] : manifest.permissions.toList();
+    if (grants is! List ||
+        grants.any((item) => item is! String || !manifest.permissions.contains(item))) {
+      throw const FormatException('插件授权记录无效');
+    }
     final source = raw['catalogSource'];
     if (source != null && (source is! String || source.length > 8192 || source.isEmpty)) {
       throw const FormatException('插件来源记录无效');
@@ -238,11 +336,13 @@ class InstalledPlugin {
     return InstalledPlugin(
       manifest: manifest,
       digest: raw['digest'] as String,
-      enabled: raw['enabled'] as bool,
+      enabled: !manifest.requiresRetiredCapabilities && (raw['enabled'] as bool),
       values: PluginConfigField.resolve(manifest.configuration, raw['values']),
       previous: previous,
       catalogSource: source as String?,
       selectedExtensions: parseSelectedExtensions(raw['selectedExtensions'], manifest.permissions),
+      grantedPermissions: grants.cast<String>().toSet(),
+      networkOrigins: PluginNetworkScope.parse(raw['networkOrigins']),
     );
   }
 
@@ -254,27 +354,45 @@ class InstalledPlugin {
     previous: previous,
     catalogSource: catalogSource,
     selectedExtensions: selectedExtensions,
+    grantedPermissions: grantedPermissions,
+    networkOrigins: networkOrigins,
   );
 
   InstalledPlugin withValues(Map<String, Object?> value) => InstalledPlugin(
     manifest: manifest, digest: digest, enabled: enabled,
     values: value, previous: previous, catalogSource: catalogSource,
     selectedExtensions: selectedExtensions,
+    grantedPermissions: grantedPermissions,
+    networkOrigins: networkOrigins,
   );
 
   InstalledPlugin withExtensions(Set<String> value) => InstalledPlugin(
     manifest: manifest, digest: digest, enabled: enabled,
     values: values, previous: previous, catalogSource: catalogSource, selectedExtensions: value,
+    grantedPermissions: grantedPermissions,
+    networkOrigins: networkOrigins,
+  );
+
+  InstalledPlugin withGrantedPermissions(Set<String> value, {Set<String>? origins, bool replaceOrigins = false}) => InstalledPlugin(
+    manifest: manifest, digest: digest, enabled: enabled,
+    values: values, previous: previous, catalogSource: catalogSource,
+    selectedExtensions: selectedExtensions,
+    grantedPermissions: value,
+    networkOrigins: replaceOrigins ? origins : networkOrigins,
   );
 
   InstalledPlugin snapshot() => InstalledPlugin(
     manifest: manifest, digest: digest, enabled: false, values: values, catalogSource: catalogSource,
+    grantedPermissions: grantedPermissions,
+    networkOrigins: networkOrigins,
   );
 
   Map<String, Object?> toJson() => {
     'manifest': manifest.toJson(),
     'digest': digest,
     'enabled': enabled,
+    'grantedPermissions': grantedPermissions.toList()..sort(),
+    if (networkOrigins != null) 'networkOrigins': networkOrigins!.toList()..sort(),
     'values': values,
     if (selectedExtensions.isNotEmpty) 'selectedExtensions': selectedExtensions.toList(),
     if (previous != null) 'previous': previous!.toJson(),
@@ -282,22 +400,21 @@ class InstalledPlugin {
   };
 }
 
-/// Registry stores only metadata in settings; immutable approved script
-/// bytes live in the private app directory. No directory enumeration.
+/// Registry stores metadata; the immutable approved package lives in the
+/// private app directory. Assets are read by package-relative name, never extracted.
 class PluginStore {
   PluginStore(this.root);
   final Directory root;
 
-  File _script(InstalledPlugin plugin) =>
-      File(p.join(root.path, plugin.id, plugin.digest + '.js'));
+  final _assetReads = <String, Future<PluginPackage>>{};
+
+  File _package(InstalledPlugin plugin) =>
+      File(p.join(root.path, plugin.id, plugin.digest + '.sylphyplugin'));
 
   List<InstalledPlugin> decode(String? value) {
     if (value == null) return [];
-    if (value.length > 256 * 1024) {
-      throw const FormatException('插件安装记录过大');
-    }
     final raw = jsonDecode(value);
-    if (raw is! List || raw.length > _maxPlugins) {
+    if (raw is! List) {
       throw const FormatException('插件安装记录无效');
     }
     final records = raw.map(InstalledPlugin.parse).toList();
@@ -308,46 +425,61 @@ class PluginStore {
   }
 
   String encode(List<InstalledPlugin> records) {
-    if (records.length > _maxPlugins) {
-      throw const FormatException('已达到当前插件数量上限');
-    }
-    final result = jsonEncode(records.map((item) => item.toJson()).toList());
-    if (result.length > 256 * 1024) {
-      throw const FormatException('插件安装记录过大');
-    }
-    return result;
+    // The registry contains normalized manifests and one rollback record.
+    // The package's own resource budgets bound each entry independently;
+    // do not make unrelated installed plugins share a tiny aggregate cap.
+    return jsonEncode(records.map((item) => item.toJson()).toList());
   }
 
   Future<void> write(InstalledPlugin record, PluginPackage package) async {
-    final file = _script(record);
-    final bytes = utf8.encode(package.script);
-    if (bytes.length > pluginScriptLimit ||
-        sha256.convert(bytes).toString() != record.digest) {
+    final file = _package(record);
+    if (package.digest != record.digest || package.manifest.id != record.id) {
       throw const FormatException('插件内容校验失败');
     }
     await file.parent.create(recursive: true);
-    final temporary = File(file.path + '.tmp');
-    await temporary.writeAsBytes(bytes, flush: true);
     if (await file.exists()) {
-      // Content-addressed files may be referenced by the current/rollback
-      // record. Reuse identical bytes, never delete a live approved script.
-      await verifiedSource(record);
-      await temporary.delete();
+      await _verifiedPackage(record);
       return;
     }
-    await temporary.rename(file.path);
+    final temporary = File(file.path + '.tmp');
+    try {
+      await temporary.writeAsBytes(package.exportBytes(), flush: true);
+      await temporary.rename(file.path);
+    } finally {
+      if (await temporary.exists()) await temporary.delete();
+    }
   }
 
-  Future<String> verifiedSource(InstalledPlugin plugin) async {
-    final bytes = await _boundedRead(_script(plugin), pluginScriptLimit);
-    if (sha256.convert(bytes).toString() != plugin.digest) {
+  Future<PluginPackage> _verifiedPackage(InstalledPlugin plugin) async {
+    final package = await PluginPackage.read(_package(plugin).path);
+    if (package.digest != plugin.digest ||
+        jsonEncode(package.manifest.toJson()) != jsonEncode(plugin.manifest.toJson())) {
       throw const FormatException('插件内容已改变，请重新安装');
     }
-    return utf8.decode(bytes);
+    return package;
+  }
+
+  Future<String> verifiedSource(InstalledPlugin plugin) async =>
+      (await _verifiedPackage(plugin)).script;
+
+  Future<Uint8List?> verifiedAsset(InstalledPlugin plugin, String path) async {
+    if (!isPluginAssetPath(path)) return null;
+    final key = _package(plugin).path;
+    final pending = _assetReads.putIfAbsent(key, () => _verifiedPackage(plugin));
+    try {
+      final package = await pending;
+      // Validate the requested registry declaration even when sharing a read.
+      if (jsonEncode(package.manifest.toJson()) != jsonEncode(plugin.manifest.toJson())) {
+        throw const FormatException('插件内容已改变，请重新安装');
+      }
+      return package.asset(path);
+    } finally {
+      if (identical(_assetReads[key], pending)) _assetReads.remove(key);
+    }
   }
 
   Future<void> remove(InstalledPlugin plugin) async {
-    final file = _script(plugin);
+    final file = _package(plugin);
     if (await file.exists()) await file.delete();
   }
 }

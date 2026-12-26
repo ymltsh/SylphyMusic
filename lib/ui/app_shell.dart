@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
+
+import 'design_system/iconography.dart';
 import 'package:flutter_miuix/miuix.dart';
 
 import '../core/app_controller.dart';
@@ -34,10 +37,13 @@ import 'wide_card_ratio.dart';
 import 'landscape_navigation_rail.dart';
 import 'music_source_connection_page.dart';
 import 'plugin_source_forms.dart';
+import 'plugin_tools_page.dart';
 import 'quick_start_wizard.dart';
 import '../data/library_catalog.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
+import 'design_system/glass_surface.dart';
 import 'design_system/ui_style_availability.dart';
+import 'design_system/sync_progress_ring.dart';
 import 'design_system/miuix_adaptive.dart';
 import 'miuix/miuix_ambient_background.dart';
 import 'miuix/miuix_dock_navigation.dart';
@@ -54,6 +60,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   final BatchSelection _librarySelection = BatchSelection();
   final _pageBodyKey = GlobalKey();
   final _mainContentKey = GlobalKey();
+  final _tabContentKey = GlobalKey();
   static const double _floatingPlayerInset = 12;
   final MiuixLayerBackdrop _dockBackdrop = MiuixLayerBackdrop();
   int libraryView = 0;
@@ -86,6 +93,27 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     (ArtistLibraryLayout.compact, '紧凑网格', Icons.apps_rounded),
   ];
 
+  void _saveLibraryView() {
+    final preferences = LibraryViewPreferences(
+      view: libraryView,
+      sort: sort,
+      descending: descending,
+      songsByAdded: _songsByAdded,
+      addedDescending: _addedDescending,
+    );
+    unawaited(_act(() => app.appearance.saveLibraryView(preferences)));
+  }
+
+  void _setLibraryView(int value, {bool resetToolbar = false}) {
+    if (!app.appearance.libraryCategories.contains(value)) return;
+    _librarySelection.clear();
+    setState(() {
+      libraryView = value;
+      if (resetToolbar) _resetToolbar();
+    });
+    _saveLibraryView();
+  }
+
   void _setLibrarySort(String value, {bool resetToolbar = false}) {
     _librarySelection.clear();
     setState(() {
@@ -93,6 +121,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       if (value != 'added') sort = value;
       if (resetToolbar) _resetToolbar();
     });
+    _saveLibraryView();
   }
 
   void _reverseLibrarySort({bool resetToolbar = false}) {
@@ -105,6 +134,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       }
       if (resetToolbar) _resetToolbar();
     });
+    _saveLibraryView();
   }
 
   void _setArtistLayout(ArtistLibraryLayout layout) {
@@ -147,8 +177,15 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     app.addListener(_update);
-    app.playback.viewState.addListener(_update);
-    libraryView = app.appearance.libraryCategories.first;
+    app.playbackTarget.viewState.addListener(_update);
+    final preferences = app.appearance.libraryViewPreferences;
+    libraryView = app.appearance.libraryCategories.contains(preferences.view)
+        ? preferences.view
+        : app.appearance.libraryCategories.first;
+    sort = preferences.sort;
+    descending = preferences.descending;
+    _songsByAdded = preferences.songsByAdded;
+    _addedDescending = preferences.addedDescending;
     playerCollapsed = _defaultPlayerFab = app.appearance.playerFab;
     _toolbarFoldMode = app.appearance.toolbarFoldMode;
     app.appearance.addListener(_appearanceChanged);
@@ -172,7 +209,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     app.removeListener(_update);
-    app.playback.viewState.removeListener(_update);
+    app.playbackTarget.viewState.removeListener(_update);
     app.appearance.removeListener(_appearanceChanged);
     _libraryToolbarActions.dispose();
     _librarySelection.dispose();
@@ -184,6 +221,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     if (!app.appearance.libraryCategories.contains(libraryView)) {
       _librarySelection.clear();
       libraryView = app.appearance.libraryCategories.first;
+      _saveLibraryView();
     }
     if (_defaultPlayerFab != app.appearance.playerFab) {
       playerCollapsed = _defaultPlayerFab = app.appearance.playerFab;
@@ -214,7 +252,13 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
 
   Future<void> _loadWelcome() async {
     final done = await app.db.setting('ui_onboarded') == 'true';
-    if (mounted) setState(() => onboarding = !done && app.sources.isEmpty);
+    final firstRun = !done && app.sources.isEmpty;
+    // Existing users, including imported preferences, keep their own style.
+    if (firstRun && UiStyleAvailability.miuixAvailable &&
+        await app.db.setting('ui_style') == null) {
+      await app.appearance.setUiStyle(UiStyle.miuix);
+    }
+    if (mounted) setState(() => onboarding = firstRun);
   }
 
   Future<void> _finishWelcome() async {
@@ -232,7 +276,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           animation: Listenable.merge([
             app,
             app.appearance,
-            if (showPlayer) app.playback.viewState,
+            if (showPlayer) app.playbackTarget.viewState,
           ]),
           builder: (context, _) => Scaffold(
             appBar: sylphyGradientAppBar(title: Text(title)),
@@ -254,6 +298,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           ? view
           : app.appearance.libraryCategories.first;
     });
+    _saveLibraryView();
   }
 
   void _favorites() {
@@ -291,8 +336,8 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: app.desktopPreferences,
       builder: (context, _) => PlaybackNotice(
-        playback: app.playback.viewState,
-        readError: () => app.playback.error,
+        playback: app.playbackTarget.viewState,
+        readError: () => app.playbackTarget.error,
         child: _buildContent(context),
       ),
     );
@@ -398,11 +443,15 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     final miuixPortrait =
         !wide &&
         UiStyleAvailability.effective(app.appearance.uiStyle) == UiStyle.miuix;
-    final glassBackdrop = miuixPortrait && app.appearance.miuixLiquidGlass
-        ? _dockBackdrop
-        : null;
+    final glassEnabled = UiStyleAvailability.miuixAvailable &&
+        app.appearance.miuixLiquidGlass &&
+        !MediaQuery.highContrastOf(context);
+    final glassBackdrop = glassEnabled ? _dockBackdrop : null;
+    final extendNavigation = miuixPortrait || (!wide && glassEnabled);
     final dockReserve = miuixPortrait
         ? MiuixDockNavigation.reserveHeight(context)
+        : extendNavigation
+        ? _navigationBarHeight(context) + MediaQuery.viewPaddingOf(context).bottom
         : 0.0;
     final dockPlayer = _usesDockedPlayer(context);
     final playerAnimation = MediaQuery.disableAnimationsOf(context)
@@ -414,18 +463,32 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       retainedTab: libraryView == 3 ? 1 : null,
       child: _scrollAwarePage(dockReserve, !wide),
     );
+    // Capture content only. Mini player, FAB, header and dock sample the
+    // same backdrop from outside this subtree to avoid feedback.
+    final retainedPage = KeyedSubtree(key: _tabContentKey, child: tabPage);
+    final content = glassBackdrop == null
+        ? retainedPage
+        : MiuixLayerBackdropCapture(
+            backdrop: glassBackdrop,
+            // Include the page base in the snapshot, not transparent holes
+            // between album covers or rows. Glass remains outside capture.
+            child: MiuixAmbientBackground(
+              appearance: app.appearance,
+              enabled: miuixPortrait,
+              child: retainedPage,
+            ),
+          );
     final main = Column(
       key: _mainContentKey,
       children: [
-        if (app.busy && wide) const LinearProgressIndicator(),
         Expanded(
           // Navigation width does not force the user's normal floating bar
           // into the dedicated PC footer.
           child: dockPlayer
-              ? tabPage
+              ? content
               : Stack(
                   children: [
-                    Positioned.fill(child: tabPage),
+                    Positioned.fill(child: content),
                     Positioned(
                       left: _floatingPlayerInset,
                       right: _floatingPlayerInset,
@@ -444,8 +507,8 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                             curve: Curves.easeOutCubic,
                             child: SafeArea(
                               top: false,
-                              bottom: !miuixPortrait,
-                              child: _playerBar(),
+                              bottom: !extendNavigation,
+                              child: _playerBar(backdrop: glassBackdrop),
                             ),
                           ),
                         ),
@@ -460,11 +523,10 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     final customBackground =
         app.appearance.backgroundFile != null && !solidBackground;
     final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final railDestinations = List.generate(
       labels.length,
       (i) => NavigationRailDestination(
-        icon: Icon(icons[i]),
+        icon: SylphyIcon(icons[i]),
         label: Text(labels[i]),
       ),
     );
@@ -487,7 +549,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         backgroundColor: Colors.transparent,
         // Make the content visible through the pill's transparent margins.
         // The same SylphyShell still owns every tab and playback action.
-        extendBody: miuixPortrait,
+        extendBody: extendNavigation,
         extendBodyBehindAppBar: !wide,
         appBar: androidLandscape
             ? null
@@ -502,20 +564,17 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     ? Colors.transparent
                     : null,
                 flexibleSpace: !wide || (!solidBackground && !customBackground)
-                    ? SylphyGradientHeader(solidBackground: solidBackground)
-                    : null,
-                bottom: !wide && app.busy
-                    ? const PreferredSize(
-                        preferredSize: Size.fromHeight(4),
-                        child: LinearProgressIndicator(minHeight: 4),
-                      )
+                    ? SylphyGradientHeader(solidBackground: solidBackground, contentBehind: !wide)
                     : null,
                 title: _headerTitle(showCount: foldedHeader),
                 actionsPadding: const EdgeInsetsDirectional.only(end: 16),
                 actions: [
+                  PluginNavigationMenu(service:app.plugins),
                   SylphyHeaderActionCapsule(
                     onSearch: _openSearch,
                     onSettings: _openSettings,
+                    backdrop: glassBackdrop,
+                    reuseHeaderBackdrop: true,
                   ),
                   SylphyFoldedHeaderSlot(
                     visible: foldedHeader,
@@ -525,11 +584,15 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                             builder: (context, actions, _) =>
                                 SylphyFoldedMoreMenu(
                                   tooltip: '音乐库更多操作',
+                                  backdrop: glassBackdrop,
+                                  reuseHeaderBackdrop: true,
                                   items: _libraryMenuItems(actions),
                                 ),
                           )
                         : SylphyFoldedMoreMenu(
                             tooltip: '歌单更多操作',
+                            backdrop: glassBackdrop,
+                            reuseHeaderBackdrop: true,
                             items: _playlistMenuItems(),
                           ),
                   ),
@@ -550,6 +613,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     children: [
                       if (androidLandscape)
                         LandscapeNavigationRail(
+                          showSyncProgress: app.busy && tab != 1,
                           backgroundColor: solidBackground
                               ? Colors.transparent
                               : null,
@@ -576,11 +640,11 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     ],
                   ),
                 )
-              : glassBackdrop != null
-              ? MiuixLayerBackdropCapture(backdrop: glassBackdrop, child: main)
               : main,
         ),
-        floatingActionButton: playerCollapsed ? _collapsedPlayerFab() : null,
+        floatingActionButton: playerCollapsed
+            ? _collapsedPlayerFab(backdrop: glassBackdrop)
+            : null,
         bottomNavigationBar: wide
             ? (dockPlayer && !playerCollapsed ? _desktopPlayerBar() : null)
             : miuixPortrait
@@ -589,6 +653,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                 labels: labels,
                 icons: icons,
                 backdrop: glassBackdrop,
+                plainGlass: app.appearance.glass,
                 fullWidthInset:
                     app.appearance.miuixDockWidth == MiuixDockWidth.long
                     ? _floatingPlayerInset
@@ -598,49 +663,42 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
             : Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  NavigationBar(
-                    elevation: 0,
-                    backgroundColor: dark
-                        ? scheme.surfaceContainerLow.withValues(
-                            alpha: customBackground ? .92 : 1,
-                          )
-                        : solidBackground
-                        ? Colors.transparent
-                        : customBackground
-                        ? scheme.surfaceContainer.withValues(alpha: .90)
-                        : null,
-                    surfaceTintColor: dark || solidBackground
-                        ? Colors.transparent
-                        : null,
-                    height: _navigationBarHeight(context),
-                    maintainBottomViewPadding: true,
-                    selectedIndex: tab,
-                    onDestinationSelected: selectDestination,
-                    destinations: List.generate(
-                      labels.length,
-                      (i) => NavigationDestination(
-                        icon: Icon(icons[i]),
-                        label: labels[i],
+                  SylphyGlassSurface(
+                    enabled: glassEnabled,
+                    backdrop: glassBackdrop,
+                    radius: 0,
+                    panel: true,
+                    color: scheme.surface,
+                    child: NavigationBar(
+                      elevation: 0,
+                      backgroundColor: glassEnabled
+                          ? Colors.transparent
+                          : scheme.surface.withValues(
+                              alpha: customBackground ? .94 : 1,
+                            ),
+                      surfaceTintColor: Colors.transparent,
+                      height: _navigationBarHeight(context),
+                      maintainBottomViewPadding: true,
+                      selectedIndex: tab,
+                      onDestinationSelected: selectDestination,
+                      destinations: List.generate(
+                        labels.length,
+                        (i) => NavigationDestination(
+                          icon: SylphyIcon(icons[i]),
+                          label: labels[i],
+                        ),
                       ),
                     ),
                   ),
                   Positioned(
-                    top: -6,
+                    top: 0,
                     left: 0,
                     right: 0,
-                    height: 6,
                     child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.bottomCenter,
-                            end: Alignment.topCenter,
-                            colors: [
-                              Colors.black.withValues(alpha: dark ? .18 : .07),
-                              Colors.transparent,
-                            ],
-                          ),
-                        ),
+                      child: Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: scheme.outlineVariant.withValues(alpha: .35),
                       ),
                     ),
                   ),
@@ -663,10 +721,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
               child: CapsuleToggle<int>(
                 keyPrefix: 'library-filter',
                 selected: libraryView,
-                onChanged: (value) {
-                  _librarySelection.clear();
-                  setState(() => libraryView = value);
-                },
+                onChanged: _setLibraryView,
                 options: [
                   for (final category in app.appearance.libraryCategories)
                     CapsuleOption(
@@ -681,7 +736,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
               IconButton(
                 key: const ValueKey('library-batch-more'),
                 tooltip: '多选的更多操作',
-                icon: const Icon(Icons.more_vert),
+                icon: const SylphyIcon(Icons.more_vert),
                 onPressed: _librarySelection.count == 0
                     ? null
                     : () => unawaited(_libraryBatchActions()),
@@ -704,17 +759,17 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
             isSelected: albumCoverFlow,
             onPressed: () =>
                 _act(() => app.appearance.toggleCoverFlow(playlist: false)),
-            icon: const Icon(Icons.view_carousel_outlined),
-            selectedIcon: const Icon(Icons.view_list_rounded),
+            icon: const SylphyIcon(Icons.view_carousel_outlined),
+            selectedIcon: const SylphyIcon(Icons.view_list_rounded),
           ),
         ),
       if (libraryView == 2 && !_librarySelection.active)
         SizedBox.square(
           dimension: 48,
-          child: PopupMenuButton<ArtistLibraryLayout>(
+          child: SylphyPopupMenuButton<ArtistLibraryLayout>(
             key: const ValueKey('library-artist-layout'),
             tooltip: '艺术家布局',
-            icon: Icon(
+            icon: SylphyIcon(
               _artistLayoutOptions
                   .firstWhere(
                     (entry) => entry.$1 == app.appearance.artistLibraryLayout,
@@ -734,9 +789,9 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         ),
       SizedBox.square(
         dimension: 48,
-        child: PopupMenuButton<String>(
+        child: SylphyPopupMenuButton<String>(
           tooltip: '排序',
-          icon: const Icon(Icons.sort),
+          icon: const SylphyIcon(Icons.sort),
           onSelected: (v) => _setLibrarySort(v),
           itemBuilder: (_) => [
             for (final (value, label) in _librarySortOptions)
@@ -753,7 +808,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         child: IconButton(
           tooltip: '升序 / 降序',
           onPressed: _reverseLibrarySort,
-          icon: Icon(
+          icon: SylphyIcon(
             _libraryDescending ? Icons.arrow_downward : Icons.arrow_upward,
           ),
         ),
@@ -763,8 +818,30 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
 
   Widget _headerTitle({required bool showCount}) {
     final title = tab == 0 ? appDisplayName() : labels[tab];
-    const style = TextStyle(fontWeight: FontWeight.w700);
+    final style = TextStyle(
+      fontWeight: SylphyMiuixStyle.enabled(context)
+          ? FontWeight.w700
+          : FontWeight.w600,
+    );
     final titleOnly = Text(title, style: style);
+    // The expanded library toolbar already has a dedicated count position.
+    if (app.busy && (tab != 1 || showCount)) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              title,
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 8),
+          const SyncProgressRing(),
+        ],
+      );
+    }
     if (!showCount) return titleOnly;
 
     final theme = Theme.of(context);
@@ -809,17 +886,17 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     return [
       if (batchActive) ...[
         MenuItemButton(
-          leadingIcon: const Icon(Icons.close_rounded),
+          leadingIcon: const SylphyIcon(Icons.close_rounded),
           onPressed: actions.exitSelection,
           child: const Text('退出多选'),
         ),
         MenuItemButton(
-          leadingIcon: const Icon(Icons.select_all_rounded),
+          leadingIcon: const SylphyIcon(Icons.select_all_rounded),
           onPressed: actions.toggleSelectAll,
           child: Text(actions.allSelected ? '取消全选' : '全选'),
         ),
         MenuItemButton(
-          leadingIcon: const Icon(Icons.more_horiz_rounded),
+          leadingIcon: const SylphyIcon(Icons.more_horiz_rounded),
           onPressed: actions.selectionCount == 0
               ? null
               : () => unawaited(_libraryBatchActions()),
@@ -828,13 +905,13 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         const Divider(height: 1),
       ] else ...[
         MenuItemButton(
-          leadingIcon: const Icon(Icons.play_circle_rounded),
+          leadingIcon: const SylphyIcon(Icons.play_circle_rounded),
           onPressed: actions.playAll,
           child: const Text('播放全部'),
         ),
         if (libraryView == 0)
           MenuItemButton(
-            leadingIcon: const Icon(Icons.gps_fixed_rounded),
+            leadingIcon: const SylphyIcon(Icons.gps_fixed_rounded),
             onPressed: actions.locateCurrent,
             child: const Text('定位当前播放歌曲'),
           ),
@@ -842,21 +919,16 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       ],
       SubmenuButton(
         animated: !MediaQuery.disableAnimationsOf(context),
-        leadingIcon: const Icon(Icons.library_music_rounded),
+        leadingIcon: const SylphyIcon(Icons.library_music_rounded),
         menuChildren: [
           for (final category in app.appearance.libraryCategories)
             MenuItemButton(
-              leadingIcon: Icon(Appearance.libraryCategoryIcons[category]),
+              leadingIcon: SylphyIcon(Appearance.libraryCategoryIcons[category]),
               trailingIcon: category == libraryView
-                  ? const Icon(Icons.check_rounded)
+                  ? const SylphyIcon(Icons.check_rounded)
                   : null,
-              onPressed: () {
-                _librarySelection.clear();
-                setState(() {
-                  libraryView = category;
-                  _resetToolbar();
-                });
-              },
+              onPressed: () =>
+                  _setLibraryView(category, resetToolbar: true),
               child: Text(Appearance.libraryCategoryNames[category]),
             ),
         ],
@@ -864,12 +936,12 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       ),
       SubmenuButton(
         animated: !MediaQuery.disableAnimationsOf(context),
-        leadingIcon: const Icon(Icons.sort_rounded),
+        leadingIcon: const SylphyIcon(Icons.sort_rounded),
         menuChildren: [
           for (final (value, label) in _librarySortOptions)
             MenuItemButton(
               trailingIcon: _librarySort == value
-                  ? const Icon(Icons.check_rounded)
+                  ? const SylphyIcon(Icons.check_rounded)
                   : null,
               onPressed: () => _setLibrarySort(value, resetToolbar: true),
               child: Text(label),
@@ -878,7 +950,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         child: const Text('排序'),
       ),
       MenuItemButton(
-        leadingIcon: Icon(
+        leadingIcon: SylphyIcon(
           _libraryDescending
               ? Icons.arrow_downward_rounded
               : Icons.arrow_upward_rounded,
@@ -889,13 +961,13 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       if (libraryView == 2 && !batchActive)
         SubmenuButton(
           animated: !MediaQuery.disableAnimationsOf(context),
-          leadingIcon: const Icon(Icons.grid_view_rounded),
+          leadingIcon: const SylphyIcon(Icons.grid_view_rounded),
           menuChildren: [
             for (final (layout, label, icon) in _artistLayoutOptions)
               MenuItemButton(
-                leadingIcon: Icon(icon),
+                leadingIcon: SylphyIcon(icon),
                 trailingIcon: app.appearance.artistLibraryLayout == layout
-                    ? const Icon(Icons.check_rounded)
+                    ? const SylphyIcon(Icons.check_rounded)
                     : null,
                 onPressed: () => _setArtistLayout(layout),
                 child: Text(label),
@@ -905,7 +977,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         ),
       if (libraryView == 1 && !batchActive)
         MenuItemButton(
-          leadingIcon: const Icon(Icons.view_carousel_rounded),
+          leadingIcon: const SylphyIcon(Icons.view_carousel_rounded),
           onPressed: () {
             setState(_resetToolbar);
             unawaited(
@@ -953,7 +1025,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
             bottomPadding: libraryView == 3
                 ? (_usesDockedPlayer(context) ||
                           playerCollapsed ||
-                          app.playback.current == null
+                          app.playbackTarget.current == null
                       ? 12
                       : 96)
                 : null,
@@ -963,6 +1035,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
             viewControls: _libraryFilterBar(),
             songActions: _sortControls(),
             compactToolbar: toolbarFolded,
+            showSyncProgress: app.busy,
             onToolbarActionsChanged: _updateLibraryToolbarActions,
           ),
         );
@@ -1012,21 +1085,21 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
 
   Widget _personalShortcut(IconData icon, String title, VoidCallback onTap) {
     final scheme = Theme.of(context).colorScheme;
-    final miuix = SylphyMiuixStyle.enabled(context);
     final compact = useWideCardRatio(
       context,
       app.desktopPreferences.compactPageCards,
     );
+    final radius = SylphyMiuixStyle.enabled(context) ? 24.0 : 20.0;
     return SylphyAdaptiveCard(
-      cornerRadius: 24,
+      cornerRadius: radius,
       materialFilled: true,
       child: SylphyAdaptivePressable(
         onTap: onTap,
-        cornerRadius: 24,
+        cornerRadius: radius,
         child: Padding(
           padding: EdgeInsets.symmetric(
             horizontal: compact ? 12 : 18,
-            vertical: (compact ? 12.0 : 18.0) - (miuix ? 2 : 0),
+            vertical: compact ? 12.0 : 16.0,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1038,17 +1111,19 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                   width: compact ? 34 : 42,
                   height: compact ? 34 : 42,
                   decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
+                    color: scheme.primary.withValues(alpha: .14),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(
-                    icon,
-                    color: scheme.onPrimaryContainer,
-                    size: compact ? 20 : 23,
+                  child: Center(
+                    child: SylphyIcon(
+                      icon,
+                      highlighted: true,
+                      size: compact ? 20 : 23,
+                    ),
                   ),
                 ),
               ),
-              SizedBox(height: compact ? 6 : 14),
+              SizedBox(height: compact ? 6 : 12),
               Text(
                 title,
                 style: Theme.of(context).textTheme.titleSmall
@@ -1083,14 +1158,15 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
         constraints: const BoxConstraints(maxWidth: 1040),
         child: ListView(
           padding: EdgeInsets.fromLTRB(
-            20,
+            16,
             16 + headerPadding,
-            20,
+            16,
             (_usesDockedPlayer(context) || playerCollapsed ? 32 : 116) +
                 dockReserve,
           ),
           children: [
             MusicSpaceCard(
+              preferredName: app.userProfile.preferredName,
               compact: compact,
               sources: app.sources,
               playlistCount: app.playlists.length,
@@ -1121,7 +1197,8 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                   childAspectRatio:
                       size.maxWidth /
                       columns /
-                      (126 + (textScale - 1).clamp(0.0, 3.0) * 65),
+                      ((SylphyMiuixStyle.enabled(context) ? 126 : 118) +
+                          (textScale - 1).clamp(0.0, 3.0) * 65),
                   children: [
                     _personalShortcut(
                       Icons.history_rounded,
@@ -1149,8 +1226,8 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
             ),
             _personalHeading('音乐管理'),
             SylphyAdaptiveCard(
-              cornerRadius: 24,
-              materialOutlined: true,
+              cornerRadius: SylphyMiuixStyle.enabled(context) ? 24 : 20,
+              materialFilled: true,
               child: Column(
                 children: [
                   ListTile(
@@ -1158,10 +1235,10 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                       horizontal: 18,
                       vertical: 6,
                     ),
-                    leading: const Icon(Icons.insights_rounded),
+                    leading: const SylphyIcon(Icons.insights_rounded, highlighted: true),
                     title: const Text('听歌报告'),
-                    subtitle: const Text('点击查看'),
-                    trailing: const Icon(Icons.chevron_right),
+                    subtitle: const Text('回顾你的听歌记录'),
+                    trailing: const SylphyIcon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -1175,10 +1252,10 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                       horizontal: 18,
                       vertical: 6,
                     ),
-                    leading: const Icon(Icons.storage_outlined),
+                    leading: const SylphyIcon(Icons.storage_outlined, highlighted: true),
                     title: const Text('缓存与存储'),
                     subtitle: const Text('查看空间占用，管理离线资源'),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const SylphyIcon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -1192,10 +1269,10 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                       horizontal: 18,
                       vertical: 6,
                     ),
-                    leading: const Icon(Icons.block_outlined),
+                    leading: const SylphyIcon(Icons.block_outlined, highlighted: true),
                     title: const Text('歌曲黑名单'),
                     subtitle: const Text('管理不希望在曲库中显示的歌曲'),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const SylphyIcon(Icons.chevron_right),
                     onTap: _showBlacklist,
                   ),
                 ],
@@ -1229,9 +1306,9 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           return ListTile(
             leading: IconButton(
               tooltip: '播放全部',
-              icon: const Icon(Icons.play_circle),
+              icon: const SylphyIcon(Icons.play_circle),
               onPressed: () => _act(
-                () => app.playback.setQueue(tracks.map((t) => t.ref).toList()),
+                () => app.playbackTarget.setQueue(tracks.map((t) => t.ref).toList()),
               ),
             ),
             title: Text('${tracks.length}'),
@@ -1255,7 +1332,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
           onTap: selecting
               ? () => batchSelection!.toggle(entryKey)
               : () => _act(
-                  () => app.playback.setQueue(
+                  () => app.playbackTarget.setQueue(
                     tracks.map((t) => t.ref).toList(),
                     start: i - (showPlayAll ? 1 : 0),
                   ),
@@ -1268,7 +1345,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     onChanged: (_) => batchSelection.toggle(entryKey),
                   ),
                 )
-              : PopupMenuButton<String>(
+              : SylphyPopupMenuButton<String>(
                   onSelected: (v) {
                     if (v == 'multi_select' && batchSelection != null) {
                       batchSelection.begin(entryKey);
@@ -1310,6 +1387,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                             : '加入黑名单',
                       ),
                     ),
+                     ...pluginTrackMenuItems(app),
                   ],
                 ),
         );
@@ -1381,12 +1459,12 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
 
   List<Widget> _newPlaylistMenuItems() => [
     MenuItemButton(
-      leadingIcon: const Icon(Icons.add_rounded),
+      leadingIcon: const SylphyIcon(Icons.add_rounded),
       onPressed: _newPlaylist,
       child: const Text('创建歌单'),
     ),
     MenuItemButton(
-      leadingIcon: const Icon(Icons.file_open_outlined),
+      leadingIcon: const SylphyIcon(Icons.file_open_outlined),
       onPressed: _importPlaylist,
       child: const Text('导入歌单（JSON）'),
     ),
@@ -1395,12 +1473,12 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   List<Widget> _playlistMenuItems() => [
     SubmenuButton(
       animated: !MediaQuery.disableAnimationsOf(context),
-      leadingIcon: const Icon(Icons.add_rounded),
+      leadingIcon: const SylphyIcon(Icons.add_rounded),
       menuChildren: _newPlaylistMenuItems(),
       child: const Text('新建歌单'),
     ),
     MenuItemButton(
-      leadingIcon: Icon(
+      leadingIcon: SylphyIcon(
         playlistCoverFlow
             ? Icons.grid_view_rounded
             : Icons.view_carousel_rounded,
@@ -1412,7 +1490,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       child: Text(playlistCoverFlow ? '切换到歌单网格' : '切换到 Cover Flow'),
     ),
     MenuItemButton(
-      leadingIcon: const Icon(Icons.cloud_sync_rounded),
+      leadingIcon: const SylphyIcon(Icons.cloud_sync_rounded),
       onPressed: app.busy
           ? null
           : () => unawaited(
@@ -1452,12 +1530,12 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                   onPressed: () => controller.isOpen
                       ? controller.close()
                       : controller.open(),
-                  icon: const Icon(Icons.add),
+                  icon: const SylphyIcon(Icons.add),
                   label: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text('新建歌单'),
-                      Icon(Icons.arrow_drop_down_rounded),
+                      SylphyIcon(Icons.arrow_drop_down_rounded),
                     ],
                   ),
                 ),
@@ -1468,8 +1546,8 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                 isSelected: playlistCoverFlow,
                 onPressed: () =>
                     _act(() => app.appearance.toggleCoverFlow(playlist: true)),
-                icon: const Icon(Icons.view_carousel_outlined),
-                selectedIcon: const Icon(Icons.grid_view_rounded),
+                icon: const SylphyIcon(Icons.view_carousel_outlined),
+                selectedIcon: const SylphyIcon(Icons.grid_view_rounded),
               ),
               IconButton(
                 tooltip: '同步云歌单',
@@ -1479,7 +1557,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                         await app.cloud.syncAll();
                         await app.reload(domains: {RefreshDomain.playlists});
                       }),
-                icon: const Icon(Icons.cloud_sync_outlined),
+                icon: const SylphyIcon(Icons.cloud_sync_outlined),
               ),
             ],
           ),
@@ -1491,7 +1569,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
+                    SylphyIcon(
                       Icons.queue_music_rounded,
                       size: 56,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -1645,6 +1723,14 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   }
 
   Future<void> _playlistAction(String action, PlaylistModel p) async {
+    if (action.startsWith('plugin:')) {
+      try {
+        await app.plugins.runContribution('playlist.context',action,playlistId:p.id);
+      } catch (_) {
+        if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('操作失败，请重试。')));
+      }
+      return;
+    }
     if (action == 'export_json') {
       await _act(() async {
         final playlist = await app.exportPlaylistJson(p.id);
@@ -1695,6 +1781,10 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       );
       if (accepted == true) {
         await _act(() async {
+          if (p.kind == PlaylistKind.local) {
+            await app.localPlaylists.rename(p.id, name.text);
+            return;
+          }
           await app.cloud.renameLocal(p.id, name.text);
           await app.reload(domains: {RefreshDomain.playlists});
         });
@@ -1793,7 +1883,6 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       setState(() {
         tab = 1;
         _resetToolbar();
-        libraryView = app.appearance.libraryCategories.first;
       });
       // Sources can be opened above nested settings routes. Reveal the shell's
       // library rather than just exposing the previous settings page.
@@ -1930,11 +2019,12 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     );
   }
 
-  Widget _playerBar() => ListenableBuilder(
+  Widget _playerBar({MiuixBackdrop? backdrop}) => ListenableBuilder(
     listenable: app.appearance,
     builder: (context, _) => PlayerBar(
       app: app,
       compact: true,
+      glassBackdrop: backdrop,
       onCollapse: () => setState(() => playerCollapsed = true),
     ),
   );
@@ -1949,19 +2039,21 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     ),
   );
 
-  Widget _collapsedPlayerFab() {
-    final player = app.playback, track = player.current;
-    return FloatingActionButton(
+  Widget _collapsedPlayerFab({MiuixBackdrop? backdrop}) {
+    final player = app.playbackTarget, track = player.current;
+    final button = FloatingActionButton(
       key: const ValueKey('collapsed-player-fab'),
       heroTag: 'collapsed-player-fab',
       tooltip: '展开播放器',
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+      backgroundColor: backdrop != null
+          ? Colors.transparent
+          : Theme.of(context).colorScheme.surfaceContainerHigh,
       foregroundColor: Theme.of(context).colorScheme.onSurface,
-      elevation: 4,
+      elevation: backdrop != null ? 0 : 4,
       shape: const CircleBorder(),
       onPressed: () => setState(() => playerCollapsed = false),
       child: track == null
-          ? const Icon(Icons.headphones_rounded, size: 22)
+          ? const SylphyIcon(Icons.headphones_rounded, size: 22)
           : PlayerCover(
               app: app,
               track: track,
@@ -1970,6 +2062,13 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
               rotate: true,
               playing: player.playing,
             ),
+    );
+    if (backdrop == null) return button;
+    return SylphyGlassSurface(
+      enabled: true,
+      backdrop: backdrop,
+      radius: 999,
+      child: button,
     );
   }
 }

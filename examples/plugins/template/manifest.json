@@ -2,7 +2,7 @@
   "id": "org.example.hello",
   "name": "Hello",
   "version": "1.0.0",
-  "apiVersion": "0.1.0",
+  "apiVersion": "0.2.0",
   "description": "A minimal standalone plugin",
   "permissions": [],
   "commands": {

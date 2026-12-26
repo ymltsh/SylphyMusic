@@ -1,9 +1,12 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'playback_target_button.dart';
+import 'design_system/material_popup_menu.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -11,6 +14,7 @@ import '../core/app_controller.dart';
 import '../core/appearance.dart';
 import '../core/player_layout.dart';
 import '../services/api_settings.dart' show LlmTier, SavedLlmModel;
+import '../services/audio_output_precision.dart';
 import '../services/llm_recommendations.dart';
 import 'about_page.dart';
 import 'app_background.dart';
@@ -18,6 +22,7 @@ import 'cache_storage.dart';
 import 'cache_tasks.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 import 'design_system/miuix_adaptive.dart';
+import 'design_system/iconography.dart';
 import 'design_system/ui_style_availability.dart';
 import 'desktop_settings_page.dart';
 import 'device_transfer_page.dart';
@@ -140,14 +145,35 @@ class _SettingsPageState extends State<SettingsPage> {
       app,
       app.appearance,
       app.playback.viewState,
+      app.playbackTarget.viewState,
       app.playerLayouts,
       app.apiSettings,
       app.plugins,
     ]),
     builder: (context, _) {
       final destination = widget._destination;
+      final miuix = SylphyMiuixStyle.enabled(context);
+      final background = miuix ? miuixSettingsBackground(context) : null;
+      // Use the same untinted backdrop blur as the main tabs. The launcher
+      // picker owns its layout, so keep it below the toolbar instead.
+      final overlayHeader = destination != _Destination.icon;
+      final topInset = overlayHeader
+          ? MediaQuery.paddingOf(context).top + kToolbarHeight
+          : 0.0;
       return Scaffold(
-        appBar: sylphyGradientAppBar(
+        backgroundColor: background,
+        extendBodyBehindAppBar: overlayHeader,
+        appBar: AppBar(
+          toolbarHeight: kToolbarHeight,
+          forceMaterialTransparency: true,
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          flexibleSpace: SylphyGradientHeader(
+            solidBackground: app.appearance.solidBackground,
+            surfaceOverride: background,
+            contentBehind: overlayHeader,
+          ),
           leading: settingsBackButton(context),
           title: Text(destination?.title ?? '设置'),
         ),
@@ -161,7 +187,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   ? LauncherIconPicker(apiSettings: app.apiSettings)
                   : ListView(
                       key: PageStorageKey(destination ?? 'settings'),
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      padding: EdgeInsets.fromLTRB(16, 8 + topInset, 16, 24),
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
                       children: _pageContent(destination),
@@ -176,9 +202,9 @@ class _SettingsPageState extends State<SettingsPage> {
   List<Widget> _pageContent(_Destination? destination) => switch (destination) {
     null => [
       ..._directory(),
-      if (app.plugins.uiPlugins.isNotEmpty)
+      if (app.plugins.hasTools)
         ListTile(
-          leading: const Icon(Icons.extension_outlined),
+          leading: const SylphyIcon(Icons.extension_outlined, highlighted: true),
           title: const Text('插件工具'),
           onTap: () => Navigator.of(context).push<void>(
             MaterialPageRoute(builder: (_) => PluginToolsPage(service: app.plugins)),
@@ -261,11 +287,13 @@ class _SettingsPageState extends State<SettingsPage> {
   ];
 
   Widget _entry(_SettingEntry entry, String detail) => ListTile(
-    leading: SizedBox(
-      width: SylphyMiuixStyle.enabled(context) ? 28 : null,
-      child: SettingsIcon(
-        entry.icon,
-        color: Theme.of(context).colorScheme.primary,
+    leading: SizedBox.square(
+      dimension: SylphyMiuixStyle.enabled(context) ? 28 : 32,
+      child: Center(
+        child: SettingsIcon(
+          entry.icon,
+          size: 23,
+         ),
       ),
     ),
     title: Text(entry.title),
@@ -280,12 +308,7 @@ class _SettingsPageState extends State<SettingsPage> {
     IconData icon,
     String summary,
   ) => ListTile(
-    leading: SettingsIcon(
-      icon,
-      color: SylphyMiuixStyle.enabled(context)
-          ? Theme.of(context).colorScheme.primary
-          : null,
-    ),
+    leading: SettingsIcon(icon),
     title: Text(destination.title),
     subtitle: Text(summary),
     trailing: const SettingsIcon(Icons.chevron_right),
@@ -521,8 +544,9 @@ class _SettingsPageState extends State<SettingsPage> {
         title: Text(item.label),
         subtitle: Text(llmModelDescription(item)),
         onTap: _llmSaving ? null : () => _editLlmModel(item),
-        trailing: PopupMenuButton<String>(
+        trailing: SylphyPopupMenuButton<String>(
           tooltip: '模型操作',
+          icon: const SylphyIcon(Icons.more_horiz_rounded),
           enabled: !_llmSaving,
           onSelected: (action) async {
             switch (action) {
@@ -594,6 +618,14 @@ class _SettingsPageState extends State<SettingsPage> {
 
   List<Widget> _lyricCards() => [
     _group('歌词页面', [
+      SettingsSelect<LyricVisualTheme>(
+        icon: Icons.auto_awesome_outlined,
+        title: '歌词主题',
+        value: app.appearance.lyricTheme,
+        labels: {for (final theme in LyricVisualTheme.values) theme: theme.label},
+        onChanged: (value) =>
+            _act(() => app.appearance.update(lyricTheme: value)),
+      ),
       ListTile(
         leading: const SettingsIcon(Icons.lyrics_outlined),
         title: const Text('完整歌词字号'),
@@ -695,7 +727,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ? null
         : IconButton(
             tooltip: '清空搜索',
-            icon: const SettingsIcon(Icons.clear),
+            icon: const SylphyIcon(Icons.clear, size: 20),
             onPressed: () => setState(_searchController.clear),
           );
     return [
@@ -705,18 +737,12 @@ class _SettingsPageState extends State<SettingsPage> {
           controller: _searchController,
           textInputAction: TextInputAction.search,
           onChanged: (_) => setState(() {}),
-          decoration: SylphyMiuixStyle.enabled(context)
-              ? SylphyMiuixStyle.searchDecoration(
-                  context,
-                  hintText: '搜索设置',
-                  suffixIcon: clearButton,
-                )
-              : InputDecoration(
-                  labelText: '搜索设置',
-                  prefixIcon: const SettingsIcon(Icons.search),
-                  border: const OutlineInputBorder(),
-                  suffixIcon: clearButton,
-                ),
+          decoration: SylphyMiuixStyle.searchDecoration(
+            context,
+            hintText: '搜索设置',
+            suffixIcon: clearButton,
+            prominent: true,
+          ),
         ),
       ),
       if (query.isEmpty)
@@ -771,10 +797,6 @@ class _SettingsPageState extends State<SettingsPage> {
 
   List<Widget> _libraryCards() => [
     _group('音乐库显示', [
-      const Padding(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-        child: Text('至少保留一项；隐藏分类不删除音乐。'),
-      ),
       for (var category = 0; category < 4; category++)
         SwitchListTile(
           title: Text(Appearance.libraryCategoryNames[category]),
@@ -840,14 +862,16 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   List<Widget> _playbackCards() => [
+    if (app.playbackTarget.showPicker)
+      ListTile(title: const Text('播放设备'), trailing: PlaybackTargetButton(app: app)),
     _group('音量与速度', [
       SettingsSlider(
         title: '应用内音量',
         formatValue: (value) => '${value.round()}%',
         min: 0,
         max: 100,
-        value: app.playback.volume,
-        onChanged: (v) => _act(() => app.playback.setVolume(v)),
+        value: app.playbackTarget.volume,
+        onChanged: (v) => _act(() => app.playbackTarget.setVolume(v)),
       ),
       SettingsSlider(
         title: '播放速度',
@@ -855,8 +879,8 @@ class _SettingsPageState extends State<SettingsPage> {
         min: .5,
         max: 2,
         divisions: 30,
-        value: app.playback.speed,
-        onChanged: (v) => _act(() => app.playback.setSpeed(v)),
+        value: app.playbackTarget.speed,
+        onChanged: (v) => _act(() => app.playbackTarget.setSpeed(v)),
       ),
     ]),
     _group('声音处理', [
@@ -876,6 +900,19 @@ class _SettingsPageState extends State<SettingsPage> {
           value: app.playback.mixWithOthers,
           onChanged: (value) =>
               _act(() => app.playback.setMixWithOthers(value)),
+        ),
+      ]),
+    if (_isAndroid)
+      _group('音频输出', [
+        SettingsSelect<AudioOutputPrecision>(
+          title: '音频输出精度',
+          value: app.playback.outputPrecision,
+          labels: const {
+            AudioOutputPrecision.auto: '自动（推荐）',
+            AudioOutputPrecision.high: '高精度模式',
+            AudioOutputPrecision.compatible: '兼容模式',
+          },
+          onChanged: (value) => _act(() => app.playback.setOutputPrecision(value)),
         ),
       ]),
     if (_isAndroid)
@@ -906,7 +943,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ListTile(
             title: const Text('调整 EQ'),
             subtitle: const Text('预设与 10 段均衡器'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const SylphyIcon(Icons.chevron_right),
             onTap: _openEqSettings,
           ),
       ]),
@@ -933,7 +970,7 @@ class _SettingsPageState extends State<SettingsPage> {
           key: const ValueKey('diagnostics-toggle'),
           secondary: const SettingsIcon(Icons.bug_report_outlined),
           title: const Text('记录诊断日志'),
-          subtitle: const Text('记录播放问题'),
+          subtitle: const Text('记录运行状态及原始崩溃信息，仅保存在本地'),
           value: app.diagnostics.enabled,
           onChanged: (v) => _act(() => app.setDiagnosticLogging(v)),
         ),
@@ -941,7 +978,7 @@ class _SettingsPageState extends State<SettingsPage> {
           key: const ValueKey('diagnostics-export'),
           leading: const SettingsIcon(Icons.save_alt),
           title: const Text('导出诊断日志'),
-          subtitle: const Text('保存到文件'),
+          subtitle: const Text('保存 ZIP 报告'),
           onTap: () => _act(_exportDiagnosticLogs),
         ),
         ListTile(
@@ -1034,12 +1071,12 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _exportDiagnosticLogs() async {
-    final bytes = await app.diagnostics.exportBytes();
+    final bytes = await app.diagnostics.exportReportBytes();
     final saved = await FilePicker.saveFile(
       dialogTitle: '导出诊断日志',
-      fileName: app.diagnostics.exportFileName,
+      fileName: app.diagnostics.exportReportFileName,
       bytes: bytes,
-      mimeType: 'text/plain',
+      mimeType: 'application/zip',
     );
     if (saved != null && mounted) {
       ScaffoldMessenger.of(context)
@@ -1048,16 +1085,17 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _shareDiagnosticLogs() async {
+    if (!await _confirm('报告包含原始异常和调用堆栈，可能含文件路径、服务器地址、账号或凭据。请检查内容，仅分享给可信接收方。继续分享？')) return;
     // share_plus does not support file sharing on Linux.
     if (Platform.isLinux) {
       await _exportDiagnosticLogs();
       return;
     }
-    final bytes = await app.diagnostics.exportBytes();
+    final bytes = await app.diagnostics.exportReportBytes();
     await SharePlus.instance.share(
       ShareParams(
-        files: [XFile.fromData(bytes, mimeType: 'text/plain')],
-        fileNameOverrides: [app.diagnostics.exportFileName],
+        files: [XFile.fromData(bytes, mimeType: 'application/zip')],
+        fileNameOverrides: [app.diagnostics.exportReportFileName],
         title: 'SylphyMusic 诊断日志',
       ),
     );

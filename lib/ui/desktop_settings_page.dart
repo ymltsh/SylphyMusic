@@ -38,7 +38,8 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
   Widget build(BuildContext context) {
     final prefs = widget.app.desktopPreferences;
     return Scaffold(
-      appBar: sylphyGradientAppBar(
+      extendBodyBehindAppBar: true,
+    appBar: sylphyGradientAppBar(contentBehind: true,
         leading: settingsBackButton(context),
         title: const Text('横屏与 PC'),
       ),
@@ -51,7 +52,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
             child: ListenableBuilder(
               listenable: prefs,
               builder: (context, _) => ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                padding: EdgeInsets.fromLTRB(16, 8 + MediaQuery.paddingOf(context).top, 16, 24),
                 children: [
                   _group('横屏页面布局', [
                     SwitchListTile(

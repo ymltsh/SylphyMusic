@@ -1,6 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
+import '../core/appearance.dart';
+import 'lyric_theme_visuals.dart';
+import 'plugin_visual_text.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
@@ -39,6 +43,7 @@ class LyricsView extends StatefulWidget {
     this.highlightColor,
     this.textAlign = TextAlign.center,
     this.showToolbar = true,
+    this.visualTheme = LyricVisualTheme.classic,
   });
   final String text;
   final Duration position;
@@ -48,6 +53,7 @@ class LyricsView extends StatefulWidget {
   final Color? highlightColor;
   final TextAlign textAlign;
   final bool showToolbar;
+  final LyricVisualTheme visualTheme;
   @override
   State<LyricsView> createState() => _LyricsViewState();
 }
@@ -216,7 +222,7 @@ class _LyricsViewState extends State<LyricsView> {
                     ),
                   ),
                 ),
-                PopupMenuButton<double>(
+                SylphyPopupMenuButton<double>(
                   tooltip: '歌词字号',
                   icon: const Icon(Icons.text_fields_rounded),
                   initialValue: fontSize,
@@ -378,8 +384,14 @@ class _LyricsViewState extends State<LyricsView> {
                                                             scheme.primary
                                                       : scheme.onSurface
                                                             .withValues(
-                                                              alpha: .48,
+                                                              alpha: lyricInactiveOpacity(widget.visualTheme),
                                                             ),
+                                                  shadows: selected
+                                                      ? lyricHighlightShadows(
+                                                          widget.visualTheme,
+                                                          widget.highlightColor ?? scheme.primary,
+                                                        )
+                                                      : const [],
                                                 ),
                                                 textAlign: widget.textAlign,
                                                 child: Text.rich(
@@ -444,6 +456,9 @@ class LyricsPreview extends StatefulWidget {
     this.fontWeight,
     this.textAlign = TextAlign.center,
     this.highlightColor,
+    this.activeVisual, this.pastVisual, this.futureVisual,
+    this.activeEffects,this.pastEffects,this.futureEffects,
+    this.transitionDuration = const Duration(milliseconds: 320),
   });
   final String text;
   final Duration position;
@@ -452,6 +467,9 @@ class LyricsPreview extends StatefulWidget {
   final FontWeight? fontWeight;
   final TextAlign textAlign;
   final Color? highlightColor;
+  final TextStyle? activeVisual, pastVisual, futureVisual;
+  final PluginTextEffects? activeEffects,pastEffects,futureEffects;
+  final Duration transitionDuration;
 
   @override
   State<LyricsPreview> createState() => _LyricsPreviewState();
@@ -536,6 +554,8 @@ class _LyricsPreviewState extends State<LyricsPreview> {
           widget.fontWeight,
           textAlign,
           highlightColor,
+          (widget.activeVisual, widget.pastVisual, widget.futureVisual, widget.transitionDuration),
+          (widget.activeEffects,widget.pastEffects,widget.futureEffects),
           Directionality.of(context),
           DefaultTextStyle.of(context).style,
           MediaQuery.disableAnimationsOf(context),
@@ -551,14 +571,15 @@ class _LyricsPreviewState extends State<LyricsPreview> {
                 color: index == current
                     ? highlightColor ?? scheme.primary
                     : scheme.onSurface.withValues(alpha: .42),
-              ),
+              ).merge(index == current ? widget.activeVisual
+                  : index < current ? widget.pastVisual : widget.futureVisual),
             );
         final heights = <int, double>{};
         double heightAt(int index) => heights.putIfAbsent(index, () {
           final painter = TextPainter(
             text: TextSpan(
               text: lines[index],
-              style: styleFor(index).copyWith(fontWeight: emphasisWeight),
+              style: styleFor(index).copyWith(fontWeight: (index==current?widget.activeVisual:index<current?widget.pastVisual:widget.futureVisual)?.fontWeight??emphasisWeight),
             ),
             textDirection: Directionality.of(context),
             textAlign: textAlign,
@@ -590,7 +611,7 @@ class _LyricsPreviewState extends State<LyricsPreview> {
         }
         final duration = MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
-            : const Duration(milliseconds: 320);
+            : widget.transitionDuration;
         final windowKey = ValueKey((text, start, count));
         final windowHeight = List.generate(
           count,
@@ -636,8 +657,8 @@ class _LyricsPreviewState extends State<LyricsPreview> {
                               duration: duration,
                               curve: Curves.easeInOutCubic,
                               style: styleFor(index),
-                              child: Text(
-                                lines[index],
+                              child: PluginVisualText(
+                                lines[index],effects:index==current?widget.activeEffects:index<current?widget.pastEffects:widget.futureEffects,
                                 maxLines: 2,
                                 softWrap: true,
                                 overflow: TextOverflow.ellipsis,

@@ -9,6 +9,7 @@ import '../core/recommendation_models.dart';
 import '../core/penpal_mailbox_models.dart';
 import 'app_db.dart';
 import 'listening_report_repository.dart';
+import 'rp_journal_repository.dart';
 
 /// Only metadata and source-scoped identities are read here; no audio downloads.
 class RecommendationRepository {
@@ -192,6 +193,27 @@ class RecommendationRepository {
       }
     }
     return selected.values.toList();
+  }
+
+  /// Resolve plugin-selected identities using the same visibility and
+  /// listening-statistics rules as native recommendation candidates.
+  Future<List<TrackCandidate>> candidatesForRefs(List<TrackRef> refs,{required bool personal})async{
+    final found=<TrackRef,TrackCandidate>{};
+    const batchSize=400;
+    for(var start=0;start<refs.length;start+=batchSize){
+      final batch=refs.sublist(start,min(start+batchSize,refs.length));
+      final where=List.filled(batch.length,'(t.source_id=? AND t.id=?)').join(' OR ');
+      final stats=personal?''' ,
+        COALESCE(ls.play_count,0) AS rec_plays,
+        COALESCE(ls.completion_count,0) AS rec_completions,
+        COALESCE(ls.skip_count,0) AS rec_skips,
+        ls.last_played_at_ms AS rec_last_played''':'';
+      final rows=await database.db.rawQuery(
+        'SELECT $_lightTrack$stats $_visible AND ($where)',
+        [for(final ref in batch)...[ref.sourceId,ref.id]]);
+      for(final row in rows){final candidate=_candidate(row);found[candidate.track.ref]=candidate;}
+    }
+    return [for(final ref in refs)if(found[ref]!=null)found[ref]!];
   }
 
   Future<List<TrackCandidate>> randomCandidates(int seed) async {
@@ -689,6 +711,56 @@ class RecommendationRepository {
     } catch (_) {
       return const [];
     }
+  }
+
+  /// Remove one archived letter and only its own attached conversation.
+  /// Recommendation snapshots, listening statistics and sent notes remain.
+  Future<void> deleteLetter({required int id, required String cardId}) async {
+    await database.db.transaction((tx) async {
+      final rows = await tx.query(
+        'recommendation_letters',
+        columns: ['local_day', 'generation'],
+        where: 'id=? AND card_id=?',
+        whereArgs: [id, cardId],
+        limit: 1,
+      );
+      if (rows.isEmpty) return;
+      final row = rows.single;
+      final letterKey = '${row['local_day']}:${row['generation']}';
+      await tx.delete(
+        'recommendation_letters',
+        where: 'id=? AND card_id=?',
+        whereArgs: [id, cardId],
+      );
+      await tx.update(
+        'penpal_outbox',
+        {'reply_letter_id': null},
+        where: 'card_id=? AND reply_letter_id=?',
+        whereArgs: [cardId, id],
+      );
+      await tx.rawDelete('''
+        DELETE FROM penpal_memory_events
+        WHERE card_id=? AND (related_letter_key=? OR
+          (kind='chat_preference' AND source_key IN (
+            SELECT 'chat:' || id FROM penpal_chat_messages
+            WHERE persona_key=? AND letter_key=?
+          )))
+      ''', [cardId, letterKey, cardId, letterKey]);
+      await tx.delete(
+        'penpal_chat_messages',
+        where: 'persona_key=? AND letter_key=?',
+        whereArgs: [cardId, letterKey],
+      );
+      final removedEvidence = await tx.delete(
+        'rp_journal_queue',
+        where: 'card_id=? AND conversation_key=?',
+        whereArgs: [cardId, letterKey],
+      );
+      if (removedEvidence > 0) {
+        // Keep other source evidence and rebuild summaries without this letter.
+        await RpJournalRepository.discardAndRequeue(tx, cardId);
+      }
+    });
   }
 
   Future<void> clearLetters({String? cardId}) async {

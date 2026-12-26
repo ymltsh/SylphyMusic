@@ -48,3 +48,5 @@ Activity 再次可见，以及界面首次连接 Controller 时，发送仅本�
 ## 原生依赖与历史音频实验
 
 Android 使用固定 mpv-android 原生运行库，来源及许可证见 [原生依赖记录](NATIVE_DEPENDENCIES.md)。De-click 平滑跳转实验已撤除，不是当前功能；[历史方案](https://github.com/ymltsh/SylphyMusic/blob/20d69f390df9c3e77a3397e8bf151676e386ed88/docs/ANDROID_DECLICK.md) 仅用于追溯。
+
+维护者后续确认：旧精简运行库上的 De-click 尝试未解决切换时的极微小啪声；更换完整原生套件后异响消失，撤除 De-click 后仍正常。实际解决问题的是运行库替换，具体致因尚未通过单变量实验确定。上游 AudioTrack 有效样本写入、欠载处理等源码差异及后续裁剪约束，见 [Android 切换瞬态异响：运行库更换与根因参考](NATIVE_DEPENDENCIES.md#android-切换瞬态异响运行库更换与根因参考2026-12-26)。此记录不改变现有播放实现或验收约定。

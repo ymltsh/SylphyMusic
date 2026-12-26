@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'playback_target_button.dart';
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
@@ -7,7 +8,7 @@ import 'cover_palette.dart';
 import 'lyrics_page.dart';
 import 'player_layout/layout_editor.dart';
 import 'player_scene.dart';
-import 'player_visuals.dart';
+import 'player_layout/layout_renderer.dart';
 import 'song_info_sheet.dart';
 import 'system_bars.dart';
 
@@ -79,7 +80,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   }
 
   void _assetChanged() {
-    final track = widget.app.playback.current,
+    final track = widget.app.playbackTarget.current,
         change = widget.app.assets.lastChange;
     if (track == null) return;
     if (change != null &&
@@ -115,8 +116,8 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         () =>
             mounted &&
             _paletteKey == key &&
-            widget.app.playback.currentRef == track.ref &&
-            widget.app.playback.current?.artworkVersion ==
+            widget.app.playbackTarget.currentRef == track.ref &&
+            widget.app.playbackTarget.current?.artworkVersion ==
                 track.artworkVersion &&
             widget.app.artwork.revision(track) == revision,
       );
@@ -159,7 +160,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     } finally {
       _openingLyrics = false;
     }
-    if (mounted && widget.app.playback.currentRef == track.ref) {
+    if (mounted && widget.app.playbackTarget.currentRef == track.ref) {
       setState(() {
         lyrics = widget.app.loadDisplayLyrics(track);
       });
@@ -253,19 +254,21 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: Listenable.merge([
-      widget.app.playback.viewState,
+      widget.app.playbackTarget.viewState,
       widget.app.appearance,
       widget.app.playerLayouts,
     ]),
     builder: (context, _) {
-      final track = widget.app.playback.current;
+      final track = widget.app.playbackTarget.current;
       if (track == null) {
-        return const Scaffold(
-          body: SafeArea(child: Center(child: Text('队列为空'))),
+        return Scaffold(
+          appBar: AppBar(actions: [PlaybackTargetButton(app: widget.app)]),
+          body: SafeArea(child: Center(child: Text(widget.app.playbackTarget.remote
+            ? widget.app.playbackTarget.status : '队列为空'))),
         );
       }
       final nextLyricsKey =
-          '${track.ref.key}/${track.resourceVersion}/${widget.app.lyrics.revision(track)}/${widget.app.plugins.extensionRevision.value}';
+          '${track.ref.key}/${track.resourceVersion}/${track.displayLyrics.hashCode}/${widget.app.lyrics.revision(track)}/${widget.app.plugins.extensionRevision.value}';
       if (_entryReady && lyricsKey != nextLyricsKey) {
         lyricsKey = nextLyricsKey;
         lyrics = widget.app.loadDisplayLyrics(track);
@@ -276,8 +279,9 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       final brightness = baseTheme.brightness;
       final paletteFuture = _entryReady ? _paletteFor(track, brightness) : null;
       return FutureBuilder<CoverPalette?>(
-        // Discard the previous track's result while the next one loads.
-        key: ValueKey(_entryReady ? _paletteKey : 'palette-pending'),
+        // Keep the playback scene mounted when the artwork palette changes.
+        // The connection-state check below already ignores the previous
+        // future's data until the new request completes.
         future: paletteFuture,
         builder: (context, paletteSnapshot) {
           final palette =
@@ -288,17 +292,15 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           return Theme(
             data: theme,
             child: AppSystemBars(
+              nowPlaying: true,
               child: Scaffold(
                 body: Stack(
                   children: [
                     Positioned.fill(
                       child: ExcludeSemantics(
-                        child: PlayerBackdrop(
-                          app: widget.app,
-                          track: track,
-                          background: layout.background,
-                          opacity: layout.backgroundOpacity,
-                          layoutOwnsBlur: true,
+                        child: PlayerLayoutBackground(
+                          layout: layout,
+                          data: PlayerWidgetContext(app: widget.app, track: track),
                           // Defer loading the cover backdrop until the
                           // entry transition finishes.
                           showAmbientBlur: _entryReady,

@@ -10,10 +10,16 @@ class PlayerProgressTrackShape extends RoundedRectSliderTrackShape {
     required this.style,
     required this.amplitude,
     required this.waveLength,
+    this.phase = 0,
+    this.motion = false,
+    this.segmentLength = 8,
+    this.segmentGap = 6,
   });
 
   final PlayerProgressStyle style;
-  final double amplitude, waveLength;
+  final double amplitude, waveLength, phase;
+  final bool motion;
+  final double segmentLength, segmentGap;
 
   @override
   void paint(
@@ -49,6 +55,11 @@ class PlayerProgressTrackShape extends RoundedRectSliderTrackShape {
     )!;
     final thumbX = thumbCenter.dx.clamp(rect.left, rect.right).toDouble();
     final canvas = context.canvas;
+    if (style == PlayerProgressStyle.one ||
+        style == PlayerProgressStyle.hyper) {
+      _paintGlow(canvas, rect, thumbX, active, inactive, textDirection);
+      return;
+    }
     final paint = Paint()
       ..strokeWidth = rect.height
       ..strokeCap = StrokeCap.round
@@ -76,9 +87,9 @@ class PlayerProgressTrackShape extends RoundedRectSliderTrackShape {
       }
       path.lineTo(rect.right, rect.center.dy);
     } else {
-      for (double x = rect.left; x < rect.right; x += 14) {
+      for (double x = rect.left; x < rect.right; x += segmentLength + segmentGap) {
         path.moveTo(x, rect.center.dy);
-        path.lineTo(math.min(x + 8, rect.right), rect.center.dy);
+        path.lineTo(math.min(x + segmentLength, rect.right), rect.center.dy);
       }
     }
     canvas.drawPath(path, paint..color = inactive);
@@ -100,4 +111,83 @@ class PlayerProgressTrackShape extends RoundedRectSliderTrackShape {
     canvas.drawPath(path, paint..color = active);
     canvas.restore();
   }
+
+  // Independent decorative glow; no audio spectrum is inferred.
+  void _paintGlow(
+    Canvas canvas,
+    Rect rect,
+    double thumbX,
+    Color active,
+    Color inactive,
+    TextDirection direction,
+  ) {
+    final y = rect.center.dy;
+    final rtl = direction == TextDirection.rtl;
+    final start = rtl ? rect.right : rect.left;
+    final sign = rtl ? -1.0 : 1.0;
+    final length = (thumbX - start).abs();
+    final one = style == PlayerProgressStyle.one;
+    final h = math.max(rect.height, one ? 3.0 : 5.0);
+    final track = Rect.fromLTRB(rect.left, y - h / 2, rect.right, y + h / 2);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(track, Radius.circular(h / 2)),
+      Paint()..color = inactive,
+    );
+    if (length > .1) {
+      final filled = Rect.fromLTRB(
+        math.min(start, thumbX), y - h / 2,
+        math.max(start, thumbX), y + h / 2,
+      );
+      final capsule = RRect.fromRectAndRadius(filled, Radius.circular(h / 2));
+      canvas.drawRRect(
+        capsule,
+        Paint()
+          ..color = active.withValues(alpha: active.a * (one ? .36 : .55))
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, one ? 5 : 8),
+      );
+      if (one) {
+        final wave = Path()..moveTo(start, y);
+        final crestHeight = math.min(12.0, 3 + amplitude * 1.1) *
+            (motion ? 1.0 : .45);
+        for (double x = 0; x < length; x += 2) {
+          final envelope = math.min(1.0, math.min(x / 12, (length - x) / 12));
+          final wavePhase = x / math.max(12.0, waveLength) * 2 * math.pi;
+          final crest = (.58 + .42 * math.sin(wavePhase + phase)) *
+              crestHeight * envelope;
+          wave.lineTo(start + sign * x, y - crest);
+        }
+        wave
+          ..lineTo(thumbX, y)
+          ..close();
+        final bounds = Rect.fromLTRB(
+          rect.left, y - 14, rect.right, y + 1,
+        );
+        canvas.drawPath(
+          wave,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                active.withValues(alpha: active.a * .78),
+                active.withValues(alpha: active.a * .12),
+              ],
+            ).createShader(bounds),
+        );
+      }
+      canvas.drawRRect(capsule, Paint()..color = active);
+    }
+    if (one) {
+      final center = Offset(thumbX, y);
+      canvas.drawCircle(
+        center, 8,
+        Paint()
+          ..color = active.withValues(alpha: active.a * .5)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+      );
+      canvas.drawCircle(center, 6.5, Paint()..color = Colors.white);
+      canvas.drawCircle(center, 4.5, Paint()..color = active);
+    }
+  }
+
 }

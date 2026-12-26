@@ -81,7 +81,8 @@ class _CacheTasksPageState extends State<CacheTasksPage>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: sylphyGradientAppBar(
+    extendBodyBehindAppBar: true,
+    appBar: sylphyGradientAppBar(contentBehind: true,
       title: const Text('缓存任务'),
       actions: [
         IconButton(
@@ -108,6 +109,7 @@ class _CacheTasksPageState extends State<CacheTasksPage>
         final rows = snap.data!;
         if (rows.isEmpty) return const Center(child: Text('尚未创建缓存任务'));
         return ListView(
+          padding: EdgeInsets.only(top: MediaQuery.paddingOf(ctx).top, bottom: MediaQuery.paddingOf(ctx).bottom),
           children: rows.map((r) {
             final total = (r['total'] as int? ?? 0),
                 done = (r['done'] as int? ?? 0),

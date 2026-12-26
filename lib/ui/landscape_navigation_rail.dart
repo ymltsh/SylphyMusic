@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'design_system/iconography.dart';
+import 'design_system/sync_progress_ring.dart';
+
 /// Compact rail for Android landscape: main tabs scroll when height is short,
 /// while global actions remain reachable at the bottom without an AppBar.
 class LandscapeNavigationRail extends StatelessWidget {
@@ -11,6 +14,7 @@ class LandscapeNavigationRail extends StatelessWidget {
     required this.onSearch,
     required this.onSettings,
     this.backgroundColor,
+    this.showSyncProgress = false,
   });
 
   final List<NavigationRailDestination> destinations;
@@ -19,6 +23,7 @@ class LandscapeNavigationRail extends StatelessWidget {
   final VoidCallback onSearch;
   final VoidCallback onSettings;
   final Color? backgroundColor;
+  final bool showSyncProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +42,12 @@ class LandscapeNavigationRail extends StatelessWidget {
                 minWidth: 72,
                 backgroundColor: Colors.transparent,
                 selectedIndex: selectedIndex,
+                leading: showSyncProgress
+                    ? const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: SyncProgressRing(),
+                      )
+                    : null,
                 onDestinationSelected: onDestinationSelected,
                 destinations: destinations,
                 // Side icons only: no page titles in landscape.
@@ -52,7 +63,7 @@ class LandscapeNavigationRail extends StatelessWidget {
                 key: const ValueKey('landscape-search'),
                 tooltip: '搜索',
                 onPressed: onSearch,
-                icon: const Icon(Icons.search),
+                icon: const SylphyIcon(Icons.search_rounded),
               ),
             ),
             SizedBox.square(
@@ -61,7 +72,7 @@ class LandscapeNavigationRail extends StatelessWidget {
                 key: const ValueKey('landscape-settings'),
                 tooltip: '设置',
                 onPressed: onSettings,
-                icon: const Icon(Icons.settings_outlined),
+                icon: const SylphyIcon(Icons.settings_rounded),
               ),
             ),
             const SizedBox(height: 4),

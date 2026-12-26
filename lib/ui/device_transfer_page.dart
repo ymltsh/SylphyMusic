@@ -549,7 +549,7 @@ class _ReceiveState extends State<DeviceTransferReceivePage> {
                       ListTile(
                         leading: const Icon(Icons.tune),
                         title: Text('自定义设置与密钥：${_preview!.settingsCount} 项'),
-                        subtitle: const Text('API 地址、外观和播放器布局等'),
+                        subtitle: const Text('API 地址、主题及歌词设置等（不含播放页布局）'),
                       ),
                       ListTile(
                         leading: const Icon(Icons.person_outline),

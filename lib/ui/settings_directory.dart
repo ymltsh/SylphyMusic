@@ -110,7 +110,7 @@ const _settingsGroups = [
       _SettingEntry(
         _Destination.transfer,
         Icons.swap_horiz_rounded,
-        '在设备之间安全迁移音乐源、API 和自定义界面',
+        '在设备之间安全迁移音乐源、API 和部分外观设置',
         '迁移 换手机 换设备 导入配置 导出配置 局域网 配对',
       ),
       _SettingEntry(
@@ -193,7 +193,7 @@ const _settingsGroups = [
         _Destination.theme,
         Icons.palette_outlined,
         '设置外观模式、主题颜色和背景图片',
-        '主题预览 跟随系统 主题颜色 主色 深色 浅色 夜间 外观模式 自定义背景图 壁纸 纯色 透明度 背景可见度 默认折叠 默认折叠工具栏 折叠按钮 工具栏 工具栏折叠 始终折叠 自动折叠 从不折叠 默认折叠并锁定工具栏 锁定工具栏 悬浮 Dock Dock栏 底部浮栏 短款 长款',
+        '主题预览 图标风格 PUI Cupertino Material MIUI Miuix 材质 液态玻璃 Liquid Glass Hyper Glass 柔光玻璃 更多按钮方向 横向 纵向 三点 跟随系统 主题颜色 主色 深色 浅色 夜间 外观模式 自定义背景图 壁纸 纯色 透明度 背景可见度 默认折叠 默认折叠工具栏 折叠按钮 工具栏 工具栏折叠 始终折叠 自动折叠 从不折叠 默认折叠并锁定工具栏 锁定工具栏 悬浮 Dock Dock栏 底部浮栏 短款 长款',
       ),
       _SettingEntry(
         _Destination.desktop,
@@ -277,8 +277,8 @@ const _settingsGroups = [
       _SettingEntry(
         _Destination.about,
         Icons.info_outline_rounded,
-        '查看应用信息、社区交流、检查更新与开源许可证',
-        '版本号 关于 版权 开源许可 检查更新 更新 升级 版本更新 QQ 群 群聊 交流群 社区 反馈',
+        '查看应用信息、社区交流、检查更新与软件许可证',
+        '版本号 关于 版权 AGPL MITNC 许可证 开源许可 检查更新 更新 升级 版本更新 QQ 群 群聊 交流群 社区 反馈',
       ),
     ],
   ),

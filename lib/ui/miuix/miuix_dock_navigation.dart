@@ -1,9 +1,10 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 
 import 'miuix_iconography.dart';
+import '../design_system/iconography.dart';
+import '../design_system/glass_surface.dart';
+import '../../core/appearance.dart';
 
 /// KSU-inspired Miuix dock. Only paints navigation chrome; SylphyShell owns
 /// selectedIndex and the page state. Do not add a second Navigator or SafeArea.
@@ -18,6 +19,7 @@ class MiuixDockNavigation extends StatelessWidget {
     required this.icons,
     required this.onSelected,
     this.backdrop,
+    this.plainGlass = false,
     this.fullWidthInset,
   }) : assert(labels.length == icons.length),
        assert(labels.length >= 2 && labels.length <= 5),
@@ -27,7 +29,6 @@ class MiuixDockNavigation extends StatelessWidget {
   static const double topGap = 6;
   static const double bottomGap = 4;
   static const double horizontalInset = 28;
-  static final _frostBlur = ImageFilter.blur(sigmaX: 14, sigmaY: 14);
 
   /// The native component uses a larger label at accessibility text scales.
   /// Keep its height and the mini-player's reserved space in sync.
@@ -46,6 +47,7 @@ class MiuixDockNavigation extends StatelessWidget {
   final List<IconData> icons;
   final ValueChanged<int> onSelected;
   final MiuixBackdrop? backdrop;
+  final bool plainGlass;
 
   /// Horizontal inset for the full-width dock. The short dock has its own
   /// fixed margins and maximum width.
@@ -56,18 +58,25 @@ class MiuixDockNavigation extends StatelessWidget {
     final theme = MiuixTheme.of(context);
     final colors = theme.colors;
     final dark = theme.brightness == Brightness.dark;
-    final liquidGlass = backdrop != null;
+    final material = SylphyIconScope.materialOf(context);
+    final soft = backdrop != null && material == UiSurfaceMaterial.softGlass;
+    final liquidGlass = backdrop != null && !soft;
+    final defaultBlur = plainGlass &&
+        material == UiSurfaceMaterial.standard &&
+        !MediaQuery.highContrastOf(context);
     const shape = MiuixGlassShape(cornerRadius: 999);
     // Keep the native tab gestures and indicator in both surface styles.
     final navigation = MiuixGlassNavigationBar(
       key: const ValueKey('miuix-bottom-navigation'),
-      backdrop: backdrop,
+      backdrop: liquidGlass ? backdrop : null,
       alpha: liquidGlass ? 1 : 0,
       selectedIndex: selectedIndex,
       onSelect: onSelected,
       height: effectiveBarHeight(context),
       shape: shape,
-      material: MiuixGlassMaterials.puredThinGlass(dark),
+      material: material == UiSurfaceMaterial.hyperGlass
+          ? MiuixGlassMaterials.popupViewGlass(dark)
+          : MiuixGlassMaterials.puredThinGlass(dark),
       // In dark mode KSU has a charcoal, not cyan, selected capsule.
       indicatorColor: dark
           ? Colors.white.withValues(alpha: .12)
@@ -84,10 +93,16 @@ class MiuixDockNavigation extends StatelessWidget {
           MiuixGlassNavigationItem(
             label: labels[i],
             contentDescription: labels[i],
-            icon: MiuixIcon(
-              icon: SylphyMiuixIconography.dock(labels[i], icons[i]),
-              size: 28,
-            ),
+            icon: SylphyIconScope.of(context) == UiIconFamily.material
+                ? MiuixIcon(
+                    icon: SylphyMiuixIconography.dock(labels[i], icons[i]),
+                    size: 28,
+                  )
+                : SylphyIcon(
+                    icons[i],
+                    color: selectedIndex == i ? colors.primary : colors.onSurface,
+                    size: 28,
+                  ),
           ),
       ],
     );
@@ -106,28 +121,24 @@ class MiuixDockNavigation extends StatelessWidget {
             constraints: BoxConstraints(
               maxWidth: fullWidthInset == null ? 440 : double.infinity,
             ),
-            child: Stack(
-              fit: StackFit.passthrough,
-              children: [
-                if (!liquidGlass)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: ClipPath(
-                        clipper: const ShapeBorderClipper(shape: shape),
-                        child: BackdropFilter(
-                          filter: _frostBlur,
-                          child: ColoredBox(
-                            color: colors.surfaceContainer.withValues(
-                              alpha: dark ? .82 : .78,
-                            ),
-                          ),
-                        ),
-                      ),
+            child: soft
+                ? SylphyGlassSurface(
+                    enabled: true,
+                    radius: 999,
+                    child: navigation,
+                  )
+                : liquidGlass
+                ? navigation
+                : SylphyFloatingSurface(
+                    shape: shape,
+                    blur: defaultBlur,
+                    child: ColoredBox(
+                      color: defaultBlur
+                          ? Colors.transparent
+                          : Theme.of(context).colorScheme.surfaceContainer,
+                      child: navigation,
                     ),
                   ),
-                navigation,
-              ],
-            ),
           ),
         ),
       ),

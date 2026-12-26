@@ -1,21 +1,24 @@
-MIT License
+Dual licensing notice
+SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MITNC-1.0
 
 Copyright (c) 2026 Sylphy Music Contributors
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+The copyright holders offer the original material they have the right to
+license in this project under either of the following independent licenses,
+at your choice:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. GNU Affero General Public License, version 3 only (AGPL-3.0-only).
+   Available to everyone, including parties excluded by MITNC-1.0.
+   Full text: LICENSES/AGPL-3.0-only.txt
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. MIT + NO CLAUDE License (MITNC-1.0).
+   Available only to recipients eligible under its terms.
+   Full text: LICENSES/MITNC-1.0.txt
+
+You need to comply with only the license you choose for that use. The
+exclusions, restrictions and flow-down terms in MITNC-1.0 apply only
+under option 2. They do not limit any rights granted under option 1.
+
+Third-party material and material with separate license notices remain
+under their respective terms. This notice does not change licenses
+previously granted for earlier releases.

@@ -65,7 +65,8 @@ windows_zip = output / f'SylphyMusic-windows-{label}.zip'
 with zipfile.ZipFile(windows_zip, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as package:
     for path in files:
         package.write(path, Path('SylphyMusic') / path.relative_to(windows))
-    for filename in ['LICENSE', 'docs/THIRD_PARTY_LICENSES.txt', 'docs/NATIVE_DEPENDENCIES.md']:
+    for filename in ['LICENSE', 'LICENSES/AGPL-3.0-only.txt', 'LICENSES/MITNC-1.0.txt',
+                     'docs/THIRD_PARTY_LICENSES.txt', 'docs/NATIVE_DEPENDENCIES.md']:
         package.write(root / filename, Path('SylphyMusic') / filename)
     for path in sorted((root / 'docs/native_licenses').rglob('*')):
         if path.is_file():

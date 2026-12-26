@@ -2,6 +2,10 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
+import 'design_system/glass_surface.dart';
+
+import 'design_system/iconography.dart';
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
@@ -124,7 +128,7 @@ class _PlaylistGridCardState extends State<PlaylistGridCard> {
                           ColoredBox(
                             color: scheme.surfaceContainerHigh,
                             child: Center(
-                              child: Icon(
+                              child: SylphyIcon(
                                 _playlistIcon(widget.playlist.kind),
                                 size: constraints.maxWidth * .34,
                                 color: scheme.onSurfaceVariant,
@@ -136,11 +140,11 @@ class _PlaylistGridCardState extends State<PlaylistGridCard> {
                           right: 6,
                           child: Material(
                             color: Colors.transparent,
-                            child: PopupMenuButton<String>(
+                            child: SylphyPopupMenuButton<String>(
                               tooltip: '歌单操作',
                               onSelected: widget.onAction,
                               padding: EdgeInsets.zero,
-                              icon: const Icon(
+                              icon: const SylphyIcon(
                                 Icons.more_vert,
                                 size: 21,
                                 color: Colors.white,
@@ -267,7 +271,7 @@ class _PlaylistCoverFlowArtState extends State<PlaylistCoverFlowArt> {
               ? ColoredBox(
                   color: scheme.surfaceContainerHigh,
                   child: Center(
-                    child: Icon(
+                    child: SylphyIcon(
                       _playlistIcon(widget.playlist.kind),
                       size: widget.size * .34,
                       color: scheme.onSurfaceVariant,
@@ -349,6 +353,8 @@ List<PopupMenuEntry<String>> playlistMenuItems(
       PopupMenuItem(value: 'remove', child: Text(cloud ? '从本设备移除' : '删除本地歌单')),
     if (cloud && editable && online)
       const PopupMenuItem(value: 'delete_remote', child: Text('从服务器删除（在线）')),
+    for(final action in app.plugins.contributedActions('playlist.context'))
+      PopupMenuItem(value:action.token,child:Text(action.label)),
   ];
 }
 
@@ -459,7 +465,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
   Future<void> _locateCurrentTrack() async {
     final app = widget.app;
     final playlistId = widget.id;
-    if (app.playback.currentRef == null) {
+    if (app.playbackTarget.currentRef == null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('当前没有播放歌曲')));
       return;
@@ -478,7 +484,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
           _selection.active) {
         return;
       }
-      final ref = app.playback.currentRef;
+      final ref = app.playbackTarget.currentRef;
       if (ref == null) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('当前没有播放歌曲')));
@@ -490,7 +496,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
             .showSnackBar(const SnackBar(content: Text('当前播放的歌曲不在这个歌单里')));
         return;
       }
-      final queue = app.playback.snapshot;
+      final queue = app.playbackTarget.snapshot;
       // When playing this exact playlist order, prefer the active occurrence.
       // Otherwise find by track identity, never by the unrelated queue index.
       if (queue.index != index &&
@@ -540,10 +546,10 @@ class _PlaylistPageState extends State<PlaylistPage> {
     if (starting || items.isEmpty) return;
     setState(() => starting = true);
     try {
-      await widget.app.playback.setPlaybackMode(
+      await widget.app.playbackTarget.setPlaybackMode(
         shuffle ? PlaybackMode.shuffle : PlaybackMode.listLoop,
       );
-      await widget.app.playback.setQueue(
+      await widget.app.playbackTarget.setQueue(
         items.map((track) => track.ref).toList(),
         start: shuffle ? Random().nextInt(items.length) : 0,
       );
@@ -565,7 +571,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
         child: ColoredBox(
           color: scheme.surfaceContainerHigh,
           child: Center(
-            child: Icon(
+            child: SylphyIcon(
               Icons.queue_music_rounded,
               size: size * .34,
               color: scheme.onSurfaceVariant,
@@ -623,19 +629,22 @@ class _PlaylistPageState extends State<PlaylistPage> {
       },
       child: Scaffold(
         extendBody: true,
+        extendBodyBehindAppBar: true,
         appBar: sylphyGradientAppBar(
+          contentBehind: true,
           leading: _selection.active
               ? IconButton(
                   tooltip: '退出多选',
-                  icon: const Icon(Icons.close),
+                  icon: const SylphyIcon(Icons.close),
                   onPressed: _selection.clear,
                 )
               : null,
           title: Text(_selection.active ? '已选 ${_selection.count} 首' : '歌单详情'),
           actions: [
             if (!_selection.active && playlist != null)
-              PopupMenuButton<String>(
+              SylphyPopupMenuButton<String>(
                 tooltip: '歌单操作',
+                icon: const SylphyNavigationGlyph(Icons.more_horiz_rounded),
                 onSelected: (action) {
                   if (action == 'search_playlist') {
                     unawaited(_searchPlaylist(playlist));
@@ -684,9 +693,11 @@ class _PlaylistPageState extends State<PlaylistPage> {
                 return const Center(child: CircularProgressIndicator());
               }
               final items = snapshot.data!.tracks;
+              final headerInset = MediaQuery.paddingOf(context).top;
               return NestedScrollView(
                 key: _scrollView,
                 headerSliverBuilder: (context, innerScrolled) => [
+                  SliverToBoxAdapter(child: SizedBox(height: headerInset)),
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
@@ -755,7 +766,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                                                   items,
                                                   shuffle: true,
                                                 ),
-                                          icon: const Icon(
+                                          icon: const SylphyIcon(
                                             Icons.shuffle_rounded,
                                           ),
                                         ),
@@ -764,7 +775,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                                           onPressed: items.isEmpty || starting
                                               ? null
                                               : () => _startPlayback(items),
-                                          icon: const Icon(
+                                          icon: const SylphyIcon(
                                             Icons.play_arrow_rounded,
                                           ),
                                           label: const Text('播放'),
@@ -801,7 +812,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                             IconButton(
                               key: const ValueKey('playlist-batch-more'),
                               tooltip: '多选的更多操作',
-                              icon: const Icon(Icons.more_vert),
+                              icon: const SylphyIcon(Icons.more_vert),
                               onPressed:
                                   _selection.count == 0 || playlist == null
                                   ? null
@@ -821,15 +832,22 @@ class _PlaylistPageState extends State<PlaylistPage> {
                     ),
                   ),
                 ],
-                body: items.isEmpty
-                    ? const Center(child: Text('这个歌单暂无歌曲'))
-                    : widget.buildEntryTracks?.call(
-                            items,
-                            snapshot.data!.entryIds,
-                            _selection,
-                            _rowExtent(context),
-                          ) ??
-                          widget.buildTracks(items),
+                // The outer slivers already reserve the app bar inset.
+                // Do not let the inner ListView auto-pad it a second time.
+                // Keep the bottom inset for the route player bar.
+                body: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: items.isEmpty
+                      ? const Center(child: Text('这个歌单暂无歌曲'))
+                      : widget.buildEntryTracks?.call(
+                              items,
+                              snapshot.data!.entryIds,
+                              _selection,
+                              _rowExtent(context),
+                            ) ??
+                            widget.buildTracks(items),
+                ),
               );
             },
           ),
@@ -904,7 +922,7 @@ class _PlaylistSearchPageState extends State<_PlaylistSearchPage> {
             .showSnackBar(const SnackBar(content: Text('这首歌已不在歌单里')));
         return;
       }
-      await widget.app.playback.setQueue([
+      await widget.app.playbackTarget.setQueue([
         for (final entry in entries) TrackRef.parse(entry.key),
       ], start: start);
     } catch (_) {
@@ -990,7 +1008,7 @@ class _PlaylistSearchPageState extends State<_PlaylistSearchPage> {
           hintText: '歌单内搜索',
           suffixIcon: IconButton(
             tooltip: '清空搜索',
-            icon: const Icon(Icons.close_rounded),
+            icon: const SylphyIcon(Icons.close_rounded, size: 20),
             onPressed: () {
               _input.clear();
               _search('');

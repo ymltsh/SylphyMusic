@@ -18,9 +18,10 @@ enum PlayerPart {
   favorite,
   decoration,
   plugin,
+  audioInfo,
 }
 
-enum PlayerProgressStyle { classic, wave, segmented }
+enum PlayerProgressStyle { classic, wave, segmented, one, hyper }
 
 enum PlayerBackground { album, gradient, solid }
 
@@ -43,6 +44,7 @@ const partLabels = {
   PlayerPart.favorite: '收藏',
   PlayerPart.decoration: '装饰色块',
   PlayerPart.plugin: '插件组件',
+  PlayerPart.audioInfo: '音质信息',
 };
 
 class PlayerElement {
@@ -76,6 +78,10 @@ class PlayerElement {
     this.coverRotation = true,
     this.coverFadeStart = .5,
     this.coverFadeDirection = CoverFadeDirection.bottom,
+    this.visualStyle,
+    this.visualStrength = 1,
+    this.visualSpeed = 1,
+    this.visualValues = const {},
   });
   final String id;
   final PlayerPart type;
@@ -101,6 +107,9 @@ class PlayerElement {
   final bool coverRotation;
   final double coverFadeStart;
   final CoverFadeDirection coverFadeDirection;
+  final String? visualStyle;
+  final double visualStrength, visualSpeed;
+  final Map<String,Object> visualValues;
 
   PlayerElement copyWith({
     Rect? frame,
@@ -132,6 +141,11 @@ class PlayerElement {
     bool? coverRotation,
     double? coverFadeStart,
     CoverFadeDirection? coverFadeDirection,
+    String? visualStyle,
+    bool clearVisualStyle = false,
+    double? visualStrength,
+    double? visualSpeed,
+    Map<String,Object>? visualValues,
   }) => PlayerElement(
     id: id,
     type: type,
@@ -166,6 +180,10 @@ class PlayerElement {
     coverRotation: coverRotation ?? this.coverRotation,
     coverFadeStart: coverFadeStart ?? this.coverFadeStart,
     coverFadeDirection: coverFadeDirection ?? this.coverFadeDirection,
+    visualStyle: clearVisualStyle ? null : visualStyle ?? this.visualStyle,
+    visualStrength: visualStrength ?? this.visualStrength,
+    visualSpeed: visualSpeed ?? this.visualSpeed,
+    visualValues: clearVisualStyle ? const {} : visualValues ?? this.visualValues,
   );
 
   bool get square => type == PlayerPart.cover && coverStyle != PlayerCoverStyle.immersive;
@@ -175,6 +193,7 @@ class PlayerElement {
     PlayerPart.cover when square => const Size(48, 48),
     PlayerPart.controls => Size(208, math.max(48.0, playHeight)),
     PlayerPart.progress => const Size(120, 64),
+    PlayerPart.audioInfo => const Size(100, 24),
     PlayerPart.quickActions => const Size(96, 48),
     PlayerPart.lyrics => const Size(80, 48),
     PlayerPart.queue || PlayerPart.favorite => const Size(48, 48),
@@ -189,6 +208,7 @@ class PlayerElement {
     pluginId: pluginId, componentId: componentId,
     fontSize: switch (type) {
       PlayerPart.artist => 14,
+      PlayerPart.audioInfo => 12,
       PlayerPart.lyrics => 20,
       _ => 22,
     },
@@ -206,6 +226,14 @@ class PlayerElement {
     'frame': _frameJson(frame),
     if (wideFrame != null) 'wideFrame': _frameJson(wideFrame!),
     'locked': locked, 'hidden': hidden,
+    if (visualStyle != null) 'visualStyle': {
+      'ref': visualStyle, 'strength': visualStrength, 'speed': visualSpeed,
+      if (visualValues.isNotEmpty) 'values': visualValues,
+    },
+    if (type == PlayerPart.plugin) 'componentVisual': {
+      'strength': visualStrength, 'speed': visualSpeed,
+      if (visualValues.isNotEmpty) 'values': visualValues,
+    },
     'style': {
       for (final property in playerProperties(type)) property.key: property.read(this),
     },
@@ -225,7 +253,7 @@ class PlayerElement {
     } else if (json.containsKey('pluginId') || json.containsKey('componentId')) {
       throw const FormatException('原生组件不能绑定插件');
     }
-    final style = _map(json['style']);
+    final style = Map<String, dynamic>.of(_map(json['style']));
     final properties = playerProperties(type);
     if (style.keys.any((key) => !properties.any((property) => property.key == key))) {
       throw const FormatException('不支持的组件属性');
@@ -246,6 +274,33 @@ class PlayerElement {
       }
       element = property.write(element, style[property.key]);
     }
+    final visual = json['visualStyle'];
+    if (visual != null) {
+      if (!const {PlayerPart.cover, PlayerPart.progress, PlayerPart.controls,
+          PlayerPart.decoration, PlayerPart.title, PlayerPart.artist,
+          PlayerPart.audioInfo, PlayerPart.lyrics}.contains(type)) {
+        throw const FormatException('此组件不支持插件样式');
+      }
+      final v = _map(visual);
+      element = element.copyWith(
+        visualStyle: _visualRef(v['ref']),
+        visualStrength: _number(v['strength'] ?? 1, 0, 1),
+        visualSpeed: _number(v['speed'] ?? 1, .25, 4),
+        visualValues: _visualValues(v['values']),
+      );
+    }
+    final componentVisual = json['componentVisual'];
+    if (componentVisual != null) {
+      if (type != PlayerPart.plugin) {
+        throw const FormatException('此组件不支持独立视觉参数');
+      }
+      final v = _map(componentVisual);
+      element = element.copyWith(
+        visualStrength: _number(v['strength'] ?? 1, 0, 1),
+        visualSpeed: _number(v['speed'] ?? 1, .25, 4),
+        visualValues: _visualValues(v['values']),
+      );
+    }
     return element;
   }
 }
@@ -257,14 +312,20 @@ class PlayerLayout {
     required List<PlayerElement> elements,
     this.background = PlayerBackground.solid,
     this.backgroundOpacity = .65,
+    this.backgroundVisualStyle,
+    this.backgroundVisualSpeed = 1,
+    this.backgroundVisualValues = const {},
   }) : elements = List.unmodifiable(elements);
   final String id, name;
   final List<PlayerElement> elements;
   final double backgroundOpacity;
   final PlayerBackground background;
+  final String? backgroundVisualStyle;
+  final double backgroundVisualSpeed;
+  final Map<String,Object> backgroundVisualValues;
 
   /// Breaking layout format: former templates must be recreated by the user.
-  static const version = 5;
+  static const version = 6;
   static const maxElements = 33;
   static const wideBreakpoint = 850.0;
 
@@ -274,12 +335,19 @@ class PlayerLayout {
     List<PlayerElement>? elements,
     PlayerBackground? background,
     double? backgroundOpacity,
+    String? backgroundVisualStyle,
+    bool clearBackgroundVisualStyle = false,
+    double? backgroundVisualSpeed,
+    Map<String,Object>? backgroundVisualValues,
   }) => PlayerLayout(
     id: id ?? this.id,
     name: name ?? this.name,
     elements: elements ?? this.elements,
     background: background ?? this.background,
     backgroundOpacity: backgroundOpacity ?? this.backgroundOpacity,
+    backgroundVisualStyle: clearBackgroundVisualStyle ? null : backgroundVisualStyle ?? this.backgroundVisualStyle,
+    backgroundVisualSpeed: backgroundVisualSpeed ?? this.backgroundVisualSpeed,
+    backgroundVisualValues: clearBackgroundVisualStyle ? const {} : backgroundVisualValues ?? this.backgroundVisualValues,
   );
 
   Map<String, Object?> toJson() => {
@@ -288,6 +356,10 @@ class PlayerLayout {
     'name': name,
     'background': background.name,
     'backgroundOpacity': backgroundOpacity,
+    if (backgroundVisualStyle != null) 'backgroundVisualStyle': {
+      'ref': backgroundVisualStyle, 'speed': backgroundVisualSpeed,
+      if (backgroundVisualValues.isNotEmpty) 'values': backgroundVisualValues,
+    },
     'elements': elements.map((e) => e.toJson()).toList(),
   };
 
@@ -303,7 +375,7 @@ class PlayerLayout {
   static PlayerLayout fromJson(Object? value) {
     final json = _map(value);
     if (json['version'] != version) {
-      throw const FormatException('只支持新版 v5 播放页布局');
+      throw const FormatException('只支持新版 v6 播放页布局');
     }
     final raw = json['elements'];
     if (raw is! List || raw.length > maxElements) {
@@ -316,12 +388,16 @@ class PlayerLayout {
     if (elements.where((e) => e.type == PlayerPart.quickActions).length > 1) {
       throw const FormatException('快捷操作区只能有一个');
     }
+    final visual = json['backgroundVisualStyle'] == null ? null : _map(json['backgroundVisualStyle']);
     return PlayerLayout(
       id: _string(json['id'], 80),
       name: _string(json['name'], 60),
       elements: elements,
       background: _enum(PlayerBackground.values, json['background'] ?? 'solid'),
       backgroundOpacity: _number(json['backgroundOpacity'] ?? .65, .1, 1),
+      backgroundVisualStyle: visual == null ? null : _visualRef(visual['ref']),
+      backgroundVisualSpeed: visual == null ? 1 : _number(visual['speed'] ?? 1, .25, 4),
+      backgroundVisualValues: _visualValues(visual?['values']),
     );
   }
 
@@ -394,8 +470,8 @@ PlayerLayout playerTemplate({bool lyrics = false}) => PlayerLayout(
       fontSize: 20,
       lyricFollowSystemColor: true,
       frame: lyrics
-          ? const Rect.fromLTWH(.06, .235, .88, .45)
-          : const Rect.fromLTWH(.08, .575, .84, .12),
+          ? const Rect.fromLTWH(.06, .235, .88, .415)
+          : const Rect.fromLTWH(.08, .575, .84, .075),
       wideFrame: lyrics
           ? const Rect.fromLTWH(.55, .14, .40, .56)
           : const Rect.fromLTWH(.55, .16, .40, .56),
@@ -403,9 +479,7 @@ PlayerLayout playerTemplate({bool lyrics = false}) => PlayerLayout(
     PlayerElement(
       id: 'quick-actions',
       type: PlayerPart.quickActions,
-      frame: lyrics
-          ? const Rect.fromLTWH(.08, .692, .84, .075)
-          : const Rect.fromLTWH(.08, .703, .84, .075),
+      frame: const Rect.fromLTWH(.08, .66, .84, .075),
       wideFrame: lyrics
           ? const Rect.fromLTWH(.09, .73, .40, .06)
           : const Rect.fromLTWH(.07, .75, .40, .06),
@@ -413,19 +487,22 @@ PlayerLayout playerTemplate({bool lyrics = false}) => PlayerLayout(
     PlayerElement(
       id: 'progress',
       type: PlayerPart.progress,
-      frame: lyrics
-          ? const Rect.fromLTWH(.08, .78, .84, .08)
-          : const Rect.fromLTWH(.08, .79, .84, .08),
+      frame: const Rect.fromLTWH(.08, .74, .84, .08),
       wideFrame: lyrics
           ? const Rect.fromLTWH(.08, .80, .42, .08)
           : const Rect.fromLTWH(.06, .82, .42, .08),
     ),
+    const PlayerElement(
+      id: 'audio-info',
+      type: PlayerPart.audioInfo,
+      fontSize: 12,
+      frame: Rect.fromLTWH(.08, .845, .84, .035),
+      wideFrame: Rect.fromLTWH(.55, .74, .40, .045),
+    ),
     PlayerElement(
       id: 'controls',
       type: PlayerPart.controls,
-      frame: lyrics
-          ? const Rect.fromLTWH(.06, .88, .88, .11)
-          : const Rect.fromLTWH(.06, .885, .88, .10),
+      frame: const Rect.fromLTWH(.06, .89, .88, .10),
       wideFrame: lyrics
           ? const Rect.fromLTWH(.08, .89, .42, .10)
           : const Rect.fromLTWH(.06, .90, .42, .09),
@@ -474,3 +551,25 @@ Rect _readFrame(Object? value) {
   return Rect.fromLTWH(x, y, w, h);
 }
 
+
+String _visualRef(Object? raw) {
+  if (raw is! String || raw.length > 161 ||
+      !RegExp(r'^[a-z0-9][a-z0-9_-]*(\.[a-z0-9][a-z0-9_-]*)+/[A-Za-z0-9_.-]{1,64}$').hasMatch(raw)) {
+    throw const FormatException('插件样式标识无效');
+  }
+  return raw;
+}
+
+Map<String,Object> _visualValues(Object? raw) {
+  if (raw == null) return const {};
+  final map = _map(raw), values = <String,Object>{};
+  for (final entry in map.entries) {
+    final value = entry.value;
+    if (!RegExp(r'^[A-Za-z0-9_.]+$').hasMatch(entry.key) ||
+        !(value is bool || value is num && value.isFinite || value is String && value.length <= 2048)) {
+      throw const FormatException('插件样式参数无效');
+    }
+    values[entry.key] = value as Object;
+  }
+  return Map.unmodifiable(values);
+}

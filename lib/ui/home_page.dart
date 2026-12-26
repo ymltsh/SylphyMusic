@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'design_system/iconography.dart';
+
 import '../core/app_controller.dart';
 import '../core/models.dart';
 import '../data/library_catalog.dart';
@@ -12,9 +14,10 @@ import 'daily_mix_page.dart';
 import 'recommendation_showcase.dart';
 import 'recommendation_delivery.dart';
 import 'cover_art.dart';
-import 'library_browser.dart';
+import 'library_group_page.dart';
 import 'playing_song_tile.dart';
 import 'now_playing.dart';
+import 'plugin_tools_page.dart';
 import 'wide_card_ratio.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 
@@ -193,7 +196,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         return;
       }
       tracks.shuffle(Random());
-      await app.playback.setQueue(tracks);
+      await app.playbackTarget.setQueue(tracks);
       if (mounted) widget.onLibrary(0);
     } catch (_) {
       if (mounted) {
@@ -216,39 +219,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       onTap: () => Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => Scaffold(
-            appBar: sylphyGradientAppBar(title: Text(album)),
-            body: Column(
-              children: [
-                if (_albumReasons['${track.ref.sourceId}|${row.key}'] != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(Icons.music_note_outlined, size: 20),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            _albumReasons['${track.ref.sourceId}|${row.key}']!,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                Expanded(
-                  child: LibraryBrowser(
-                    app: app,
-                    query: CatalogQuery(
-                      view: 1,
-                      sourceId: track.ref.sourceId,
-                      sort: 'track_number',
-                    ).songsIn('album', row.key),
-                    onAction: widget.onAction,
-                  ),
-                ),
-              ],
-            ),
+          builder: (_) => LibraryGroupPage(
+            app: app,
+            track: track,
+            album: true,
+            reason: _albumReasons['${track.ref.sourceId}|${row.key}'],
+            query: CatalogQuery(
+              view: 1,
+              sourceId: track.ref.sourceId,
+              sort: 'track_number',
+            ).songsIn('album', row.key),
+            onAction: widget.onAction,
           ),
         ),
       ),
@@ -281,7 +262,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final app = widget.app, scheme = Theme.of(context).colorScheme;
     final desktop = MediaQuery.sizeOf(context).width > 750;
-    final current = app.playback.current;
+    final current = app.playbackTarget.current;
     return LayoutBuilder(
       builder: (context, viewport) {
         final compact =
@@ -367,7 +348,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       MaterialPageRoute(builder: (_) => DailyMixPage(app: app)),
                     ),
                     onPlay: () => unawaited(
-                      app.playback.setQueue(mix.refs).catchError((Object _) {}),
+                      app.playbackTarget.setQueue(mix.refs).catchError((Object _) {}),
                     ),
                   );
                 },
@@ -426,7 +407,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       ),
                       child: const Column(
                         children: [
-                          Icon(Icons.album_outlined, size: 36),
+                          SylphyIcon(Icons.album_outlined, size: 36),
                           SizedBox(height: 12),
                           Text('你的下一张心爱专辑，就在这里'),
                           SizedBox(height: 6),
@@ -539,7 +520,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               height: 18,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : Icon(
+                          : SylphyIcon(
                               app.sources.isEmpty
                                   ? Icons.add_link
                                   : Icons.play_arrow_rounded,
@@ -611,7 +592,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : Icon(
+                                : SylphyIcon(
                                     app.sources.isEmpty
                                         ? Icons.add_link
                                         : Icons.play_arrow_rounded,
@@ -626,7 +607,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     if (!compact && MediaQuery.sizeOf(context).width > 460)
                       Padding(
                         padding: const EdgeInsets.only(left: 24),
-                        child: Icon(
+                        child: SylphyIcon(
                           Icons.air_rounded,
                           size: desktop ? 56 : 80,
                           color: scheme.primary.withValues(alpha: .5),
@@ -668,6 +649,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               SizedBox(height: desktop ? 16 : 24),
               albumSection,
             ],
+            ListenableBuilder(listenable:app.plugins,builder:(context,_) {
+              final actions=app.plugins.contributedActions('home.actions');
+              if(actions.isEmpty)return const SizedBox.shrink();
+              return Padding(padding:const EdgeInsets.only(top:16),child:Card.filled(child:Column(children:[
+                for(final action in actions) ListTile(
+                  title:Text(action.label),trailing:const Icon(Icons.chevron_right),
+                  onTap:() async {
+                    try {await app.plugins.runContribution('home.actions',action.token);}
+                    catch (_) {if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('操作失败，请重试。')));}
+                  },
+                ),
+              ])));
+            }),
+            PluginHomeCards(service:app.plugins),
+            PluginNavigationMenu(service:app.plugins,expanded:true),
             // The desktop footer already shows the current track and its controls.
             if (!desktop) ...[
               const SizedBox(height: 24),
@@ -677,7 +673,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 child: ListTile(
                   contentPadding: const EdgeInsets.all(12),
                   leading: current == null
-                      ? const Icon(Icons.headphones_rounded, size: 40)
+                      ? const SylphyIcon(Icons.headphones_rounded, size: 40, highlighted: true)
                       : CoverArt(app: app, track: current, size: 56),
                   title: Text(
                     current?.title ?? '留一点时间，听喜欢的歌',
@@ -685,7 +681,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     overflow: TextOverflow.ellipsis,
                   ),
                   subtitle: Text(current?.artist ?? '从音乐库中选择一首歌曲开始'),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const SylphyIcon(Icons.chevron_right),
                   onTap: current == null
                       ? () => widget.onLibrary(0)
                       : () => Navigator.push(
@@ -752,7 +748,7 @@ class _ListeningHistoryPageState extends State<ListeningHistoryPage> {
             subtitle: track.artist,
             onTap: () async {
               try {
-                await widget.app.playback.setQueue(
+                await widget.app.playbackTarget.setQueue(
                   items.map((t) => t.ref).toList(),
                   start: index,
                 );

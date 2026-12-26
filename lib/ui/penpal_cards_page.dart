@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
+import 'design_system/iconography.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 
@@ -175,7 +177,8 @@ class _PenpalCardsPageState extends State<PenpalCardsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: sylphyGradientAppBar(title: const Text('我的音乐笔友')),
+    extendBodyBehindAppBar: true,
+    appBar: sylphyGradientAppBar(contentBehind: true,title: const Text('我的音乐笔友')),
     body: SafeArea(
       top: false,
       child: FutureBuilder<List<PenpalCard>>(
@@ -195,7 +198,7 @@ class _PenpalCardsPageState extends State<PenpalCardsPage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.fromLTRB(16, 16 + MediaQuery.paddingOf(context).top, 16, 16),
                 children: [
                   const Text('与君初相识，犹如故人归'),
                   const SizedBox(height: 12),
@@ -256,8 +259,9 @@ class _PenpalCardsPageState extends State<PenpalCardsPage> {
                 : () => _act(
                     () => widget.app.apiSettings.cards.activate(card.id),
                   ),
-            trailing: PopupMenuButton<String>(
+            trailing: SylphyPopupMenuButton<String>(
               tooltip: '角色操作',
+              icon: const SylphyIcon(Icons.more_horiz_rounded),
               enabled: !_busy,
               onSelected: (value) => unawaited(_menu(card, value)),
               itemBuilder: (_) => [

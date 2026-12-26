@@ -17,6 +17,7 @@ import 'package:synchronized/synchronized.dart';
 import '../core/models.dart';
 import '../data/app_db.dart';
 import 'audio_output_recovery_policy.dart';
+import 'audio_output_precision.dart';
 import 'early_resume_recovery_policy.dart';
 import 'artwork.dart';
 import 'cache.dart';
@@ -46,6 +47,12 @@ class PlaybackCoordinator extends ChangeNotifier {
   final StreamController<ListeningBoundary> _listeningEvents =
       StreamController<ListeningBoundary>.broadcast(sync: true);
   final _viewState = ValueNotifier<int>(0);
+  final _seekEvents=StreamController<({TrackRef ref,int positionMs})>.broadcast(sync:true);
+  Stream<({TrackRef ref,int positionMs})> get seekEvents=>_seekEvents.stream;
+  @protected
+  void emitSeek(TrackRef? ref,int positionMs){
+    if(ref!=null && _seekEvents.hasListener && !_seekEvents.isClosed)_seekEvents.add((ref:ref,positionMs:positionMs));
+  }
 
   /// UI state excluding normal position samples. Progress and lyrics can
   /// continue listening to this coordinator for the full event stream.
@@ -61,6 +68,7 @@ class PlaybackCoordinator extends ChangeNotifier {
   void notifyPositionChanged() => super.notifyListeners();
 
   void _disposeNotifiers() {
+    unawaited(_seekEvents.close());
     _viewState.dispose();
     super.dispose();
   }
@@ -94,6 +102,8 @@ class PlaybackCoordinator extends ChangeNotifier {
   String replayGain = 'no';
   bool mixWithOthers = false;
   bool usbAudioConnected = false;
+  AudioOutputPrecision outputPrecision = AudioOutputPrecision.auto;
+  Future<void> setOutputPrecision(AudioOutputPrecision value) async {}
   bool eqEnabled = false;
   bool eqCanUndo = false;
   String eqPreset = 'flat';
@@ -2613,15 +2623,29 @@ class PlaybackCoordinator extends ChangeNotifier {
     }
   }
 
-  int? _nextIndex() {
-    if (snapshot.tracks.isEmpty) return null;
-    final seq = snapshot.order.length == snapshot.tracks.length
-        ? snapshot.order
-        : List.generate(snapshot.tracks.length, (i) => i);
-    final at = seq.indexOf(snapshot.index);
-    if (at >= 0 && at < seq.length - 1) return seq[at + 1];
-    if (snapshot.repeat != RepeatKind.all) return null;
-    return seq.isNotEmpty ? seq.first : null;
+  int? _adjacentIndex(int direction, {required bool manual}) {
+    final length = snapshot.tracks.length;
+    if (length == 0) return null;
+    final shuffled = snapshot.shuffle && snapshot.order.length == length;
+    final at = shuffled
+        ? snapshot.order.indexOf(snapshot.index)
+        : snapshot.index;
+    if (at < 0) return null;
+    final target = at + direction;
+    // Repeat-one loops on completion, but manual skips still wrap the queue.
+    final wrap =
+        snapshot.repeat == RepeatKind.all ||
+        (manual && snapshot.repeat == RepeatKind.one);
+    if (!wrap && (target < 0 || target >= length)) return null;
+    return shuffled ? snapshot.order[target % length] : target % length;
+  }
+
+  int? _nextIndex() => _adjacentIndex(1, manual: false);
+
+  List<int> _historyAfterMovingTo(int target) {
+    if (!snapshot.shuffle) return const [];
+    if (target == snapshot.index) return snapshot.history;
+    return appendPlaybackHistory(snapshot.history, snapshot.index);
   }
 
   Future<void> next({bool manual = true}) async {
@@ -2636,7 +2660,7 @@ class PlaybackCoordinator extends ChangeNotifier {
     );
     // Automatic continuation must not override a pause during a transition.
     if (!manual && !_playRequested) return;
-    var next = _nextIndex();
+    var next = _adjacentIndex(1, manual: manual);
     if (next == null) {
       await pause();
       return;
@@ -2645,7 +2669,6 @@ class PlaybackCoordinator extends ChangeNotifier {
     if (manual) {
       emitListeningBoundary(old, ListeningBoundaryKind.manualSkip);
     }
-    final newHistory = appendPlaybackHistory(snapshot.history, snapshot.index);
     var order = snapshot.order;
     if (snapshot.shuffle &&
         snapshot.repeat == RepeatKind.all &&
@@ -2665,7 +2688,7 @@ class PlaybackCoordinator extends ChangeNotifier {
       repeat: snapshot.repeat,
       shuffle: snapshot.shuffle,
       order: order,
-      history: newHistory,
+      history: _historyAfterMovingTo(next),
     );
     final intentGeneration = _playIntentGeneration;
     final navigationEpoch = ++_navigationEpoch;
@@ -2690,13 +2713,10 @@ class PlaybackCoordinator extends ChangeNotifier {
     if (snapshot.tracks.isEmpty) return;
     _cancelFocusResume();
     _userPaused = false;
-    int? index;
-    var hist = [...snapshot.history];
-    if (hist.isNotEmpty) {
-      index = hist.removeLast();
-    } else if (!snapshot.shuffle && snapshot.index > 0) {
-      index = snapshot.index - 1;
-    }
+    final hist = snapshot.shuffle ? [...snapshot.history] : <int>[];
+    final index = hist.isNotEmpty
+        ? hist.removeLast()
+        : _adjacentIndex(-1, manual: true);
     if (index == null) return;
     emitListeningBoundary(currentRef, ListeningBoundaryKind.manualSkip);
     final navigationEpoch = ++_navigationEpoch;
@@ -2947,6 +2967,7 @@ class PlaybackCoordinator extends ChangeNotifier {
         navigationEpoch != _navigationEpoch)
       return;
     position = target;
+    emitSeek(current?.ref,target.inMilliseconds);
     _notificationTimeline.reset(); // An old decoder sample is not seek proof.
     _publish(force: true); // Always anchor a seek, even a short one.
     await save();
@@ -2974,7 +2995,7 @@ class PlaybackCoordinator extends ChangeNotifier {
       repeat: mode == PlaybackMode.singleLoop ? RepeatKind.one : RepeatKind.all,
       shuffle: shuffle,
       order: order,
-      history: snapshot.history,
+      history: shuffle && snapshot.shuffle ? snapshot.history : const [],
     );
     cache.invalidatePreview();
     await save();
@@ -3051,7 +3072,7 @@ class PlaybackCoordinator extends ChangeNotifier {
       repeat: snapshot.repeat,
       shuffle: snapshot.shuffle,
       order: snapshot.order,
-      history: appendPlaybackHistory(snapshot.history, snapshot.index),
+      history: _historyAfterMovingTo(index),
     );
     position = Duration.zero;
     failures = 0;

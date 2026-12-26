@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import '../core/models.dart';
 import 'embedded_tags.dart';
+import 'diagnostic_logs.dart';
 import 'sources.dart';
 import 'cache.dart';
 import 'local_library.dart';
@@ -19,7 +20,9 @@ Future<EmbeddedTags> _parseTags(
 /// Bounded range reads for visible/playing WebDAV tracks. This service never
 /// writes partial audio into CacheManager or marks it READY.
 class WebDavTags {
-  WebDavTags(this.factory, {this.cache, this.onTags});
+  WebDavTags(this.factory, {this.cache, this.onTags, this.diagnostics});
+  final DiagnosticLogs? diagnostics;
+  int _diagnosticTask = 0;
   final AdapterFactory factory;
   final CacheManager? cache;
 
@@ -84,6 +87,7 @@ class WebDavTags {
         }
         return tags;
       } catch (_) {
+        diagnostics?.record('webdav', 'tags_failed');
         return const EmbeddedTags(); // Sidecars/complete local audio remain usable.
       } finally {
         _pending.remove(key);
@@ -96,6 +100,11 @@ class WebDavTags {
     Track track,
     int epoch,
   ) async {
+    final requestId = ++_diagnosticTask;
+    diagnostics?.record('webdav', 'tags_queued', details: {
+      'request_id': requestId, 'active_count': _readers,
+      'queued_count': _waiting.length,
+    });
     if (_readers >= 3) {
       final gate = Completer<void>();
       _waiting.add(gate);
@@ -103,6 +112,10 @@ class WebDavTags {
     } else {
       _readers++;
     }
+    diagnostics?.record('webdav', 'tags_started', details: {
+      'request_id': requestId, 'active_count': _readers,
+      'queued_count': _waiting.length,
+    });
     HttpClient? client;
     MusicAdapter? adapter;
     try {
@@ -165,6 +178,9 @@ class WebDavTags {
         } else if (expectedDate?.isNotEmpty == true) {
           request.headers.set('If-Unmodified-Since', expectedDate!);
         }
+        diagnostics?.record('webdav', 'range_started', details: {
+          'request_id': requestId, 'requested_count': length,
+        });
         final response = await request.close().timeout(
           const Duration(seconds: 12),
         );
@@ -204,6 +220,10 @@ class WebDavTags {
           bytes.add(chunk);
         }
         if (bytes.length != length) throw StateError('标签响应截断');
+        diagnostics?.record('webdav', 'range_completed', details: {
+          'request_id': requestId, 'response_bytes': bytes.length,
+          'http_status': response.statusCode,
+        });
         return bytes.takeBytes();
       }
 
@@ -254,7 +274,13 @@ class WebDavTags {
       } else {
         return const EmbeddedTags();
       }
+      diagnostics?.record('webdav', 'tag_parse_started', details: {
+        'request_id': requestId, 'response_bytes': bytes.length,
+      });
       final tags = await _parseTags(bytes, parse);
+      diagnostics?.record('webdav', 'tag_parse_completed', details: {
+        'request_id': requestId, 'cover_bytes': tags.cover?.length ?? 0,
+      });
       if (_stopped || epoch != (_epochs[source.id] ?? 0)) {
         return const EmbeddedTags();
       }
@@ -277,6 +303,10 @@ class WebDavTags {
         _clients.remove(client);
       }
       adapter?.close();
+      diagnostics?.record('webdav', 'tags_finished', details: {
+        'request_id': requestId, 'active_count': _readers,
+        'queued_count': _waiting.length,
+      });
       if (_waiting.isEmpty) {
         _readers--;
       } else {

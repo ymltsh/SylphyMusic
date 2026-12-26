@@ -1,0 +1,16 @@
+{
+  "channel": "openlist",
+  "version": "1.1.4-openlist.68",
+  "build": 119,
+  "source_branch": "feature/android-openlist-lite",
+  "source_commit": "9661a46b02d9074a3c610c55f5d6f4187af3d352",
+  "build_run_id": 48960343396,
+  "artifact_id": 16611416971,
+  "artifact_sha256": "152fbd585e0bf83750e6e109e172e454b84d217330e07eb01278c1ae10befa05",
+  "files_sha256": {
+    "sylphy-music-arm64-v8a.apk": "5044d55004679f180906962fb2676381c7912187df40b68578996c807ca92134",
+    "sylphy-music-openlist-source.zip": "f99d8d53b095e4151360a0393a49fbcb2377280cab181310e65ea277f4d21bae",
+    "SHA256SUMS.txt": "147b2c95673151ba90879abaa7f3edb219a6b4fc0370189032d3671f7d103436"
+  },
+  "tag_role": "main distribution record; corresponding application source is the OpenList source ZIP"
+}

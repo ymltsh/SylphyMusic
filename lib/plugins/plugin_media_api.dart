@@ -4,13 +4,17 @@ import 'dart:typed_data';
 import '../core/models.dart';
 import '../data/app_db.dart';
 import '../services/artwork.dart';
+import '../services/cache.dart';
+import 'plugin_resources.dart';
 import '../services/lyrics.dart';
 import '../services/lyrics_store.dart';
 import 'plugin_host.dart';
 
 /// No file paths, URL credentials or unrestricted filesystem access.
 class PluginMediaApi {
-  PluginMediaApi({required this.db, required this.lyrics, required this.artwork});
+  PluginMediaApi({required this.db, required this.lyrics, required this.artwork,this.cache,this.resources});
+  final CacheManager? cache;
+  final PluginResources? resources;
   final AppDb db;
   final LyricsStore Function() lyrics;
   final ArtworkStore Function() artwork;
@@ -19,6 +23,8 @@ class PluginMediaApi {
     host.register('lyrics.get', _lyrics, permission: 'lyrics.read',
         timeout: const Duration(seconds: 20));
     host.register('artwork.cached', _artwork, permission: 'artwork.read');
+    host.register('lyrics.set', _setLyrics, permission:'lyrics.write',timeout:const Duration(seconds:20));
+    if(cache!=null && resources!=null)host.register('media.openCached',_openCached,permission:'media.read',timeout:const Duration(seconds:20));
   }
 
   Future<Track> _track(PluginCall call, JsonObject args) async {
@@ -48,6 +54,36 @@ class PluginMediaApi {
       throw const PluginException('asset_too_large');
     }
     return {'text': text, 'timed': parseLrc(text).isNotEmpty};
+  }
+
+  Future<Object?> _setLyrics(PluginCall call,JsonObject args) async {
+    final text=args['text'];
+    if(text is! String || text.trim().isEmpty || utf8.encode(text).length>1024*1024)throw const PluginException('invalid_argument');
+    final track=await _track(call,args);
+    await lyrics().saveManual(track,text,guard:()async=>!call.cancelled);
+    call.checkActive();
+    return true;
+  }
+
+  Future<Object?> _openCached(PluginCall call,JsonObject args)async{
+    final track=await _track(call,args);
+    final manager=cache!;
+    final ref=track.ref;
+    manager.lease(ref);
+    var transferred=false;
+    try{
+      final cached=await manager.find(ref,touch:true);
+      call.checkActive();
+      if(cached==null)return null;
+      if((await db.source(ref.sourceId))?.enabled!=true)throw const PluginException('track_unavailable');
+      call.checkActive();
+      final handle=await resources!.openUserFile(call.session,cached.file,name:'audio',kind:'media',
+        checkActive:call.checkActive,onFileClosed:()=>manager.release(ref));
+      transferred=true;
+      return handle;
+    }finally{
+      if(!transferred)manager.release(ref);
+    }
   }
 
   Future<Object?> _artwork(PluginCall call, JsonObject args) async {

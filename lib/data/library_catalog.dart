@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../core/root_contract.dart';
 import '../core/models.dart';
 import 'app_db.dart';
 import 'catalog_sql.dart';
@@ -79,8 +80,13 @@ class CatalogQuery {
 
 class CatalogRow {
   CatalogRow(Map<String, Object?> row, {Track? portrait})
-    : track = Track.fromRow(row),
-      _portrait = portrait,
+    : track = Track.fromRow({
+        ...row,
+        if (row['catalog_artist'] != null) 'artist': row['catalog_artist'],
+      }),
+      _portrait = portrait == null || row['catalog_artist'] == null
+          ? portrait
+          : portrait.forArtist(row['catalog_artist'] as String),
       key = row['catalog_key'] as String? ?? '',
       count = row['catalog_count'] as int? ?? 1,
       sources = row['catalog_sources'] as int? ?? 1,
@@ -134,10 +140,25 @@ class CatalogPage {
 
 /// Filtering, grouping and ordering stay in SQLite. Queries return bounded
 /// metadata batches; creating a queue fetches identities without blobs.
+@rootModule
 class LibraryCatalog {
   LibraryCatalog(this.db);
   final AppDb db;
-  static final _artist = catalogArtistKey('t.');
+
+  // Only set after the trusted sort-key coordinator completes a build.
+  String? customSortNamespace;
+
+  String _nameOrder(String column, {required bool custom}) {
+    final namespace = custom ? customSortNamespace : null;
+    if (namespace == null) return '$column COLLATE NOCASE';
+    assert(RegExp(r'^[a-f0-9]{64}$').hasMatch(namespace));
+    return '(COALESCE((SELECT sk.sort_key FROM catalog_sort_keys sk '
+        "WHERE sk.provider='$namespace' AND sk.name=$column),"
+        'lower($column))) COLLATE BINARY';
+  }
+
+  static const _artistName = 'COALESCE(a.name,t.artist)';
+  static const _artist = 'lower(trim($_artistName))';
   static final _album = catalogAlbumKey('t.');
 
   // SQLite JSON1-free catalog compatibility (Android 13).
@@ -233,10 +254,15 @@ class LibraryCatalog {
       args.add(query.groupKey);
     }
     final folders = query.view == 3 || query.groupKind == 'folder';
+    final artists =
+        query.view == 2 ||
+        (query.groupKey != null &&
+            query.groupKind != 'album' &&
+            query.groupKind != 'folder');
     return (
       prefix: folders ? _folderPrefix : '',
       from:
-          'FROM tracks t JOIN sources s ON s.id=t.source_id ${folders ? 'JOIN folders f ON f.source_id=t.source_id AND f.id=t.id' : ''} LEFT JOIN blacklist b ON b.source_id=t.source_id AND b.id=t.id WHERE ${conditions.join(' AND ')}',
+          'FROM tracks t JOIN sources s ON s.id=t.source_id ${folders ? 'JOIN folders f ON f.source_id=t.source_id AND f.id=t.id' : ''} ${artists ? 'LEFT JOIN track_artists a ON a.source_id=t.source_id AND a.id=t.id' : ''} LEFT JOIN blacklist b ON b.source_id=t.source_id AND b.id=t.id WHERE ${conditions.join(' AND ')}',
       args: args,
     );
   }
@@ -244,23 +270,30 @@ class LibraryCatalog {
   String _order(CatalogQuery query) {
     if (query.view == 0 && query.sort == 'added') {
       final direction = query.descending ? 'DESC' : 'ASC';
-      return '(t.added_at_ms IS NULL),t.added_at_ms $direction,t.source_id,t.id';
+      // Keep the default descending order aligned with the existing index.
+      // Reverse ties too, so equal or missing timestamps respond to the toggle.
+      final tieDirection = query.descending ? 'ASC' : 'DESC';
+      return '(t.added_at_ms IS NULL),t.added_at_ms $direction,'
+          't.source_id $tieDirection,t.id $tieDirection';
     }
     final grouped = query.view != 0;
     final expression = switch (query.sort) {
       'year' => grouped ? 'MAX(t.year)' : 't.year',
       'duration' => grouped ? 'SUM(t.duration_ms)' : 't.duration_ms',
       'track_number' => 't.disc,t.number',
-      'artist' => 't.artist COLLATE NOCASE',
-      'album' => 't.album COLLATE NOCASE',
+      'artist' => _nameOrder(
+        query.view == 2 ? _artistName : 't.artist',
+        custom: !query.blocked,
+      ),
+      'album' => _nameOrder('t.album', custom: !query.blocked),
       _ =>
         query.view == 1
-            ? 't.album COLLATE NOCASE'
+            ? _nameOrder('t.album', custom: !query.blocked)
             : query.view == 2
-            ? 't.artist COLLATE NOCASE'
+            ? _nameOrder(_artistName, custom: !query.blocked)
             : query.view == 3
             ? 'f.directory COLLATE NOCASE'
-            : 't.title COLLATE NOCASE',
+            : _nameOrder('t.title', custom: !query.blocked),
     };
     return '$expression ${query.descending ? 'DESC' : 'ASC'},t.source_id,t.id';
   }
@@ -276,13 +309,14 @@ class LibraryCatalog {
     if (query.view == 3) return _folderPage(query, offset, limit);
     final sql = _from(query), group = _group(query);
     final groupSql = query.view == 0 ? '' : ' GROUP BY $group';
+    final order = _order(query);
     return db.db.transaction((tx) async {
       final count = await tx.rawQuery(
         '${sql.prefix}SELECT COUNT(*) AS n FROM (SELECT 1 ${sql.from}$groupSql)',
         sql.args,
       );
       final rows = await tx.rawQuery(
-        '${sql.prefix}SELECT t.*${query.view == 0 ? '' : ', $group AS catalog_key,COUNT(*) AS catalog_count, COUNT(DISTINCT t.source_id) AS catalog_sources'}${query.view == 2 ? ", MIN((CASE WHEN s.kind IN ('emby','jellyfin','plex','subsonic') THEN '0' ELSE '1' END) || hex(t.source_id) || '|' || hex(t.id)) AS catalog_portrait_ref" : ''} ${sql.from}$groupSql ORDER BY ${_order(query)} LIMIT ? OFFSET ?',
+        '${sql.prefix}SELECT t.*${query.view == 0 ? '' : ', $group AS catalog_key,COUNT(*) AS catalog_count, COUNT(DISTINCT t.source_id) AS catalog_sources'}${query.view == 2 ? ", $_artistName AS catalog_artist, MIN((CASE WHEN s.kind IN ('emby','jellyfin','plex','subsonic') THEN '0' ELSE '1' END) || hex(t.source_id) || '|' || hex(t.id)) AS catalog_portrait_ref" : ''} ${sql.from}$groupSql ORDER BY $order LIMIT ? OFFSET ?',
         [...sql.args, limit, offset],
       );
       final portraits = <String, Track>{};
@@ -418,9 +452,12 @@ class LibraryCatalog {
       'year' => 'MAX(year)',
       'duration' => 'SUM(duration_ms)',
       'track_number' => 'disc,number',
-      'artist' => 'artist COLLATE NOCASE',
-      'album' => 'album COLLATE NOCASE',
-      _ => 'CASE WHEN catalog_is_folder=1 THEN catalog_folder ELSE title END COLLATE NOCASE',
+      'artist' => _nameOrder('artist', custom: !query.blocked),
+      'album' => _nameOrder('album', custom: !query.blocked),
+      _ => customSortNamespace != null && !query.blocked
+          ? 'CASE WHEN catalog_is_folder=1 THEN lower(catalog_folder) '
+              'ELSE ${_nameOrder('title', custom: true)} END COLLATE BINARY'
+          : 'CASE WHEN catalog_is_folder=1 THEN catalog_folder ELSE title END COLLATE NOCASE',
     };
     return db.db.transaction((tx) async {
       final count = await tx.rawQuery(

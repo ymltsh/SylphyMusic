@@ -50,3 +50,7 @@ manifest.permissions 申请 tasks.schedule，入口注册 task.fired。通过宿
 
 
 运行时致命退出（包括空闲状态）主动撤销会话，取消所属定时器与排队任务；不等待下一次任务发现运行时故障。详见 [故障与停用契约](PLUGIN_RELIABILITY.md)。
+
+`app.backgrounded` 无额外权限，在应用首次进入 hidden/paused 时投递 null，每次退到后台只发一次；应用恢复仍发 app.resumed。不是系统后台服务。
+
+`player.seeked`（player.read）提供 `{ref,positionMs}`，桌面原生 seek 成功后、Android Flutter 发出的 seek 命令返回且曲目未变后通知；不是逐帧进度，也不保证覆盖 Android MediaSession 直接处理的系统操作或实验性外部播放目标。`socket.ready` / `socket.closed` 为定向通知，详见 [基础传输](PLUGIN_TRANSPORT.md)。

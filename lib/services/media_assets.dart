@@ -14,6 +14,7 @@ import 'package:uuid/uuid.dart';
 import '../core/models.dart';
 import '../data/app_db.dart';
 import 'unified_cache_quota.dart';
+import 'diagnostic_logs.dart';
 
 class AssetPayload {
   const AssetPayload(
@@ -48,6 +49,7 @@ class MediaAssetStore extends ChangeNotifier {
     this.db,
     this.root, {
     UnifiedCacheQuota? quota,
+    this.diagnostics,
     DateTime Function()? clock,
     Future<double?> Function()? freeSpace,
   }) : quota = quota ?? UnifiedCacheQuota(db, root),
@@ -63,6 +65,9 @@ class MediaAssetStore extends ChangeNotifier {
       notifyListeners();
     };
   }
+  final DiagnosticLogs? diagnostics;
+  int _validationId = 0;
+  int _activeValidations = 0;
   final AppDb db;
   final Directory root;
   final UnifiedCacheQuota quota;
@@ -365,15 +370,36 @@ class MediaAssetStore extends ChangeNotifier {
     final max = kind == 'cover' ? 8 * 1024 * 1024 : 1024 * 1024;
     if (bytes.isEmpty || bytes.length > max) throw StateError('媒体缓存内容长度无效');
     if (kind == 'cover') {
-      final codec = await ui.instantiateImageCodec(
-        Uint8List.fromList(bytes),
-        targetWidth: 64,
-      );
+      final requestId = ++_validationId;
+      _activeValidations++;
+      diagnostics?.record('artwork', 'image_validation_started', details: {
+        'request_id': requestId, 'cover_bytes': bytes.length,
+        'active_count': _activeValidations,
+      });
       try {
-        final frame = await codec.getNextFrame();
-        frame.image.dispose();
+        final codec = await ui.instantiateImageCodec(
+          Uint8List.fromList(bytes),
+          targetWidth: 64,
+        );
+        try {
+          final frame = await codec.getNextFrame();
+          frame.image.dispose();
+        } finally {
+          codec.dispose();
+        }
+        diagnostics?.record('artwork', 'image_validation_completed', details: {
+          'request_id': requestId,
+        });
+      } catch (_) {
+        diagnostics?.record('artwork', 'image_validation_failed', details: {
+          'request_id': requestId,
+        });
+        rethrow;
       } finally {
-        codec.dispose();
+        _activeValidations--;
+        diagnostics?.record('artwork', 'image_validation_finished', details: {
+          'request_id': requestId, 'active_count': _activeValidations,
+        });
       }
     } else {
       if (utf8.decode(bytes).trim().isEmpty) throw StateError('歌词内容为空');

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 
 import 'design_system/miuix_adaptive.dart';
+import 'design_system/iconography.dart';
+import '../core/appearance.dart';
 import 'miuix/miuix_iconography.dart';
 
 /// One entry of a [CapsuleToggle].
@@ -56,7 +58,7 @@ class CapsuleToggle<T> extends StatelessWidget {
                       selected: option.value == selected,
                       onSelected: (_) => onChanged(option.value),
                       showCheckmark: false,
-                      avatar: Icon(
+                      avatar: SylphyIcon(
                         option.icon,
                         size: 16,
                         color: option.value == selected
@@ -116,11 +118,14 @@ class CapsuleToggle<T> extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                MiuixIcon(
-                  icon: SylphyMiuixIconography.rounded(option.icon),
-                  size: 16,
-                  tint: foreground,
-                ),
+                if (SylphyIconScope.of(context) == UiIconFamily.material)
+                  MiuixIcon(
+                    icon: SylphyMiuixIconography.rounded(option.icon),
+                    size: 16,
+                    tint: foreground,
+                  )
+                else
+                  SylphyIcon(option.icon, size: 16, color: foreground),
                 const SizedBox(width: 6),
                 Text(
                   option.label,

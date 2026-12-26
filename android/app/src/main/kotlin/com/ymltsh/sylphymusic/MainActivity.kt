@@ -45,6 +45,12 @@ class MainActivity : FlutterActivity() {
                 if (call.method == "setImmersive") {
                     setSystemBarsImmersive(call.arguments == true)
                     result.success(null)
+                } else if (call.method == "setVisibility") {
+                    setSystemBarsVisibility(
+                        call.argument<Boolean>("statusHidden") == true,
+                        call.argument<Boolean>("navigationHidden") == true
+                    )
+                    result.success(null)
                 } else {
                     result.notImplemented()
                 }
@@ -105,17 +111,20 @@ class MainActivity : FlutterActivity() {
             }
     }
 
-    private fun setSystemBarsImmersive(enabled: Boolean) {
+    private fun setSystemBarsImmersive(enabled: Boolean) =
+        setSystemBarsVisibility(enabled, enabled)
+
+    private fun setSystemBarsVisibility(statusHidden: Boolean, navigationHidden: Boolean) {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
-        val bars = WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars()
-        if (enabled) {
-            controller.systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(bars)
+        controller.systemBarsBehavior = if (statusHidden || navigationHidden) {
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         } else {
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
-            controller.show(bars)
+            WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
         }
+        val status = WindowInsetsCompat.Type.statusBars()
+        val navigation = WindowInsetsCompat.Type.navigationBars()
+        if (statusHidden) controller.hide(status) else controller.show(status)
+        if (navigationHidden) controller.hide(navigation) else controller.show(navigation)
     }
 
     @Suppress("DEPRECATION")

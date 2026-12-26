@@ -1,8 +1,13 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
+
+import 'design_system/iconography.dart';
+import 'design_system/miuix_adaptive.dart';
+import 'design_system/glass_surface.dart';
+import 'design_system/ui_style_availability.dart';
 
 import '../core/app_controller.dart';
 import '../core/appearance.dart';
@@ -14,6 +19,7 @@ import 'now_playing.dart';
 import 'playing_song_tile.dart';
 import 'playback_mode_button.dart';
 import 'playback_controls.dart';
+import 'playback_target_button.dart';
 import 'track_lookup.dart';
 
 String formatTime(Duration time) =>
@@ -49,7 +55,9 @@ class PlayerBar extends StatelessWidget {
     this.immersive = false,
     this.docked = false,
     this.onCollapse,
+    this.glassBackdrop,
   });
+  final MiuixBackdrop? glassBackdrop;
   final SylphyApp app;
   final bool compact;
   final bool immersive;
@@ -69,42 +77,45 @@ class PlayerBar extends StatelessWidget {
     }
   }
 
+  bool _liquidGlass(BuildContext context) =>
+      UiStyleAvailability.miuixAvailable &&
+      app.appearance.miuixLiquidGlass &&
+      !MediaQuery.highContrastOf(context);
+
+  bool _plainBlur(BuildContext context) => app.appearance.glass &&
+      !MediaQuery.highContrastOf(context);
+
   Widget _floatingBar(BuildContext context, Widget bar) {
-    final track = app.playback.current;
-    final scheme = Theme.of(context).colorScheme;
+    final track = app.playbackTarget.current;
+    final miuix = SylphyMiuixStyle.enabled(context);
+    final shape = SylphyMiuixStyle.cardShape(
+      context, cornerRadius: miuix ? 24 : 20,
+    );
     return Stack(
       children: [
         if (track != null) _NowPlayingCoverWarmup(app: app, track: track),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: [
-              BoxShadow(
-                color: scheme.shadow.withValues(alpha: .18),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
+        if (_liquidGlass(context))
+          SylphyGlassSurface(
+            enabled: true,
+            backdrop: glassBackdrop,
+            radius: miuix ? 24 : 20,
+            child: bar,
+          )
+        else
+          SylphyFloatingSurface(
+            shape: shape,
+            blur: _plainBlur(context),
+            child: bar,
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(22),
-            child: app.appearance.glass
-                ? BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                    child: bar,
-                  )
-                : bar,
-          ),
-        ),
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final player = app.playback, track = app.playback.current;
+    final player = app.playbackTarget, track = app.playbackTarget.current;
     final scheme = Theme.of(context).colorScheme;
-    final enabled = player.snapshot.tracks.isNotEmpty;
+    final enabled = player.hasMediaOrQueue;
     final size = MediaQuery.sizeOf(context);
     final usePcBar =
         docked ||
@@ -122,14 +133,16 @@ class PlayerBar extends StatelessWidget {
         onOpen: () => Navigator.of(context).push(_nowPlayingRoute(app)),
         onQueue: () => showQueue(context),
         onCollapse: onCollapse,
+        transparentSurface: !docked && (_liquidGlass(context) || _plainBlur(context)),
+        includeBottomInset: docked,
       );
       return docked ? bar : _floatingBar(context, bar);
     }
     if (compact) {
       final bar = Material(
-        color: scheme.surfaceContainerHigh.withValues(
-          alpha: app.appearance.glass ? .8 : 1,
-        ),
+        color: _liquidGlass(context) || _plainBlur(context)
+            ? Colors.transparent
+            : scheme.surfaceContainer,
         child: InkWell(
           onTap: track == null
               ? null
@@ -147,7 +160,7 @@ class PlayerBar extends StatelessWidget {
                     else
                       const SizedBox.square(
                         dimension: 44,
-                        child: Icon(Icons.headphones_rounded),
+                        child: SylphyIcon(Icons.headphones_rounded),
                       ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -155,7 +168,7 @@ class PlayerBar extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            track?.title ?? '选择一首音乐开始播放',
+                            track?.title ?? (player.remote ? player.status : '选择一首音乐开始播放'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.w600),
@@ -175,13 +188,14 @@ class PlayerBar extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          PlaybackTargetButton(app: app),
                           PlaybackModeButton(playback: player),
                           IconButton.filled(
                             tooltip: player.playing ? '暂停' : '播放',
                             onPressed: enabled
                                 ? () => _act(context, player.toggle)
                                 : null,
-                            icon: Icon(
+                            icon: SylphyIcon(
                               player.playing
                                   ? Icons.pause_rounded
                                   : Icons.play_arrow_rounded,
@@ -190,7 +204,7 @@ class PlayerBar extends StatelessWidget {
                           IconButton(
                             tooltip: '播放队列',
                             onPressed: () => showQueue(context),
-                            icon: const Icon(Icons.queue_music),
+                            icon: const SylphyIcon(Icons.queue_music),
                           ),
                         ],
                       ),
@@ -221,11 +235,12 @@ class PlayerBar extends StatelessWidget {
     final controls = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        PlaybackTargetButton(app: app),
         PlaybackModeButton(playback: player),
         IconButton(
           tooltip: '上一首',
           onPressed: enabled ? () => _act(context, player.previous) : null,
-          icon: const Icon(Icons.skip_previous),
+          icon: const SylphyIcon(Icons.skip_previous),
         ),
         IconButton.filled(
           style: IconButton.styleFrom(
@@ -237,19 +252,19 @@ class PlayerBar extends StatelessWidget {
           ),
           tooltip: player.playing ? '暂停' : '播放',
           onPressed: enabled ? () => _act(context, player.toggle) : null,
-          icon: Icon(
+          icon: SylphyIcon(
             player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
           ),
         ),
         IconButton(
           tooltip: '下一首',
           onPressed: enabled ? () => _act(context, player.next) : null,
-          icon: const Icon(Icons.skip_next),
+          icon: const SylphyIcon(Icons.skip_next),
         ),
         IconButton(
           tooltip: '播放队列',
           onPressed: () => showQueue(context),
-          icon: const Icon(Icons.queue_music_rounded),
+          icon: const SylphyIcon(Icons.queue_music_rounded),
         ),
       ],
     );
@@ -290,7 +305,7 @@ class PlayerBar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    track?.title ?? '选择一首音乐开始播放',
+                    track?.title ?? (player.remote ? player.status : '选择一首音乐开始播放'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w600),
@@ -372,14 +387,46 @@ class PlayerBar extends StatelessWidget {
   }
 
   void showQueue(BuildContext context) {
+    final glass = _liquidGlass(context);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => SizedBox(
-        height: MediaQuery.sizeOf(context).height * .7,
-        child: _PlaybackQueueSheet(app: app),
-      ),
+      showDragHandle: !glass,
+      backgroundColor: glass ? Colors.transparent : null,
+      elevation: glass ? 0 : null,
+      builder: (context) {
+        final queue = SizedBox(
+          height: MediaQuery.sizeOf(context).height * .7,
+          child: _PlaybackQueueSheet(app: app),
+        );
+        if (!glass) return queue;
+        return SylphyGlassSurface(
+          enabled: true,
+          panel: true,
+          radius: 28,
+          child: Material(
+            color: Colors.transparent,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Container(
+                    width: 32,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant
+                          .withValues(alpha: .4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                queue,
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -493,8 +540,8 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
 
   void _scrollToCurrent({bool animate = true}) {
     if (!_scrollController.hasClients) return;
-    final snapshot = widget.app.playback.snapshot;
-    if (snapshot.tracks.isEmpty) return;
+    final snapshot = widget.app.playbackTarget.snapshot;
+    if (widget.app.playbackTarget.queueLength==0) return;
 
     final position = _scrollController.position;
     final offset =
@@ -517,27 +564,27 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
   Widget build(BuildContext context) => SafeArea(
     top: false,
     child: AnimatedBuilder(
-      animation: widget.app.playback.viewState,
+      animation: widget.app.playbackTarget.viewState,
       builder: (context, _) {
-        final player = widget.app.playback;
+        final player = widget.app.playbackTarget;
         final snapshot = player.snapshot;
         final scheme = Theme.of(context).colorScheme;
         return Column(
           children: [
             ListTile(
-              title: Text('播放队列 · ${snapshot.tracks.length} 首'),
+              title: Text('播放队列 · ${player.queueLength} 首'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
                     tooltip: '定位当前播放歌曲',
-                    icon: const Icon(Icons.gps_fixed_rounded, size: 24),
-                    onPressed: snapshot.tracks.isEmpty
+                    icon: const SylphyIcon(Icons.gps_fixed_rounded, size: 24),
+                    onPressed: player.queueLength==0
                         ? null
                         : () => _scrollToCurrent(),
                   ),
                   TextButton(
-                    onPressed: snapshot.tracks.isEmpty
+                    onPressed: player.queueLength==0
                         ? null
                         : () => _act(player.clearQueue),
                     child: const Text('清空'),
@@ -558,15 +605,15 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
                   cacheExtent: 0,
                   padding: const EdgeInsets.only(bottom: 8, right: 8),
                   itemExtent: _rowExtent,
-                  itemCount: snapshot.tracks.length,
+                  itemCount: player.queueLength,
                   itemBuilder: (context, index) {
-                    final key = snapshot.tracks[index];
                     final isCurrent = index == snapshot.index;
-                    return TrackLookup(
-                      key: ValueKey('queue:$index:$key'),
-                      app: widget.app,
-                      ref: TrackRef.parse(key),
-                      builder: (context, track) => ListTile(
+                    final targetEpoch=player.targetEpoch,queueEpoch=player.queueEpoch;
+                    Future<void> act(Future<void> Function() command)async{
+                      if(player.targetEpoch!=targetEpoch||(player.remote&&player.queueEpoch!=queueEpoch))return;
+                      await command();
+                    }
+                    Widget tile(BuildContext context,Track? track)=>ListTile(
                         selected: isCurrent,
                         selectedTileColor: scheme.primary.withValues(
                           alpha: .08,
@@ -574,7 +621,7 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
                         leading: track == null
                             ? const SizedBox.square(
                                 dimension: 48,
-                                child: Icon(Icons.music_note_outlined),
+                                child: SylphyIcon(Icons.music_note_outlined),
                               )
                             : SizedBox.square(
                                 dimension: 48,
@@ -619,14 +666,18 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        onTap: () => _act(() => player.jumpTo(index)),
+                        onTap: () => _act(() => act(() => player.jumpTo(index))),
                         trailing: IconButton(
                           tooltip: '移出队列',
-                          icon: const Icon(Icons.close),
-                          onPressed: () => _act(() => player.removeAt(index)),
+                          icon: const SylphyIcon(Icons.close),
+                          onPressed: () => _act(() => act(() => player.removeAt(index))),
                         ),
-                      ),
-                    );
+                      );
+                    if(player.remote){
+                      return _ProjectedQueueRow(key:ValueKey((player.targetEpoch,player.queueEpoch,index)),app:widget.app,index:index,builder:tile);
+                    }
+                    final key=snapshot.tracks[index];
+                    return TrackLookup(key:ValueKey('queue:$index:$key'),app:widget.app,ref:TrackRef.parse(key),builder:tile);
                   },
                 ),
               ),
@@ -636,4 +687,20 @@ class _PlaybackQueueSheetState extends State<_PlaybackQueueSheet> {
       },
     ),
   );
+}
+
+class _ProjectedQueueRow extends StatefulWidget{
+  const _ProjectedQueueRow({super.key,required this.app,required this.index,required this.builder});
+  final SylphyApp app;
+  final int index;
+  final Widget Function(BuildContext,Track?) builder;
+  @override State<_ProjectedQueueRow> createState()=>_ProjectedQueueRowState();
+}
+class _ProjectedQueueRowState extends State<_ProjectedQueueRow>{
+  late final Future<Track?> _track=widget.app.playbackTarget.queueEntry(widget.index);
+  @override Widget build(BuildContext context){
+    final player=widget.app.playbackTarget;
+    if(player.snapshot.index==widget.index&&player.current!=null)return widget.builder(context,player.current);
+    return FutureBuilder<Track?>(future:_track,builder:(context,snapshot)=>widget.builder(context,snapshot.data));
+  }
 }

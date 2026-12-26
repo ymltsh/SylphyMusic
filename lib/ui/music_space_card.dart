@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+
+import 'design_system/iconography.dart';
 
 import '../core/models.dart';
 import 'music_source_ui.dart';
@@ -12,12 +15,14 @@ class MusicSpaceCard extends StatefulWidget {
   const MusicSpaceCard({
     super.key,
     required this.sources,
+    required this.preferredName,
     required this.playlistCount,
     this.compact = false,
     required this.onTap,
   });
 
   final List<SourceProfile> sources;
+  final ValueListenable<String> preferredName;
   final bool compact;
   final int playlistCount;
   final VoidCallback onTap;
@@ -143,9 +148,9 @@ class _MusicSpaceCardState extends State<MusicSpaceCard>
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    tint(accent, .10),
-                    tint(secondary, .20),
-                    tint(accent, .32),
+                    tint(accent, .07),
+                    tint(secondary, .13),
+                    tint(accent, .22),
                   ],
                 ),
               ),
@@ -169,17 +174,22 @@ class _MusicSpaceCardState extends State<MusicSpaceCard>
                               children: [
                                 SylphyAdaptiveQuickIcon(
                                   icon: Icons.air_rounded,
-                                  materialIcon: Icon(
+                                  materialIcon: SylphyIcon(
                                     Icons.air_rounded,
-                                    color: colors.onSurface,
+                                    color: accent,
                                     size: 30,
                                   ),
                                 ),
                                 SizedBox(height: widget.compact ? 6 : 12),
-                                Text(
-                                  '我的音乐空间',
-                                  style: theme.textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w700,
+                                ValueListenableBuilder<String>(
+                                  valueListenable: widget.preferredName,
+                                  builder: (context, name, _) => Text(
+                                    name.isEmpty ? '我的音乐空间' : '${name}的音乐空间',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleLarge?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                                 SizedBox(height: widget.compact ? 4 : 8),
@@ -199,7 +209,7 @@ class _MusicSpaceCardState extends State<MusicSpaceCard>
                                       ),
                                     ),
                                     const SizedBox(width: 4),
-                                    const Icon(
+                                    const SylphyIcon(
                                       Icons.arrow_forward_rounded,
                                       size: 16,
                                     ),
@@ -215,7 +225,7 @@ class _MusicSpaceCardState extends State<MusicSpaceCard>
                               height: widget.compact ? 110 : 146,
                               child: sources.isEmpty
                                   ? Center(
-                                      child: Icon(
+                                      child: SylphyIcon(
                                         Icons.library_music_outlined,
                                         size: 64,
                                         color: accent,

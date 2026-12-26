@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 
 import '../miuix/miuix_iconography.dart';
+import '../../core/appearance.dart';
+import 'iconography.dart';
 
 /// Reports the effective selection while the theme bridge stays mounted.
 class SylphyMiuixStyle extends InheritedWidget {
@@ -36,32 +38,43 @@ class SylphyMiuixStyle extends InheritedWidget {
     BuildContext context, {
     required String hintText,
     Widget? suffixIcon,
+    bool prominent = false,
   }) {
-    if (!enabled(context)) {
-      return InputDecoration(
-        hintText: hintText,
-        border: InputBorder.none,
-        suffixIcon: suffixIcon,
-      );
-    }
-    final colors = MiuixTheme.of(context).colors;
-    const pillBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(999)),
-      borderSide: BorderSide.none,
+    final miuix = enabled(context);
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final colors = miuix ? MiuixTheme.of(context).colors : null;
+    final foreground = colors?.onSurfaceVariantSummary ?? scheme.onSurfaceVariant;
+    final fill = prominent && miuix && !dark
+        ? Colors.white
+        : colors?.surfaceContainer ?? scheme.surfaceContainerLow;
+    final radius = BorderRadius.circular(miuix ? 999 : 22);
+    final border = OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide(
+        color: scheme.onSurface.withValues(alpha: dark ? .16 : .10),
+      ),
     );
     return InputDecoration(
       hintText: hintText,
-      prefixIcon: Icon(
-        Icons.search_rounded,
-        color: colors.onSurfaceVariantSummary,
+      hintStyle: TextStyle(color: foreground, fontSize: 14),
+      prefixIcon: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: SylphyIcon(Icons.search_rounded, size: 22, color: foreground),
       ),
+      prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
       suffixIcon: suffixIcon,
+      suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
       filled: true,
-      fillColor: colors.surfaceContainer,
-      border: pillBorder,
-      enabledBorder: pillBorder,
-      focusedBorder: pillBorder,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+      fillColor: fill,
+      isDense: true,
+      border: border,
+      enabledBorder: border,
+      focusedBorder: border.copyWith(
+        borderSide: BorderSide(color: scheme.primary, width: 1.2),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     );
   }
 }
@@ -91,11 +104,15 @@ class SylphyAdaptiveQuickIcon extends StatelessWidget {
       ),
       child: SizedBox.square(
         dimension: compact ? 38 : 46,
-        child: MiuixIcon(
-          icon: SylphyMiuixIconography.rounded(icon),
-          tint: primary,
-          size: compact ? 20 : 24,
-        ),
+        child: SylphyIconScope.of(context) == UiIconFamily.material
+            ? MiuixIcon(
+                icon: SylphyMiuixIconography.rounded(icon),
+                tint: primary,
+                size: compact ? 20 : 24,
+              )
+            : Center(
+                child: SylphyIcon(icon, color: primary, size: compact ? 20 : 24),
+              ),
       ),
     );
   }
@@ -107,21 +124,30 @@ class SylphyAdaptiveCard extends StatelessWidget {
   const SylphyAdaptiveCard({
     super.key,
     required this.child,
-    this.cornerRadius = 24,
+    this.cornerRadius,
     this.materialFilled = false,
     this.materialOutlined = false,
   }) : assert(!(materialFilled && materialOutlined));
 
   final Widget child;
-  final double cornerRadius;
+  final double? cornerRadius;
   final bool materialFilled;
   final bool materialOutlined;
 
   @override
   Widget build(BuildContext context) {
-    if (!SylphyMiuixStyle.enabled(context)) {
+    final miuix = SylphyMiuixStyle.enabled(context);
+    final radius = cornerRadius ?? (miuix ? 24.0 : 20.0);
+    if (!miuix) {
+      final scheme = Theme.of(context).colorScheme;
+      final shape = RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+      );
       if (materialFilled) {
         return Card.filled(
+          color: scheme.surfaceContainerLow,
+          elevation: 0,
+          shape: shape,
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           child: child,
@@ -129,22 +155,30 @@ class SylphyAdaptiveCard extends StatelessWidget {
       }
       if (materialOutlined) {
         return Card.outlined(
+          color: scheme.surfaceContainerLow,
+          elevation: 0,
+          shape: shape.copyWith(
+            side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .6)),
+          ),
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           child: child,
         );
       }
       return Card(
+        color: scheme.surfaceContainerLow,
+        elevation: 0,
+        shape: shape,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         child: child,
       );
     }
-    final shape = MiuixSquircleBorder(cornerRadius: cornerRadius);
+    final shape = MiuixSquircleBorder(cornerRadius: radius);
     return ClipPath(
       clipper: ShapeBorderClipper(shape: shape),
       child: MiuixCard(
-        cornerRadius: cornerRadius,
+        cornerRadius: radius,
         // Put settings tiles' ink above the Miuix surface.
         child: Material(type: MaterialType.transparency, child: child),
       ),

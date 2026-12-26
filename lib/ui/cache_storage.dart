@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
 
 import '../core/app_controller.dart';
 import '../data/cache_catalog.dart';
 import '../services/unified_cache_quota.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
+import 'design_system/miuix_adaptive.dart';
+import 'design_system/iconography.dart';
 
 class _CacheListResult {
   const _CacheListResult(this.catalog, this.usage);
@@ -87,7 +90,8 @@ class _CacheStoragePageState extends State<CacheStoragePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: sylphyGradientAppBar(
+    extendBodyBehindAppBar: true,
+    appBar: sylphyGradientAppBar(contentBehind: true,
       title: const Text('管理音乐缓存'),
       actions: [
         IconButton(
@@ -137,7 +141,7 @@ class _CacheStoragePageState extends State<CacheStoragePage> {
                   slivers: [
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                        padding: EdgeInsets.fromLTRB(20, 8 + MediaQuery.paddingOf(context).top, 20, 16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -147,9 +151,9 @@ class _CacheStoragePageState extends State<CacheStoragePage> {
                               controller: _search,
                               onChanged: _searchChanged,
                               textInputAction: TextInputAction.search,
-                              decoration: InputDecoration(
+                              decoration: SylphyMiuixStyle.searchDecoration(
+                                context,
                                 hintText: '搜索歌曲、歌手、专辑或来源',
-                                prefixIcon: const Icon(Icons.search_rounded),
                                 suffixIcon: _search.text.isEmpty
                                     ? null
                                     : IconButton(
@@ -158,16 +162,8 @@ class _CacheStoragePageState extends State<CacheStoragePage> {
                                           _search.clear();
                                           _searchChanged('');
                                         },
-                                        icon: const Icon(Icons.close_rounded),
+                                        icon: const SylphyIcon(Icons.close_rounded, size: 20),
                                       ),
-                                filled: true,
-                                fillColor: Theme.of(context)
-                                    .colorScheme
-                                    .surfaceContainerLow,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                  borderSide: BorderSide.none,
-                                ),
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -376,7 +372,7 @@ class _CacheStoragePageState extends State<CacheStoragePage> {
       spacing: 8,
       runSpacing: 8,
       children: [
-        PopupMenuButton<String>(
+        SylphyPopupMenuButton<String>(
           tooltip: '按来源筛选',
           onSelected: (id) => setState(() {
             sourceId = id.isEmpty ? null : id;
@@ -402,7 +398,7 @@ class _CacheStoragePageState extends State<CacheStoragePage> {
             sourceId == null ? '全部来源' : _sourceName(sourceId!),
           ),
         ),
-        PopupMenuButton<String>(
+        SylphyPopupMenuButton<String>(
           tooltip: '排序',
           onSelected: (value) => setState(() {
             _sort = value;

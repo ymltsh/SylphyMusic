@@ -1,0 +1,72 @@
+{
+  "id": "org.sylphy.cast",
+  "name": "局域网播放投送",
+  "version": "0.3.0",
+  "apiVersion": "0.2.0",
+  "permissions": [
+    "sources.read",
+    "library.read",
+    "player.read",
+    "player.control",
+    "player.delegate",
+    "network.tcp",
+    "network.listen",
+    "network.udp",
+    "tasks.schedule",
+    "ui.contribute",
+    "player.components"
+  ],
+  "ui": {
+    "pages": {
+      "cast": "播放投送"
+    }
+  },
+  "playerComponents": {
+    "cast": {
+      "label": "播放投送",
+      "refreshOnTrackChange": false
+    }
+  },
+  "configuration": [
+    {
+      "key": "mode",
+      "label": "工作模式",
+      "type": "select",
+      "default": "send",
+      "options": {
+        "send": "投送",
+        "receive": "接收"
+      }
+    },
+    {
+      "key": "name",
+      "label": "设备名称",
+      "type": "text",
+      "default": "SylphyMusic"
+    },
+    {
+      "key": "verify",
+      "label": "接收时要求验证码",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "key": "code",
+      "label": "接收验证码（六位数字，开启验证时填写）",
+      "type": "text",
+      "default": ""
+    },
+    {
+      "key": "port",
+      "label": "接收监听端口",
+      "type": "integer",
+      "default": 43875
+    },
+    {
+      "key": "sourceAliases",
+      "label": "手动音源映射（可选，远端名称=本机名称；用英文分号分隔）",
+      "type": "text",
+      "default": ""
+    }
+  ]
+}

@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'design_system/material_popup_menu.dart';
+
+import 'design_system/iconography.dart';
 import 'package:flutter_miuix/miuix.dart';
 
 import '../core/app_controller.dart';
@@ -13,9 +17,12 @@ import 'cover_flow.dart';
 import 'cover_art.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 import 'design_system/miuix_adaptive.dart';
+import 'design_system/sync_progress_ring.dart';
 import 'playing_song_tile.dart';
+import 'library_group_page.dart';
 import 'route_player_bar.dart';
 import 'wide_card_ratio.dart';
+import 'track_actions.dart';
 
 /// Space after the final item. The floating dock is allowed to overlay rows
 /// while scrolling, but the last song must scroll completely above it.
@@ -63,6 +70,7 @@ class LibraryBrowser extends StatefulWidget {
     this.songActions,
     this.viewControls,
     this.compactToolbar = false,
+    this.showSyncProgress = false,
     this.drawBehindHeader = false,
     this.onToolbarActionsChanged,
     this.coverFlow = false,
@@ -72,6 +80,8 @@ class LibraryBrowser extends StatefulWidget {
     this.batchSelection,
     this.selected,
     this.onSelection,
+    this.detailHeader,
+    this.albumDetail = false,
   });
   final SylphyApp app;
   final CatalogQuery query;
@@ -80,10 +90,13 @@ class LibraryBrowser extends StatefulWidget {
   final Widget? songActions;
   final Widget? viewControls;
   final bool compactToolbar;
+  final bool showSyncProgress;
   final bool drawBehindHeader;
   final ValueChanged<LibraryCollapsedActions>? onToolbarActionsChanged;
   final bool coverFlow;
   final ArtistLibraryLayout artistLayout;
+  final bool albumDetail;
+  final Widget Function(BuildContext, CatalogPage, VoidCallback?, VoidCallback?, VoidCallback?)? detailHeader;
 
   /// Space owned by an overlay; a docked route player needs no extra reserve.
   final double? bottomPadding;
@@ -97,6 +110,9 @@ class LibraryBrowser extends StatefulWidget {
 
 class _LibraryBrowserState extends State<LibraryBrowser> {
   final BatchSelection _detailSelection = BatchSelection();
+  final GlobalKey _detailHeaderKey = GlobalKey();
+  double _detailHeaderExtent = 0;
+  bool _startingGroup = false;
 
   bool get _ownsSelection =>
       widget.batchSelection == null &&
@@ -109,6 +125,9 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
 
   bool get _toolbarFolded =>
       widget.compactToolbar && widget.selected == null && !widget.query.blocked;
+
+  bool get _detailBehindHeader => widget.drawBehindHeader &&
+      widget.detailHeader != null && _batchSelection?.active != true;
 
   double get _headerPadding =>
       widget.drawBehindHeader ? MediaQuery.paddingOf(context).top : 0;
@@ -199,7 +218,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
       final at = index - start;
       if (at < rows.length) {
         if (artistCard != null) return artistCard(rows[at]);
-        final tile = _row(rows[at]);
+        final tile = _row(rows[at], index: index);
         // Each scrolling group owns and clips its own ink. Drawing on the
         // Scaffold material can leave a wide highlight between visible rows.
         return widget.query.view == 0
@@ -221,7 +240,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         return Center(
           child: IconButton(
             tooltip: '重试加载',
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const SylphyIcon(Icons.refresh_rounded),
             onPressed: retry,
           ),
         );
@@ -247,6 +266,9 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
 
   void _request(int start) {
     if (!pending.add(start)) return;
+    widget.app.diagnostics.record('catalog', 'page_requested', details: {
+      'index': start, 'queued_count': pending.length,
+    });
     final requestedGeneration = generation;
     final requestedRefresh = _catalogRefreshEpoch;
     widget.app.catalog
@@ -261,6 +283,9 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
             setState(() {
               pending.remove(start);
               batches[start] = result.rows;
+              widget.app.diagnostics.record('catalog', 'page_loaded', details: {
+                'index': start, 'result_count': result.rows.length,
+              });
               widget.app.metadataEnricher.prioritize(
                 result.rows.map((row) => row.track),
               );
@@ -309,6 +334,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
   void _changed() {
     if (!mounted || revision == widget.app.catalogRevision) return;
     revision = widget.app.catalogRevision;
+    widget.app.diagnostics.record('catalog', 'refresh_requested');
     unawaited(_refreshCatalog());
   }
 
@@ -368,7 +394,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
           ?.name ??
       '来源已移除';
   Future<void> _locateCurrentTrack() async {
-    final current = widget.app.playback.currentRef;
+    final current = widget.app.playbackTarget.currentRef;
     if (current == null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('当前没有播放歌曲')));
@@ -394,7 +420,8 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         14;
     final position = _scrollController.position;
     final contentOffset =
-        index * extent + (_toolbarFolded ? _headerPadding : 0);
+        index * extent + ((_toolbarFolded || _detailBehindHeader) ? _headerPadding : 0) +
+        (_detailHeaderKey.currentContext?.size?.height ?? _detailHeaderExtent);
     final offset = (contentOffset - (position.viewportDimension - extent) / 2)
         .clamp(0.0, position.maxScrollExtent)
         .toDouble();
@@ -410,7 +437,24 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
     final refs = await widget.app.catalog.queue(widget.query.songs);
     final start = track == null ? 0 : refs.indexOf(track.ref);
     if (start < 0) throw StateError('音乐库已变更，请重新选择歌曲');
-    await widget.app.playback.setQueue(refs, start: start);
+    await widget.app.playbackTarget.setQueue(refs, start: start);
+  }
+
+  Future<void> _playGroup({required bool shuffle}) async {
+    if (_startingGroup) return;
+    _startingGroup = true;
+    try {
+      final refs = await widget.app.catalog.queue(widget.query.songs);
+      if (refs.isEmpty || !mounted) return;
+      await widget.app.playbackTarget.setPlaybackMode(
+        shuffle ? PlaybackMode.shuffle : PlaybackMode.listLoop,
+      );
+      await widget.app.playbackTarget.setQueue(
+        refs, start: shuffle ? math.Random().nextInt(refs.length) : 0,
+      );
+    } finally {
+      _startingGroup = false;
+    }
   }
 
   void _group(CatalogRow row) {
@@ -420,18 +464,27 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
     final query = folder
         ? widget.query.folderIn(row.key)
         : widget.query.songsIn(widget.query.groupType, row.key);
+    if (!folder) {
+      Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => LibraryGroupPage(
+            app: widget.app,
+            query: query,
+            track: album ? row.track : row.portraitTrack,
+            album: album,
+            onAction: widget.onAction,
+          ),
+        ),
+      );
+      return;
+    }
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => Scaffold(
           appBar: sylphyGradientAppBar(
-            title: Text(
-              folder
-                  ? row.folderTitle
-                  : album
-                  ? row.track.album
-                  : row.track.artist,
-            ),
+            title: Text(row.folderTitle),
           ),
           extendBody: true,
           bottomNavigationBar: RoutePlayerBar(app: widget.app),
@@ -512,7 +565,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
     }
   }
 
-  Widget _row(CatalogRow row) {
+  Widget _row(CatalogRow row, {int? index}) {
     final track = row.track;
     if (widget.selected != null) {
       return CheckboxListTile(
@@ -538,7 +591,10 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         app: widget.app,
         track: track,
         title: track.title,
-        subtitle: '${track.artist} · ${track.album} · ${_source(track)}',
+        subtitle: widget.albumDetail
+            ? track.artist
+            : '${track.artist} · ${track.album} · ${_source(track)}',
+        trackPosition: widget.albumDetail && index != null ? index + 1 : null,
         contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 16),
         selectedInBatch: selecting && batch!.contains(batchKey),
         onLongPress: batch == null ? null : () => batch.toggle(batchKey),
@@ -552,7 +608,8 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                   value: batch!.contains(batchKey),
                   onChanged: (_) => batch.toggle(batchKey),
                 )
-              : PopupMenuButton<String>(
+              : SylphyPopupMenuButton<String>(
+                  icon: const SylphyIcon(Icons.more_horiz_rounded),
                   onSelected: (v) {
                     if (v == 'multi_select' && batch != null) {
                       batch.begin(batchKey);
@@ -581,6 +638,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                     ),
                     const PopupMenuItem(value: 'cache', child: Text('缓存整首歌曲')),
                     const PopupMenuItem(value: 'block', child: Text('加入黑名单')),
+                    ...pluginTrackMenuItems(widget.app),
                   ],
                 ),
         ),
@@ -592,15 +650,17 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
           ? null
           : () => batch.toggle(batchKey),
       leading: folder
-          ? const Icon(Icons.folder_outlined)
+          ? const SylphyIcon(Icons.folder_outlined, highlighted: true)
           : artist
           ? CoverArt(
               app: widget.app,
               track: row.portraitTrack,
               artist: true,
-              borderRadius: 24,
+              size: 56,
+              borderRadius: 28,
             )
-          : CoverArt(app: widget.app, track: track),
+          : CoverArt(app: widget.app, track: track, size: album ? 56 : 48,
+              borderRadius: album ? 12 : 10),
       title: Text(
         folder
             ? row.folderTitle
@@ -611,6 +671,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
             : track.title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
+        style: grouped ? const TextStyle(fontWeight: FontWeight.w600) : null,
       ),
       subtitle: Text(
         folder
@@ -637,14 +698,15 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
               ),
             )
           : grouped
-          ? const Icon(Icons.chevron_right_rounded)
+          ? const SylphyIcon(Icons.chevron_right_rounded)
           : widget.query.blocked
           ? IconButton(
               tooltip: '取消屏蔽',
-              icon: const Icon(Icons.restore),
+              icon: const SylphyIcon(Icons.restore),
               onPressed: () => _act(() => widget.onAction('block', track)),
             )
-          : PopupMenuButton<String>(
+          : SylphyPopupMenuButton<String>(
+              icon: const SylphyIcon(Icons.more_horiz_rounded),
               onSelected: (v) {
                 if (v == 'multi_select' && batch != null) {
                   batch.begin(batchKey);
@@ -652,7 +714,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                   _act(() => widget.onAction(v, track));
                 }
               },
-              itemBuilder: (_) => const [
+              itemBuilder: (_) => [
                 PopupMenuItem(value: 'multi_select', child: Text('多选')),
                 PopupMenuItem(value: 'favorite', child: Text('收藏 / 取消收藏')),
                 PopupMenuItem(value: 'playlist', child: Text('添加到歌单')),
@@ -660,6 +722,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                 PopupMenuItem(value: 'enqueue', child: Text('添加到播放队列')),
                 PopupMenuItem(value: 'cache', child: Text('缓存整首歌曲')),
                 PopupMenuItem(value: 'block', child: Text('加入黑名单')),
+                ...pluginTrackMenuItems(widget.app),
               ],
             ),
     );
@@ -709,7 +772,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                           ),
                           child: SizedBox.square(
                             dimension: 22,
-                            child: Icon(
+                            child: SylphyIcon(
                               selected
                                   ? Icons.check_rounded
                                   : Icons.circle_outlined,
@@ -732,8 +795,18 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                   style: theme.textTheme.labelMedium?.copyWith(
                     fontSize: fontSize,
                     height: 1.25,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
+                if (widget.artistLayout != ArtistLibraryLayout.compact)
+                  Text(
+                    '${row.count} 首',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -772,7 +845,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         crossAxisCount: columns,
         crossAxisSpacing: spacing,
         mainAxisSpacing: spacing,
-        mainAxisExtent: size + 14 + scaled * 2.5,
+        mainAxisExtent: size + 14 + scaled * (dense ? 2.5 : 3.7),
       ),
       itemCount: total,
       itemBuilder: (_, index) => _virtualRow(
@@ -791,7 +864,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         color: scheme.surfaceContainerHigh,
         child: Center(
           child: failedBatch
-              ? Icon(Icons.refresh_rounded, color: scheme.onSurfaceVariant)
+              ? SylphyIcon(Icons.refresh_rounded, color: scheme.onSurfaceVariant)
               : const SizedBox.square(
                   dimension: 22,
                   child: CircularProgressIndicator(strokeWidth: 2),
@@ -881,7 +954,8 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
             widget.selected == null &&
             !widget.query.blocked;
         final listBehindHeader =
-            _toolbarFolded && result.total > 0 && !showCoverFlow;
+            _detailBehindHeader ||
+            (_toolbarFolded && result.total > 0 && !showCoverFlow);
         final emptyMessage = widget.query.blocked
             ? '尚未屏蔽歌曲'
             : widget.query.search.isNotEmpty
@@ -889,7 +963,15 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
             : '暂无音乐，可以在设置中添加音乐来源或导入本地音乐。';
         return _withViewControls(
           result.total == 0
-              ? Center(child: Text(emptyMessage))
+              ? widget.detailHeader == null
+                ? Center(child: Text(emptyMessage))
+                : ListView(
+                    padding: EdgeInsets.only(top: listBehindHeader ? _headerPadding : 0),
+                    children: [
+                      widget.detailHeader!(context, result, null, null, null),
+                      Center(child: Text(emptyMessage)),
+                    ],
+                  )
               : showCoverFlow
               ? CoverFlowView(
                   key: const ValueKey('album-cover-flow'),
@@ -933,6 +1015,13 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                         overlayPadding: widget.bottomOverlayPadding,
                       ),
                     );
+                    if (widget.detailHeader != null) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (!mounted) return;
+                        final height = _detailHeaderKey.currentContext?.size?.height;
+                        if (height != null) _detailHeaderExtent = height;
+                      });
+                    }
                     return RawScrollbar(
                       controller: _scrollController,
                       thumbVisibility: true,
@@ -946,7 +1035,36 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                                 .withValues(alpha: .38)
                           : Theme.of(context).colorScheme.onSurfaceVariant
                                 .withValues(alpha: .38),
-                      child: showArtistGrid
+                      child: widget.detailHeader != null
+                          ? CustomScrollView(
+                              key: ValueKey('${widget.query.signature}:$generation:detail'),
+                              controller: _scrollController,
+                              slivers: [
+                                if (padding.top > 0)
+                                  SliverToBoxAdapter(child: SizedBox(height: padding.top)),
+                                SliverToBoxAdapter(
+                                  child: KeyedSubtree(
+                                    key: _detailHeaderKey,
+                                    child: widget.detailHeader!(
+                                      context,
+                                      result,
+                                      () => _act(() => _playGroup(shuffle: false)),
+                                      () => _act(() => _playGroup(shuffle: true)),
+                                      () => _act(_locateCurrentTrack),
+                                    ),
+                                  ),
+                                ),
+                                SliverFixedExtentList(
+                                  itemExtent: _rowExtent,
+                                  delegate: SliverChildBuilderDelegate(
+                                    (_, index) => _virtualRow(index),
+                                    childCount: result.total,
+                                  ),
+                                ),
+                                SliverToBoxAdapter(child: SizedBox(height: padding.bottom)),
+                              ],
+                            )
+                          : showArtistGrid
                           ? _artistGrid(
                               context,
                               viewport.maxWidth,
@@ -1060,13 +1178,23 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
             ),
             leading: IconButton(
               tooltip: '退出多选',
-              icon: const Icon(Icons.close),
+              icon: const SylphyIcon(Icons.close),
               onPressed: batch!.clear,
             ),
-            title: Text(
-              '已选 ${batch!.count} ${widget.query.countUnit}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            title: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    '已选 ${batch!.count} ${widget.query.countUnit}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (widget.showSyncProgress && !_toolbarFolded) ...[
+                  const SizedBox(width: 8),
+                  const SyncProgressRing(),
+                ],
+              ],
             ),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
@@ -1082,7 +1210,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                 if (_ownsSelection)
                   IconButton(
                     tooltip: '多选的更多操作',
-                    icon: const Icon(Icons.more_vert),
+                    icon: const SylphyIcon(Icons.more_vert),
                     onPressed: !canAct || batch.count == 0
                         ? null
                         : _showDetailBatchActions,
@@ -1090,7 +1218,8 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
               ],
             ),
           )
-        else if (widget.selected == null && !widget.query.blocked)
+        else if (widget.selected == null && !widget.query.blocked &&
+            widget.detailHeader == null)
           ListTile(
             key: const ValueKey('song-summary'),
             contentPadding: const EdgeInsetsDirectional.only(
@@ -1100,10 +1229,15 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
             leading: IconButton(
               key: const ValueKey('play-all-library-tracks'),
               tooltip: '播放全部',
-              icon: const Icon(Icons.play_circle),
+              icon: const SylphyIcon(Icons.play_circle, highlighted: true),
               onPressed: canAct ? () => _act(_play) : null,
             ),
-            title: Text(result == null ? '—' : '${result.total}', maxLines: 1),
+            title: widget.showSyncProgress && !_toolbarFolded
+                ? const Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: SyncProgressRing(),
+                  )
+                : Text(result == null ? '—' : '${result.total}', maxLines: 1),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1113,7 +1247,7 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
                     child: IconButton(
                       key: const ValueKey('locate-current-library-track'),
                       tooltip: '定位当前播放歌曲',
-                      icon: const Icon(Icons.gps_fixed_rounded, size: 24),
+                      icon: const SylphyIcon(Icons.gps_fixed_rounded, size: 24, highlighted: true),
                       onPressed: canAct
                           ? () => _act(_locateCurrentTrack)
                           : null,

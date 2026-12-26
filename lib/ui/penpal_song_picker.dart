@@ -6,6 +6,7 @@ import '../core/app_controller.dart';
 import '../core/models.dart';
 import '../core/penpal_song_reference.dart';
 import '../data/library_catalog.dart';
+import 'design_system/miuix_adaptive.dart';
 
 /// The offset of a mention trigger just typed at the cursor.
 int? penpalSongTrigger(TextEditingValue value) {
@@ -149,12 +150,10 @@ class _PenpalSongPickerState extends State<_PenpalSongPicker> {
             readOnly: _selecting,
             onChanged: _search,
             textInputAction: TextInputAction.search,
-            decoration: const InputDecoration(
-              labelText: '引用歌曲',
+            decoration: SylphyMiuixStyle.searchDecoration(
+              context,
               hintText: '搜索歌名、歌手或专辑',
-              prefixIcon: Icon(Icons.search),
-              border: OutlineInputBorder(),
-            ),
+            ).copyWith(labelText: '引用歌曲'),
           ),
         ),
         if (_selecting) const Text('正在读取歌词…'),

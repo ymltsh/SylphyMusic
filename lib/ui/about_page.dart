@@ -8,6 +8,7 @@ import '../services/app_updates.dart';
 import 'app_update_dialog.dart';
 import 'official_qq_group.dart';
 import 'settings_controls.dart';
+import 'design_system/iconography.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 
 /// A project-focused About page with a hidden, music-themed constellation.
@@ -82,14 +83,15 @@ class _AboutPageState extends State<AboutPage> {
     final muted = scheme.onSurfaceVariant;
 
     return Scaffold(
-      appBar: sylphyGradientAppBar(title: const Text('关于风灵音乐')),
+      extendBodyBehindAppBar: true,
+    appBar: sylphyGradientAppBar(contentBehind: true,title: const Text('关于风灵音乐')),
       body: SafeArea(
         top: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              padding: EdgeInsets.fromLTRB(16, 12 + MediaQuery.paddingOf(context).top + (Theme.of(context).appBarTheme.toolbarHeight ?? kToolbarHeight), 16, 32),
               children: [
                 Card(
                   margin: EdgeInsets.zero,
@@ -166,9 +168,7 @@ class _AboutPageState extends State<AboutPage> {
                               mirror: widget.updateMirror,
                             ),
                           ),
-                          icon: const SettingsIcon(
-                            Icons.system_update_alt_rounded,
-                          ),
+                          icon: const SylphyIcon(Icons.system_update_alt_rounded),
                           label: const Text('检查更新'),
                         ),
                       ],
@@ -278,8 +278,8 @@ class _AboutPageState extends State<AboutPage> {
                         leading: const _AboutLeadingIcon(
                           icon: Icons.article_outlined,
                         ),
-                        title: const Text('开源许可证'),
-                        subtitle: const Text('查看本应用及依赖项的许可信息'),
+                        title: const Text('软件许可证'),
+                        subtitle: const Text('自有代码采用 AGPL-3.0-only 或 MITNC-1.0，点击查看依赖许可'),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => showLicensePage(
                           context: context,

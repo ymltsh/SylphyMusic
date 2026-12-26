@@ -2,9 +2,11 @@
 
 本阶段仅建设插件系统，不开发任何具体网络切换插件，不修改音源路由、播放器、媒体代理、缓存或数据库表结构。系统默认关闭，未启用时原生行为不依赖插件。
 
+维护原则见 [插件平台设计哲学](PLUGIN_DESIGN_PRINCIPLES.md)：宿主定义通用扩展边界，插件决定实现与业务策略，不以任意声明数量限制替代实际运行预算。
+
 ## 注册契约
 
-插件入口同步调用 sylphy.on / command / hook / provider 注册处理器。名称由字母、数字、下划线、点和连字符组成，最长 256 字符；同种名称不可重复，总数上限 256。入口结束后封存清单，宿主解析并校验，不允许运行中悄悄扩大注册面。每个运行会话独立，停用后注册失效。manifest.commands 必须与实际命令注册一致，否则启动失败；事件不需要全部在 manifest 声明。只向实际订阅的插件派发异步事件；普通通知可能因邮箱满而丢弃。
+插件入口同步调用 sylphy.on / command / hook / provider 注册处理器。名称由字母、数字、下划线、点和连字符组成，最长 256 字符；同种名称不可重复；没有独立注册数量上限，沿用包、运行时内存及 Bridge 契约预算。入口结束后封存清单，宿主解析并校验，不允许运行中悄悄扩大注册面。每个运行会话独立，停用后注册失效。manifest.commands 必须与实际命令注册一致，否则启动失败；事件不需要全部在 manifest 声明。只向实际订阅的插件派发异步事件；普通通知可能因邮箱满而丢弃。
 
 ## 可发现 API
 
@@ -44,3 +46,13 @@ api.describe 同时返回 extensions（name/kind），仅列出当前会话获�
 
 
 新增独立源贡献 manifest.sourceProviders 与 source.provider.<id>，通过原生 MusicAdapter 接入真实索引及媒体读取；另有明确授权的原生音源读取路由 API。参见 [音源 Provider](PLUGIN_SOURCE_PROVIDER.md) / [读取路由](PLUGIN_SOURCE_PROVIDER.md#endpoints)。
+
+<a id="services"></a>
+
+## 插件间服务
+
+平台路由 JSON 请求，不提供共享内存、依赖安装或权限继承。服务方决定服务语义与调用者策略；审核负责服务是否符合发布规范。
+
+服务方声明 services.provide，Manifest 的 services 为服务名到允许调用者列表，如 {"echo.v1":["*"],"private.v1":["example.client"]}，* 表示向所有具有 services.call 授权的插件公开。公开或限制调用者由提供者决定，提供者仍可在 handler 中实现自己的访问规则。注册 provider("service.echo.v1", handler)。调用方声明 services.call，通过 services.list({pluginId}) 查询可调用服务。services.request({pluginId,service,payload}) 立即返回 id，服务方收到 {caller,payload}，caller 由宿主填写；services.result 返回 {id,status,value?}，services.cancel({id}) 取消待处理请求。
+
+双方仍须处于运行状态并获得对应用户权限，不允许调用未声明 Provider。异步 ticket 避免串行事件队列互等。沿用现有邮箱容量作为全局待处理预算（默认 32），不再规定每调用者只能请求 2 次或每提供者只能处理 4 次。JSON 使用通用 Bridge 契约（默认 1 MiB），结果事件整体须满足该契约；15 秒截止与 5 秒执行预算当前仍为运行时保护。取消/超时不交付迟到结果，不回滚已执行的副作用，预算保留至实际工作结束。服务结果尽力交付，调用者负责业务重试。参见 [平台设计原则](PLUGIN_DESIGN_PRINCIPLES.md)。

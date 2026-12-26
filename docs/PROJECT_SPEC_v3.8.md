@@ -1,6 +1,6 @@
 # 风灵音乐 · 当前产品规格
 
-保留原文件名以兼容链接，不再维护已完成的首版需求讨论。历史规格见 [整理前版本](https://github.com/ymltsh/SylphyMusic/blob/702213fe642c33e93a8d54564369b9ad95974aaf/docs/PROJECT_SPEC_v3.8.md)。实际实现以 [架构](ARCHITECTURE.md)、源码及锁文件为准。
+保留原文件名以兼容链接，不再维护已完成的首版需求讨论。历史规格见 [整理前版本](https://github.com/ymltsh/SylphyMusic/blob/20d69f390df9c3e77a3397e8bf151676e386ed88/docs/PROJECT_SPEC_v3.8.md)。实际实现以 [架构](ARCHITECTURE.md)、源码及锁文件为准。
 
 ## 定位与范围
 
@@ -24,6 +24,6 @@
 - 音源同步成功后原子提交，失败保留旧库；停用保留完整缓存和个人引用；云端写入不得盲目重试。
 - 只有完整校验的文件进入 READY；来源凭据不得进入公开元数据、日志或插件脚本。
 - 用户决定外部服务及授权，原生播放器不依赖模型或插件；保护用户数据，前向迁移不得以删除数据库替代。
-- 核心提供通用机制，插件决定业务策略，分发治理独立于运行时。见 [插件基础设施](PLUGIN_FOUNDATION.md)。
+- 核心提供通用机制，插件决定业务策略，分发治理独立于运行时。见 [插件原则](PLUGIN_DESIGN_PRINCIPLES.md)。
 
 [用户说明](../README.md) · [开发规范](../AGENTS.md) · [当前状态](PROGRESS.md) · [发布](../update.md)

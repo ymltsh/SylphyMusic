@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'design_system/iconography.dart';
+
 import '../core/app_controller.dart';
 import '../core/player_layout.dart';
 import 'player_progress_track.dart';
@@ -31,6 +33,9 @@ class PlayerControls extends StatelessWidget {
     this.playWidth = 64,
     this.playHeight = 64,
     this.spacing = 12,
+    this.iconScale = .56,
+    this.iconFamily,
+    this.customVisualStyle = false,
   });
   final SylphyApp app;
   final bool preview;
@@ -38,16 +43,24 @@ class PlayerControls extends StatelessWidget {
   final Color? foregroundColor;
   final double radius, playWidth, playHeight;
   final double? spacing;
+  final double iconScale;
+  final String? iconFamily;
+  final bool customVisualStyle;
   @override
   Widget build(BuildContext context) {
-    final p = app.playback;
-    final enabled = preview || p.snapshot.tracks.isNotEmpty;
+    final p = app.playbackTarget;
+    final enabled = preview || p.hasMediaOrQueue;
     final transparent = color != null && Color(color!).a == 0;
     VoidCallback? action(Future<void> Function() task) => !enabled
         ? null
         : preview
         ? () {}
         : () => _act(context, task);
+    Widget controlIcon(IconData normal, IconData outlined, IconData sharp) =>
+        iconFamily == null ? SylphyIcon(normal)
+        : Icon(switch (iconFamily) {
+          'outlined' => outlined, 'sharp' => sharp, _ => normal,
+        });
     return PlayerActionRow(
       spacing: spacing,
       foregroundColor: foregroundColor,
@@ -57,7 +70,8 @@ class PlayerControls extends StatelessWidget {
                   IconButton(
                     tooltip: '上一首',
                     onPressed: action(p.previous),
-                    icon: const Icon(Icons.skip_previous),
+                    icon: iconFamily == null ? const SylphyIcon(Icons.skip_previous)
+                      : controlIcon(Icons.skip_previous_rounded, Icons.skip_previous_outlined, Icons.skip_previous_sharp),
                   ),
                 ),
                 PlayerActionItem(playWidth,playHeight,IconButton.filled(
@@ -68,14 +82,16 @@ class PlayerControls extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(radius),
                     ),
-                    iconSize: playHeight * .56,
+                    iconSize: playHeight * iconScale,
                     backgroundColor: color == null
                         ? Theme.of(context).colorScheme.primary
                         : Color(color!),
                     disabledBackgroundColor: transparent
                         ? Colors.transparent
                         : null,
-                    foregroundColor: transparent
+                    foregroundColor: customVisualStyle && foregroundColor != null
+                        ? foregroundColor
+                        : transparent
                         ? foregroundColor ?? Theme.of(context).colorScheme.onSurface
                         : color == null
                         ? Theme.of(context).colorScheme.onPrimary
@@ -85,17 +101,16 @@ class PlayerControls extends StatelessWidget {
                         : Colors.black,
                   ),
                   onPressed: action(p.toggle),
-                  icon: Icon(
-                    !preview && p.playing
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
-                  ),
+                  icon: !preview && p.playing
+                    ? controlIcon(Icons.pause_rounded, Icons.pause_outlined, Icons.pause_sharp)
+                    : controlIcon(Icons.play_arrow_rounded, Icons.play_arrow_outlined, Icons.play_arrow_sharp),
                 )),
                 PlayerActionItem(40,48,
                   IconButton(
                     tooltip: '下一首',
                     onPressed: action(p.next),
-                    icon: const Icon(Icons.skip_next),
+                    icon: iconFamily == null ? const SylphyIcon(Icons.skip_next)
+                      : controlIcon(Icons.skip_next_rounded, Icons.skip_next_outlined, Icons.skip_next_sharp),
                   ),
                 ),
                 PlayerActionItem(40,48,
@@ -104,7 +119,7 @@ class PlayerControls extends StatelessWidget {
                     onPressed: preview
                         ? () {}
                         : () => PlayerBar(app: app).showQueue(context),
-                    icon: const Icon(Icons.queue_music_rounded),
+                    icon: controlIcon(Icons.queue_music_rounded, Icons.queue_music_outlined, Icons.queue_music_sharp),
                   ),
                 ),
       ],
@@ -122,12 +137,20 @@ class PlayerProgress extends StatefulWidget {
     this.thickness = 2,
     this.waveAmplitude = 4,
     this.waveLength = 24,
+    this.inactiveColor,
+    this.thumbColor,
+    this.thumbRadius,
+    this.segmentLength = 8,
+    this.segmentGap = 6,
   });
   final SylphyApp app;
   final bool preview;
   final int? color;
   final PlayerProgressStyle style;
   final double thickness, waveAmplitude, waveLength;
+  final Color? inactiveColor, thumbColor;
+  final double? thumbRadius;
+  final double segmentLength, segmentGap;
 
   @override
   State<PlayerProgress> createState() => _PlayerProgressState();
@@ -135,7 +158,7 @@ class PlayerProgress extends StatefulWidget {
 
 class _PlayerProgressState extends State<PlayerProgress> {
   double? _scrubValue;
-  String? _scrubTrackKey;
+  (int, String?)? _scrubTrackKey;
   int _seekEpoch = 0;
 
   @override
@@ -144,7 +167,7 @@ class _PlayerProgressState extends State<PlayerProgress> {
     if (oldWidget.app != widget.app ||
         oldWidget.preview != widget.preview ||
         (_scrubValue != null &&
-            _scrubTrackKey != widget.app.playback.currentRef?.key)) {
+            _scrubTrackKey != (widget.app.playbackTarget.targetEpoch, widget.app.playbackTarget.currentRef?.key))) {
       _scrubValue = null;
       _scrubTrackKey = null;
       ++_seekEpoch;
@@ -153,15 +176,15 @@ class _PlayerProgressState extends State<PlayerProgress> {
 
   void _beginSeek(double value) {
     ++_seekEpoch;
-    _scrubTrackKey = widget.app.playback.currentRef?.key;
+    _scrubTrackKey = (widget.app.playbackTarget.targetEpoch, widget.app.playbackTarget.currentRef?.key);
     setState(() => _scrubValue = value);
   }
 
   Future<void> _finishSeek(double value) async {
     final epoch = _seekEpoch;
-    final playback = widget.app.playback;
+    final playback = widget.app.playbackTarget;
     try {
-      if (!widget.preview && _scrubTrackKey == playback.currentRef?.key) {
+      if (!widget.preview && _scrubTrackKey == (playback.targetEpoch, playback.currentRef?.key)) {
         await _act(
           context,
           () => playback.seek(Duration(milliseconds: value.round())),
@@ -179,12 +202,12 @@ class _PlayerProgressState extends State<PlayerProgress> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.app.playback,
+    listenable: widget.app.playbackTarget,
     builder: (context, _) => _buildProgress(context),
   );
 
   Widget _buildProgress(BuildContext context) {
-    final p = widget.app.playback;
+    final p = widget.app.playbackTarget;
     final preview = widget.preview;
     final color = widget.color;
     final hasDuration = p.duration > Duration.zero;
@@ -208,14 +231,27 @@ class _PlayerProgressState extends State<PlayerProgress> {
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 trackHeight: widget.thickness,
+                inactiveTrackColor: widget.inactiveColor,
+                thumbColor: widget.thumbColor,
                 trackShape: widget.style == PlayerProgressStyle.classic
                     ? const RoundedRectSliderTrackShape()
                     : PlayerProgressTrackShape(
                         style: widget.style,
                         amplitude: widget.waveAmplitude,
                         waveLength: widget.waveLength,
+                        segmentLength: widget.segmentLength,
+                        segmentGap: widget.segmentGap,
+                        phase: MediaQuery.disableAnimationsOf(context)
+                            ? 0
+                            : p.position.inMilliseconds / 600,
+                        motion: !MediaQuery.disableAnimationsOf(context) &&
+                            p.playing && !p.buffering && _scrubValue == null,
                       ),
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
+                thumbShape: RoundSliderThumbShape(
+                  enabledThumbRadius: widget.thumbRadius ?? (widget.style == PlayerProgressStyle.hyper
+                      ? 0
+                      : widget.style == PlayerProgressStyle.one ? 3 : 4),
+                ),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 24),
               ),
               child: Slider(

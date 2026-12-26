@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'root_contract.dart';
+
 enum SourceKind { emby, subsonic, local, webdav, fnMusic, jellyfin, plex, plugin }
 
 extension SourceCapabilities on SourceKind {
@@ -33,6 +35,7 @@ enum PlaybackMode {
   PlaybackMode get next => values[(index + 1) % values.length];
 }
 
+@rootModel
 class TrackRef {
   const TrackRef(this.sourceId, this.id);
   final String sourceId;
@@ -114,8 +117,15 @@ class Track {
     this.addedAtMs,
     this.remote = const {},
     this.missing = false,
+    this.displayOnly = false,
+    this.displayArtworkResource,
+    this.displayLyrics,
   });
   final TrackRef ref;
+  // UI projection only, never a persistent library identity.
+  final bool displayOnly;
+  final String? displayArtworkResource,displayLyrics;
+  TrackRef? get libraryRef => displayOnly ? null : ref;
   final String title, artist, album, albumArtist, coverId;
   final int durationMs, year, disc, number;
 
@@ -162,6 +172,54 @@ class Track {
   }
 
   String get artistGroup => artist.trim().toLowerCase();
+
+  /// Native server artist identities are already separate; the display string
+  /// is not a delimiter protocol (an artist name can itself contain a comma).
+  List<String> get artistNames {
+    final names = <String>[];
+    final seen = <String>{};
+    void add(Object? value) {
+      if (value is! String) return;
+      final name = value.trim();
+      if (name.isNotEmpty && seen.add(name.toLowerCase())) names.add(name);
+    }
+
+    final artists = remote['Artists'];
+    if (artists is List) {
+      for (final name in artists) {
+        add(name);
+      }
+    }
+    if (names.isEmpty) {
+      final items = remote['ArtistItems'];
+      if (items is List) {
+        for (final item in items.whereType<Map>()) {
+          add(item['Name']);
+        }
+      }
+    }
+    return names.isEmpty ? [artist] : names;
+  }
+
+  /// Artist-group representative only; the original song retains its credits.
+  Track forArtist(String name) => Track(
+    ref: ref,
+    title: title,
+    artist: name,
+    album: album,
+    albumArtist: albumArtist,
+    durationMs: durationMs,
+    coverId: coverId,
+    year: year,
+    disc: disc,
+    number: number,
+    addedAtMs: addedAtMs,
+    remote: remote,
+    missing: missing,
+    displayOnly: displayOnly,
+    displayArtworkResource: displayArtworkResource,
+    displayLyrics: displayLyrics,
+  );
   String get albumGroup =>
       '${albumArtist.isEmpty ? artist : albumArtist}|$album'
           .trim()

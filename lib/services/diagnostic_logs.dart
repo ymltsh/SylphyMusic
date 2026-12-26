@@ -3,8 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/painting.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+
+import 'crash_journal.dart';
 
 /// Opt-in, privacy-preserving diagnostics, intentionally separate from logcat.
 ///
@@ -22,12 +26,15 @@ class DiagnosticLogs {
   final Directory directory;
   final int maxFileBytes;
   final int retainedFiles;
+  late final CrashJournal _crashes = CrashJournal(directory);
+  static const _crashChannel = MethodChannel('music.sylphy/crash_reporting');
   bool enabled = false;
   bool _closed = false;
   Future<void> _pending = Future<void>.value();
   // Monotonic Dart sequence and elapsed time survive wall-clock adjustments.
   final Stopwatch _elapsed = Stopwatch()..start();
   int _sequence = 0;
+  int _lastMemorySampleMs = -1000;
 
   static final RegExp _safeToken = RegExp(r'^[A-Za-z][A-Za-z0-9_]{0,47}$');
   // Only for allowlisted OS-build fields, not arbitrary event details.
@@ -62,6 +69,14 @@ class DiagnosticLogs {
     'music.sylphy/system_diagnostics',
   );
   static const Set<String> _detailKeys = {
+    'rss_bytes',
+    'image_cache_bytes',
+    'image_cache_count',
+    'image_pending_count',
+    'image_live_count',
+    'queued_count',
+    'active_count',
+    'cover_bytes',
     'reused_count',
     'copied_count',
     'visited_count',
@@ -88,6 +103,14 @@ class DiagnosticLogs {
     'directory_exists',
     'os_error_code',
     'sample_rate',
+    'decoded_sample_rate',
+    'decoded_format',
+    'precision_mode',
+    'requested_format',
+    'fallback_reason',
+    'float_option_error',
+    'format_option_error',
+    'ao_option_error',
     'channels',
     'format',
     'eq_active',
@@ -242,6 +265,7 @@ class DiagnosticLogs {
   Future<void> initialize({required bool enabled}) async {
     if (_closed) return;
     this.enabled = enabled;
+    if (enabled) CrashJournal.active = _crashes;
     if (enabled) {
       record('diagnostics', 'session_started');
       await _recordEnvironment();
@@ -256,15 +280,41 @@ class DiagnosticLogs {
   }) {
     if (_closed || !enabled) return;
     if (!_safeToken.hasMatch(scope) || !_safeToken.hasMatch(event)) return;
+    if (scope == 'catalog' || scope == 'webdav' || scope == 'artwork') {
+      _sampleMemory();
+    }
     final safeDetails = _sanitizeDetails(scope, event, details);
     final line =
-        '${jsonEncode({'utc': DateTime.now().toUtc().toIso8601String(), 'seq': ++_sequence, 'uptime_ms': _elapsed.elapsedMilliseconds, 'scope': scope, 'event': event, ...safeDetails})}\n';
+        '${jsonEncode({'utc': DateTime.now().toUtc().toIso8601String(), 'seq': ++_sequence, 'pid': pid, 'uptime_ms': _elapsed.elapsedMilliseconds, 'scope': scope, 'event': event, ...safeDetails})}\n';
     // The queue preserves event order and never delays playback callbacks.
     unawaited(
       _serialize(() => _append(line)).catchError((Object _) {
         // Diagnostics must not interrupt music or crash the application.
       }),
     );
+  }
+
+  // Sample only during relevant work, at most once per second. No new timer.
+  void _sampleMemory() {
+    final now = _elapsed.elapsedMilliseconds;
+    if (now - _lastMemorySampleMs < 1000) return;
+    _lastMemorySampleMs = now;
+    final details = <String, Object?>{};
+    try {
+      details['rss_bytes'] = ProcessInfo.currentRss;
+    } catch (_) {}
+    try {
+      final images = PaintingBinding.instance.imageCache;
+      details.addAll({
+        'image_cache_bytes': images.currentSizeBytes,
+        'image_cache_count': images.currentSize,
+        'image_pending_count': images.pendingImageCount,
+        'image_live_count': images.liveImageCount,
+      });
+    } catch (_) {}
+    if (details.isNotEmpty) {
+      record('performance', 'memory_snapshot', details: details);
+    }
   }
 
   Future<T> _serialize<T>(Future<T> Function() action) {
@@ -297,11 +347,13 @@ class DiagnosticLogs {
     if (_closed || enabled == value) return;
     if (value) {
       enabled = true;
+      CrashJournal.active = _crashes;
       record('diagnostics', 'enabled');
       await _recordEnvironment();
     } else {
       record('diagnostics', 'disabled');
       enabled = false;
+      if (identical(CrashJournal.active, _crashes)) CrashJournal.active = null;
     }
     await flush();
   }
@@ -313,6 +365,28 @@ class DiagnosticLogs {
         .replaceAll(RegExp(r'[-:.]'), '')
         .replaceAll('T', '_');
     return 'SylphyMusic-diagnostics-$stamp.txt';
+  }
+
+  String get exportReportFileName => exportFileName.replaceFirst('.txt', '.zip');
+
+  Future<Uint8List> exportReportBytes() async {
+    final diagnostics = await exportBytes();
+    final raw = StringBuffer(await _crashes.read());
+    if (Platform.isAndroid) {
+      try {
+        final native = await _crashChannel.invokeMethod<String>('export').timeout(
+          const Duration(seconds: 5),
+        );
+        if (native != null) raw.write(native);
+      } catch (_) {
+        raw.writeln('\nAndroid crash journal unavailable.');
+      }
+    }
+    final crashes = utf8.encode(raw.toString());
+    final archive = Archive()
+      ..addFile(ArchiveFile('diagnostics.txt', diagnostics.length, diagnostics))
+      ..addFile(ArchiveFile('crashes.txt', crashes.length, crashes));
+    return Uint8List.fromList(ZipEncoder().encode(archive));
   }
 
   Future<Uint8List> exportBytes() => _serialize(() async {
@@ -393,6 +467,12 @@ class DiagnosticLogs {
   });
 
   Future<void> clear() => _serialize(() async {
+    await _crashes.clear();
+    if (Platform.isAndroid) {
+      try {
+        await _crashChannel.invokeMethod<void>('clear');
+      } catch (_) { /* Android journal may not be available. */ }
+    }
     for (var i = 0; i < retainedFiles; i++) {
       final file = _file(i);
       if (await file.exists()) await file.delete();
@@ -418,6 +498,7 @@ class DiagnosticLogs {
     if (enabled) record('diagnostics', 'session_stopped');
     _closed = true;
     enabled = false;
+    if (identical(CrashJournal.active, _crashes)) CrashJournal.active = null;
     await flush();
   }
 }

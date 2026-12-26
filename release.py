@@ -91,7 +91,6 @@ def api(method, path, token, body=None, upload=None):
         with urllib.request.urlopen(request, timeout=300) as response:
             return json.load(response)
     except urllib.error.HTTPError as error:
-        # Keep the API's reason visible without printing credentials or request headers.
         try:
             reason = json.loads(error.read(8192)).get('message', '')
         except (ValueError, AttributeError, OSError):
@@ -263,7 +262,8 @@ def package_windows(windows, output, version, build, *, iscc=None):
         for path in sorted(windows.rglob('*')):
             if path.is_file() and path.suffix.lower() not in ('.pdb', '.zip'):
                 package.write(path, path.relative_to(windows))
-        for name in ['LICENSE', 'docs/THIRD_PARTY_LICENSES.txt', 'docs/NATIVE_DEPENDENCIES.md']:
+        for name in ['LICENSE', 'LICENSES/AGPL-3.0-only.txt', 'LICENSES/MITNC-1.0.txt',
+                     'docs/THIRD_PARTY_LICENSES.txt', 'docs/NATIVE_DEPENDENCIES.md']:
             package.write(ROOT / name, name)
         for path in (ROOT / 'docs/native_licenses').rglob('*'):
             if path.is_file():
@@ -276,17 +276,20 @@ def package_windows(windows, output, version, build, *, iscc=None):
     if not installer.is_file():
         raise ValueError('Installer compiler did not produce the expected EXE.')
 
-def existing_packages(output, version, build):
+def existing_packages(output, version, build, *, android_only=False):
     if OPENLIST_VERSION.fullmatch(version):
         artifacts = {'android_arm64': OPENLIST_APK}
         names = [OPENLIST_APK, OPENLIST_SOURCE]
     else:
         artifacts = {key: f'sylphy-music-{abi}.apk' for abi, key in ABIS.items()}
-        artifacts.update(windows='sylphy-music-setup.exe',
-                         windows_portable='sylphy-music-windows.zip')
+        if not android_only:
+            artifacts.update(windows='sylphy-music-setup.exe',
+                             windows_portable='sylphy-music-windows.zip')
         names = list(artifacts.values())
-        for optional in ('sylphy-music-source.zip', 'sylphy-music-linux-amd64.deb',
-                         'sylphy-music-macos-experimental.zip'):
+        optional_names = ('sylphy-music-source.zip',) if android_only else (
+            'sylphy-music-source.zip', 'sylphy-music-linux-amd64.deb',
+            'sylphy-music-macos-experimental.zip')
+        for optional in optional_names:
             if (output / optional).is_file():
                 names.append(optional)
     missing = [name for name in names if not (output / name).is_file()]
@@ -416,9 +419,8 @@ def publish(args, record, output, tag, latest):
     refs = api('GET', prefix + '/git/matching-refs/tags/' + urllib.parse.quote(tag, safe=''), token)
     if any(ref['ref'] == 'refs/tags/' + tag for ref in refs):
         raise ValueError('The release tag already exists; no existing assets were overwritten.')
-    source_commit = getattr(args, 'source_commit', None) or run(['git', 'rev-parse', 'HEAD'], True).stdout.strip()
     release = api('POST', prefix + '/releases', token, {
-        'tag_name': tag, 'target_commitish': source_commit,
+        'tag_name': tag, 'target_commitish': run(['git', 'rev-parse', 'HEAD'], True).stdout.strip(),
         'name': latest['name'], 'body': latest['notes'],
         'draft': True, 'prerelease': prerelease})
     print(f'Created draft for {tag} (release ID {release["id"]}).', flush=True)
@@ -469,7 +471,8 @@ def main(argv=None):
     mode.add_argument('--dry-run', action='store_true')
     mode.add_argument('--verify-only', action='store_true', help='Check remote manifests against the local latest release')
     parser.add_argument('--skip-build', action='store_true', help='Reuse the release artifacts for this version')
-    parser.add_argument('--source-commit', help='Exact source commit of an already verified OpenList artifact (recovery only)')
+    parser.add_argument('--android-only', action='store_true',
+                        help='Publish prebuilt signed Android APKs only to the beta channel')
     parser.add_argument('--openlist-source-archive', type=Path, help='ZIP with the matching OpenList backend and frontend source')
     parser.add_argument('--skip-checks', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--no-push', action='store_true', help='Update the local manifest without committing or pushing it')
@@ -501,14 +504,8 @@ def main(argv=None):
         if title:
             argv.extend(['--name', title])
     args = parser.parse_args(argv)
-    if args.source_commit:
-        if not (args.openlist and args.skip_build and re.fullmatch(r'[0-9a-f]{40}', args.source_commit)):
-            parser.error('--source-commit requires --openlist --skip-build and a full commit SHA.')
-        run(['git', 'merge-base', '--is-ancestor', args.source_commit, 'HEAD'])
-        changed = set(run(['git', 'diff', '--name-only', args.source_commit, 'HEAD'], True).stdout.splitlines())
-        allowed = {'release.py', '.github/workflows/openlist-release.yml', '.github/workflows/openlist-release-recovery.yml'}
-        if changed - allowed:
-            raise ValueError('Application source changed since the recovered artifact; rebuild required.')
+    if args.android_only and not (args.beta and args.skip_build):
+        parser.error('--android-only requires --beta and --skip-build.')
     if args.openlist_source_archive and (not args.openlist or args.skip_build or args.verify_only):
         parser.error('--openlist-source-archive is only used for an OpenList build.')
     if not args.version and not args.verify_only:
@@ -554,7 +551,7 @@ def main(argv=None):
         return 0
     pubspec = ROOT / 'pubspec.yaml'
     pubspec.write_text(PUB_VERSION.sub(f'version: {version}+{build}', pubspec.read_text(encoding='utf-8'), count=1), encoding='utf-8')
-    record = existing_packages(output, version, build) if args.skip_build else prepare(args, version, build, output)
+    record = existing_packages(output, version, build, android_only=args.android_only) if args.skip_build else prepare(args, version, build, output)
     apk_paths = [output / name for key, name in record['artifacts'].items() if key in ABIS.values()]
     run([sys.executable, 'tool/verify_android_signing.py', *apk_paths])
     scan_packages(output, record, args.credentials_file)

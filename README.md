@@ -13,7 +13,7 @@
   <a href="https://sylphy.ymltsh.com/"><img src="https://img.shields.io/badge/%E5%AE%98%E7%BD%91-sylphy.ymltsh.com-5094B2?style=flat-square" alt="官网"></a>
   <a href="https://github.com/ymltsh/SylphyMusic/releases/latest"><img src="https://img.shields.io/github/v/release/ymltsh/SylphyMusic?label=%E6%AD%A3%E5%BC%8F%E7%89%88&color=5094B2&style=flat-square" alt="正式版"></a>
   <img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Android%20%7C%20Windows-5094B2?style=flat-square" alt="Android / Windows">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-5094B2?style=flat-square" alt="MIT License"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-AGPL--3.0--only%20OR%20MITNC--1.0-5094B2?style=flat-square" alt="AGPL-3.0-only OR MITNC-1.0"></a>
 </p>
 
 <p align="center">
@@ -39,18 +39,20 @@
 
 ## 下载
 
-前往 [官网](https://sylphy.ymltsh.com/) 或 [GitHub Releases](https://github.com/ymltsh/SylphyMusic/releases/latest) 获取最新版本。Android 与 Windows 为正式支持平台；Linux 和 macOS 提供实验性构建。
+前往 [官网](https://sylphy.ymltsh.com/) 或 [GitHub Releases](https://github.com/ymltsh/SylphyMusic/releases/latest) 获取最新版本。Android 与 Windows 为正式支持平台；Linux、macOS 和 HarmonyOS（HMOS）提供实验性构建。
 
 | 平台 | 文件 | 适合 |
 |---|---|---|
 | Android | [sylphy-music-arm64-v8a.apk](https://github.com/ymltsh/SylphyMusic/releases/latest/download/sylphy-music-arm64-v8a.apk) | 大多数手机 |
 | Android | [sylphy-music-armeabi-v7a.apk](https://github.com/ymltsh/SylphyMusic/releases/latest/download/sylphy-music-armeabi-v7a.apk) | 32 位 ARM 设备 |
 | Android | [sylphy-music-x86_64.apk](https://github.com/ymltsh/SylphyMusic/releases/latest/download/sylphy-music-x86_64.apk) | 对应设备与模拟器 |
+| HMOS（实验性） | [sylphy-music-ohos-arm64-unsigned.hap](https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.30-hmos.2%2B150/sylphy-music-ohos-arm64-unsigned.hap) | 鸿蒙原生手机（HarmonyOS 7，API 26.0.1），需自行签名侧载 |
 | Windows | [sylphy-music-setup.exe](https://github.com/ymltsh/SylphyMusic/releases/latest/download/sylphy-music-setup.exe) | 安装程序 |
 | Windows | [sylphy-music-windows.zip](https://github.com/ymltsh/SylphyMusic/releases/latest/download/sylphy-music-windows.zip) | 便携版，解压即用 |
 | Linux（实验性） | [sylphy-music-linux-amd64.deb](https://github.com/ymltsh/SylphyMusic/releases/latest/download/sylphy-music-linux-amd64.deb) | amd64 Debian 系发行版 |
 | macOS（实验性） | [sylphy-music-macos-experimental.zip](https://github.com/ymltsh/SylphyMusic/releases/latest/download/sylphy-music-macos-experimental.zip) | Apple Silicon / Intel |
 
+- HMOS 版为未签名 HAP，请使用小白调试助手签名安装；后续更新使用相同签名覆盖安装。详见 [HMOS 安装说明](https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.30-hmos.2%2B150)。
 - Android 与 Windows 可在「设置 → 关于风灵音乐 → 检查更新」手动检查版本；Linux 与 macOS 以发布页实际附件为准。
 - 发布页附带 `SHA256SUMS.txt`，可校验安装包。Windows 安装包暂未代码签名，macOS 实验包未公证，请从可信发布渠道获取。
 - 网盘扩展可通过官网提供的 OpenList Lite 特别版使用，支持范围以对应驱动为准。
@@ -69,7 +71,7 @@
 - 黑胶、方形及沉浸封面样式，逐行同步歌词，点击歌词跳转播放。
 - 播放队列、随机与循环、倍速、ReplayGain 响度调整、睡眠定时及歌曲音频信息。
 - 独立竖屏与宽屏播放布局，自由调整封面、歌词、进度条与按钮的位置、大小、颜色、字体及间距。
-- 深浅主题、自定义主色、首页背景、Android 与 Windows 桌面歌词；Android 支持 Material 3 / Miuix 界面风格。
+- 深浅主题、自定义主色、首页背景、Android 与 Windows 桌面歌词；Android 支持 Material 3 / Miuix 界面风格；主要界面图标可独立选择 Material、Cupertino（类苹果风格）、PUI（双色实心）或 MIUI（Miuix 矢量），偏好自动保存。
 - Android 媒体通知、锁屏及耳机控制；Windows 系统媒体控制、媒体键和托盘。
 
 ### 音乐笔友与角色书信
@@ -166,6 +168,8 @@ Android 通过文件选择器导入的音乐会复制到应用管理目录；桌
 
 ## 升级提醒
 
+- **诊断报告**：新增原始崩溃记录，沿用现有诊断开关，导出和分享改为 ZIP。原始异常可能含文件路径、服务器地址、账号或凭据；数据仅存本地，分享前请检查内容，仅发送给可信接收方。
+
 - **播放页布局 v5**：旧自定义模板不再加载，需要重新布置；音乐源、曲库、歌单与收藏不因布局升级而清除。
 - **角色记忆迁移**：从 SQLite v23 升至 v24 会重建旧日记队列、日记及连续记忆，保留聊天、留言、来信、推荐快照、角色卡、世界书及音乐数据；更早版本仍会经过相应的历史清理迁移。升级前请备份实际 SQLite 数据库及 WAL / SHM 文件。
 - [角色记忆与迁移说明](docs/RP_LAYERED_V25.md) · [版本更新日志](docs/releases)
@@ -205,11 +209,13 @@ Android 通过文件选择器导入的音乐会复制到应用管理目录；桌
 
 ## 许可证
 
-自有代码以 [MIT 许可证](LICENSE) 发布。libmpv、FFmpeg 等第三方依赖遵循各自许可证，详见 [原生依赖记录](docs/NATIVE_DEPENDENCIES.md)。
+项目源码采用 [双重许可](LICENSE):[AGPL-3.0-only](LICENSES/AGPL-3.0-only.txt) OR [MITNC-1.0](LICENSES/MITNC-1.0.txt)
+
+libmpv、FFmpeg 等第三方依赖遵循各自许可证，详见 [原生依赖记录](docs/NATIVE_DEPENDENCIES.md)。
 
 > 每一封信，都是别人重要的思念，不存在不必送达的信件。
 >
 > ——《紫罗兰永恒花园》
 
 <p align="center"><sub>音乐与书信交织的浪漫，至死不渝。<br>
-© 2026 Sylphy Music · <a href="https://sylphy.ymltsh.com/">官网</a> · <a href="https://github.com/ymltsh/SylphyMusic">GitHub</a> · <a href="LICENSE">MIT License</a></sub></p>
+© 2026 Sylphy Music · <a href="https://sylphy.ymltsh.com/">官网</a> · <a href="https://github.com/ymltsh/SylphyMusic">GitHub</a> · <a href="LICENSE">AGPL-3.0-only OR MITNC-1.0</a></sub></p>

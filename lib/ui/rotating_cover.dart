@@ -7,9 +7,13 @@ class RotatingCover extends StatefulWidget {
     required this.enabled,
     required this.playing,
     required this.child,
+    this.period = const Duration(seconds: 20),
+    this.alignment = Alignment.center,
   });
   final bool enabled, playing;
   final Widget child;
+  final Duration period;
+  final Alignment alignment;
   @override
   State<RotatingCover> createState() => _RotatingCoverState();
 }
@@ -18,7 +22,7 @@ class _RotatingCoverState extends State<RotatingCover>
     with SingleTickerProviderStateMixin {
   late final motion = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 20),
+    duration: widget.period,
     animationBehavior: AnimationBehavior.preserve,
   );
   void _sync() {
@@ -42,6 +46,10 @@ class _RotatingCoverState extends State<RotatingCover>
   @override
   void didUpdateWidget(RotatingCover oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.period != widget.period) {
+      motion.stop();
+      motion.duration = widget.period;
+    }
     _sync();
   }
 
@@ -53,5 +61,5 @@ class _RotatingCoverState extends State<RotatingCover>
 
   @override
   Widget build(BuildContext context) =>
-      RotationTransition(turns: motion, child: widget.child);
+      RotationTransition(turns: motion, alignment: widget.alignment, child: widget.child);
 }

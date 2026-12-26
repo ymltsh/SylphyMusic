@@ -24,10 +24,25 @@ class PlayerSnapEngine {
     bool enabled = true,
     bool resize = false,
     bool square = false,
+    double? aspectRatio,
     double minSize = 24,
     Size? minimum,
   }) {
     final grid = divisions == 4 ? 4 : 3;
+    final ratio=square?1.0:aspectRatio;
+    if(ratio!=null){
+      final maxWidth=math.min(canvas.width,canvas.height*ratio);
+      final minWidth=math.min(maxWidth,math.max(minimum?.width??minSize,(minimum?.height??minSize)*ratio));
+      final left=proposed.left.clamp(0.0,math.max(0.0,canvas.width-minWidth)).toDouble();
+      final top=proposed.top.clamp(0.0,math.max(0.0,canvas.height-minWidth/ratio)).toDouble();
+      final available=math.max(minWidth,math.min(canvas.width-left,(canvas.height-top)*ratio));
+      final width=proposed.width.clamp(minWidth,resize?available:maxWidth).toDouble();
+      final height=width/ratio;
+      final rect=Rect.fromLTWH(left.clamp(0.0,math.max(0.0,canvas.width-width)),
+          top.clamp(0.0,math.max(0.0,canvas.height-height)),width,height);
+      if(!enabled)return SnapResult(rect,const [],const []);
+      return _snapRatio(rect,canvas,_anchors(canvas.width,grid),_anchors(canvas.height,grid),resize,minWidth,ratio);
+    }
     final min = math.min(square ? (minimum?.width ?? minSize) : minSize, math.min(canvas.width, canvas.height));
     final minWidth = math.min(minimum?.width ?? min, canvas.width);
     final minHeight = math.min(minimum?.height ?? min, canvas.height);
@@ -42,9 +57,6 @@ class PlayerSnapEngine {
     }
     final xs = _anchors(canvas.width, grid);
     final ys = _anchors(canvas.height, grid);
-    if (square) {
-      return _snapSquare(rect, canvas, xs, ys, resize, math.min(minimum?.width ?? min,math.min(canvas.width,canvas.height)));
-    }
     if (resize) {
       final x = _nearest(rect.right, xs);
       final y = _nearest(rect.bottom, ys);
@@ -99,13 +111,14 @@ class PlayerSnapEngine {
     );
   }
 
-  static SnapResult _snapSquare(
+  static SnapResult _snapRatio(
     Rect rect,
     Size canvas,
     List<double> xs,
     List<double> ys,
     bool resize,
     double min,
+    double ratio,
   ) {
     if (resize) {
       final right = _nearest(rect.right, xs);
@@ -118,7 +131,7 @@ class PlayerSnapEngine {
         guideX = right;
       }
       if (bottom != null) {
-        final candidate = bottom - rect.top;
+        final candidate = (bottom - rect.top)*ratio;
         if (side == null ||
             (candidate - rect.width).abs() < (side - rect.width).abs()) {
           side = candidate;
@@ -131,13 +144,13 @@ class PlayerSnapEngine {
       final next = (side ?? rect.width)
           .clamp(
             min,
-            math.min(canvas.width - rect.left, canvas.height - rect.top),
+            math.max(min,math.min(canvas.width - rect.left, (canvas.height - rect.top)*ratio)),
           )
           .toDouble();
       return SnapResult(
-        Rect.fromLTWH(rect.left, rect.top, next, next),
-        guideX == null ? const [] : [guideX],
-        guideY == null ? const [] : [guideY],
+        Rect.fromLTWH(rect.left, rect.top, next, next/ratio),
+        guideX == null || (rect.left+next-guideX).abs()>.01 ? const [] : [guideX],
+        guideY == null || (rect.top+next/ratio-guideY).abs()>.01 ? const [] : [guideY],
       );
     }
     final dx = _nearestAny([rect.left, rect.center.dx, rect.right], xs);

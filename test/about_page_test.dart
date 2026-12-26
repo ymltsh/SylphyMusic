@@ -99,9 +99,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('1.0.0+12'), 200);
     expect(find.text('1.0.0+12'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('开源许可证'), 150);
+    await tester.scrollUntilVisible(find.text('软件许可证'), 150);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('开源许可证'));
+    await tester.tap(find.text('软件许可证'));
     await tester.pumpAndSettle();
     expect(find.byType(LicensePage), findsOneWidget);
   });

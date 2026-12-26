@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import 'design_system/iconography.dart';
+
 import 'package:flutter_miuix/miuix.dart';
 
 import '../core/app_controller.dart';
@@ -20,6 +23,7 @@ class PlayingSongTile extends StatefulWidget {
     required this.title,
     required this.subtitle,
     this.leading,
+    this.trackPosition,
     this.trailing,
     this.onTap,
     this.onLongPress,
@@ -31,6 +35,7 @@ class PlayingSongTile extends StatefulWidget {
   final Track track;
   final String title, subtitle;
   final Widget? leading, trailing;
+  final int? trackPosition;
   final VoidCallback? onTap, onLongPress;
   final bool selectedInBatch;
   final EdgeInsetsGeometry? contentPadding;
@@ -47,15 +52,15 @@ class _PlayingSongTileState extends State<PlayingSongTile> {
   void initState() {
     super.initState();
     _sync(notify: false);
-    widget.app.playback.viewState.addListener(_onPlaybackChanged);
+    widget.app.playbackTarget.viewState.addListener(_onPlaybackChanged);
   }
 
   @override
   void didUpdateWidget(covariant PlayingSongTile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.app.playback, widget.app.playback)) {
-      oldWidget.app.playback.viewState.removeListener(_onPlaybackChanged);
-      widget.app.playback.viewState.addListener(_onPlaybackChanged);
+    if (!identical(oldWidget.app.playbackTarget, widget.app.playbackTarget)) {
+      oldWidget.app.playbackTarget.viewState.removeListener(_onPlaybackChanged);
+      widget.app.playbackTarget.viewState.addListener(_onPlaybackChanged);
     }
     _sync(notify: false);
   }
@@ -63,8 +68,8 @@ class _PlayingSongTileState extends State<PlayingSongTile> {
   void _onPlaybackChanged() => _sync(notify: true);
 
   void _sync({required bool notify}) {
-    final isCurrent = widget.app.playback.currentRef == widget.track.ref;
-    final isPlaying = isCurrent && widget.app.playback.playing;
+    final isCurrent = widget.app.playbackTarget.currentRef == widget.track.ref;
+    final isPlaying = isCurrent && widget.app.playbackTarget.playing;
     if (_isCurrent == isCurrent && _isPlaying == isPlaying) return;
     _isCurrent = isCurrent;
     _isPlaying = isPlaying;
@@ -73,7 +78,7 @@ class _PlayingSongTileState extends State<PlayingSongTile> {
 
   @override
   void dispose() {
-    widget.app.playback.viewState.removeListener(_onPlaybackChanged);
+    widget.app.playbackTarget.viewState.removeListener(_onPlaybackChanged);
     super.dispose();
   }
 
@@ -95,6 +100,49 @@ class _PlayingSongTileState extends State<PlayingSongTile> {
         : _isCurrent
         ? scheme.primary.withValues(alpha: .09)
         : Colors.transparent;
+    final artwork = SizedBox.square(
+      dimension: 48,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child:
+                widget.leading ??
+                CoverArt(
+                  app: widget.app,
+                  track: widget.track,
+                  borderRadius: miuix ? MiuixSongRowStyle.coverRadius : 10,
+                ),
+          ),
+          if (_isCurrent)
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: DecoratedBox(
+                decoration: miuix
+                    ? ShapeDecoration(
+                        color: palette!.primary,
+                        shape: const MiuixSquircleBorder(cornerRadius: 5),
+                      )
+                    : BoxDecoration(
+                        color: scheme.primary,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 3,
+                    vertical: 2,
+                  ),
+                  child: PlaybackEqualizer(
+                    playing: _isPlaying,
+                    color: palette?.onPrimary ?? scheme.onPrimary,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
     return AnimatedContainer(
       duration: miuix && MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -116,51 +164,26 @@ class _PlayingSongTileState extends State<PlayingSongTile> {
           // The outer Squircle owns the only row highlight in Miuix mode.
           tileColor: miuix ? Colors.transparent : null,
           selectedTileColor: miuix ? Colors.transparent : null,
-          leading: SizedBox.square(
-            dimension: 48,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(
-                  child:
-                      widget.leading ??
-                      CoverArt(
-                        app: widget.app,
-                        track: widget.track,
-                        borderRadius: miuix
-                            ? MiuixSongRowStyle.coverRadius
-                            : 10,
-                      ),
-                ),
-                if (_isCurrent)
-                  Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: DecoratedBox(
-                      decoration: miuix
-                          ? ShapeDecoration(
-                              color: palette!.primary,
-                              shape: const MiuixSquircleBorder(cornerRadius: 5),
-                            )
-                          : BoxDecoration(
-                              color: scheme.primary,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 3,
-                          vertical: 2,
-                        ),
-                        child: PlaybackEqualizer(
-                          playing: _isPlaying,
-                          color: palette?.onPrimary ?? scheme.onPrimary,
-                        ),
+          leading: widget.trackPosition == null
+              ? artwork
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 24,
+                      child: Text(
+                        '${widget.trackPosition}',
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
                       ),
                     ),
-                  ),
-              ],
-            ),
-          ),
+                    const SizedBox(width: 8),
+                    artwork,
+                  ],
+                ),
           title: Text(
             widget.title,
             maxLines: 1,
@@ -246,10 +269,10 @@ class _PlaybackEqualizerState extends State<PlaybackEqualizer>
   @override
   Widget build(BuildContext context) {
     if (!widget.playing) {
-      return Icon(Icons.pause_rounded, size: 14, color: widget.color);
+      return SylphyIcon(Icons.pause_rounded, size: 14, color: widget.color);
     }
     if (MediaQuery.disableAnimationsOf(context)) {
-      return Icon(Icons.equalizer_rounded, size: 14, color: widget.color);
+      return SylphyIcon(Icons.equalizer_rounded, size: 14, color: widget.color);
     }
     return AnimatedBuilder(
       animation: _controller,

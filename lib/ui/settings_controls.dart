@@ -3,7 +3,22 @@ import 'package:flutter_miuix/miuix.dart';
 
 import '../core/appearance.dart';
 import 'design_system/miuix_adaptive.dart';
+import 'design_system/iconography.dart';
+import 'design_system/glass_surface.dart';
 import 'miuix/miuix_iconography.dart';
+
+/// Settings use a neutral page and raised (not elevated) group surfaces.
+Color miuixSettingsBackground(BuildContext context) {
+  final colors = MiuixTheme.of(context).colors;
+  return Theme.of(context).brightness == Brightness.dark
+      ? colors.surface
+      : Color.alphaBlend(colors.onSurface.withValues(alpha: .045), colors.surface);
+}
+
+Color _miuixSettingsCard(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+        ? MiuixTheme.of(context).colors.surfaceContainer
+        : Colors.white;
 
 class SettingsIcon extends StatelessWidget {
   const SettingsIcon(this.icon, {super.key, this.size, this.color});
@@ -14,16 +29,36 @@ class SettingsIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final directional = icon == Icons.chevron_right ||
+        icon == Icons.chevron_right_rounded ||
+        icon == Icons.arrow_back ||
+        icon == Icons.arrow_back_rounded ||
+        icon == Icons.close ||
+        icon == Icons.close_rounded ||
+        icon == Icons.chevron_left ||
+        icon == Icons.chevron_left_rounded ||
+        icon == Icons.clear;
     if (!SylphyMiuixStyle.enabled(context)) {
-      return Icon(icon, size: size, color: color);
+      return SylphyIcon(
+        icon,
+        size: size,
+        color: color,
+        highlighted: !directional,
+      );
     }
 
     final colors = MiuixTheme.of(context).colors;
+    final tint = color ?? (directional
+        ? colors.onSurfaceVariantActions
+        : colors.primary);
+    if (SylphyIconScope.of(context) != UiIconFamily.material) {
+      return SylphyIcon(icon, size: size, color: tint);
+    }
     if (icon == Icons.chevron_right || icon == Icons.chevron_right_rounded) {
       return MiuixIcon(
         vector: MiuixIcons.basic.arrowRight,
         size: size ?? 11,
-        tint: color ?? colors.onSurfaceVariantActions,
+        tint: tint,
       );
     }
 
@@ -31,25 +66,70 @@ class SettingsIcon extends StatelessWidget {
     return MiuixIcon(
       icon: SylphyMiuixIconography.rounded(icon),
       size: size ?? theme.size,
-      tint: color ?? theme.color ?? colors.onSurfaceVariantActions,
+      tint: tint,
     );
   }
 }
 
 Widget? settingsBackButton(BuildContext context) {
-  if (!SylphyMiuixStyle.enabled(context)) return null;
+  if (!SylphyMiuixStyle.enabled(context) &&
+      SylphyIconScope.of(context) == UiIconFamily.material) return null;
   final route = ModalRoute.of(context);
   if (route?.impliesAppBarDismissal != true) return null;
 
   return ActionIconTheme(
     data: ActionIconThemeData(
-      backButtonIconBuilder: (_) => const SettingsIcon(Icons.arrow_back),
-      closeButtonIconBuilder: (_) => const SettingsIcon(Icons.close),
+      backButtonIconBuilder: (_) => const SylphyNavigationGlyph(Icons.arrow_back),
+      closeButtonIconBuilder: (_) => const SylphyNavigationGlyph(Icons.close),
     ),
     child: route is PageRoute && route.fullscreenDialog
         ? const CloseButton()
         : const BackButton(),
   );
+}
+
+/// Inset selection surface for grouped Miuix choices. A dedicated widget
+/// lets SettingsGroup retain its ordinary preference-row separators.
+class SettingsChoiceHighlight extends StatelessWidget {
+  const SettingsChoiceHighlight({
+    super.key,
+    required this.selected,
+    required this.child,
+  });
+
+  final bool selected;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      child: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: selected
+              ? Color.alphaBlend(
+                  theme.colorScheme.primary.withValues(
+                    alpha: theme.brightness == Brightness.dark ? .16 : .09,
+                  ),
+                  _miuixSettingsCard(context),
+                )
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 class SettingsGroup extends StatelessWidget {
@@ -64,11 +144,139 @@ class SettingsGroup extends StatelessWidget {
   final IconData? icon;
   final List<Widget> children;
 
+  // Only separate adjacent preference rows. Composite controls and their
+  // explanatory text remain grouped, with no extra divider inserted.
+  bool _isPreferenceRow(Widget widget) =>
+      widget is ListTile ||
+      widget is SwitchListTile ||
+      widget is CheckboxListTile ||
+      widget is SettingsChoiceHighlight;
+
+  bool _isMiuixPreferenceRow(Widget widget) =>
+      _isPreferenceRow(widget) ||
+      widget is MiuixSwitchPreference ||
+      widget is MiuixWindowDropdownPreference ||
+      widget is SettingsSelect ||
+      widget is SettingsSlider;
+
+  // Convert only ordinary text switches. Complex custom widgets retain
+  // their original rendering and callbacks.
+  Widget _miuixRow(Widget widget) {
+    if (widget is SwitchListTile &&
+        widget.title is Text &&
+        (widget.title as Text).data != null &&
+        (widget.subtitle == null ||
+            (widget.subtitle is Text && (widget.subtitle as Text).data != null))) {
+      final change = widget.onChanged;
+      return MiuixSwitchPreference(
+        key: widget.key,
+        title: (widget.title as Text).data!,
+        summary: (widget.subtitle as Text?)?.data,
+        startAction: widget.secondary == null
+            ? null
+            : Opacity(
+                opacity: change == null ? .4 : 1,
+                child: SizedBox.square(
+                  dimension: 32,
+                  child: Center(child: widget.secondary),
+                ),
+              ),
+        value: widget.value,
+        enabled: change != null,
+        onChanged: change ?? (_) {},
+        insideMargin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      );
+    }
+    return widget;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final miuix = SylphyMiuixStyle.enabled(context);
+    final headingColor = theme.colorScheme.onSurfaceVariant;
+    if (miuix) {
+      final colors = MiuixTheme.of(context).colors;
+      final cardColor = _miuixSettingsCard(context);
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (title != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 10),
+                child: Text(
+                  title!,
+                  style: TextStyle(
+                    color: colors.onSurfaceVariantSummary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ClipPath(
+              clipper: const ShapeBorderClipper(
+                shape: MiuixSquircleBorder(cornerRadius: 24),
+              ),
+              child: MiuixCard(
+                cornerRadius: 24,
+                colors: MiuixCardColors(
+                  color: cardColor,
+                  contentColor: colors.onSurface,
+                ),
+                child: Material(
+                  // Keep preference ink and highlights on an opaque card
+                  // surface rather than the surrounding page material.
+                  color: cardColor,
+                  child: Theme(
+                    data: theme.copyWith(
+                      listTileTheme: theme.listTileTheme.copyWith(
+                        titleTextStyle: TextStyle(
+                          color: colors.onSurface,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        subtitleTextStyle: TextStyle(
+                          color: colors.onSurfaceVariantSummary,
+                          fontSize: 13,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                        minTileHeight: 56,
+                        minVerticalPadding: 10,
+                        minLeadingWidth: 28,
+                        horizontalTitleGap: 12,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < children.length; i++) ...[
+                          if (i > 0 &&
+                              _isMiuixPreferenceRow(children[i - 1]) &&
+                              _isMiuixPreferenceRow(children[i]))
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(start: 56),
+                              child: Divider(
+                                height: 1,
+                                thickness: .7,
+                                color: colors.dividerLine.withValues(alpha: .60),
+                              ),
+                            ),
+                          _miuixRow(children[i]),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -81,7 +289,7 @@ class SettingsGroup extends StatelessWidget {
                     SettingsIcon(
                       icon,
                       size: 18,
-                      color: theme.colorScheme.primary,
+                      color: headingColor,
                     ),
                     const SizedBox(width: 8),
                   ],
@@ -89,7 +297,8 @@ class SettingsGroup extends StatelessWidget {
                     child: Text(
                       title,
                       style: theme.textTheme.titleSmall?.copyWith(
-                        color: theme.colorScheme.primary,
+                        color: headingColor,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -97,9 +306,24 @@ class SettingsGroup extends StatelessWidget {
               ),
             ),
           SylphyAdaptiveCard(
+            cornerRadius: miuix ? 24 : 20,
+            materialFilled: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0 &&
+                      _isPreferenceRow(children[i - 1]) &&
+                      _isPreferenceRow(children[i]))
+                    Divider(
+                      height: 1,
+                      indent: 16,
+                      endIndent: 16,
+                      color: theme.colorScheme.outlineVariant.withValues(alpha: .40),
+                    ),
+                  children[i],
+                ],
+              ],
             ),
           ),
         ],
@@ -129,6 +353,47 @@ class SettingsSelect<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
+      final miuix = SylphyMiuixStyle.enabled(context);
+      final entries = labels.entries.toList();
+      final index = entries.indexWhere((entry) => entry.key == value);
+      if (miuix && index >= 0) {
+        // Use a full-width segmented pill for compact, readable choices.
+        final scale = MediaQuery.textScalerOf(context).scale(14);
+        final widthPerOption = (constraints.maxWidth - 40) / entries.length;
+        final fits = entries.length >= 2 && entries.length <= 4 &&
+            entries.every((entry) => entry.value.runes.length * scale + 12 <= widthPerOption);
+        if (fits) {
+          return MiuixBasicComponent(
+            title: title,
+            summary: description,
+            startAction: icon == null ? null : SizedBox.square(
+              dimension: 32,
+              child: Center(child: SettingsIcon(icon!)),
+            ),
+            enabled: onChanged != null,
+            insideMargin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            bottomAction: _MiuixSettingsSegments(
+              labels: entries.map((entry) => entry.value).toList(),
+              selectedIndex: index,
+              onSelect: onChanged == null
+                  ? null
+                  : (i) => onChanged!(entries[i].key),
+            ),
+          );
+        }
+        return MiuixWindowDropdownPreference(
+          title: title,
+          summary: description,
+          startAction: icon == null ? null : SizedBox.square(
+              dimension: 32,
+              child: Center(child: SettingsIcon(icon!)),
+            ),
+          items: entries.map((entry) => entry.value).toList(),
+          selectedIndex: index,
+          enabled: onChanged != null,
+          onSelectedIndexChange: (i) => onChanged?.call(entries[i].key),
+        );
+      }
       final inline =
           constraints.maxWidth >= 440 &&
           MediaQuery.textScalerOf(context).scale(16) <= 20;
@@ -165,6 +430,87 @@ class SettingsSelect<T> extends StatelessWidget {
   );
 }
 
+/// Resting HyperOS segmented control: one neutral track, inset selection,
+/// no glass shader or individual outlines. Native Miuix press handling.
+class _MiuixSettingsSegments extends StatelessWidget {
+  const _MiuixSettingsSegments({
+    required this.labels,
+    required this.selectedIndex,
+    required this.onSelect,
+  });
+
+  final List<String> labels;
+  final int selectedIndex;
+  final ValueChanged<int>? onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MiuixTheme.of(context).colors;
+    final enabled = onSelect != null;
+    return Opacity(
+      opacity: enabled ? 1 : .5,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: colors.secondary,
+          shape: const StadiumBorder(),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Row(
+            children: [
+              for (var i = 0; i < labels.length; i++)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: i == selectedIndex,
+                    enabled: enabled,
+                    child: MiuixPressable(
+                      onPressed: enabled ? () => onSelect!(i) : null,
+                      enabled: enabled,
+                      shape: const StadiumBorder(),
+                      feedbackType: MiuixPressFeedbackType.sink,
+                      sinkAmount: .98,
+                      child: AnimatedContainer(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 160),
+                        curve: Curves.easeOutCubic,
+                        constraints: const BoxConstraints(minHeight: 36),
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 6,
+                        ),
+                        decoration: ShapeDecoration(
+                          shape: const StadiumBorder(),
+                          color: i == selectedIndex
+                              ? _miuixSettingsCard(context)
+                              : Colors.transparent,
+                        ),
+                        child: Text(
+                          labels[i],
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: i == selectedIndex
+                                ? colors.onSurface
+                                : colors.onSurfaceVariantSummary,
+                            fontWeight: i == selectedIndex
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class SettingsSlider extends StatelessWidget {
   const SettingsSlider({
     super.key,
@@ -188,7 +534,29 @@ class SettingsSlider extends StatelessWidget {
   final ValueChanged<double> onChanged;
 
   @override
-  Widget build(BuildContext context) => ListTile(
+  Widget build(BuildContext context) {
+    if (SylphyMiuixStyle.enabled(context)) {
+      final colors = MiuixTheme.of(context).colors;
+      return MiuixSliderPreference(
+        title: title,
+        startAction: icon == null ? null : SizedBox.square(
+              dimension: 32,
+              child: Center(child: SettingsIcon(icon!)),
+            ),
+        endActions: [
+          Text(formatValue(value), style: TextStyle(color: colors.primary)),
+        ],
+        min: min,
+        max: max,
+        steps: divisions == null || divisions! <= 1 ? 0 : divisions! - 1,
+        value: value,
+        sliderHeight: 28,
+        onValueChange: (next) => onChanged(
+          divisions == 1 ? (next < (min + max) / 2 ? min : max) : next,
+        ),
+      );
+    }
+    return ListTile(
     leading: icon == null ? null : SettingsIcon(icon!),
     title: Text(title),
     subtitle: Column(
@@ -206,7 +574,8 @@ class SettingsSlider extends StatelessWidget {
         ),
       ],
     ),
-  );
+    );
+  }
 }
 
 class LyricFontSizeSlider extends StatefulWidget {
@@ -274,7 +643,20 @@ class _LyricFontSizeSliderState extends State<LyricFontSizeSlider> {
           Text(label, textAlign: TextAlign.center),
           Semantics(
             label: '歌词字号',
-            child: Slider(
+            child: SylphyMiuixStyle.enabled(context)
+                ? MiuixSlider(
+                    max: (sizes.length - 1).toDouble(),
+                    steps: sizes.length > 2 ? sizes.length - 2 : 0,
+                    value: step.toDouble(),
+                    onValueChanged: (value) => setState(() {
+                      _adjustment++;
+                      _previewStep = value.round();
+                    }),
+                    onValueChangeFinished: () => _save(
+                      (_previewStep ?? step).toDouble(),
+                    ),
+                  )
+                : Slider(
               max: (sizes.length - 1).toDouble(),
               divisions: sizes.length - 1,
               value: step.toDouble(),

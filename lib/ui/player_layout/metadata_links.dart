@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../../core/app_controller.dart';
 import '../../core/models.dart';
 import '../../data/library_catalog.dart';
-import '../library_browser.dart';
+import '../library_group_page.dart';
 import '../track_actions.dart';
 import 'metadata_text.dart';
-import '../design_system/adaptive_collapsing_chrome.dart';
+import '../plugin_visual_text.dart';
 
 class PlayerMetadataLinks extends StatelessWidget {
   const PlayerMetadataLinks({
@@ -15,7 +15,7 @@ class PlayerMetadataLinks extends StatelessWidget {
     required this.track,
     required this.style,
     required this.textAlign,
-    this.preview = false,
+    this.preview = false,this.effects,
   });
 
   final SylphyApp app;
@@ -23,9 +23,32 @@ class PlayerMetadataLinks extends StatelessWidget {
   final TextStyle style;
   final TextAlign textAlign;
   final bool preview;
+  final PluginTextEffects? effects;
 
-  void _open(BuildContext context, bool album) {
-    final t = track!;
+  Future<void> _open(BuildContext context, bool album) async {
+    var t = track!;
+    if (!album) {
+      final artists = t.artistNames;
+      if (artists.length > 1) {
+        final selected = await showDialog<String>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: const Text('选择艺术家'),
+            children: [
+              for (final artist in artists)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, artist),
+                  child: Text(artist),
+                ),
+            ],
+          ),
+        );
+        if (selected == null || !context.mounted) return;
+        t = t.forArtist(selected);
+      } else if (artists.isNotEmpty) {
+        t = t.forArtist(artists.single);
+      }
+    }
     // Match the catalog's normalization of each field independently.
     final key = album
         ? '${(t.albumArtist.isEmpty ? t.artist : t.albumArtist).trim().toLowerCase()}|${t.album.trim().toLowerCase()}'
@@ -33,17 +56,14 @@ class PlayerMetadataLinks extends StatelessWidget {
     Navigator.push<void>(
       context,
       MaterialPageRoute(
-        builder: (context) => Scaffold(
-          appBar: sylphyGradientAppBar(title: Text(album ? t.album : t.artist)),
-          body: LibraryBrowser(
-            app: app,
-            query: const CatalogQuery().songsIn(
-              album ? 'album' : 'artist',
-              key,
-            ),
-            onAction: (action, track) =>
-                performTrackAction(context, app, action, track),
-          ),
+        builder: (context) => LibraryGroupPage(
+          app: app,
+          track: t,
+          album: album,
+          query: CatalogQuery(sort: album ? 'track_number' : 'name')
+              .songsIn(album ? 'album' : 'artist', key),
+          onAction: (action, track) =>
+              performTrackAction(context, app, action, track),
         ),
       ),
     );
@@ -64,20 +84,20 @@ class PlayerMetadataLinks extends StatelessWidget {
     Widget link(String text, bool isAlbum, double width) => SizedBox(
       width: width,
       child: Semantics(
-        button: !preview && track != null && text.trim().isNotEmpty,
+        button: !preview && track != null && !track!.displayOnly && text.trim().isNotEmpty,
         child: MouseRegion(
-          cursor: !preview && track != null && text.trim().isNotEmpty
+          cursor: !preview && track != null && !track!.displayOnly && text.trim().isNotEmpty
               ? SystemMouseCursors.click
               : MouseCursor.defer,
           child: GestureDetector(
             key: ValueKey(isAlbum ? 'player-open-album' : 'player-open-artist'),
             behavior: HitTestBehavior.opaque,
-            onTap: preview || track == null || text.trim().isEmpty
+            onTap: preview || track == null || track!.displayOnly || text.trim().isEmpty
                 ? null
                 : () => _open(context, isAlbum),
             child: PlayerMetadataText(
               text: text.isEmpty ? (isAlbum ? '未知专辑' : '未知艺术家') : text,
-              style: style,
+              style: style,effects:effects,
               alignment: alignment,
               textAlign: textAlign,
             ),
@@ -118,7 +138,7 @@ class PlayerMetadataLinks extends StatelessWidget {
                 width: separatorWidth,
                 child: PlayerMetadataText(
                   text: ' · ',
-                  style: style,
+                  style: style,effects:effects,
                   alignment: alignment,
                   textAlign: TextAlign.center,
                 ),

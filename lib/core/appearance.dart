@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -8,11 +9,26 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 import 'package:flutter/material.dart';
 
+import 'root_contract.dart';
 import '../data/app_db.dart';
 
 /// Colour policy for a lyric surface. The desktop overlay currently supports
 /// system/fixed; album colour is only used on the in-app full-lyrics page.
 enum LyricColorMode { album, system, fixed }
+
+/// Full-screen lyric presentation, independent of font size and color policy.
+enum LyricVisualTheme {
+  classic('经典'),
+  mist('雾光'),
+  ocean('深海'),
+  sunset('余晖'),
+  neon('霓虹'),
+  starlight('星辉'),
+  skyline('浮光沉际');
+
+  const LyricVisualTheme(this.label);
+  final String label;
+}
 
 enum LyricPageWeight {
   light('细', FontWeight.w300),
@@ -33,17 +49,77 @@ enum MiuixDockWidth { short, long }
 
 enum ToolbarFoldMode { always, automatic, never }
 
+enum StatusBarMode { visible, hidden, nowPlaying, landscape }
+
 enum ArtistLibraryLayout { list, grid, compact }
 
 /// User preference. Whether Miuix can render is decided by UiStyleAvailability.
 enum UiStyle { material3, miuix }
 
+/// Icon appearance is independent of the layout and material style.
+enum UiIconFamily { material, cupertino, pui, miui }
+
+enum UiSurfaceMaterial { standard, liquidGlass, hyperGlass, softGlass }
+
+enum OverflowIconDirection { horizontal, vertical }
+
+/// The last main-library category and its existing shared sort preferences.
+@rootModel
+class LibraryViewPreferences {
+  const LibraryViewPreferences({
+    this.view = 0,
+    this.sort = 'name',
+    this.descending = false,
+    this.songsByAdded = false,
+    this.addedDescending = true,
+  });
+
+  final int view;
+  final String sort;
+  final bool descending;
+  final bool songsByAdded;
+  final bool addedDescending;
+
+  static const sortOptions = {'name', 'artist', 'album', 'duration', 'year'};
+
+  factory LibraryViewPreferences.decode(String? saved) {
+    try {
+      final data = jsonDecode(saved ?? '{}');
+      if (data is Map<String, dynamic>) {
+        final view = data['view'];
+        final sort = data['sort'];
+        return LibraryViewPreferences(
+          view: view is int && view >= 0 && view < 4 ? view : 0,
+          sort: sort is String && sortOptions.contains(sort) ? sort : 'name',
+          descending: data['descending'] == true,
+          songsByAdded: data['songsByAdded'] == true,
+          addedDescending: data['addedDescending'] != false,
+        );
+      }
+    } on FormatException {
+      // Old or corrupt settings should not prevent startup.
+    }
+    return const LibraryViewPreferences();
+  }
+
+  String encode() => jsonEncode({
+    'view': view,
+    'sort': sort,
+    'descending': descending,
+    'songsByAdded': songsByAdded,
+    'addedDescending': addedDescending,
+  });
+}
+
+@rootModule
 class Appearance extends ChangeNotifier {
   Appearance(this.db);
   final AppDb db;
   static const defaultSeed = Color(0xff5094b2);
   ThemeMode mode = ThemeMode.system;
   UiStyle uiStyle = UiStyle.material3;
+  UiIconFamily _iconFamily = UiIconFamily.material;
+  UiIconFamily get iconFamily => _iconFamily;
   Color seed = defaultSeed;
   LyricColorMode lyricPageColorMode = LyricColorMode.album;
   Color lyricPageFixedColor = const Color(0xffd5f1ea);
@@ -57,10 +133,33 @@ class Appearance extends ChangeNotifier {
   Future<void> _backgroundWork = Future.value();
   Future<void> _coverFlowWork = Future.value();
   Future<void> _uiStyleWork = Future.value();
-  bool _miuixLiquidGlass = false;
-  bool get miuixLiquidGlass => _miuixLiquidGlass;
+  Future<void> _libraryViewWork = Future.value();
+  static const _libraryViewKey = 'ui_library_view_preferences';
+  LibraryViewPreferences _libraryViewPreferences =
+      const LibraryViewPreferences();
+  LibraryViewPreferences get libraryViewPreferences => _libraryViewPreferences;
+
+  /// Update immediately and serialize snapshots so quick successive selections
+  /// cannot overwrite the most recent one. Shutdown drains pending writes.
+  Future<void> saveLibraryView(LibraryViewPreferences preferences) {
+    if (_closed) return Future.value();
+    _libraryViewPreferences = preferences;
+    final operation = _libraryViewWork.then(
+      (_) => db.setSetting(_libraryViewKey, preferences.encode()),
+    );
+    _libraryViewWork = operation.catchError((Object _) {});
+    return operation;
+  }
+  UiSurfaceMaterial _surfaceMaterial = UiSurfaceMaterial.standard;
+  UiSurfaceMaterial get surfaceMaterial => _surfaceMaterial;
+  bool get miuixLiquidGlass => _surfaceMaterial != UiSurfaceMaterial.standard;
+  OverflowIconDirection _overflowDirection = OverflowIconDirection.horizontal;
+  OverflowIconDirection get overflowDirection => _overflowDirection;
   MiuixDockWidth _miuixDockWidth = MiuixDockWidth.short;
   MiuixDockWidth get miuixDockWidth => _miuixDockWidth;
+  static const _statusBarModeKey = 'ui_status_bar_mode';
+  StatusBarMode _statusBarMode = StatusBarMode.visible;
+  StatusBarMode get statusBarMode => _statusBarMode;
   static const _toolbarFoldModeKey = 'ui_toolbar_fold_mode';
   ToolbarFoldMode _toolbarFoldMode = ToolbarFoldMode.always;
   ToolbarFoldMode get toolbarFoldMode => _toolbarFoldMode;
@@ -104,6 +203,13 @@ class Appearance extends ChangeNotifier {
     await db.setSetting('ui_library_categories', '$next');
   }
 
+  Future<void> setIconFamily(UiIconFamily next) => _updateUiStyle(() async {
+    if (_iconFamily == next) return false;
+    await db.setSetting('ui_icon_family', next.name);
+    _iconFamily = next;
+    return true;
+  });
+
   Future<void> setUiStyle(UiStyle next) => _updateUiStyle(() async {
     if (uiStyle == next) return false;
     await db.setSetting('ui_style', next.name);
@@ -111,10 +217,21 @@ class Appearance extends ChangeNotifier {
     return true;
   });
 
-  Future<void> setMiuixLiquidGlass(bool enabled) => _updateUiStyle(() async {
-    if (_miuixLiquidGlass == enabled) return false;
-    await db.setSetting('ui_miuix_liquid_glass', '$enabled');
-    _miuixLiquidGlass = enabled;
+  Future<void> setMiuixLiquidGlass(bool enabled) =>
+      setSurfaceMaterial(enabled ? UiSurfaceMaterial.liquidGlass : UiSurfaceMaterial.standard);
+
+  Future<void> setSurfaceMaterial(UiSurfaceMaterial material) => _updateUiStyle(() async {
+    if (_surfaceMaterial == material) return false;
+    await db.setSetting('ui_surface_material', material.name);
+    await db.setSetting('ui_miuix_liquid_glass', '${material != UiSurfaceMaterial.standard}');
+    _surfaceMaterial = material;
+    return true;
+  });
+
+  Future<void> setOverflowDirection(OverflowIconDirection direction) => _updateUiStyle(() async {
+    if (_overflowDirection == direction) return false;
+    await db.setSetting('ui_overflow_direction', direction.name);
+    _overflowDirection = direction;
     return true;
   });
 
@@ -125,6 +242,13 @@ class Appearance extends ChangeNotifier {
         _miuixDockWidth = width;
         return true;
       });
+
+  Future<void> setStatusBarMode(StatusBarMode mode) => _updateUiStyle(() async {
+    if (_statusBarMode == mode) return false;
+    await db.setSetting(_statusBarModeKey, mode.name);
+    _statusBarMode = mode;
+    return true;
+  });
 
   Future<void> setToolbarFoldMode(ToolbarFoldMode mode) =>
       _updateUiStyle(() async {
@@ -157,7 +281,8 @@ class Appearance extends ChangeNotifier {
 
   double lyricFontSize = 24;
   LyricPageWeight lyricPageWeight = LyricPageWeight.standard;
-  bool lyricSkylineEnabled = false;
+  LyricVisualTheme lyricTheme = LyricVisualTheme.classic;
+  bool get lyricSkylineEnabled => lyricTheme == LyricVisualTheme.skyline;
   double miniLyricFontSize = 20;
   static const _largeLyricFont = 28.0;
   static const _extraLargeLyricFont = _largeLyricFont * 2;
@@ -209,6 +334,9 @@ class Appearance extends ChangeNotifier {
   }
 
   Future<void> initialize() async {
+    _libraryViewPreferences = LibraryViewPreferences.decode(
+      await db.setting(_libraryViewKey),
+    );
     final savedArtistLayout = await db.setting(_artistLibraryLayoutKey);
     _artistLibraryLayout = ArtistLibraryLayout.values.firstWhere(
       (layout) => layout.name == savedArtistLayout,
@@ -216,16 +344,36 @@ class Appearance extends ChangeNotifier {
     );
     albumCoverFlow = await db.setting('ui_album_cover_flow') == 'true';
     playlistCoverFlow = await db.setting('ui_playlist_cover_flow') == 'true';
+    final savedIconFamily = await db.setting('ui_icon_family');
+    _iconFamily = UiIconFamily.values.firstWhere(
+      (family) => family.name == savedIconFamily,
+      orElse: () => UiIconFamily.material,
+    );
     final savedStyle = await db.setting('ui_style');
     uiStyle = UiStyle.values.firstWhere(
       (value) => value.name == savedStyle,
       orElse: () => UiStyle.material3,
     );
-    _miuixLiquidGlass = await db.setting('ui_miuix_liquid_glass') == 'true';
+    final savedMaterial = await db.setting('ui_surface_material');
+    final legacyGlass = await db.setting('ui_miuix_liquid_glass') == 'true';
+    _surfaceMaterial = UiSurfaceMaterial.values.firstWhere(
+      (material) => material.name == savedMaterial,
+      orElse: () => legacyGlass ? UiSurfaceMaterial.liquidGlass : UiSurfaceMaterial.standard,
+    );
+    final savedOverflow = await db.setting('ui_overflow_direction');
+    _overflowDirection = OverflowIconDirection.values.firstWhere(
+      (direction) => direction.name == savedOverflow,
+      orElse: () => OverflowIconDirection.horizontal,
+    );
     final savedDockWidth = await db.setting('ui_miuix_dock_width');
     _miuixDockWidth = MiuixDockWidth.values.firstWhere(
       (width) => width.name == savedDockWidth,
       orElse: () => MiuixDockWidth.short,
+    );
+    final savedStatusBarMode = await db.setting(_statusBarModeKey);
+    _statusBarMode = StatusBarMode.values.firstWhere(
+      (mode) => mode.name == savedStatusBarMode,
+      orElse: () => StatusBarMode.visible,
     );
     final savedFoldMode = await db.setting(_toolbarFoldModeKey);
     _toolbarFoldMode =
@@ -316,8 +464,14 @@ class Appearance extends ChangeNotifier {
     if (desktopFont != null && desktopFont.isFinite) {
       desktopLyricFontSize = desktopFont.clamp(12.0, 40.0);
     }
-    lyricSkylineEnabled =
-        await db.setting('ui_lyric_skyline_enabled') == 'true';
+    final savedLyricTheme = await db.setting('ui_lyric_theme');
+    final legacySkyline = await db.setting('ui_lyric_skyline_enabled') == 'true';
+    lyricTheme = LyricVisualTheme.values.firstWhere(
+      (theme) => theme.name == savedLyricTheme,
+      orElse: () => legacySkyline
+          ? LyricVisualTheme.skyline
+          : LyricVisualTheme.classic,
+    );
     final font = double.tryParse(await db.setting('ui_lyrics_font_size') ?? '');
     if (font != null && font.isFinite) {
       lyricFontSize = nearestLyricFontSize(font);
@@ -347,6 +501,7 @@ class Appearance extends ChangeNotifier {
     double? lyricFont,
     LyricPageWeight? lyricPageWeight,
     bool? lyricSkyline,
+    LyricVisualTheme? lyricTheme,
     double? miniLyricFont,
     LyricColorMode? lyricPageColorMode,
     Color? lyricPageFixedColor,
@@ -396,8 +551,15 @@ class Appearance extends ChangeNotifier {
     if (lyricPageWeight != null) {
       await db.setSetting('ui_lyric_page_weight', lyricPageWeight.name);
     }
-    if (lyricSkyline != null) {
-      await db.setSetting('ui_lyric_skyline_enabled', '$lyricSkyline');
+    final nextLyricTheme = lyricTheme ?? (lyricSkyline == null
+        ? null
+        : lyricSkyline ? LyricVisualTheme.skyline : LyricVisualTheme.classic);
+    if (nextLyricTheme != null) {
+      await db.setSetting('ui_lyric_theme', nextLyricTheme.name);
+      await db.setSetting(
+        'ui_lyric_skyline_enabled',
+        '${nextLyricTheme == LyricVisualTheme.skyline}',
+      );
     }
     if (miniLyricFont != null) {
       await db.setSetting('ui_mini_lyrics_font_size', '$miniLyricFont');
@@ -441,7 +603,7 @@ class Appearance extends ChangeNotifier {
     this.miniPlayerBarStyle = miniPlayerBarStyle ?? this.miniPlayerBarStyle;
     lyricFontSize = lyricFont ?? lyricFontSize;
     this.lyricPageWeight = lyricPageWeight ?? this.lyricPageWeight;
-    lyricSkylineEnabled = lyricSkyline ?? lyricSkylineEnabled;
+    this.lyricTheme = nextLyricTheme ?? this.lyricTheme;
     miniLyricFontSize = miniLyricFont ?? miniLyricFontSize;
     this.lyricPageColorMode = lyricPageColorMode ?? this.lyricPageColorMode;
     this.lyricPageFixedColor = lyricPageFixedColor ?? this.lyricPageFixedColor;
@@ -553,6 +715,7 @@ class Appearance extends ChangeNotifier {
     await _backgroundWork;
     await _coverFlowWork;
     await _uiStyleWork;
+    await _libraryViewWork;
     dispose();
   }
 }

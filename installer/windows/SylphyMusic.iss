@@ -40,6 +40,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb,*.zip"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\LICENSES\*.txt"; DestDir: "{app}\LICENSES"; Flags: ignoreversion
 Source: "..\..\docs\THIRD_PARTY_LICENSES.txt"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\..\docs\NATIVE_DEPENDENCIES.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\..\docs\native_licenses\*"; DestDir: "{app}\docs\native_licenses"; Flags: ignoreversion recursesubdirs createallsubdirs

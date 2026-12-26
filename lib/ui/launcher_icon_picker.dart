@@ -262,7 +262,7 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
                         Expanded(
                           child: Text(
                             _name(active.label),
-                            textAlign: TextAlign.right,
+                            textAlign: TextAlign.start,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: textTheme.titleMedium?.copyWith(

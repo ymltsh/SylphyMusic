@@ -1,6 +1,6 @@
 # 文档索引
 
-[项目首页](../README.md) · [协作约定](../AGENTS.md) · [开发指南](../CONTRIBUTING.md) · [发布流程](../update.md) · [当前版本说明](releases/1.1.4-openlist.68.md)
+[项目首页](../README.md) · [协作约定](../AGENTS.md) · [开发指南](../CONTRIBUTING.md) · [发布流程](../update.md) · [当前版本说明](releases/1.1.30-openlist.69.md)
 
 ## 开发与交付
 
@@ -29,7 +29,7 @@
 
 - [Android 媒体通知与原生播放服务](MEDIA3_NOTIFICATION_IMPLEMENTATION.md)
 - [诊断日志（用户主动启用）](DIAGNOSTIC_LOGGING.md)
-- [播放页编辑器（v5）](PLAYER_LAYOUT_EDITOR.md)
+- [播放页编辑器（v6）](PLAYER_LAYOUT_EDITOR.md)
 - [自定义外观](APPEARANCE.md)
 - [Android Miuix 与共享界面规范](MIUIX.md)
 - [横屏与 PC](DESKTOP_LANDSCAPE.md)
@@ -50,6 +50,9 @@
 
 ## 插件开发
 
+- [插件平台设计哲学](PLUGIN_DESIGN_PRINCIPLES.md)
+- [Plugin Root 高级扩展](PLUGIN_ROOT.md)
+- [轻量开放插件平台](PLUGIN_LIGHTWEIGHT_PLATFORM.md)
 - [插件基础设施 0.1](PLUGIN_FOUNDATION.md)
 - [插件安装与授权](PLUGIN_INSTALLATION.md)
 - [QuickJS-NG 运行时](PLUGIN_RUNTIME.md)
@@ -65,11 +68,15 @@
 
 - [通用音乐业务 API](PLUGIN_MUSIC_API.md)
 - [公共歌词扩展契约](PLUGIN_LYRICS_EXTENSIONS.md)
+- [通用音乐业务扩展](PLUGIN_BUSINESS_EXTENSIONS.md)
+- [前台播放目标（实验性）](PLUGIN_PLAYBACK_TARGET.md)
 - [音源 Provider 与临时路由](PLUGIN_SOURCE_PROVIDER.md)
 - [音源界面及实例配置](PLUGIN_SOURCE_UI.md)
 - [播放页组件与视觉样式](PLUGIN_PLAYER_COMPONENTS.md)
 - [插件界面与布局树](PLUGIN_UI.md)
+- [通用资源句柄](PLUGIN_RESOURCES.md)
+- [TCP、UDP、WebSocket 与网络授权](PLUGIN_TRANSPORT.md)
 
 ## 许可证与历史记录
 
-[第三方许可](THIRD_PARTY_LICENSES.txt) · [原生许可](native_licenses/README.md) · [测试素材](../test/fixtures/README.md) · [整理前的设计文档和版本说明](https://github.com/ymltsh/SylphyMusic/tree/1b20fe10126582f7135525f189d74b72fab74b7f/docs)
+[第三方许可](THIRD_PARTY_LICENSES.txt) · [原生许可](native_licenses/README.md) · [测试素材](../test/fixtures/README.md) · [整理前的设计文档和版本说明](https://github.com/ymltsh/SylphyMusic/tree/0c5b6d009defa85e1009ad8a70e535ec7b0e5a20/docs)

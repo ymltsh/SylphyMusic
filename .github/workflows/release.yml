@@ -1,10 +1,14 @@
 name: Publish standard release
 
 on:
+  # One-time 1.1.30+150 all-platform rebuild; other releases remain manual.
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
   workflow_dispatch:
     inputs:
       mode:
-        description: Build signed artifacts only, or publish them and push the update manifest
+        description: Build signed artifacts only, or publish to the channel indicated by pubspec
         required: true
         type: choice
         options: [build_only, publish]
@@ -35,6 +39,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       build: ${{ steps.version.outputs.build }}
+      android_only: ${{ steps.version.outputs.android_only }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -47,19 +52,28 @@ jobs:
           from pathlib import Path
           import release
           m = release.PUB_VERSION.search(Path('pubspec.yaml').read_text())
-          if not m or not release.VERSION.fullmatch(m[1]):
-              raise SystemExit('main must contain a standard x.y.z+build pubspec version')
+          if not m or not release.VERSION.fullmatch(m[1].removesuffix('-beta')):
+              raise SystemExit('main must contain x.y.z[\x2dbeta]+build')
           version, build = m[1], int(m[2])
-          older = release.read_manifest(Path('version.json'))['latest']
-          if not (1 <= build <= 65535 and build > int(older['build']) and
-                  all(int(n) <= 65535 for n in version.split('.')) and
-                  release.release_order({'version': version, 'build': build}) > release.release_order(older)):
-              raise SystemExit('pubspec version/build must be newer than the latest manifest and fit Windows version fields')
+          beta = version.endswith('-beta')
+          android_only = (version, build) == ('1.1.31-beta', 146)
+          if os.environ.get('GITHUB_EVENT_NAME') == 'push' and (version, build) != ('1.1.30', 150):
+              raise SystemExit('One-time push release is only for 1.1.30+150')
+          manifests = ['version.json', 'version-beta.json']
+          for manifest in manifests:
+              older = release.read_manifest(Path(manifest))['latest']
+              if not (1 <= build <= 65535 and build > int(older['build']) and
+                      all(int(n) <= 65535 for n in version.split('-')[0].split('.'))):
+                  raise SystemExit('Build must exceed both channel builds and fit Windows version fields')
+              # Stable releases advance the stable series independently of beta names.
+              if (beta or manifest == 'version.json') and release.release_order({'version': version, 'build': build}) <= release.release_order(older):
+                  raise SystemExit('Release version must be newer than the relevant channel')
           notes = Path('docs/releases') / (version + '.md')
           if not notes.is_file() or not notes.read_text(encoding='utf-8').strip():
               raise SystemExit(f'Missing release notes: {notes}')
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               print(f'version={version}', f'build={build}', sep='\n', file=out)
+              print(f'android_only={str(android_only).lower()}', file=out)
           PY
 
   android:
@@ -75,12 +89,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2 (Windows ZIP extraction fallback)
         with:
-          flutter-version: '3.47.8'
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - name: Audio precision metadata policy
+        if: needs.prepare.outputs.android_only == 'true'
+        run: dart tool/audio_output_precision_test.dart
       - name: Verify production key, then build and explicitly sign APKs
         shell: bash
         env:
@@ -114,7 +131,7 @@ jobs:
           # Flutter/Gradle builds the unsigned binaries. There is no signing
           # configuration in Gradle and signing passwords are not inherited.
           env -u ANDROID_RELEASE_STORE_PASSWORD -u ANDROID_RELEASE_KEY_PASSWORD \
-            SYLPHY_ALLOW_UNSIGNED_RELEASE=1 flutter build apk --release --split-per-abi \
+            SYLPHY_ALLOW_UNSIGNED_RELEASE=1 bash tool/ci_retry_maven.sh flutter build apk --release --split-per-abi \
             --dart-define="SYLPHY_RELEASE_VERSION=$RELEASE_VERSION" \
             --dart-define="SYLPHY_PLUGIN_STORE_PUBLIC_KEY=$SYLPHY_PLUGIN_STORE_PUBLIC_KEY"
           buildtools="$ANDROID_HOME/build-tools/36.0.0"
@@ -159,15 +176,16 @@ jobs:
 
   windows:
     needs: prepare
+    if: needs.prepare.outputs.android_only != 'true'
     runs-on: windows-2022
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2 (Windows ZIP extraction fallback)
         with:
-          flutter-version: '3.47.8'
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
       - name: Ensure Inno Setup 6 is installed
@@ -197,7 +215,7 @@ jobs:
           if-no-files-found: error
 
   linux:
-    if: inputs.include_linux_deb
+    if: (inputs.include_linux_deb || github.event_name == 'push') && !endsWith(needs.prepare.outputs.version, '-beta')
     needs: prepare
     runs-on: ubuntu-24.04
     timeout-minutes: 50
@@ -205,15 +223,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2 (Windows ZIP extraction fallback)
         with:
-          flutter-version: '3.47.8'
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
       - name: Install Linux build and packaging dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev libmpv-dev dpkg-dev binutils default-jre-headless patchelf
+          bash tool/ci_ubuntu_dependencies.sh clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev libmpv-dev dpkg-dev binutils default-jre-headless patchelf
       - run: flutter pub get --enforce-lockfile
       - name: Build experimental Linux DEB
         env:
@@ -231,7 +248,7 @@ jobs:
           if-no-files-found: error
 
   macos:
-    if: inputs.include_macos_experimental
+    if: (inputs.include_macos_experimental || github.event_name == 'push') && !endsWith(needs.prepare.outputs.version, '-beta')
     needs: prepare
     runs-on: macos-15
     timeout-minutes: 40
@@ -239,9 +256,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2 (Windows ZIP extraction fallback)
         with:
-          flutter-version: '3.47.8'
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
       - name: Generate an experimental macOS runner
@@ -283,6 +300,7 @@ jobs:
           lipo -archs "$bundle/Contents/MacOS/$binary"
           mkdir -p dist/macos/payload
           cp LICENSE dist/macos/payload/
+          cp -R LICENSES dist/macos/payload/
           cp docs/THIRD_PARTY_LICENSES.txt docs/NATIVE_DEPENDENCIES.md dist/macos/payload/
           cp -R docs/native_licenses dist/macos/payload/
           printf '%s\n' 'Experimental macOS build. Not notarized. In-app updates are not supported.' > dist/macos/payload/README.txt
@@ -297,11 +315,11 @@ jobs:
 
   publish:
     if: >-
-      ${{ !cancelled() && inputs.mode == 'publish' && github.ref == 'refs/heads/main'
+      ${{ !cancelled() && (inputs.mode == 'publish' || github.event_name == 'push') && github.ref == 'refs/heads/main'
           && needs.prepare.result == 'success' && needs.android.result == 'success'
-          && needs.windows.result == 'success'
-          && (!inputs.include_linux_deb || needs.linux.result == 'success')
-          && (!inputs.include_macos_experimental || needs.macos.result == 'success') }}
+          && (needs.windows.result == 'success' || (needs.prepare.outputs.android_only == 'true' && needs.windows.result == 'skipped'))
+          && (((!inputs.include_linux_deb && github.event_name != 'push') || endsWith(needs.prepare.outputs.version, '-beta')) || needs.linux.result == 'success')
+          && (((!inputs.include_macos_experimental && github.event_name != 'push') || endsWith(needs.prepare.outputs.version, '-beta')) || needs.macos.result == 'success') }}
     needs: [prepare, android, windows, linux, macos]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -310,6 +328,7 @@ jobs:
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
       RELEASE_BUILD: ${{ needs.prepare.outputs.build }}
+      ANDROID_ONLY: ${{ needs.prepare.outputs.android_only }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -337,5 +356,14 @@ jobs:
             sdkmanager 'build-tools;36.0.0'
           fi
           export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
-          python3 release.py --version "$RELEASE_VERSION" --build "$RELEASE_BUILD" \
+          channel=()
+          base_version="$RELEASE_VERSION"
+          if [[ "$RELEASE_VERSION" == *-beta ]]; then
+            channel+=(--beta)
+            base_version="${RELEASE_VERSION%-beta}"
+          fi
+          if [[ "$ANDROID_ONLY" == true ]]; then
+            channel+=(--android-only)
+          fi
+          python3 release.py --version "$base_version" --build "$RELEASE_BUILD" "${channel[@]}" \
             --skip-build --notes-file "docs/releases/$RELEASE_VERSION.md"

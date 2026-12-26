@@ -116,7 +116,7 @@ final _coverStyle = PlayerProperty(
 final _rotation = PlayerProperty(
   key:'rotation',label:'唱片旋转',group:_content,kind:PlayerPropertyKind.flag,
   read:(e)=>e.coverRotation,apply:(e,v)=>e.copyWith(coverRotation:v as bool),
-  visible:(e)=>e.coverStyle==PlayerCoverStyle.vinyl,
+  visible:(e)=>e.coverStyle==PlayerCoverStyle.vinyl || e.visualStyle != null,
 );
 final _fadeStart = _numeric('fadeStart','渐隐范围',_content,0,.95,95,
     (e)=>e.coverFadeStart,(e,v)=>e.copyWith(coverFadeStart:v),unit:'',
@@ -130,7 +130,7 @@ final _fadeDirection = PlayerProperty(
 );
 final _progressStyle = PlayerProperty(
   key:'progressStyle',label:'进度条样式',group:_content,kind:PlayerPropertyKind.choice,
-  choices:const {'classic':'经典','wave':'波浪','segmented':'分段'},
+  choices:const {'classic':'经典','wave':'波浪','segmented':'分段','one':'One','hyper':'Hyper'},
   read:(e)=>e.progressStyle.name,
   apply:(e,v)=>e.copyWith(progressStyle:_enum(PlayerProgressStyle.values,v)),
 );
@@ -138,15 +138,16 @@ final _thickness = _numeric('thickness','轨道粗细',_content,1,8,14,
     (e)=>e.progressThickness,(e,v)=>e.copyWith(progressThickness:v));
 final _amplitude = _numeric('waveAmplitude','波浪振幅',_content,0,8,16,
     (e)=>e.waveAmplitude,(e,v)=>e.copyWith(waveAmplitude:v),
-    visible:(e)=>e.progressStyle==PlayerProgressStyle.wave);
+    visible:(e)=>e.progressStyle==PlayerProgressStyle.wave || e.progressStyle==PlayerProgressStyle.one);
 final _wavelength = _numeric('waveLength','波浪长度',_content,12,64,52,
     (e)=>e.waveLength,(e,v)=>e.copyWith(waveLength:v),
-    visible:(e)=>e.progressStyle==PlayerProgressStyle.wave);
+    visible:(e)=>e.progressStyle==PlayerProgressStyle.wave || e.progressStyle==PlayerProgressStyle.one);
 
 final _schema = <PlayerPart,List<PlayerProperty>>{
   PlayerPart.cover: [_opacity,_radius,_coverStyle,_rotation,_fadeStart,_fadeDirection],
   PlayerPart.title: [_opacity,_color,_fontSize,_fontWeight,_alignment],
   PlayerPart.artist: [_opacity,_color,_fontSize,_fontWeight,_alignment],
+  PlayerPart.audioInfo: [_opacity,_color,_fontSize,_fontWeight,_alignment],
   PlayerPart.lyrics: [_opacity,_color,_fontSize,_fontWeight,_alignment,_lineHeight],
   PlayerPart.progress: [_opacity,_color,_progressStyle,_thickness,_amplitude,_wavelength],
   PlayerPart.quickActions: [_opacity,_color,_spacing],
@@ -159,15 +160,18 @@ final _schema = <PlayerPart,List<PlayerProperty>>{
 List<PlayerProperty> playerProperties(PlayerPart type) => List.unmodifiable(_schema[type]!);
 
 /// Free-canvas constraint, independent of neighboring elements or layer order.
-Rect constrainPlayerBounds(PlayerElement e, Rect raw, Size canvas) {
+Rect constrainPlayerBounds(PlayerElement e, Rect raw, Size canvas, {double? aspectRatio}) {
   final min = e.minimumSize;
-  if (e.square) {
-    final maxSide = math.min(canvas.width,canvas.height);
-    final side = math.min(maxSide,math.max(min.width,math.min(raw.width,raw.height)));
+  final ratio = e.square ? 1.0 : aspectRatio;
+  if (ratio != null) {
+    final maxWidth = math.min(canvas.width,canvas.height*ratio);
+    final minWidth = math.min(maxWidth,math.max(min.width,min.height*ratio));
+    final width = math.min(maxWidth,math.max(minWidth,math.min(raw.width,raw.height*ratio)));
+    final height = width/ratio;
     return Rect.fromLTWH(
-      (raw.center.dx-side/2).clamp(0.0,math.max(0.0,canvas.width-side)),
-      (raw.center.dy-side/2).clamp(0.0,math.max(0.0,canvas.height-side)),
-      side,side,
+      (raw.center.dx-width/2).clamp(0.0,math.max(0.0,canvas.width-width)),
+      (raw.center.dy-height/2).clamp(0.0,math.max(0.0,canvas.height-height)),
+      width,height,
     );
   }
   final width = math.min(canvas.width,math.max(min.width,raw.width));

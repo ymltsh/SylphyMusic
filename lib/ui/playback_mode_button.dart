@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'design_system/iconography.dart';
+
 import '../core/models.dart';
-import '../services/playback.dart';
+import '../plugins/plugin_playback_target.dart';
 
 /// One mutually exclusive mode control, shared by every player surface.
 class PlaybackModeButton extends StatefulWidget {
@@ -10,7 +12,7 @@ class PlaybackModeButton extends StatefulWidget {
     required this.playback,
     this.preview = false,
   });
-  final PlaybackCoordinator playback;
+  final PluginPlaybackTarget playback;
   final bool preview;
   @override
   State<PlaybackModeButton> createState() => _PlaybackModeButtonState();
@@ -47,7 +49,7 @@ class _PlaybackModeButtonState extends State<PlaybackModeButton> {
             : busy || widget.playback.snapshot.tracks.isEmpty
             ? null
             : _cycle,
-        icon: Icon(switch (mode) {
+        icon: SylphyIcon(switch (mode) {
           PlaybackMode.listLoop => Icons.repeat,
           PlaybackMode.singleLoop => Icons.repeat_one,
           PlaybackMode.shuffle => Icons.shuffle,

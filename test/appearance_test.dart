@@ -126,6 +126,44 @@ void main() {
     expect(restored.ambient, isTrue);
     restored.dispose();
   });
+  test('last library view and sorting survive reload in write order', () async {
+    expect(appearance.libraryViewPreferences.view, 0);
+    expect(appearance.libraryViewPreferences.sort, 'name');
+    final first = appearance.saveLibraryView(
+      const LibraryViewPreferences(view: 1, sort: 'artist'),
+    );
+    final last = appearance.saveLibraryView(
+      const LibraryViewPreferences(
+        view: 2,
+        sort: 'year',
+        descending: true,
+        songsByAdded: true,
+        addedDescending: false,
+      ),
+    );
+    await Future.wait([first, last]);
+    final restored = Appearance(db);
+    await restored.initialize();
+    final preferences = restored.libraryViewPreferences;
+    expect(preferences.view, 2);
+    expect(preferences.sort, 'year');
+    expect(preferences.descending, isTrue);
+    expect(preferences.songsByAdded, isTrue);
+    expect(preferences.addedDescending, isFalse);
+    restored.dispose();
+  });
+
+  test('invalid library preferences fall back safely', () async {
+    await db.setSetting('ui_library_view_preferences', '{"view":99,"sort":"bad"}');
+    final restored = Appearance(db);
+    await restored.initialize();
+    expect(restored.libraryViewPreferences.view, 0);
+    expect(restored.libraryViewPreferences.sort, 'name');
+    expect(restored.libraryViewPreferences.addedDescending, isTrue);
+    restored.dispose();
+    expect(LibraryViewPreferences.decode('not json').view, 0);
+  });
+
   test('choosing a background image turns off solid mode', () async {
     await appearance.update(solid: true);
     await appearance.setBackground(File('test/fixtures/cover.png'));

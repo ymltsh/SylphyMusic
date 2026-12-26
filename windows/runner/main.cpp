@@ -2,6 +2,8 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include <algorithm>
+
 #include "flutter_window.h"
 #include "utils.h"
 
@@ -18,12 +20,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
   flutter::DartProject project(L"data");
-  // On Windows, Impeller's ANGLE backend can allocate gigabytes of
-  // multisampled render targets while opening the blurred player view.
-  project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
-
+  // Follow Flutter's default Impeller renderer. Keep an explicit recovery
+  // switch for devices that still hit the ANGLE render-target memory issue.
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
+  if (std::find(command_line_arguments.begin(), command_line_arguments.end(),
+                "--sylphy-skia") != command_line_arguments.end()) {
+    project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
+  }
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);

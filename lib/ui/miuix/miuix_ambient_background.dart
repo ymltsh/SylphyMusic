@@ -28,6 +28,7 @@ class MiuixAmbientBackground extends StatelessWidget {
     final dark =
         showGradient && Theme.of(context).brightness == Brightness.dark;
     final primary = showGradient ? MiuixTheme.of(context).colors.primary : null;
+    final surface = Theme.of(context).colorScheme.surface;
 
     return AppBackground(
       appearance: appearance,
@@ -42,17 +43,13 @@ class MiuixAmbientBackground extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: dark
-                        ? const [
-                            Color(0xFF111A30),
-                            Color(0xFF1D2340),
-                            Color(0xFF161C28),
-                          ]
-                        : const [
-                            Color(0xFFF4F7FF),
-                            Color(0xFFE0E9FF),
-                            Color(0xFFECE8FB),
-                          ],
+                    colors: [
+                      surface,
+                      Color.alphaBlend(
+                        primary.withValues(alpha: dark ? .14 : .08), surface,
+                      ),
+                      surface,
+                    ],
                   ),
                 ),
               ),
@@ -64,7 +61,7 @@ class MiuixAmbientBackground extends StatelessWidget {
                     center: const Alignment(-0.88, 0.68),
                     radius: 1.0,
                     colors: [
-                      primary.withValues(alpha: dark ? 0.21 : 0.23),
+                      primary.withValues(alpha: dark ? 0.13 : 0.12),
                       Colors.transparent,
                     ],
                   ),
@@ -78,8 +75,7 @@ class MiuixAmbientBackground extends StatelessWidget {
                     center: const Alignment(0.92, -0.52),
                     radius: 0.95,
                     colors: [
-                      const Color(0xFFB89BF6)
-                          .withValues(alpha: dark ? 0.16 : 0.27),
+                      primary.withValues(alpha: dark ? 0.08 : 0.07),
                       Colors.transparent,
                     ],
                   ),

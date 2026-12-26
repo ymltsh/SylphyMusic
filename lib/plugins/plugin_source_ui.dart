@@ -59,7 +59,7 @@ Map<String,List<PluginConfigField>> parseSourceConfiguration(Object? raw, Map<St
   final result = <String,List<PluginConfigField>>{};
   for (final entry in raw.entries) {
     final id = entry.key;
-    if (id is! String || !providers.containsKey(id)) throw const FormatException('音源配置未声明提供者');
+    if (id is! String || !providers.containsKey(id)) throw const FormatException('音源配置未声明提供器');
     result[id] = PluginConfigField.parseList(entry.value);
   }
   return Map.unmodifiable(result);

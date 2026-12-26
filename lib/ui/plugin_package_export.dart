@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'design_system/iconography.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../plugins/plugin_store.dart';
@@ -18,7 +19,7 @@ class PluginPackageExport {
       dialogTitle: '保存插件文件',
       fileName: fileName(package),
       bytes: package.exportBytes(),
-      mimeType: 'application/json',
+      mimeType: 'application/zip',
     );
     if (saved != null && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -38,7 +39,7 @@ class PluginPackageExport {
         : null;
     await SharePlus.instance.share(
       ShareParams(
-        files: [XFile.fromData(package.exportBytes(), mimeType: 'application/json')],
+        files: [XFile.fromData(package.exportBytes(), mimeType: 'application/zip')],
         fileNameOverrides: [fileName(package)],
         title: package.manifest.name,
         sharePositionOrigin: origin,
@@ -86,12 +87,12 @@ class _PluginPackageExportActionsState extends State<PluginPackageExportActions>
       if (!Platform.isLinux)
         OutlinedButton.icon(
           onPressed: _busy ? null : () => _run(true),
-          icon: const Icon(Icons.share_outlined),
+          icon: const SylphyIcon(Icons.share_outlined),
           label: const Text('分享插件'),
         ),
       OutlinedButton.icon(
         onPressed: _busy ? null : () => _run(false),
-        icon: const Icon(Icons.save_alt),
+        icon: const SylphyIcon(Icons.save_alt),
         label: const Text('保存插件'),
       ),
     ],
