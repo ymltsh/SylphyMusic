@@ -20,13 +20,14 @@ bash tool/hmos/prepare_mpv.sh "$stage"
 # Populate the stock registrant via Flutter itself against the real public SDK.
 # hvigor will compile ArkTS in OpenHarmony mode; never synthesize HMS types.
 registrant=ohos/entry/src/main/ets/plugins/GeneratedPluginRegistrant.ets
+trap 'r=$?; echo "Failed at public HAP step line $LINENO, exit $r" >&2' ERR
 if ! "$HMOS_FLUTTER" pub get --offline; then
   # Some OH-Flutter releases require Huawei's SDK metadata even to write local
   # properties. Do not invent a descriptor. Use the public, unmodified Huawei
   # 5.1 CLI solely to let Flutter generate its plugin registrations; actual
   # compilation below still uses the public API 26 SDK, never the 5.1 SDK.
   if [[ ! -s .flutter-plugins-dependencies ]] ||
-      ! grep -qs 'FlutterSecureStorageOhosPlugin' "$registrant"; then
+      ! grep -iqs 'flutter_secure_storage' "$registrant"; then
     echo "Preparing stock Flutter plugin generation with public Huawei CLI 5.1"
     cli="$root/generator-sdk"; mkdir -p "$cli"
     base=https://repo.huaweicloud.com/harmonyos/ohpm/5.1.0
@@ -52,7 +53,18 @@ if ! "$HMOS_FLUTTER" pub get --offline; then
   fi
 fi
 test -s .flutter-plugins-dependencies
-grep -q 'FlutterSecureStorageOhosPlugin' "$registrant"
+jq -c '.plugins | to_entries[] | select(.key=="ohos") | [.value[]|{name,native_build}]' .flutter-plugins-dependencies
+# Verify real generated bindings by package rather than assuming Dart/pub and
+# ArkTS class names match; the secure-storage fork has changed class names.
+if [[ ! -s "$registrant" ]]; then
+  echo "Flutter did not generate the expected OHOS registrant"
+  find ohos -iname '*registrant*' -print; exit 1
+fi
+cat "$registrant"
+grep -iq 'secure.storage' "$registrant"
+grep -iq 'sqflite' "$registrant"
+find "$FLUTTER_ROOT/bin/cache" -name '*.har' -printf 'engine HAR: %P\n' | sort
+
 # Pull the release embedding + matching engine through the pinned Flutter SDK.
 "$HMOS_FLUTTER" precache --ohos
 # Flutter creates the correct registrant and dependency declarations. Drop the

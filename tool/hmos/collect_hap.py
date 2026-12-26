@@ -27,6 +27,8 @@ with zipfile.ZipFile(source) as archive:
         raise SystemExit("HAP lacks actual libmpv; refusing to deliver non-playing shell")
     if not any(Path(n).name == "libapp.so" for n in libraries):
         raise SystemExit("HAP lacks compiled Dart application")
+    if "libs/arm64-v8a/libc++_shared.so" not in libraries:
+        raise SystemExit("HAP lacks the shared C++ runtime required by OHOS libmpv")
     if "libs/arm64-v8a/libflutter.so" not in libraries:
         raise SystemExit("HAP lacks the ARM64 Flutter engine")
     if not any(n.endswith("/flutter_assets/AssetManifest.bin") for n in names):

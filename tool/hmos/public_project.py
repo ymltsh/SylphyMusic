@@ -41,6 +41,14 @@ for path in (project / 'hvigor/hvigor-config.json5', project / 'oh-package.json5
 engine = flutter / 'bin/cache/artifacts/engine'
 def har(name):
     found = list(engine.rglob(name))
+    if len(found) > 1:
+        # Architecture-independent embedding HARs can be repeated in the
+        # profile/release/x64 caches. Only select exact-identical copies.
+        import hashlib
+        if len({hashlib.sha256(f.read_bytes()).digest() for f in found}) == 1:
+            found = [found[0]]
+        else:
+            found = [f for f in found if 'ohos-arm64-release' in f.parts]
     if len(found)!=1:
         raise SystemExit(f'Expected exactly one {name} in engine cache, found {found}')
     return found[0]
