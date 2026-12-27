@@ -103,8 +103,10 @@ void main() {
                         calls.add('add');
                         Navigator.of(context).push<void>(
                           MaterialPageRoute(
-                            builder: (_) =>
-                                const Scaffold(body: Text('connection route')),
+                            builder: (_) => Scaffold(
+                              appBar: AppBar(),
+                              body: const Text('connection route'),
+                            ),
                           ),
                         );
                       },
