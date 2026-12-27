@@ -164,7 +164,7 @@ class _AboutPageState extends State<AboutPage> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Text(
-                          '连接你的私人曲库，让喜欢的角色与你交换关于音乐的信。',
+                          '汇集本地与云端音乐，也可以和喜欢的角色交换关于音乐的信。',
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: colors.onSurfaceVariant,
@@ -208,13 +208,39 @@ class _AboutPageState extends State<AboutPage> {
                           child: const Text('测试版'),
                         ),
                       ],
-                      child: ListTile(
-                        leading: const _AboutLeadingIcon(
-                          Icons.alt_route_rounded,
-                        ),
-                        title: const Text('更新渠道'),
-                        subtitle: Text(_beta ? '测试版' : '正式版'),
-                        trailing: const SettingsIcon(Icons.expand_more_rounded),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final stacked =
+                              constraints.maxWidth < 300 ||
+                              MediaQuery.textScalerOf(context).scale(16) > 21;
+                          final value = Text(
+                            _beta ? '测试版' : '正式版',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          );
+                          const arrow = SettingsIcon(
+                            Icons.expand_more_rounded,
+                            size: 20,
+                          );
+                          return ListTile(
+                            leading: const _AboutLeadingIcon(
+                              Icons.alt_route_rounded,
+                            ),
+                            title: const Text('更新渠道'),
+                            subtitle: stacked ? value : null,
+                            trailing: stacked
+                                ? arrow
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      value,
+                                      const SizedBox(width: 4),
+                                      arrow,
+                                    ],
+                                  ),
+                          );
+                        },
                       ),
                     ),
                     _linkTile(
