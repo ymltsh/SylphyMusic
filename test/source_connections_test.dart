@@ -82,6 +82,74 @@ void main() {
     await root.delete(recursive: true);
   });
 
+  Future<bool> keep(SourceProfile s, {String? url, String path = ''}) =>
+      connections.saveWithCurrentLogin(
+        s,
+        name: 'Renamed',
+        url: url ?? s.url,
+        basePath: path,
+        maxDepth: -1,
+        beforeScopeChange: () async {},
+      );
+
+  test(
+    'a local edit does not use credentials or require a valid session',
+    () async {
+      authFails = true; // any attempt to validate would fail
+      await db.updateSyncTime(source.id);
+      await connections.toggle(source.id);
+      final before = (await db.source(source.id))!;
+      expect(await keep(source), isFalse);
+      final after = (await db.source(source.id))!;
+      expect(after.name, 'Renamed');
+      expect(after.enabled, isFalse);
+      expect(after.lastSync, before.lastSync);
+      expect(after.id, before.id);
+      expect(validations, 0);
+      expect(closed, 0);
+    },
+  );
+
+  test('keep-login rejects a different destination or stale source', () async {
+    await expectLater(
+      keep(source, url: 'https://other.invalid'),
+      throwsStateError,
+    );
+    await expectLater(keep(source, url: '${source.url}/new'), throwsStateError);
+    await db.putSource(
+      const SourceProfile(
+        id: 's',
+        name: 'Other',
+        kind: SourceKind.emby,
+        url: 'https://example.invalid',
+        username: 'different',
+      ),
+    );
+    await expectLater(keep(source), throwsStateError);
+    expect((await db.source('s'))!.name, 'Other');
+    expect(validations, 0);
+  });
+
+  test('WebDAV scope verifies current login, not password login; failure keeps old scope', () async {
+    const dav = SourceProfile(
+      id: 'dav',
+      name: 'Test',
+      kind: SourceKind.webdav,
+      url: 'https://dav.invalid',
+      username: 'u',
+    );
+    await db.putSource(dav);
+    authFails = true;
+    await expectLater(keep(dav, path: 'music'), throwsA(isA<HttpFailure>()));
+    expect((await db.source(dav.id))!.webdavBasePath, '');
+    expect(closed, 1);
+    authFails = false;
+    expect(await keep(dav, path: 'music'), isTrue);
+    expect((await db.source(dav.id))!.webdavBasePath, 'music');
+    expect(validations, 2);
+    expect(closed, 2);
+  });
+
   test('disable preserves metadata and personal playlist; failed reauthentication stays disabled', () async {
     const track = Track(
       ref: TrackRef('s', 'one'),

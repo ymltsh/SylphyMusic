@@ -4,6 +4,7 @@ import 'package:flutter_miuix/miuix.dart';
 import '../core/appearance.dart';
 import 'design_system/miuix_adaptive.dart';
 import 'design_system/iconography.dart';
+import 'design_system/material_appearance_choice.dart';
 import 'design_system/glass_surface.dart';
 import 'miuix/miuix_iconography.dart';
 
@@ -150,6 +151,7 @@ class SettingsGroup extends StatelessWidget {
       widget is ListTile ||
       widget is SwitchListTile ||
       widget is CheckboxListTile ||
+      widget is MaterialAppearanceChoice ||
       widget is SettingsChoiceHighlight;
 
   bool _isMiuixPreferenceRow(Widget widget) =>
@@ -256,7 +258,9 @@ class SettingsGroup extends StatelessWidget {
                               _isMiuixPreferenceRow(children[i - 1]) &&
                               _isMiuixPreferenceRow(children[i]))
                             Padding(
-                              padding: const EdgeInsetsDirectional.only(start: 56),
+                              padding: EdgeInsetsDirectional.only(
+                                start: children[i] is MaterialAppearanceChoice ? 92 : 56,
+                              ),
                               child: Divider(
                                 height: 1,
                                 thickness: .7,
@@ -315,11 +319,15 @@ class SettingsGroup extends StatelessWidget {
                   if (i > 0 &&
                       _isPreferenceRow(children[i - 1]) &&
                       _isPreferenceRow(children[i]))
-                    Divider(
-                      height: 1,
-                      indent: 16,
-                      endIndent: 16,
-                      color: theme.colorScheme.outlineVariant.withValues(alpha: .40),
+                    Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        start: children[i] is MaterialAppearanceChoice ? 92 : 16,
+                        end: 16,
+                      ),
+                      child: Divider(
+                        height: 1,
+                        color: theme.colorScheme.outlineVariant.withValues(alpha: .40),
+                      ),
                     ),
                   children[i],
                 ],
@@ -456,57 +464,84 @@ class _MiuixSettingsSegments extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.all(3),
-          child: Row(
+          child: Stack(
+            alignment: Alignment.center,
             children: [
-              for (var i = 0; i < labels.length; i++)
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: i == selectedIndex,
-                    enabled: enabled,
-                    child: MiuixPressable(
-                      onPressed: enabled ? () => onSelect!(i) : null,
-                      enabled: enabled,
-                      shape: const StadiumBorder(),
-                      feedbackType: MiuixPressFeedbackType.sink,
-                      sinkAmount: .98,
-                      child: AnimatedContainer(
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : const Duration(milliseconds: 160),
-                        curve: Curves.easeOutCubic,
-                        constraints: const BoxConstraints(minHeight: 36),
-                        alignment: Alignment.center,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 6,
-                        ),
-                        decoration: ShapeDecoration(
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: _selectionIndicator(context),
+                ),
+              ),
+              Row(
+                children: [
+                  for (var i = 0; i < labels.length; i++)
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        selected: i == selectedIndex,
+                        enabled: enabled,
+                        child: MiuixPressable(
+                          onPressed: enabled ? () => onSelect!(i) : null,
+                          enabled: enabled,
                           shape: const StadiumBorder(),
-                          color: i == selectedIndex
-                              ? _miuixSettingsCard(context)
-                              : Colors.transparent,
-                        ),
-                        child: Text(
-                          labels[i],
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: i == selectedIndex
-                                ? colors.onSurface
-                                : colors.onSurfaceVariantSummary,
-                            fontWeight: i == selectedIndex
-                                ? FontWeight.w600
-                                : FontWeight.w400,
+                          feedbackType: MiuixPressFeedbackType.sink,
+                          sinkAmount: .98,
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 36),
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 6,
+                            ),
+                            child: Text(
+                              labels[i],
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: i == selectedIndex
+                                    ? colors.onSurface
+                                    : colors.onSurfaceVariantSummary,
+                                fontWeight: i == selectedIndex
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ),
+                ],
+              ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _selectionIndicator(BuildContext context) {
+    final alignment = AlignmentDirectional(
+      -1 + 2 * selectedIndex / (labels.length - 1),
+      0,
+    );
+    final pill = FractionallySizedBox(
+      widthFactor: 1 / labels.length,
+      heightFactor: 1,
+      child: DecoratedBox(
+        key: const ValueKey('settings-segment-indicator'),
+        decoration: ShapeDecoration(
+          shape: const StadiumBorder(),
+          color: _miuixSettingsCard(context),
+        ),
+      ),
+    );
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return Align(alignment: alignment, child: pill);
+    }
+    return AnimatedAlign(
+      alignment: alignment,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      child: pill,
     );
   }
 }

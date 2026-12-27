@@ -8,7 +8,6 @@ import '../services/app_updates.dart';
 import 'app_update_dialog.dart';
 import 'official_qq_group.dart';
 import 'settings_controls.dart';
-import 'design_system/iconography.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 
 /// A project-focused About page with a hidden, music-themed constellation.
@@ -29,6 +28,8 @@ class AboutPage extends StatefulWidget {
 
 class _AboutPageState extends State<AboutPage> {
   late final Future<AppVersion> _version;
+  // Applies only to manual checks while this page is open.
+  var _beta = false;
 
   @override
   void initState() {
@@ -77,231 +78,181 @@ class _AboutPageState extends State<AboutPage> {
     );
   }
 
+  void _setChannel(bool beta) {
+    if (_beta != beta) setState(() => _beta = beta);
+  }
+
+  Future<void> _checkForUpdates() => showDialog<void>(
+    context: context,
+    builder: (_) => AppUpdateDialog(
+      onCheck: widget.onCheckForUpdates,
+      mirror: widget.updateMirror,
+      initialBeta: _beta,
+      onChannelChanged: _setChannel,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final muted = scheme.onSurfaceVariant;
-
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final route = ModalRoute.of(context);
+    final close = route is PageRoute && route.fullscreenDialog;
     return Scaffold(
-      extendBodyBehindAppBar: true,
-    appBar: sylphyGradientAppBar(contentBehind: true,title: const Text('关于风灵音乐')),
+      backgroundColor: colors.surface,
+      appBar: sylphyGradientAppBar(
+        leading: route?.impliesAppBarDismissal == true
+            ? SylphyHeaderAction(
+                icon: close ? Icons.close : Icons.arrow_back,
+                tooltip: close
+                    ? MaterialLocalizations.of(context).closeButtonTooltip
+                    : MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: () => Navigator.maybePop(context),
+              )
+            : null,
+        title: const Text('关于'),
+      ),
       body: SafeArea(
         top: false,
-        child: Center(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
+            constraints: const BoxConstraints(maxWidth: 680),
             child: ListView(
-              padding: EdgeInsets.fromLTRB(16, 12 + MediaQuery.paddingOf(context).top + (Theme.of(context).appBarTheme.toolbarHeight ?? kToolbarHeight), 16, 32),
+              padding: const EdgeInsets.fromLTRB(16, 32, 16, 32),
               children: [
-                Card(
-                  margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          scheme.primaryContainer.withValues(alpha: .82),
-                          scheme.surfaceContainerHighest,
-                        ],
+                Column(
+                  children: [
+                    _AboutLogoEasterEgg(onUnlocked: _showConstellation),
+                    const SizedBox(height: 18),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        '风灵音乐',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
-                    padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-                    child: Column(
+                    const SizedBox(height: 8),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
                       children: [
-                        _AboutLogoEasterEgg(onUnlocked: _showConstellation),
-                        const SizedBox(height: 18),
-                        Text(
-                          '风灵音乐',
-                          style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(fontWeight: FontWeight.w800),
-                          textAlign: TextAlign.center,
+                        FutureBuilder<AppVersion>(
+                          future: _version,
+                          builder: (_, snapshot) {
+                            final version = snapshot.data;
+                            return _AboutBadge(
+                              label: version != null
+                                  ? version.toString()
+                                  : snapshot.hasError
+                                  ? '版本未知'
+                                  : '读取版本中…',
+                              accent: true,
+                            );
+                          },
                         ),
-                        const SizedBox(height: 5),
-                        Text(
-                          'SYLPHY MUSIC',
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(
-                                color: muted,
-                                letterSpacing: 3.2,
-                                fontWeight: FontWeight.w700,
-                              ),
+                        const Tooltip(
+                          key: ValueKey('about-license-badge'),
+                          message: 'AGPL-3.0-only 或 MITNC-1.0',
+                          child: _AboutBadge(label: 'AGPL / MITNC'),
                         ),
-                        const SizedBox(height: 12),
-                        Text(
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 400),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
                           '让音乐回归简单，让每首歌自由奔涌。',
                           textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodyLarge
-                              ?.copyWith(height: 1.55),
-                        ),
-                        const SizedBox(height: 18),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: const [
-                            _AboutPill(
-                              icon: Icons.library_music_outlined,
-                              label: '多音源',
-                            ),
-                            _AboutPill(
-                              icon: Icons.album_outlined,
-                              label: '纯粹',
-                            ),
-                            _AboutPill(icon: Icons.code_rounded, label: '开源'),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            shape: const StadiumBorder(),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 12,
-                            ),
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: colors.onSurfaceVariant,
+                            height: 1.5,
                           ),
-                          onPressed: () => showDialog<void>(
-                            context: context,
-                            builder: (_) => AppUpdateDialog(
-                              onCheck: widget.onCheckForUpdates,
-                              mirror: widget.updateMirror,
-                            ),
-                          ),
-                          icon: const SylphyIcon(Icons.system_update_alt_rounded),
-                          label: const Text('检查更新'),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Card(
-                  margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '关于项目',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 10),
-                        const Text(
-                          '风灵音乐是一款免费、开源的私人音乐播放器，支持 Emby、Jellyfin、Plex、Navidrome / OpenSubsonic、WebDAV、飞牛音乐、本地音乐及第三方插件音源。你可以统一浏览音乐库、管理歌单，并通过可选的音乐笔友功能与喜欢的角色交流音乐。',
-                          style: TextStyle(height: 1.65),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          '为自己的音乐收藏留一片自由、安静的空间。',
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: muted, height: 1.55),
-                        ),
-                      ],
+                    const SizedBox(height: 20),
+                    FilledButton.tonalIcon(
+                      onPressed: _checkForUpdates,
+                      style: FilledButton.styleFrom(
+                        foregroundColor: colors.onSurface,
+                        backgroundColor: colors.surfaceContainerHigh,
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        shape: const StadiumBorder(),
+                      ),
+                      icon: const SettingsIcon(Icons.refresh_rounded, size: 20),
+                      label: const Text('检查更新'),
                     ),
-                  ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                Card(
-                  margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    children: [
-                      _AboutSectionHeader(
-                        title: '项目与社区',
-                        subtitle: '了解项目、获取更新与交流反馈',
-                      ),
-                      _linkTile(
-                        icon: Icons.public_rounded,
-                        title: '官方网站',
-                        url: 'https://sylphy.ymltsh.com',
-                        subtitle: 'sylphy.ymltsh.com',
-                      ),
-                      const Divider(height: 1, indent: 72, endIndent: 16),
-                      _linkTile(
-                        icon: Icons.code_rounded,
-                        title: 'GitHub 源码仓库',
-                        url: 'https://github.com/ymltsh/SylphyMusic',
-                        subtitle: '查看源码、问题与贡献指南',
-                      ),
-                      const Divider(height: 1, indent: 72, endIndent: 16),
-                      _linkTile(
-                        icon: Icons.system_update_alt_rounded,
-                        title: '版本发布与下载',
-                        url: AppUpdates.releasePage,
-                        subtitle: '查看最新版本与更新说明',
-                      ),
-                      const Divider(height: 1, indent: 72, endIndent: 16),
-                      ListTile(
-                        leading: const _AboutLeadingIcon(
-                          icon: Icons.groups_outlined,
-                        ),
-                        title: const Text('QQ 交流群'),
-                        subtitle: const Text('群号：${AboutPage.qqGroup}'),
-                        trailing: IconButton(
-                          tooltip: '复制 QQ 群号',
-                          icon: const Icon(Icons.copy_rounded, size: 20),
-                          onPressed: _copyQqGroup,
-                        ),
-                        onTap: _joinQqGroup,
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: 36),
+                _AboutGroup(
+                  title: '更新',
+                  children: [
+                    _UpdateChannelTile(beta: _beta, onChanged: _setChannel),
+                    _linkTile(
+                      icon: Icons.download_outlined,
+                      title: '版本发布与下载',
+                      url: AppUpdates.releasePage,
+                      subtitle: '查看发布记录与安装包',
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                Card(
-                  margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    children: [
-                      _AboutSectionHeader(title: '应用信息', subtitle: '版本与许可证'),
-                      FutureBuilder<AppVersion>(
-                        future: _version,
-                        builder: (context, snapshot) => ListTile(
-                          leading: const _AboutLeadingIcon(
-                            icon: Icons.info_outline_rounded,
-                          ),
-                          title: const Text('当前版本'),
-                          subtitle: Text(
-                            snapshot.hasError
-                                ? '暂时无法读取版本信息'
-                                : snapshot.hasData
-                                ? snapshot.data.toString()
-                                : '正在读取版本…',
-                          ),
-                        ),
+                const SizedBox(height: 24),
+                _AboutGroup(
+                  title: '更多',
+                  children: [
+                    _linkTile(
+                      icon: Icons.code_rounded,
+                      title: 'GitHub 源码仓库',
+                      url: 'https://github.com/ymltsh/SylphyMusic',
+                      subtitle: 'github.com/ymltsh/SylphyMusic',
+                    ),
+                    _linkTile(
+                      icon: Icons.public_rounded,
+                      title: '官方网站',
+                      url: 'https://sylphy.ymltsh.com',
+                      subtitle: 'sylphy.ymltsh.com',
+                    ),
+                    ListTile(
+                      leading: const _AboutLeadingIcon(Icons.groups_outlined),
+                      title: const Text('QQ 交流群'),
+                      subtitle: const Text('群号：${AboutPage.qqGroup}'),
+                      trailing: IconButton(
+                        tooltip: '复制 QQ 群号',
+                        icon: const SettingsIcon(Icons.copy_rounded, size: 20),
+                        onPressed: _copyQqGroup,
                       ),
-                      const Divider(height: 1, indent: 72, endIndent: 16),
-                      ListTile(
-                        leading: const _AboutLeadingIcon(
-                          icon: Icons.article_outlined,
-                        ),
-                        title: const Text('软件许可证'),
-                        subtitle: const Text('自有代码采用 AGPL-3.0-only 或 MITNC-1.0，点击查看依赖许可'),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => showLicensePage(
-                          context: context,
-                          applicationName: '风灵音乐 · Sylphy Music',
-                        ),
+                      onTap: _joinQqGroup,
+                    ),
+                    ListTile(
+                      leading: const _AboutLeadingIcon(Icons.article_outlined),
+                      title: const Text('软件许可证'),
+                      subtitle: const Tooltip(
+                        message: 'AGPL-3.0-only 或 MITNC-1.0',
+                        child: Text('AGPL / MITNC'),
                       ),
-                    ],
-                  ),
+                      trailing: const SettingsIcon(Icons.chevron_right_rounded),
+                      onTap: () => showLicensePage(
+                        context: context,
+                        applicationName: '风灵音乐 · Sylphy Music',
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 26),
-                Text(
-                  '每一封信，都是别人重要的思念，不存在不必送达的信件。',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: muted, letterSpacing: 1.1),
-                ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 28),
                 Text(
                   'MADE WITH MUSIC & CURIOSITY',
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: muted.withValues(alpha: .72),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant.withValues(alpha: .82),
                     letterSpacing: 2,
                   ),
                 ),
@@ -319,10 +270,10 @@ class _AboutPageState extends State<AboutPage> {
     required String url,
     required String subtitle,
   }) => ListTile(
-    leading: _AboutLeadingIcon(icon: icon),
+    leading: _AboutLeadingIcon(icon),
     title: Text(title),
-    subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-    trailing: const Icon(Icons.open_in_new_rounded, size: 20),
+    subtitle: Text(subtitle),
+    trailing: const SettingsIcon(Icons.open_in_new_rounded, size: 20),
     onTap: () => _openLink(Uri.parse(url)),
   );
 }
@@ -393,22 +344,12 @@ class _AboutLogoEasterEggState extends State<_AboutLogoEasterEgg> {
               builder: (context, scale, child) =>
                   Transform.scale(scale: scale, child: child),
               child: Container(
-                width: 100,
-                height: 100,
-                padding: const EdgeInsets.all(13),
+                width: 96,
+                height: 96,
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: scheme.surface.withValues(alpha: .68),
-                  border: Border.all(
-                    color: scheme.primary.withValues(alpha: .3),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: scheme.primary.withValues(alpha: .16),
-                      blurRadius: 28,
-                      spreadRadius: 2,
-                    ),
-                  ],
+                  color: scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(26),
                 ),
                 child: Image.asset('assets/about.png', fit: BoxFit.contain),
               ),
@@ -428,78 +369,182 @@ class _AboutLogoEasterEggState extends State<_AboutLogoEasterEgg> {
   }
 }
 
-class _AboutPill extends StatelessWidget {
-  const _AboutPill({required this.icon, required this.label});
+class _UpdateChannelTile extends StatelessWidget {
+  const _UpdateChannelTile({required this.beta, required this.onChanged});
 
-  final IconData icon;
-  final String label;
+  final bool beta;
+  final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-      decoration: BoxDecoration(
-        color: scheme.surface.withValues(alpha: .64),
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .6)),
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final media = MediaQuery.of(context);
+    final width = math.min(
+      media.size.width - 32,
+      72 + media.textScaler.scale(16) * 6,
+    );
+    return MenuAnchor(
+      crossAxisUnconstrained: false,
+      style: MenuStyle(
+        alignment: AlignmentDirectional.bottomEnd,
+        fixedSize: WidgetStatePropertyAll(Size.fromWidth(width)),
+        backgroundColor: WidgetStatePropertyAll(colors.surfaceContainerHighest),
+        elevation: const WidgetStatePropertyAll(1),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: scheme.primary),
-          const SizedBox(width: 6),
-          Text(label, style: Theme.of(context).textTheme.labelMedium),
-        ],
+      alignmentOffset: Offset(-width - 4, -4),
+      menuChildren: [
+        for (final channel in [false, true])
+          Semantics(
+            selected: beta == channel,
+            child: MenuItemButton(
+              onPressed: () => onChanged(channel),
+              trailingIcon: beta == channel
+                  ? const SettingsIcon(Icons.check_rounded, size: 18)
+                  : null,
+              child: Text(channel ? '测试版' : '正式版'),
+            ),
+          ),
+      ],
+      builder: (context, controller, _) => LayoutBuilder(
+        builder: (context, constraints) {
+          final stacked =
+              constraints.maxWidth < 300 || media.textScaler.scale(16) > 21;
+          final value = Text(
+            beta ? '测试版' : '正式版',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          );
+          const arrow = SettingsIcon(Icons.expand_more_rounded, size: 20);
+          return ListTile(
+            leading: const _AboutLeadingIcon(Icons.alt_route_rounded),
+            title: const Text('更新渠道'),
+            subtitle: stacked ? value : null,
+            trailing: stacked
+                ? arrow
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [value, const SizedBox(width: 4), arrow],
+                  ),
+            onTap: () =>
+                controller.isOpen ? controller.close() : controller.open(),
+          );
+        },
       ),
     );
   }
 }
 
-class _AboutSectionHeader extends StatelessWidget {
-  const _AboutSectionHeader({required this.title, required this.subtitle});
+class _AboutBadge extends StatelessWidget {
+  const _AboutBadge({required this.label, this.accent = false});
 
-  final String title;
-  final String subtitle;
+  final String label;
+  final bool accent;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
-    child: Align(
-      alignment: Alignment.centerLeft,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w700),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: accent ? colors.primary : colors.surfaceContainerHigh,
+        shape: const StadiumBorder(),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: accent ? colors.onPrimary : colors.onSurfaceVariant,
+            fontWeight: FontWeight.w700,
           ),
-          const SizedBox(height: 3),
-          Text(
-            subtitle,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
+class _AboutGroup extends StatelessWidget {
+  const _AboutGroup({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
-        ],
-      ),
-    ),
-  );
+        ),
+        Material(
+          color: colors.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(24),
+          clipBehavior: Clip.antiAlias,
+          child: ListTileTheme.merge(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 2,
+            ),
+            horizontalTitleGap: 16,
+            iconColor: colors.onSurfaceVariant,
+            child: Column(
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      thickness: .5,
+                      indent: 72,
+                      endIndent: 16,
+                      color: colors.outlineVariant,
+                    ),
+                  children[i],
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _AboutLeadingIcon extends StatelessWidget {
-  const _AboutLeadingIcon({required this.icon});
+  const _AboutLeadingIcon(this.icon);
 
   final IconData icon;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return CircleAvatar(
-      backgroundColor: scheme.primaryContainer,
-      foregroundColor: scheme.onPrimaryContainer,
-      child: Icon(icon, size: 20),
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: SettingsIcon(icon, size: 20, color: colors.onSurfaceVariant),
     );
   }
 }
@@ -514,7 +559,8 @@ class _VersionConstellationDialog extends StatefulWidget {
       _VersionConstellationDialogState();
 }
 
-class _VersionConstellationDialogState extends State<_VersionConstellationDialog>
+class _VersionConstellationDialogState
+    extends State<_VersionConstellationDialog>
     with TickerProviderStateMixin {
   late final AnimationController _revealController;
   late final AnimationController _ambientController;

@@ -1871,7 +1871,9 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     }
   }
 
-  void _openSources() => _open('音乐源管理', _sources, showPlayer: false);
+  void _openSources() => Navigator.of(context).push<void>(
+    MaterialPageRoute(builder: (_) => _sources()),
+  );
 
   Widget _sources() => MusicSourcesPanel(
     app: app,
@@ -1958,22 +1960,21 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       name: draft.name,
       url: draft.url,
       password: draft.password,
+      keepLogin: draft.keepLogin,
       webdavBasePath: draft.webdavBasePath,
       webdavMaxDepth: draft.webdavMaxDepth,
     );
 
-    final draft = await Navigator.of(context).push<MusicSourceConnectionDraft>(
+    await Navigator.of(context).push<MusicSourceConnectionDraft>(
       MaterialPageRoute(
         builder: (_) => MusicSourceConnectionPage(
           source: source,
           plugins: app.plugins,
           browseWebDavDirectories: app.browseWebDavDirectories,
-          onSave: source.kind == SourceKind.emby ? save : null,
+          onSave: save,
         ),
       ),
     );
-    if (!mounted || draft == null) return;
-    await _act(() => save(draft));
   }
 
   Future<bool> _confirm(String message) async =>

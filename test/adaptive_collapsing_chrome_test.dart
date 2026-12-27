@@ -66,10 +66,10 @@ void main() {
             ),
           ),
         );
-        await tester.tap(find.byKey(const ValueKey('sylphy-folded-more')));
+        await tester.tap(find.byTooltip('更多操作'));
         await tester.pumpAndSettle();
         expect(find.text('新建歌单'), findsOneWidget);
-        await tester.tap(find.text('新建歌单'));
+        await tester.tap(find.widgetWithText(MenuItemButton, '新建歌单'));
         await tester.pumpAndSettle();
         expect(invoked, isTrue);
       },

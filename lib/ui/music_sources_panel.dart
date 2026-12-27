@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import 'design_system/material_popup_menu.dart';
 
 import 'package:flutter/rendering.dart';
 
 import 'design_system/iconography.dart';
+import 'design_system/adaptive_collapsing_chrome.dart';
 import 'design_system/miuix_adaptive.dart';
 
 import '../core/app_controller.dart';
@@ -33,8 +35,79 @@ class MusicSourcesPanel extends StatelessWidget {
   final ValueChanged<SourceProfile> onSelect;
   final Future<void> Function(SourceProfile, String) onAction;
 
+  // A menu overlay can outlive the frame that opened it. Guard each action
+  // against concurrent operations at invocation time, not only at build.
+  void _whenIdle(VoidCallback action) {
+    if (!app.busy) action();
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([app, app.appearance]),
+    builder: (context, _) => Scaffold(
+      appBar: sylphyGradientAppBar(
+        title: const Text(
+          '音乐源管理',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SylphyHeaderAction(
+                  icon: Icons.sync_rounded,
+                  tooltip: '同步全部',
+                  onPressed: app.busy ? null : () => _whenIdle(onSyncAll),
+                ),
+                const SizedBox(width: 8),
+                SylphyFoldedMoreMenu(
+                  icon: Icons.add_rounded,
+                  tooltip: '添加音乐来源',
+                  enabled: !app.busy,
+                  items: [
+                    MenuItemButton(
+                      leadingIcon: const SylphyIcon(
+                        Icons.add_rounded,
+                        size: 20,
+                      ),
+                      onPressed: app.busy ? null : () => _whenIdle(onAdd),
+                      child: const Text('添加来源'),
+                    ),
+                    MenuItemButton(
+                      leadingIcon: const SylphyIcon(
+                        Icons.audio_file_outlined,
+                        size: 20,
+                      ),
+                      onPressed: app.busy
+                          ? null
+                          : () => _whenIdle(onImportFiles),
+                      child: const Text('导入文件'),
+                    ),
+                    MenuItemButton(
+                      leadingIcon: const SylphyIcon(
+                        Icons.create_new_folder_outlined,
+                        size: 20,
+                      ),
+                      onPressed: app.busy
+                          ? null
+                          : () => _whenIdle(onImportFolder),
+                      child: const Text('添加文件夹'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(top: false, child: _body(context)),
+    ),
+  );
+
+  Widget _body(BuildContext context) {
     final theme = Theme.of(context);
     return Center(
       child: ConstrainedBox(
@@ -56,70 +129,6 @@ class MusicSourcesPanel extends StatelessWidget {
                 ],
               ),
             ),
-            SylphyAdaptiveCard(
-              materialFilled: true,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final columns = constraints.maxWidth >= 640 ? 4 : 2;
-                    final width =
-                        (constraints.maxWidth - (columns - 1) * 8) / columns;
-                    final style = ButtonStyle(
-                      minimumSize: const WidgetStatePropertyAll(Size.zero),
-                      padding: const WidgetStatePropertyAll(
-                        EdgeInsets.symmetric(horizontal: 10),
-                      ),
-                      shape: WidgetStatePropertyAll(
-                        RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    );
-                    return Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final button in <Widget>[
-                          FilledButton.icon(
-                            style: style,
-                            onPressed: app.busy ? null : onAdd,
-                            icon: const SylphyIcon(Icons.add, size: 18),
-                            label: const Text('添加来源', maxLines: 1),
-                          ),
-                          OutlinedButton.icon(
-                            style: style,
-                            onPressed: app.busy ? null : onSyncAll,
-                            icon: const SylphyIcon(Icons.sync, size: 18),
-                            label: const Text('同步全部', maxLines: 1),
-                          ),
-                          OutlinedButton.icon(
-                            style: style,
-                            onPressed: app.busy ? null : onImportFiles,
-                            icon: const SylphyIcon(
-                              Icons.audio_file_outlined,
-                              size: 18,
-                            ),
-                            label: const Text('导入文件', maxLines: 1),
-                          ),
-                          OutlinedButton.icon(
-                            style: style,
-                            onPressed: app.busy ? null : onImportFolder,
-                            icon: const SylphyIcon(
-                              Icons.create_new_folder_outlined,
-                              size: 18,
-                            ),
-                            label: const Text('添加文件夹', maxLines: 1),
-                          ),
-                        ])
-                          SizedBox(width: width, height: 48, child: button),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
             if (app.sources.isEmpty)
               SylphyAdaptiveCard(
                 materialFilled: true,
@@ -152,8 +161,9 @@ class MusicSourcesPanel extends StatelessWidget {
                       padding: const EdgeInsets.only(bottom: 10),
                       child: _SourceCard(
                         source: source,
-                        providerAvailable:
-                            app.plugins.sourceProviderAvailable(source),
+                        providerAvailable: app.plugins.sourceProviderAvailable(
+                          source,
+                        ),
                         progress:
                             app.sourceSyncMessages[source.id] ??
                             app.index.progress[source.id]?.message,
@@ -207,8 +217,8 @@ class _SourceCard extends StatelessWidget {
     final detail = source.kind == SourceKind.local
         ? '本地音乐'
         : source.kind == SourceKind.plugin
-            ? '插件音源 · ' + (providerAvailable ? '提供器可用' : '提供器未启用')
-            : '${source.url}${source.url.startsWith('http:') ? ' · 未加密连接' : ''}$scanScope';
+        ? '插件音源 · ' + (providerAvailable ? '提供器可用' : '提供器未启用')
+        : '${source.url}${source.url.startsWith('http:') ? ' · 未加密连接' : ''}$scanScope';
     return SylphyAdaptiveCard(
       materialFilled: true,
       child: Column(
@@ -298,7 +308,10 @@ class _SourceCard extends StatelessWidget {
               children: [
                 TextButton.icon(
                   onPressed: onOpen,
-                  icon: const SylphyIcon(Icons.library_music_outlined, size: 18),
+                  icon: const SylphyIcon(
+                    Icons.library_music_outlined,
+                    size: 18,
+                  ),
                   label: const Text('查看曲库'),
                 ),
                 const Spacer(),
