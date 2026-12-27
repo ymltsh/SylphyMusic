@@ -109,8 +109,6 @@ class _SettingsCacheOverviewState extends State<SettingsCacheOverview> {
                 ),
               const SizedBox(height: 8),
               Text('上限 ${_size(limit)}${percent == null ? '' : ' · $percent'}'),
-              const SizedBox(height: 4),
-              const Text('应用缓存配额'),
             ],
           ),
         ),
@@ -122,7 +120,6 @@ class _SettingsCacheOverviewState extends State<SettingsCacheOverview> {
     required Key key,
     required IconData icon,
     required String title,
-    required String description,
     required Future<void> Function() action,
   }) {
     final theme = Theme.of(context);
@@ -136,6 +133,7 @@ class _SettingsCacheOverviewState extends State<SettingsCacheOverview> {
           padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -146,7 +144,6 @@ class _SettingsCacheOverviewState extends State<SettingsCacheOverview> {
               ),
               const SizedBox(height: 8),
               Text(title, style: theme.textTheme.titleSmall),
-              Text(description, style: theme.textTheme.bodySmall),
             ],
           ),
         ),
@@ -156,24 +153,24 @@ class _SettingsCacheOverviewState extends State<SettingsCacheOverview> {
 
   Widget _dashboard(CacheUsage? usage, bool loading) {
     final space = _usageCard(usage, loading);
-    final shortcuts = Column(
+    final tasks = _shortcut(
+      key: const ValueKey('cache-shortcut-tasks'),
+      icon: Icons.download_outlined,
+      title: '下载任务',
+      action: widget.onTasks,
+    );
+    final limit = _shortcut(
+      key: const ValueKey('cache-shortcut-limit'),
+      icon: Icons.tune_rounded,
+      title: '缓存上限',
+      action: widget.onLimit,
+    );
+    Widget shortcuts({required bool fill}) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _shortcut(
-          key: const ValueKey('cache-shortcut-tasks'),
-          icon: Icons.download_outlined,
-          title: '下载任务',
-          description: '查看任务进度',
-          action: widget.onTasks,
-        ),
+        if (fill) Expanded(child: tasks) else tasks,
         const SizedBox(height: 12),
-        _shortcut(
-          key: const ValueKey('cache-shortcut-limit'),
-          icon: Icons.tune_rounded,
-          title: '缓存上限',
-          description: '调整空间限制',
-          action: widget.onLimit,
-        ),
+        if (fill) Expanded(child: limit) else limit,
       ],
     );
     return LayoutBuilder(
@@ -184,7 +181,11 @@ class _SettingsCacheOverviewState extends State<SettingsCacheOverview> {
         if (stacked) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [space, const SizedBox(height: 12), shortcuts],
+            children: [
+              space,
+              const SizedBox(height: 12),
+              shortcuts(fill: false),
+            ],
           );
         }
         return IntrinsicHeight(
@@ -193,7 +194,7 @@ class _SettingsCacheOverviewState extends State<SettingsCacheOverview> {
             children: [
               Expanded(flex: 11, child: space),
               const SizedBox(width: 12),
-              Expanded(flex: 10, child: shortcuts),
+              Expanded(flex: 10, child: shortcuts(fill: true)),
             ],
           ),
         );
@@ -278,7 +279,6 @@ class _SettingsCacheOverviewState extends State<SettingsCacheOverview> {
               color: Theme.of(context).colorScheme.error,
             ),
             title: const Text('清理所有缓存资源'),
-            subtitle: const Text('保留原始音乐和手动歌词'),
             trailing: const SettingsIcon(Icons.chevron_right),
             onTap: _busy ? null : () => _run(widget.onClearAll),
           ),
