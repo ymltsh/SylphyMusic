@@ -105,7 +105,10 @@ void main() {
     expect(find.text('1.0.0+12'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('软件许可证'), 150);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('软件许可证'));
+    final licenseRow = find.widgetWithText(ListTile, '软件许可证');
+    expect((tester.widget<ListTile>(licenseRow).subtitle as Text).data,
+        'AGPL-3.0-only 或 MITNC-1.0');
+    await tester.tap(licenseRow);
     await tester.pumpAndSettle();
     expect(find.byType(LicensePage), findsOneWidget);
   });
