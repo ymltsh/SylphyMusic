@@ -4,51 +4,138 @@ import '../../core/appearance.dart';
 import 'glass_surface.dart';
 import 'iconography.dart';
 
-/// Shared OOBE and settings material choices. Pages own persistence and
-/// availability; the same thumbnail, descriptions and selected state are
-/// rendered in both places.
-class MaterialAppearanceChoice extends StatelessWidget {
-  const MaterialAppearanceChoice({
+/// Compact preview row for appearance preferences. The title remains the only
+/// visible label; selected state is conveyed by a check and ListTile semantics.
+/// Both Settings and OOBE own persistence and availability.
+abstract class AppearancePreviewChoice extends StatelessWidget {
+  const AppearancePreviewChoice({
     super.key,
-    required this.material,
     required this.selected,
     required this.onTap,
   });
 
-  final UiSurfaceMaterial material;
+  static const previewWidth = 64.0;
+  static const dividerStart = 92.0; // 16 padding + 64 preview + 12 gap.
+  static const dividerEnd = 16.0;
+
   final bool selected;
   final VoidCallback? onTap;
+
+  Key get tileKey;
+  String get label;
+  Widget get preview;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return ListTile(
-      key: ValueKey('surface-material-${material.name}'),
-      leading: _MaterialPreview(material: material),
-      title: Text(switch (material) {
-        UiSurfaceMaterial.standard => '标准',
-        UiSurfaceMaterial.liquidGlass => 'Liquid Glass',
-        UiSurfaceMaterial.hyperGlass => 'Hyper Glass',
-        UiSurfaceMaterial.softGlass => '柔光玻璃',
-      }),
-      subtitle: Text(switch (material) {
-        UiSurfaceMaterial.standard => '清晰的实色表面',
-        UiSurfaceMaterial.liquidGlass => '液态玻璃质感',
-        UiSurfaceMaterial.hyperGlass => '轻透玻璃质感',
-        UiSurfaceMaterial.softGlass => '柔和的磨砂质感',
-      }),
+      key: tileKey,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      minTileHeight: 56,
+      minVerticalPadding: 7,
+      minLeadingWidth: previewWidth,
+      horizontalTitleGap: 12,
+      visualDensity: VisualDensity.standard,
+      leading: ExcludeSemantics(
+        child: SizedBox(
+          width: previewWidth,
+          height: 42,
+          child: Center(
+            child: IconTheme.merge(
+              data: IconThemeData(
+                color: onTap == null
+                    ? Theme.of(context).disabledColor
+                    : colors.onSurfaceVariant,
+              ),
+              child: preview,
+            ),
+          ),
+        ),
+      ),
+      title: Text(label, style: const TextStyle(fontWeight: FontWeight.w500)),
       selected: selected,
       selectedColor: colors.onSurface,
+      selectedTileColor: Colors.transparent,
       enabled: onTap != null,
-      trailing: ExcludeSemantics(
-        child: SylphyIcon(
-          selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
-          color: selected ? colors.primary : colors.onSurfaceVariant,
-        ),
+      trailing: SizedBox.square(
+        dimension: 24,
+        child: selected
+            ? ExcludeSemantics(
+                child: SylphyIcon(
+                  Icons.check_rounded,
+                  key: const ValueKey('appearance-preview-selected'),
+                  color: colors.primary,
+                  size: 22,
+                ),
+              )
+            : null,
       ),
       onTap: onTap,
     );
   }
+}
+
+/// Same live material renderer on both appearance pages.
+class MaterialAppearanceChoice extends AppearancePreviewChoice {
+  const MaterialAppearanceChoice({
+    super.key,
+    required this.material,
+    required super.selected,
+    required super.onTap,
+  });
+
+  final UiSurfaceMaterial material;
+
+  @override
+  Key get tileKey => ValueKey('surface-material-${material.name}');
+
+  @override
+  String get label => switch (material) {
+    UiSurfaceMaterial.standard => '标准',
+    UiSurfaceMaterial.liquidGlass => 'Liquid Glass',
+    UiSurfaceMaterial.hyperGlass => 'Hyper Glass',
+    UiSurfaceMaterial.softGlass => '柔光玻璃',
+  };
+
+  @override
+  Widget get preview => _MaterialPreview(material: material);
+}
+
+/// A real three-glyph sample of each icon family, independent of the currently
+/// selected family. Shared by the setup wizard and the theme settings page.
+class IconAppearanceChoice extends AppearancePreviewChoice {
+  const IconAppearanceChoice({
+    super.key,
+    required this.family,
+    required super.selected,
+    required super.onTap,
+  });
+
+  final UiIconFamily family;
+
+  @override
+  Key get tileKey => ValueKey('icon-family-${family.name}');
+
+  @override
+  String get label => switch (family) {
+    UiIconFamily.material => 'Material',
+    UiIconFamily.cupertino => 'Cupertino',
+    UiIconFamily.pui => 'PUI',
+    UiIconFamily.miui => 'MIUI',
+  };
+
+  @override
+  Widget get preview => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      for (final glyph in const [
+        Icons.home_outlined,
+        Icons.library_music_outlined,
+        Icons.favorite_outline,
+      ])
+        SylphyIcon(glyph, family: family, size: 18),
+    ],
+  );
 }
 
 /// A small preview of the shared route-local material renderer. Actual

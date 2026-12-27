@@ -116,17 +116,14 @@ class MusicSourcesPanel extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 6, 4, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text('已连接的音乐源', style: theme.textTheme.titleLarge),
-                  ),
-                  Text(
-                    '${app.sources.length} 个来源',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
+              padding: const EdgeInsets.only(top: 4, bottom: 10),
+              child: Text(
+                '${app.sources.length} 个来源',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w400,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
             if (app.sources.isEmpty)
@@ -204,42 +201,80 @@ class _SourceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final kind = sourceOptionFor(source.kind);
     final baseDirectory = Uri.parse(source.webdavBasePath).pathSegments
         .join('/');
     final depthDescription = source.webdavMaxDepth < 0
         ? '不限'
         : '${source.webdavMaxDepth}';
-    final scanScope = source.kind == SourceKind.webdav
-        ? ' · 基础目录: /$baseDirectory · 层级: $depthDescription'
-        : '';
-    final detail = source.kind == SourceKind.local
-        ? '本地音乐'
-        : source.kind == SourceKind.plugin
-        ? '插件音源 · ' + (providerAvailable ? '提供器可用' : '提供器未启用')
-        : '${source.url}${source.url.startsWith('http:') ? ' · 未加密连接' : ''}$scanScope';
+    final remote =
+        source.kind != SourceKind.local && source.kind != SourceKind.plugin;
+    final metadata = [
+      if (source.name.trim().toLowerCase() != kind.title.toLowerCase())
+        kind.title,
+      if (source.kind == SourceKind.plugin)
+        providerAvailable ? '提供器可用' : '提供器未启用',
+      if (remote && source.url.startsWith('http:')) '未加密连接',
+      if (source.kind == SourceKind.webdav)
+        '基础目录: /$baseDirectory · 层级: $depthDescription',
+    ].join(' · ');
+    final detailStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 13,
+      fontWeight: FontWeight.w400,
+      color: colors.onSurfaceVariant,
+    );
     return SylphyAdaptiveCard(
       materialFilled: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ListTile(
-            contentPadding: const EdgeInsets.fromLTRB(14, 10, 10, 8),
+            contentPadding: const EdgeInsets.fromLTRB(16, 8, 12, 4),
             leading: MusicSourceIcon(kind: source.kind, source: source),
             title: Text(
               source.name,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                '${kind.title} · ${source.enabled ? '已启用' : '已停用'}\n$detail',
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+            subtitle: remote || metadata.isNotEmpty
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (remote)
+                          Tooltip(
+                            message: source.url,
+                            child: Text(
+                              source.url,
+                              style: detailStyle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        if (metadata.isNotEmpty) ...[
+                          if (remote) const SizedBox(height: 2),
+                          Tooltip(
+                            message: metadata,
+                            child: Text(
+                              metadata,
+                              style: detailStyle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  )
+                : null,
             trailing: SylphyPopupMenuButton<String>(
               tooltip: '更多来源操作',
               icon: const SylphyIcon(Icons.more_vert),
@@ -290,14 +325,18 @@ class _SourceCard extends StatelessWidget {
           ),
           if (progress != null && progress!.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
               child: Text(
                 progress!,
-                style: Theme.of(context).textTheme.bodySmall,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w400,
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ),
           Divider(
-            color: colors.outlineVariant.withValues(alpha: .55),
+            color: colors.outlineVariant.withValues(alpha: .35),
             height: 1,
             indent: 16,
             endIndent: 16,
@@ -321,18 +360,22 @@ class _SourceCard extends StatelessWidget {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                   const SizedBox(width: 8),
+                  Text(
+                    '处理中',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 14,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
                 ],
-                Text(
-                  changing
-                      ? '处理中'
-                      : source.enabled
-                      ? '已启用'
-                      : '已停用',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                Switch.adaptive(
-                  value: source.enabled,
-                  onChanged: changing ? null : (_) => onAction('toggle'),
+                MergeSemantics(
+                  child: Semantics(
+                    label: '${source.name} 启用状态',
+                    child: Switch.adaptive(
+                      value: source.enabled,
+                      onChanged: changing ? null : (_) => onAction('toggle'),
+                    ),
+                  ),
                 ),
               ],
             ),

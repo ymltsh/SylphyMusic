@@ -61,33 +61,8 @@ extension _ThemeSettings on _SettingsPageState {
         icon: Icons.widgets_outlined,
         children: [
           for (final family in UiIconFamily.values)
-            _themeChoice(
-              key: ValueKey('icon-family-${family.name}'),
-              leading: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final glyph in const [
-                    Icons.home_outlined,
-                    Icons.library_music_outlined,
-                    Icons.favorite_outline,
-                  ]) ...[
-                    SylphyIcon(glyph, family: family, size: 20),
-                    const SizedBox(width: 4),
-                  ],
-                ],
-              ),
-              title: switch (family) {
-                UiIconFamily.material => 'Material',
-                UiIconFamily.cupertino => 'Cupertino',
-                UiIconFamily.pui => 'PUI',
-                UiIconFamily.miui => 'MIUI',
-              },
-              subtitle: switch (family) {
-                UiIconFamily.material => '经典 Material 图标',
-                UiIconFamily.cupertino => '类苹果风格图标',
-                UiIconFamily.pui => '双色实心图标',
-                UiIconFamily.miui => 'Miuix 矢量图标',
-              },
+            IconAppearanceChoice(
+              family: family,
               selected: appearance.iconFamily == family,
               onTap: () => _act(() => appearance.setIconFamily(family)),
             ),

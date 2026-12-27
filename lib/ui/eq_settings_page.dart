@@ -61,7 +61,6 @@ class EqSettingsPage extends StatelessWidget {
                     children: [
                       SwitchListTile(
                         title: const Text('启用均衡器'),
-                        subtitle: const Text('10 段频率调节 · ±12 dB'),
                         secondary: const SettingsIcon(Icons.equalizer_rounded),
                         value: playback.eqEnabled,
                         onChanged: (enabled) => _apply(

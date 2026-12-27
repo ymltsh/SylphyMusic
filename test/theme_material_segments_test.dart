@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show SemanticsFlag;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,7 @@ import 'package:sylphy_music/ui/app_theme.dart';
 import 'package:sylphy_music/ui/design_system/miuix_theme_scope.dart';
 import 'package:sylphy_music/ui/design_system/miuix_adaptive.dart';
 import 'package:sylphy_music/ui/design_system/material_appearance_choice.dart';
+import 'package:sylphy_music/ui/design_system/iconography.dart';
 import 'package:sylphy_music/ui/settings_controls.dart';
 import 'package:sylphy_music/ui/settings_page.dart';
 import 'package:sylphy_music/ui/quick_start_wizard.dart';
@@ -78,6 +80,30 @@ class _App extends ChangeNotifier implements SylphyApp {
 }
 
 const _indicator = ValueKey('settings-segment-indicator');
+const _previewCheck = ValueKey('appearance-preview-selected');
+
+void _expectPreviewChoices(
+  WidgetTester tester,
+  List<Finder> rows,
+  int selected,
+) {
+  for (var i = 0; i < rows.length; i++) {
+    final tile = tester.widget<ListTile>(rows[i]);
+    expect(tile.subtitle, isNull);
+    expect(tile.selected, i == selected);
+    expect((tile.trailing as SizedBox).width, 24);
+    final check = find.descendant(
+      of: rows[i],
+      matching: find.byKey(_previewCheck),
+    );
+    expect(check, i == selected ? findsOneWidget : findsNothing);
+    if (i == selected) {
+      final glyph = tester.widget<SylphyIcon>(check);
+      expect(glyph.icon, Icons.check_rounded);
+      expect(glyph.color, Theme.of(tester.element(check)).colorScheme.primary);
+    }
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -160,6 +186,77 @@ void main() {
     },
   );
 
+  testWidgets('compact preview choices allow large text and expose selection', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final semantics = tester.ensureSemantics();
+    try {
+      var selected = UiSurfaceMaterial.liquidGlass;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(1.8)),
+              child: StatefulBuilder(
+                builder: (context, setState) => ListView(
+                  padding: const EdgeInsets.all(24),
+                  children: [
+                    for (final material in UiSurfaceMaterial.values)
+                      MaterialAppearanceChoice(
+                        material: material,
+                        selected: material == selected,
+                        onTap: () => setState(() => selected = material),
+                      ),
+                    for (final family in UiIconFamily.values)
+                      IconAppearanceChoice(
+                        family: family,
+                        selected: family == UiIconFamily.material,
+                        onTap: null,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final rows = [
+        for (final material in UiSurfaceMaterial.values)
+          find.byKey(ValueKey('surface-material-${material.name}')),
+      ];
+      _expectPreviewChoices(tester, rows, 1);
+      expect(
+        tester
+            .getSemantics(rows[1])
+            .getSemanticsData()
+            .hasFlag(SemanticsFlag.isSelected),
+        isTrue,
+      );
+      expect(
+        tester
+            .getSemantics(rows[0])
+            .getSemanticsData()
+            .hasFlag(SemanticsFlag.isSelected),
+        isFalse,
+      );
+      await tester.tap(rows[3]);
+      await tester.pumpAndSettle();
+      expect(selected, UiSurfaceMaterial.softGlass);
+      _expectPreviewChoices(tester, rows, 3);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('icon-family-miui')),
+        100,
+      );
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
   testWidgets(
     'settings and OOBE share material choices and persist selections',
     (tester) async {
@@ -179,6 +276,7 @@ void main() {
         await appearance.setUiStyle(UiStyle.miuix);
         await appearance.update(theme: ThemeMode.dark);
         await appearance.setSurfaceMaterial(UiSurfaceMaterial.standard);
+        await appearance.setIconFamily(UiIconFamily.material);
         api = ApiSettings(db, vault: MemoryVault());
         await api.initialize();
         app = _App(appearance, api);
@@ -237,6 +335,32 @@ void main() {
 
       Finder option(UiSurfaceMaterial material) =>
           find.byKey(ValueKey('surface-material-${material.name}'));
+      Finder iconOption(UiIconFamily family) =>
+          find.byKey(ValueKey('icon-family-${family.name}'));
+      final iconRows = [
+        for (final family in UiIconFamily.values) iconOption(family),
+      ];
+      final materialRows = [
+        for (final material in UiSurfaceMaterial.values) option(material),
+      ];
+      Future<void> selectIcon(UiIconFamily family) async {
+        final finder = iconOption(family);
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          await tester.tap(finder);
+          for (var i = 0; i < 100 && appearance.iconFamily != family; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+        });
+        await tester.pumpAndSettle();
+        expect(appearance.iconFamily, family);
+        _expectPreviewChoices(tester, iconRows, family.index);
+        await tester.runAsync(() async {
+          expect(await db.setting('ui_icon_family'), family.name);
+        });
+      }
+
       await tester.pumpWidget(shell(SettingsPage(app: app, onSources: null)));
       await tester.pumpAndSettle();
       Finder pageScroll() => find
@@ -255,6 +379,14 @@ void main() {
       await tester.tap(find.text('主题与背景'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
+        find.text('图标风格'),
+        260,
+        scrollable: pageScroll(),
+      );
+      await tester.pumpAndSettle();
+      _expectPreviewChoices(tester, iconRows, UiIconFamily.material.index);
+      await selectIcon(UiIconFamily.pui);
+      await tester.scrollUntilVisible(
         find.text('材质'),
         260,
         scrollable: pageScroll(),
@@ -271,9 +403,19 @@ void main() {
         ),
         findsNWidgets(4),
       );
+      _expectPreviewChoices(
+        tester,
+        materialRows,
+        UiSurfaceMaterial.standard.index,
+      );
       await select(
         option(UiSurfaceMaterial.hyperGlass),
         UiSurfaceMaterial.hyperGlass,
+      );
+      _expectPreviewChoices(
+        tester,
+        materialRows,
+        UiSurfaceMaterial.hyperGlass.index,
       );
       await tester.scrollUntilVisible(
         find.text('导航与工具栏'),
@@ -344,6 +486,14 @@ void main() {
       await tester.tap(find.text('首次使用，手动设置'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
+        find.text('图标风格'),
+        260,
+        scrollable: pageScroll(),
+      );
+      await tester.pumpAndSettle();
+      _expectPreviewChoices(tester, iconRows, UiIconFamily.pui.index);
+      await selectIcon(UiIconFamily.cupertino);
+      await tester.scrollUntilVisible(
         find.text('材质'),
         260,
         scrollable: pageScroll(),
@@ -364,6 +514,11 @@ void main() {
       await select(
         option(UiSurfaceMaterial.softGlass),
         UiSurfaceMaterial.softGlass,
+      );
+      _expectPreviewChoices(
+        tester,
+        materialRows,
+        UiSurfaceMaterial.softGlass.index,
       );
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

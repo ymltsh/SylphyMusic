@@ -151,7 +151,7 @@ class SettingsGroup extends StatelessWidget {
       widget is ListTile ||
       widget is SwitchListTile ||
       widget is CheckboxListTile ||
-      widget is MaterialAppearanceChoice ||
+      widget is AppearancePreviewChoice ||
       widget is SettingsChoiceHighlight;
 
   bool _isMiuixPreferenceRow(Widget widget) =>
@@ -259,7 +259,12 @@ class SettingsGroup extends StatelessWidget {
                               _isMiuixPreferenceRow(children[i]))
                             Padding(
                               padding: EdgeInsetsDirectional.only(
-                                start: children[i] is MaterialAppearanceChoice ? 92 : 56,
+                                start: children[i] is AppearancePreviewChoice
+                                    ? AppearancePreviewChoice.dividerStart
+                                    : 56,
+                                end: children[i] is AppearancePreviewChoice
+                                    ? AppearancePreviewChoice.dividerEnd
+                                    : 0,
                               ),
                               child: Divider(
                                 height: 1,
@@ -321,7 +326,9 @@ class SettingsGroup extends StatelessWidget {
                       _isPreferenceRow(children[i]))
                     Padding(
                       padding: EdgeInsetsDirectional.only(
-                        start: children[i] is MaterialAppearanceChoice ? 92 : 16,
+                        start: children[i] is AppearancePreviewChoice
+                            ? AppearancePreviewChoice.dividerStart
+                            : 16,
                         end: 16,
                       ),
                       child: Divider(

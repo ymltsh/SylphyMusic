@@ -66,11 +66,6 @@ class DeviceTransferPage extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
-            Text(
-              '核对两端的 6 位配对码。迁移后可能需重新登录部分账号或重启应用。',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
           ],
         ),
       ),

@@ -155,8 +155,10 @@ class _ListeningReportPageState extends State<ListeningReportPage>
               children: [
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('记录收听数据'),
-                  subtitle: const Text('仅保存在本机。关闭后停止新增记录，已有报告保留。'),
+                  title: const Tooltip(
+                    message: '收听数据仅保存在本机；关闭后不再新增，历史报告保留。',
+                    child: Text('记录收听数据'),
+                  ),
                   value: widget.app.listeningAnalytics.enabled,
                   onChanged: busy
                       ? null

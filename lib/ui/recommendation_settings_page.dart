@@ -122,8 +122,6 @@ class _RecommendationSettingsPageState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('每日自动换新'),
-            const SizedBox(height: 6),
-            const Text('按本地时间分段，打开或返回应用时换新；错过不补发。'),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -187,7 +185,6 @@ class _RecommendationSettingsPageState
                       Icons.favorite_border_rounded,
                     ),
                     title: const Text('根据我的喜好选曲'),
-                    subtitle: const Text('关闭后随机选曲；收听记录由听歌报告中的设置管理。'),
                     value: app.listeningAnalytics.personalized,
                     onChanged: _locked
                         ? null
@@ -217,7 +214,6 @@ class _RecommendationSettingsPageState
                           Icons.trending_up_rounded,
                         ),
                         title: const Text('参考公开热度'),
-                        subtitle: const Text('参考公开榜单，不上传曲库或收听记录。'),
                         value: snapshot.data ?? false,
                         onChanged: _locked || !snapshot.hasData
                             ? null
@@ -240,13 +236,11 @@ class _RecommendationSettingsPageState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('更新每日精选和专辑推荐；模型增强可能收费。'),
                         if (_needsRefresh)
                           const Padding(
-                            padding: EdgeInsets.only(top: 8),
+                            padding: EdgeInsets.only(bottom: 12),
                             child: Text('已保存选曲偏好，将在下次换新时生效。'),
                           ),
-                        const SizedBox(height: 12),
                         FilledButton.icon(
                           onPressed: _locked ? null : _refresh,
                           icon: const SettingsIcon(Icons.refresh_rounded),
@@ -273,7 +267,6 @@ class _RecommendationSettingsPageState
                       Icons.markunread_mailbox_outlined,
                     ),
                     title: const Text('每日推荐文案'),
-                    subtitle: const Text('回看已存档的推荐信件和逐曲理由'),
                     trailing: const SettingsIcon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push<void>(
                       MaterialPageRoute(
@@ -285,7 +278,6 @@ class _RecommendationSettingsPageState
                   ListTile(
                     leading: const SettingsIcon(Icons.delete_outline),
                     title: const Text('清除推荐统计'),
-                    subtitle: const Text('保留听歌报告、收藏、歌单和笔友内容'),
                     trailing: const SettingsIcon(Icons.chevron_right),
                     onTap: _locked ? null : _clear,
                   ),

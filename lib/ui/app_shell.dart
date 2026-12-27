@@ -1237,7 +1237,6 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     ),
                     leading: const SylphyIcon(Icons.insights_rounded, highlighted: true),
                     title: const Text('听歌报告'),
-                    subtitle: const Text('回顾你的听歌记录'),
                     trailing: const SylphyIcon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
@@ -1254,7 +1253,6 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     ),
                     leading: const SylphyIcon(Icons.storage_outlined, highlighted: true),
                     title: const Text('缓存与存储'),
-                    subtitle: const Text('查看空间占用，管理离线资源'),
                     trailing: const SylphyIcon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
@@ -1271,7 +1269,6 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     ),
                     leading: const SylphyIcon(Icons.block_outlined, highlighted: true),
                     title: const Text('歌曲黑名单'),
-                    subtitle: const Text('管理不希望在曲库中显示的歌曲'),
                     trailing: const SylphyIcon(Icons.chevron_right),
                     onTap: _showBlacklist,
                   ),
