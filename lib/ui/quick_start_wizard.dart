@@ -5,6 +5,7 @@ import '../core/appearance.dart';
 import 'design_system/ui_style_availability.dart';
 import 'design_system/miuix_adaptive.dart';
 import 'design_system/iconography.dart';
+import 'design_system/glass_surface.dart';
 import 'design_system/material_appearance_choice.dart';
 
 import '../core/app_controller.dart';
