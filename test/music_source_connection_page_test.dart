@@ -110,6 +110,70 @@ void main() {
     },
   );
 
+  const existing = SourceProfile(
+    id: 'edit-fixture',
+    name: 'Library',
+    kind: SourceKind.emby,
+    url: 'https://example.invalid/emby',
+    username: 'original',
+  );
+
+  testWidgets('an edit preserves login unless reauthentication is requested', (
+    tester,
+  ) async {
+    await open(tester, source: existing);
+    await enter(tester, 'source-name', 'New name');
+    final account = find.text('沿用现有登录');
+    await tester.scrollUntilVisible(
+      account,
+      120,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.byKey(const ValueKey('source-password')), findsNothing);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(saved?.name, 'New name');
+    expect(saved?.keepLogin, isTrue);
+    expect(saved?.password, isEmpty);
+
+    await open(tester, source: existing);
+    await tester.scrollUntilVisible(
+      find.text('重新登录'),
+      120,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(find.text('重新登录'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('验证并保存'));
+    await tester.pumpAndSettle();
+    expect(saved?.keepLogin, isFalse);
+    expect(saved?.password, isEmpty); // explicit passwordless sign-in
+  });
+
+  testWidgets('editing a different proxy path never reuses the login', (
+    tester,
+  ) async {
+    await open(tester, source: existing);
+    await enter(tester, 'source-host', 'https://example.invalid/other');
+    await enter(tester, 'source-password', 'fixture-only');
+    await enter(tester, 'source-port', '8443');
+    await tester.tap(find.text('验证并保存'));
+    await tester.pumpAndSettle();
+    expect(saved?.url, 'https://example.invalid:8443/other');
+    expect(saved?.keepLogin, isFalse);
+    expect(saved?.password, isEmpty); // typed for a different destination
+  });
+
   testWidgets(
     'editing retains account and protocol identity; cancel returns nothing',
     (tester) async {

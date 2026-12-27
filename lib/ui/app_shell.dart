@@ -1958,22 +1958,21 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       name: draft.name,
       url: draft.url,
       password: draft.password,
+      keepLogin: draft.keepLogin,
       webdavBasePath: draft.webdavBasePath,
       webdavMaxDepth: draft.webdavMaxDepth,
     );
 
-    final draft = await Navigator.of(context).push<MusicSourceConnectionDraft>(
+    await Navigator.of(context).push<MusicSourceConnectionDraft>(
       MaterialPageRoute(
         builder: (_) => MusicSourceConnectionPage(
           source: source,
           plugins: app.plugins,
           browseWebDavDirectories: app.browseWebDavDirectories,
-          onSave: source.kind == SourceKind.emby ? save : null,
+          onSave: save,
         ),
       ),
     );
-    if (!mounted || draft == null) return;
-    await _act(() => save(draft));
   }
 
   Future<bool> _confirm(String message) async =>
