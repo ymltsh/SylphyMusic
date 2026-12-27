@@ -347,7 +347,6 @@ class _LetterImageActionsState extends State<LetterImageActions> {
                   ),
                   SwitchListTile(
                     title: const Text('音乐封面叠卡'),
-                    subtitle: const Text('沿用信件中的封面布局'),
                     value: covers,
                     onChanged: (v) => update(() => covers = v),
                   ),

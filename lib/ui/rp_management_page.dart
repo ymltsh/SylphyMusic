@@ -200,10 +200,6 @@ class _RpManagementPageState extends State<RpManagementPage> {
               return ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 12),
-                    child: Text('通过世界书，你可以影响笔友的故事'),
-                  ),
                   _section('角色当前状态', [
                     ListTile(
                       title: const Text('当前场景'),
@@ -255,7 +251,7 @@ class _RpManagementPageState extends State<RpManagementPage> {
                     ),
                     ListTile(
                       title: const Text('叙事精力'),
-                      subtitle: Text('${state.energy} / 100（角色演绎状态）'),
+                      subtitle: Text('${state.energy} / 100'),
                       trailing: SylphyPopupMenuButton<int>(
                         tooltip: '调整叙事精力',
                         icon: const SylphyIcon(Icons.more_horiz_rounded),
@@ -272,8 +268,10 @@ class _RpManagementPageState extends State<RpManagementPage> {
                       ),
                     ),
                     SwitchListTile(
-                      title: const Text('使用 RP 记忆'),
-                      subtitle: const Text('关闭后不记录或引用记忆；聊天记录单独管理'),
+                      title: const Tooltip(
+                        message: '关闭后不记录或引用记忆；聊天记录单独管理',
+                        child: Text('使用 RP 记忆'),
+                      ),
                       value: state.memoryEnabled,
                       onChanged: _busy
                           ? null

@@ -175,8 +175,6 @@ class _RpJournalPageState extends State<RpJournalPage> {
       _ => '新推荐前按需整理',
     };
     return [
-      const Text('笔友会每天记录与你的点点滴滴~'),
-      const SizedBox(height: 12),
       Card(
         child: Column(
           children: [
@@ -199,7 +197,7 @@ class _RpJournalPageState extends State<RpJournalPage> {
       Card(
         child: Column(
           children: [
-            const ListTile(title: Text('尚未整理的记忆'), subtitle: Text('记录：')),
+            const ListTile(title: Text('尚未整理的记忆')),
             for (final turn in state.drafts.reversed)
               ExpansionTile(
                 title: Text(turn.day),
