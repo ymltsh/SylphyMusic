@@ -360,21 +360,22 @@ class _SourceCard extends StatelessWidget {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                   const SizedBox(width: 8),
-                ],
-                Text(
-                  changing
-                      ? '处理中'
-                      : source.enabled
-                      ? '已启用'
-                      : '已停用',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 14,
-                    color: colors.onSurfaceVariant,
+                  Text(
+                    '处理中',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 14,
+                      color: colors.onSurfaceVariant,
+                    ),
                   ),
-                ),
-                Switch.adaptive(
-                  value: source.enabled,
-                  onChanged: changing ? null : (_) => onAction('toggle'),
+                ],
+                MergeSemantics(
+                  child: Semantics(
+                    label: '${source.name} 启用状态',
+                    child: Switch.adaptive(
+                      value: source.enabled,
+                      onChanged: changing ? null : (_) => onAction('toggle'),
+                    ),
+                  ),
                 ),
               ],
             ),

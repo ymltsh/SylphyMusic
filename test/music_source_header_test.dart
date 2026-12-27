@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,7 +43,13 @@ class _App extends ChangeNotifier implements SylphyApp {
   @override
   bool sourceSyncing(String id) => false;
   @override
-  bool sourceChanging(String id) => false;
+  bool sourceChanging(String id) => changing;
+  bool changing = false;
+  void setChanging(bool value) {
+    changing = value;
+    notifyListeners();
+  }
+
   @override
   bool busy = false;
   void setBusy(bool value) {
@@ -140,8 +148,23 @@ void main() {
         expect(find.text('https://music.example.invalid'), findsOneWidget);
         expect(find.text('已同步 42 首'), findsOneWidget);
         expect(find.text('查看曲库'), findsOneWidget);
-        expect(find.text('已启用'), findsOneWidget);
+        expect(find.text('已启用'), findsNothing);
+        expect(find.text('已停用'), findsNothing);
         expect(find.byType(Switch), findsOneWidget);
+        final semantics = tester.ensureSemantics();
+        final enabled = tester.getSemantics(find.bySemanticsLabel('Emby 启用状态'));
+        expect(
+          enabled.getSemanticsData().flagsCollection.isToggled,
+          Tristate.isTrue,
+        );
+        app.setChanging(true);
+        await tester.pump();
+        expect(find.text('处理中'), findsOneWidget);
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
+        app.setChanging(false);
+        await tester.pumpAndSettle();
+        expect(find.text('处理中'), findsNothing);
         for (final title in ['添加来源', '导入文件', '添加文件夹', '同步全部']) {
           expect(find.text(title), findsNothing);
         }
@@ -217,6 +240,7 @@ void main() {
             kind: SourceKind.emby,
             url: 'http://music.example.invalid',
             username: 'demo',
+            enabled: false,
           ),
         ];
         app.setBusy(false);
@@ -224,7 +248,15 @@ void main() {
         expect(find.text('家庭曲库'), findsOneWidget);
         expect(find.text('http://music.example.invalid'), findsOneWidget);
         expect(find.text('Emby · 未加密连接'), findsOneWidget);
-        expect(find.text('已启用'), findsOneWidget);
+        expect(find.text('已启用'), findsNothing);
+        expect(find.text('已停用'), findsNothing);
+        final disabled = tester.getSemantics(
+          find.bySemanticsLabel('家庭曲库 启用状态'),
+        );
+        expect(
+          disabled.getSemanticsData().flagsCollection.isToggled,
+          Tristate.isFalse,
+        );
 
         // Multiple cards update count and retain the full URL and title in
         // their Text widgets while rendering one-line ellipsized entries.
@@ -258,6 +290,7 @@ void main() {
         await tester.tap(find.byTooltip(backLabel));
         await tester.pumpAndSettle();
         expect(find.text('音乐源管理入口'), findsOneWidget);
+        semantics.dispose();
         await tester.pumpWidget(const SizedBox());
       },
     );
