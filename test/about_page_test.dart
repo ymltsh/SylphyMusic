@@ -106,8 +106,10 @@ void main() {
     await tester.scrollUntilVisible(find.text('软件许可证'), 150);
     await tester.pumpAndSettle();
     final licenseRow = find.widgetWithText(ListTile, '软件许可证');
-    expect((tester.widget<ListTile>(licenseRow).subtitle as Text).data,
-        'AGPL-3.0-only 或 MITNC-1.0');
+    expect(find.descendant(of: licenseRow, matching: find.text('AGPL / MITNC')),
+        findsOneWidget);
+    expect(find.descendant(of: licenseRow, matching: find.byTooltip('AGPL-3.0-only 或 MITNC-1.0')),
+        findsOneWidget);
     await tester.tap(licenseRow);
     await tester.pumpAndSettle();
     expect(find.byType(LicensePage), findsOneWidget);
@@ -144,7 +146,7 @@ void main() {
       scale: 1.7,
       brightness: Brightness.dark,
     );
-    expect(find.text('AGPL-3.0-only / MITNC-1.0'), findsOneWidget);
+    expect(find.text('AGPL / MITNC'), findsOneWidget);
     expect(tester.takeException(), isNull);
     for (final title in ['更新渠道', '版本发布与下载', 'QQ 交流群', '软件许可证']) {
       await tester.scrollUntilVisible(find.text(title), 200);
