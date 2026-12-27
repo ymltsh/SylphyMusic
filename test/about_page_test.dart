@@ -146,7 +146,13 @@ void main() {
       scale: 1.7,
       brightness: Brightness.dark,
     );
-    expect(find.text('AGPL / MITNC'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('about-license-badge')),
+        matching: find.text('AGPL / MITNC'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
     for (final title in ['更新渠道', '版本发布与下载', 'QQ 交流群', '软件许可证']) {
       await tester.scrollUntilVisible(find.text(title), 200);
