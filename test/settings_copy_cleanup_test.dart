@@ -317,13 +317,21 @@ void main() {
         await reveal(find.text('立即更新推荐'));
         expect(find.text('立即更新推荐'), findsOneWidget);
         await reveal(find.text('启用增强推荐'));
-        await tapText('启用增强推荐');
+        await tester.tap(find.text('启用增强推荐'));
+        // The opt-in dialog intentionally leaves a busy indicator animating
+        // underneath until the user decides. Pump only the route transition.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
         expect(find.text('开启 LLM 增强推荐？'), findsOneWidget);
         expect(find.textContaining('服务可能收费'), findsOneWidget);
         expect(find.textContaining('有限的收听统计'), findsOneWidget);
         await tapText('取消');
         expect(app.apiSettings.llmEnabled, isFalse);
-        await tapText('启用增强推荐');
+        await tester.tap(find.text('启用增强推荐'));
+        // The opt-in dialog intentionally leaves a busy indicator animating
+        // underneath until the user decides. Pump only the route transition.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
         await tapText('开启增强');
         expect(app.apiSettings.llmEnabled, isTrue);
         await reveal(find.text('主模型与备用模型'));
