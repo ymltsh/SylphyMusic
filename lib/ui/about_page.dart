@@ -244,10 +244,11 @@ class _AboutPageState extends State<AboutPage> {
                 ),
                 const SizedBox(height: 28),
                 Text(
-                  '每一封信，都是别人重要的思念，不存在不必送达的信件。',
+                  'MADE WITH MUSIC & CURIOSITY',
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant.withValues(alpha: .82),
+                    letterSpacing: 2,
                   ),
                 ),
               ],
