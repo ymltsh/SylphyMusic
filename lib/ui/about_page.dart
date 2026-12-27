@@ -379,6 +379,7 @@ class _UpdateChannelTile extends StatelessWidget {
       72 + media.textScaler.scale(16) * 6,
     );
     return MenuAnchor(
+      crossAxisUnconstrained: false,
       style: MenuStyle(
         alignment: AlignmentDirectional.bottomEnd,
         fixedSize: WidgetStatePropertyAll(Size.fromWidth(width)),
