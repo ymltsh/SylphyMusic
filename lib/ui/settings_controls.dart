@@ -258,7 +258,9 @@ class SettingsGroup extends StatelessWidget {
                               _isMiuixPreferenceRow(children[i - 1]) &&
                               _isMiuixPreferenceRow(children[i]))
                             Padding(
-                              padding: const EdgeInsetsDirectional.only(start: 56),
+                              padding: EdgeInsetsDirectional.only(
+                                start: children[i] is MaterialAppearanceChoice ? 92 : 56,
+                              ),
                               child: Divider(
                                 height: 1,
                                 thickness: .7,
@@ -317,11 +319,15 @@ class SettingsGroup extends StatelessWidget {
                   if (i > 0 &&
                       _isPreferenceRow(children[i - 1]) &&
                       _isPreferenceRow(children[i]))
-                    Divider(
-                      height: 1,
-                      indent: 16,
-                      endIndent: 16,
-                      color: theme.colorScheme.outlineVariant.withValues(alpha: .40),
+                    Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        start: children[i] is MaterialAppearanceChoice ? 92 : 16,
+                        end: 16,
+                      ),
+                      child: Divider(
+                        height: 1,
+                        color: theme.colorScheme.outlineVariant.withValues(alpha: .40),
+                      ),
                     ),
                   children[i],
                 ],
