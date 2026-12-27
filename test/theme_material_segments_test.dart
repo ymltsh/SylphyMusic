@@ -239,11 +239,26 @@ void main() {
           find.byKey(ValueKey('surface-material-${material.name}'));
       await tester.pumpWidget(shell(SettingsPage(app: app, onSources: null)));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('主题与背景'), 260);
+      Finder pageScroll() => find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('主题与背景'),
+        260,
+        scrollable: pageScroll(),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('主题与背景'));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('材质'), 260);
+      await tester.scrollUntilVisible(
+        find.text('材质'),
+        260,
+        scrollable: pageScroll(),
+      );
       await tester.pumpAndSettle();
       final materials = find.ancestor(
         of: find.text('材质'),
@@ -260,7 +275,11 @@ void main() {
         option(UiSurfaceMaterial.hyperGlass),
         UiSurfaceMaterial.hyperGlass,
       );
-      await tester.scrollUntilVisible(find.text('导航与工具栏'), 200);
+      await tester.scrollUntilVisible(
+        find.text('导航与工具栏'),
+        200,
+        scrollable: pageScroll(),
+      );
       await tester.pumpAndSettle();
       expect(
         find.descendant(
@@ -324,7 +343,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('首次使用，手动设置'));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('材质'), 260);
+      await tester.scrollUntilVisible(
+        find.text('材质'),
+        260,
+        scrollable: pageScroll(),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(MaterialAppearanceChoice), findsNWidgets(4));
       expect(
