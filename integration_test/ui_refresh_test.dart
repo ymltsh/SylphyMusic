@@ -723,7 +723,7 @@ void main() {
         await tester.tap(find.text('音乐源管理'));
         await tester.pumpAndSettle();
         expect(find.byTooltip('同步全部'), findsOneWidget);
-        expect(find.text('已连接的音乐源'), findsOneWidget);
+        expect(find.text('${app.sources.length} 个来源'), findsOneWidget);
         await tester.tap(find.byTooltip('添加音乐来源'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('添加来源'));
