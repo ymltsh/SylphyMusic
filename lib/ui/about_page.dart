@@ -155,7 +155,10 @@ class _AboutPageState extends State<AboutPage> {
                             );
                           },
                         ),
-                        const _AboutBadge(label: 'AGPL-3.0-only / MITNC-1.0'),
+                        const Tooltip(
+                          message: 'AGPL-3.0-only 或 MITNC-1.0',
+                          child: _AboutBadge(label: 'AGPL / MITNC'),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -231,8 +234,9 @@ class _AboutPageState extends State<AboutPage> {
                     ListTile(
                       leading: const _AboutLeadingIcon(Icons.article_outlined),
                       title: const Text('软件许可证'),
-                      subtitle: const Text(
-                        'AGPL-3.0-only 或 MITNC-1.0',
+                      subtitle: const Tooltip(
+                        message: 'AGPL-3.0-only 或 MITNC-1.0',
+                        child: Text('AGPL / MITNC'),
                       ),
                       trailing: const SettingsIcon(Icons.chevron_right_rounded),
                       onTap: () => showLicensePage(
