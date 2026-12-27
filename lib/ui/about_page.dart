@@ -156,6 +156,7 @@ class _AboutPageState extends State<AboutPage> {
                           },
                         ),
                         const Tooltip(
+                          key: ValueKey('about-license-badge'),
                           message: 'AGPL-3.0-only 或 MITNC-1.0',
                           child: _AboutBadge(label: 'AGPL / MITNC'),
                         ),
