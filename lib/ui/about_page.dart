@@ -192,57 +192,7 @@ class _AboutPageState extends State<AboutPage> {
                 _AboutGroup(
                   title: '更新',
                   children: [
-                    PopupMenuButton<bool>(
-                      tooltip: '选择更新渠道',
-                      initialValue: _beta,
-                      onSelected: _setChannel,
-                      itemBuilder: (_) => [
-                        CheckedPopupMenuItem(
-                          value: false,
-                          checked: !_beta,
-                          child: const Text('正式版'),
-                        ),
-                        CheckedPopupMenuItem(
-                          value: true,
-                          checked: _beta,
-                          child: const Text('测试版'),
-                        ),
-                      ],
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final stacked =
-                              constraints.maxWidth < 300 ||
-                              MediaQuery.textScalerOf(context).scale(16) > 21;
-                          final value = Text(
-                            _beta ? '测试版' : '正式版',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
-                          );
-                          const arrow = SettingsIcon(
-                            Icons.expand_more_rounded,
-                            size: 20,
-                          );
-                          return ListTile(
-                            leading: const _AboutLeadingIcon(
-                              Icons.alt_route_rounded,
-                            ),
-                            title: const Text('更新渠道'),
-                            subtitle: stacked ? value : null,
-                            trailing: stacked
-                                ? arrow
-                                : Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      value,
-                                      const SizedBox(width: 4),
-                                      arrow,
-                                    ],
-                                  ),
-                          );
-                        },
-                      ),
-                    ),
+                    _UpdateChannelTile(beta: _beta, onChanged: _setChannel),
                     _linkTile(
                       icon: Icons.download_outlined,
                       title: '版本发布与下载',
@@ -408,6 +358,75 @@ class _AboutLogoEasterEggState extends State<_AboutLogoEasterEgg> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _UpdateChannelTile extends StatelessWidget {
+  const _UpdateChannelTile({required this.beta, required this.onChanged});
+
+  final bool beta;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final media = MediaQuery.of(context);
+    final width = math.min(
+      media.size.width - 32,
+      72 + media.textScaler.scale(16) * 6,
+    );
+    return MenuAnchor(
+      style: MenuStyle(
+        alignment: AlignmentDirectional.bottomEnd,
+        fixedSize: WidgetStatePropertyAll(Size.fromWidth(width)),
+        backgroundColor: WidgetStatePropertyAll(colors.surfaceContainerHighest),
+        elevation: const WidgetStatePropertyAll(1),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        ),
+      ),
+      alignmentOffset: Offset(-width - 4, -4),
+      menuChildren: [
+        for (final channel in [false, true])
+          Semantics(
+            selected: beta == channel,
+            child: MenuItemButton(
+              onPressed: () => onChanged(channel),
+              trailingIcon: beta == channel
+                  ? const SettingsIcon(Icons.check_rounded, size: 18)
+                  : null,
+              child: Text(channel ? '测试版' : '正式版'),
+            ),
+          ),
+      ],
+      builder: (context, controller, _) => LayoutBuilder(
+        builder: (context, constraints) {
+          final stacked =
+              constraints.maxWidth < 300 || media.textScaler.scale(16) > 21;
+          final value = Text(
+            beta ? '测试版' : '正式版',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          );
+          const arrow = SettingsIcon(Icons.expand_more_rounded, size: 20);
+          return ListTile(
+            leading: const _AboutLeadingIcon(Icons.alt_route_rounded),
+            title: const Text('更新渠道'),
+            subtitle: stacked ? value : null,
+            trailing: stacked
+                ? arrow
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [value, const SizedBox(width: 4), arrow],
+                  ),
+            onTap: () =>
+                controller.isOpen ? controller.close() : controller.open(),
+          );
+        },
       ),
     );
   }
