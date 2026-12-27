@@ -11,10 +11,14 @@ class AppUpdateDialog extends StatefulWidget {
     required this.onCheck,
     this.mirror = AppUpdates.defaultMirror,
     this.openUrl = _launch,
+    this.initialBeta = false,
+    this.onChannelChanged,
   });
 
   final Future<UpdateCheck> Function({bool beta}) onCheck;
   final String mirror;
+  final bool initialBeta;
+  final ValueChanged<bool>? onChannelChanged;
   final Future<bool> Function(Uri) openUrl;
 
   static Future<bool> _launch(Uri uri) =>
@@ -25,7 +29,7 @@ class AppUpdateDialog extends StatefulWidget {
 }
 
 class _AppUpdateDialogState extends State<AppUpdateDialog> {
-  bool _beta = false;
+  late bool _beta = widget.initialBeta;
   late Future<UpdateCheck> _request = _checkChannel();
   String? _openError;
 
@@ -33,6 +37,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
       Future.sync(() => widget.onCheck(beta: _beta));
 
   void _checkAgain({bool? beta}) {
+    if (beta != null) widget.onChannelChanged?.call(beta);
     setState(() {
       _beta = beta ?? _beta;
       _openError = null;
