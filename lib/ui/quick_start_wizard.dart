@@ -661,28 +661,6 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
     }
   }
 
-  Widget _appearanceChoice({
-    required String title,
-    required String subtitle,
-    required Widget leading,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    final colors = Theme.of(context).colorScheme;
-    return ListTile(
-      leading: leading,
-      title: Text(title),
-      subtitle: Text(subtitle),
-      selected: selected,
-      selectedColor: colors.onSurface,
-      trailing: SylphyIcon(
-        selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
-        color: selected ? colors.primary : colors.onSurfaceVariant,
-      ),
-      onTap: _saving || _appearanceBusy ? null : onTap,
-    );
-  }
-
   Widget _appearanceGroup(String title, List<Widget> children) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -692,7 +670,28 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
       ),
       SylphyAdaptiveCard(
         materialFilled: true,
-        child: Column(children: children),
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppearancePreviewChoice.dividerStart,
+                    end: AppearancePreviewChoice.dividerEnd,
+                  ),
+                  child: Divider(
+                    height: 1,
+                    thickness: .7,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .outlineVariant
+                        .withValues(alpha: .4),
+                  ),
+                ),
+              children[i],
+            ],
+          ],
+        ),
       ),
       const SizedBox(height: 16),
     ],
@@ -753,37 +752,14 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
         ),
       _appearanceGroup('图标风格', [
         for (final family in UiIconFamily.values)
-          _appearanceChoice(
-            title: switch (family) {
-              UiIconFamily.material => 'Material',
-              UiIconFamily.cupertino => 'Cupertino',
-              UiIconFamily.pui => 'PUI',
-              UiIconFamily.miui => 'MIUI',
-            },
-            subtitle: switch (family) {
-              UiIconFamily.material => '经典 Material 图标',
-              UiIconFamily.cupertino => '类苹果风格图标',
-              UiIconFamily.pui => '双色实心图标',
-              UiIconFamily.miui => 'Miuix 矢量图标',
-            },
-            leading: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final glyph in const [
-                  Icons.home_outlined,
-                  Icons.library_music_outlined,
-                  Icons.favorite_outline,
-                ])
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 4),
-                    child: SylphyIcon(glyph, family: family, size: 19),
-                  ),
-              ],
-            ),
+          IconAppearanceChoice(
+            family: family,
             selected: widget.app.appearance.iconFamily == family,
-            onTap: () => _setAppearance(
-              () => widget.app.appearance.setIconFamily(family),
-            ),
+            onTap: _saving || _appearanceBusy
+                ? null
+                : () => _setAppearance(
+                      () => widget.app.appearance.setIconFamily(family),
+                    ),
           ),
       ]),
       if (UiStyleAvailability.miuixAvailable)
