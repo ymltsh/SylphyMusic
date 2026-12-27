@@ -5,7 +5,11 @@ import 'package:sylphy_music/ui/music_source_connection_page.dart';
 
 void main() {
   MusicSourceConnectionDraft? saved;
-  Future<void> open(WidgetTester tester, {SourceProfile? source}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    SourceProfile? source,
+    Future<void> Function(MusicSourceConnectionDraft)? onSave,
+  }) async {
     saved = null;
     await tester.pumpWidget(
       MaterialApp(
@@ -19,6 +23,7 @@ void main() {
                         builder: (_) => MusicSourceConnectionPage(
                           initialKind: SourceKind.webdav,
                           source: source,
+                          onSave: onSave,
                         ),
                       ),
                     );
@@ -152,12 +157,39 @@ void main() {
           )
           .first,
     );
-    await tester.tap(find.text('重新登录'));
+    // Settle the scroll before tapping next to the persistent bottom bar.
+    final reauthenticate = find.widgetWithText(TextButton, '重新登录');
+    await tester.ensureVisible(reauthenticate);
+    await tester.pumpAndSettle();
+    await tester.tap(reauthenticate);
     await tester.pumpAndSettle();
     await tester.tap(find.text('验证并保存'));
     await tester.pumpAndSettle();
     expect(saved?.keepLogin, isFalse);
     expect(saved?.password, isEmpty); // explicit passwordless sign-in
+  });
+
+  testWidgets('failed explicit verification leaves the edited form open', (
+    tester,
+  ) async {
+    MusicSourceConnectionDraft? attempted;
+    await open(
+      tester,
+      source: existing,
+      onSave: (draft) async {
+        attempted = draft;
+        throw StateError('fixture: login rejected');
+      },
+    );
+    await enter(tester, 'source-host', 'https://other.invalid/emby');
+    await enter(tester, 'source-password', 'test-input-only');
+    await tester.tap(find.text('验证并保存'));
+    await tester.pumpAndSettle();
+    expect(attempted?.keepLogin, isFalse);
+    expect(attempted?.password, 'test-input-only');
+    expect(find.textContaining('fixture: login rejected'), findsOneWidget);
+    expect(find.byType(MusicSourceConnectionPage), findsOneWidget);
+    expect(saved, isNull);
   });
 
   testWidgets('editing a different proxy path never reuses the login', (

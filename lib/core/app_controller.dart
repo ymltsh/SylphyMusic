@@ -933,18 +933,38 @@ class SylphyApp extends ChangeNotifier {
       throw StateError('此协议无法核对服务器稳定身份。更换地址请添加新来源，以隔离旧缓存和歌单');
     }
     if (keepLogin) {
-      if (password.isNotEmpty) throw ArgumentError('沿用现有登录时不能同时提交新凭据');
-      final changed = await connections.saveWithCurrentLogin(source,
-        name: name, url: target, basePath: basePath, maxDepth: maxDepth,
-        beforeScopeChange: () async {
-          await index.cancelAndWait(source.id);
-          await metadataEnricher.cancelAndWait(source.id);
-        },
-      );
-      await reload(domains: {RefreshDomain.sources});
-      if (changed) {
-        final updated = await db.source(source.id);
-        if (updated != null && updated.enabled) await syncSourceForeground(updated);
+      if (password.isNotEmpty) {
+        throw ArgumentError('沿用现有登录时不能同时提交新凭据');
+      }
+      var changingScope = false;
+      try {
+        final changed = await connections.saveWithCurrentLogin(
+          source,
+          name: name,
+          url: target,
+          basePath: basePath,
+          maxDepth: maxDepth,
+          beforeScopeChange: () async {
+            await index.cancelAndWait(source.id);
+            await metadataEnricher.cancelAndWait(source.id);
+            if (playback.currentRef?.sourceId == source.id) {
+              await playback.pause();
+            }
+            playback.invalidateSource(source.id);
+            plugins.beginSourceChange(source.id);
+            changingScope = true;
+          },
+        );
+        if (changed) artwork.invalidate();
+        await reload(domains: {RefreshDomain.sources});
+        if (changed) {
+          final updated = await db.source(source.id);
+          if (updated != null && updated.enabled) {
+            await syncSourceForeground(updated);
+          }
+        }
+      } finally {
+        if (changingScope) plugins.endSourceChange(source.id);
       }
       return;
     }
