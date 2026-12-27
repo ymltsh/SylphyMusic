@@ -1871,7 +1871,9 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     }
   }
 
-  void _openSources() => _open('音乐源管理', _sources, showPlayer: false);
+  void _openSources() => Navigator.of(context).push<void>(
+    MaterialPageRoute(builder: (_) => _sources()),
+  );
 
   Widget _sources() => MusicSourcesPanel(
     app: app,
