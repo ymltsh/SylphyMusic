@@ -98,6 +98,19 @@ extension _ThemeSettings on _SettingsPageState {
         icon: Icons.wallpaper_outlined,
         children: _backgroundControls(),
       ),
+      if (UiStyleAvailability.miuixAvailable)
+        SettingsGroup(
+          title: '材质',
+          icon: Icons.blur_on_rounded,
+          children: [
+            for (final material in UiSurfaceMaterial.values)
+              MaterialAppearanceChoice(
+                material: material,
+                selected: appearance.surfaceMaterial == material,
+                onTap: () => _act(() => appearance.setSurfaceMaterial(material)),
+              ),
+          ],
+        ),
       SettingsGroup(
         title: '导航与工具栏',
         icon: Icons.dock_outlined,
@@ -116,20 +129,6 @@ extension _ThemeSettings on _SettingsPageState {
                   _act(() => appearance.setMiuixDockWidth(width)),
             ),
           ],
-          if (UiStyleAvailability.miuixAvailable)
-            SettingsSelect<UiSurfaceMaterial>(
-              title: '材质',
-              description: '悬浮导航、迷你播放器、工具栏与更多菜单',
-              icon: Icons.blur_on_rounded,
-              value: appearance.surfaceMaterial,
-              labels: const {
-                UiSurfaceMaterial.standard: '标准',
-                UiSurfaceMaterial.liquidGlass: 'Liquid Glass',
-                UiSurfaceMaterial.hyperGlass: 'Hyper Glass',
-                UiSurfaceMaterial.softGlass: '柔光玻璃',
-              },
-              onChanged: (value) => _act(() => appearance.setSurfaceMaterial(value)),
-            ),
           SettingsSelect<OverflowIconDirection>(
             title: '更多按钮方向',
             icon: Icons.more_horiz_rounded,
