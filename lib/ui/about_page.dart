@@ -232,7 +232,7 @@ class _AboutPageState extends State<AboutPage> {
                       leading: const _AboutLeadingIcon(Icons.article_outlined),
                       title: const Text('软件许可证'),
                       subtitle: const Text(
-                        '自有代码采用 AGPL-3.0-only 或 MITNC-1.0，点击查看依赖许可',
+                        'AGPL-3.0-only 或 MITNC-1.0',
                       ),
                       trailing: const SettingsIcon(Icons.chevron_right_rounded),
                       onTap: () => showLicensePage(
