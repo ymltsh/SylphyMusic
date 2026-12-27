@@ -153,6 +153,8 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(find.text('让音乐回归简单，让每首歌自由奔涌。'), findsOneWidget);
+    expect(find.text('汇集本地与云端音乐，也可以和喜欢的角色交换关于音乐的信。'), findsNothing);
     expect(tester.takeException(), isNull);
     for (final title in ['更新渠道', '版本发布与下载', 'QQ 交流群', '软件许可证']) {
       await tester.scrollUntilVisible(find.text(title), 200);

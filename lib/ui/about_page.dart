@@ -168,7 +168,7 @@ class _AboutPageState extends State<AboutPage> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Text(
-                          '汇集本地与云端音乐，也可以和喜欢的角色交换关于音乐的信。',
+                          '让音乐回归简单，让每首歌自由奔涌。',
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: colors.onSurfaceVariant,
