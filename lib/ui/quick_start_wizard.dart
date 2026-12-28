@@ -6,6 +6,7 @@ import 'design_system/ui_style_availability.dart';
 import 'design_system/miuix_adaptive.dart';
 import 'design_system/iconography.dart';
 import 'design_system/glass_surface.dart';
+import 'design_system/material_appearance_choice.dart';
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
@@ -660,28 +661,6 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
     }
   }
 
-  Widget _appearanceChoice({
-    required String title,
-    required String subtitle,
-    required Widget leading,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    final colors = Theme.of(context).colorScheme;
-    return ListTile(
-      leading: leading,
-      title: Text(title),
-      subtitle: Text(subtitle),
-      selected: selected,
-      selectedColor: colors.onSurface,
-      trailing: SylphyIcon(
-        selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
-        color: selected ? colors.primary : colors.onSurfaceVariant,
-      ),
-      onTap: _saving || _appearanceBusy ? null : onTap,
-    );
-  }
-
   Widget _appearanceGroup(String title, List<Widget> children) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -691,7 +670,28 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
       ),
       SylphyAdaptiveCard(
         materialFilled: true,
-        child: Column(children: children),
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppearancePreviewChoice.dividerStart,
+                    end: AppearancePreviewChoice.dividerEnd,
+                  ),
+                  child: Divider(
+                    height: 1,
+                    thickness: .7,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .outlineVariant
+                        .withValues(alpha: .4),
+                  ),
+                ),
+              children[i],
+            ],
+          ],
+        ),
       ),
       const SizedBox(height: 16),
     ],
@@ -752,60 +752,27 @@ class _QuickStartWizardState extends State<QuickStartWizard> {
         ),
       _appearanceGroup('图标风格', [
         for (final family in UiIconFamily.values)
-          _appearanceChoice(
-            title: switch (family) {
-              UiIconFamily.material => 'Material',
-              UiIconFamily.cupertino => 'Cupertino',
-              UiIconFamily.pui => 'PUI',
-              UiIconFamily.miui => 'MIUI',
-            },
-            subtitle: switch (family) {
-              UiIconFamily.material => '经典 Material 图标',
-              UiIconFamily.cupertino => '类苹果风格图标',
-              UiIconFamily.pui => '双色实心图标',
-              UiIconFamily.miui => 'Miuix 矢量图标',
-            },
-            leading: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final glyph in const [
-                  Icons.home_outlined,
-                  Icons.library_music_outlined,
-                  Icons.favorite_outline,
-                ])
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 4),
-                    child: SylphyIcon(glyph, family: family, size: 19),
-                  ),
-              ],
-            ),
+          IconAppearanceChoice(
+            family: family,
             selected: widget.app.appearance.iconFamily == family,
-            onTap: () => _setAppearance(
-              () => widget.app.appearance.setIconFamily(family),
-            ),
+            onTap: _saving || _appearanceBusy
+                ? null
+                : () => _setAppearance(
+                      () => widget.app.appearance.setIconFamily(family),
+                    ),
           ),
       ]),
       if (UiStyleAvailability.miuixAvailable)
         _appearanceGroup('材质', [
           for (final material in UiSurfaceMaterial.values)
-            _appearanceChoice(
-              title: switch (material) {
-                UiSurfaceMaterial.standard => '标准',
-                UiSurfaceMaterial.liquidGlass => 'Liquid Glass',
-                UiSurfaceMaterial.hyperGlass => 'Hyper Glass',
-                UiSurfaceMaterial.softGlass => '柔光玻璃',
-              },
-              subtitle: switch (material) {
-                UiSurfaceMaterial.standard => '清晰的实色表面',
-                UiSurfaceMaterial.liquidGlass => '液态玻璃质感',
-                UiSurfaceMaterial.hyperGlass => '轻透玻璃质感',
-                UiSurfaceMaterial.softGlass => '柔和的磨砂质感',
-              },
-              leading: _MaterialPreview(material: material),
+            MaterialAppearanceChoice(
+              material: material,
               selected: widget.app.appearance.surfaceMaterial == material,
-              onTap: () => _setAppearance(
-                () => widget.app.appearance.setSurfaceMaterial(material),
-              ),
+              onTap: _saving || _appearanceBusy
+                  ? null
+                  : () => _setAppearance(
+                        () => widget.app.appearance.setSurfaceMaterial(material),
+                      ),
             ),
         ]),
     ],
@@ -946,66 +913,6 @@ class _StylePreview extends StatelessWidget {
             ]),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// A small preview of the shared route-local material renderer. Actual
-/// floating navigation may use its own captured backdrop.
-class _MaterialPreview extends StatelessWidget {
-  const _MaterialPreview({required this.material});
-  final UiSurfaceMaterial material;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return ExcludeSemantics(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: SizedBox(
-          width: 64,
-          height: 42,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [colors.primary, colors.tertiaryContainer],
-                  ),
-                ),
-              ),
-              Center(
-                child: SylphyGlassSurface(
-                  enabled: material != UiSurfaceMaterial.standard,
-                  materialOverride: material,
-                  radius: 12,
-                  child: Container(
-                    width: 48,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: material == UiSurfaceMaterial.standard
-                          ? colors.surfaceContainer : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        for (final icon in const [
-                          Icons.home_outlined, Icons.music_note_rounded,
-                        ])
-                          SylphyIcon(icon, size: 13, color: colors.onSurface),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

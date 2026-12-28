@@ -16,6 +16,7 @@ class MusicSourceConnectionDraft {
     required this.url,
     required this.username,
     required this.password,
+    this.keepLogin = false,
     this.webdavBasePath = '',
     this.webdavMaxDepth = -1,
   });
@@ -25,6 +26,7 @@ class MusicSourceConnectionDraft {
   final String url;
   final String username;
   final String password;
+  final bool keepLogin;
   final String webdavBasePath;
   final int webdavMaxDepth;
 }
@@ -69,6 +71,20 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
   late SourceKind _kind;
   bool _obscurePassword = true;
   bool _saving = false;
+  bool _reauthenticate = false;
+
+  bool get _sameEndpoint =>
+      _editing &&
+      _validHost(_host.text) == null &&
+      _validPort(_port.text) == null &&
+      _connectionUrl() == widget.source!.url;
+  bool get _keepLogin => _sameEndpoint && !_reauthenticate;
+
+  void _endpointEdited(String _) {
+    if (!_editing) return;
+    // A credential typed for one destination never follows an edited URL.
+    setState(() => _password.clear());
+  }
 
   bool get _editing => widget.source != null;
 
@@ -143,8 +159,13 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
       context: context,
       builder: (_) => WebDavFolderPicker(
         initialPath: _webdavBasePath,
-        load: (path) =>
-            browse(url, username, password, path, widget.source?.id),
+        load: (path) => browse(
+          url,
+          username,
+          password,
+          path,
+          _keepLogin ? widget.source!.id : null,
+        ),
       ),
     );
     if (mounted && selected != null) {
@@ -168,7 +189,8 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
       name: _name.text.trim(),
       url: url,
       username: _user.text.trim(),
-      password: _password.text,
+      password: _keepLogin ? '' : _password.text,
+      keepLogin: _keepLogin,
       webdavBasePath: _kind == SourceKind.webdav ? _webdavBasePath : '',
       webdavMaxDepth: _kind == SourceKind.webdav
           ? int.parse(_webdavDepth.text.trim())
@@ -247,9 +269,12 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                           .toList(),
                     ),
                   if (!_editing && widget.plugins != null)
-                    PluginSourceOptions(service: widget.plugins!, onAdded: () {
-                      if (mounted) Navigator.of(context).pop();
-                    }),
+                    PluginSourceOptions(
+                      service: widget.plugins!,
+                      onAdded: () {
+                        if (mounted) Navigator.of(context).pop();
+                      },
+                    ),
                   const SizedBox(height: 22),
                   Text('服务器信息', style: theme.textTheme.titleMedium),
                   const SizedBox(height: 12),
@@ -270,6 +295,7 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                     key: const ValueKey('source-host'),
                     enabled: !_saving,
                     controller: _host,
+                    onChanged: _endpointEdited,
                     keyboardType: TextInputType.url,
                     textInputAction: TextInputAction.next,
                     decoration: InputDecoration(
@@ -289,6 +315,7 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                     key: const ValueKey('source-port'),
                     enabled: !_saving,
                     controller: _port,
+                    onChanged: _endpointEdited,
                     keyboardType: TextInputType.number,
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
@@ -317,36 +344,61 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  TextFormField(
-                    key: const ValueKey('source-password'),
-                    enabled: !_saving,
-                    controller: _password,
-                    obscureText: _obscurePassword,
-                    onFieldSubmitted: (_) => _save(),
-                    decoration: InputDecoration(
-                      labelText: _kind == SourceKind.plex
-                          ? '访问令牌（X-Plex-Token）'
-                          : _editing
-                          ? '密码（重新验证）'
-                          : '密码',
-                      helperText: _editing && _kind == SourceKind.emby
-                          ? '重新输入原账号密码；无密码可留空'
-                          : null,
-                      helperMaxLines: 2,
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        tooltip: _obscurePassword ? '显示密码' : '隐藏密码',
-                        onPressed: () => setState(
-                          () => _obscurePassword = !_obscurePassword,
-                        ),
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
+                  if (_sameEndpoint)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.verified_user_outlined),
+                      title: Text(_keepLogin ? '沿用现有登录' : '重新登录'),
+                      subtitle: Text(
+                        _keepLogin
+                            ? '保存设置无需重新输入凭据；登录失效时可重新登录。'
+                            : '仅在验证成功后替换登录信息。',
+                      ),
+                      trailing: TextButton(
+                        onPressed: _saving
+                            ? null
+                            : () => setState(() {
+                                _reauthenticate = !_reauthenticate;
+                                _password.clear();
+                              }),
+                        child: Text(_keepLogin ? '重新登录' : '取消'),
+                      ),
+                    ),
+                  if (!_keepLogin)
+                    TextFormField(
+                      key: const ValueKey('source-password'),
+                      enabled: !_saving,
+                      controller: _password,
+                      obscureText: _obscurePassword,
+                      onFieldSubmitted: (_) => _save(),
+                      decoration: InputDecoration(
+                        labelText: _kind == SourceKind.plex
+                            ? '访问令牌（X-Plex-Token）'
+                            : _editing
+                            ? '密码（重新验证）'
+                            : '密码',
+                        helperText: _editing
+                            ? !_sameEndpoint
+                                  ? '地址已更改，请验证新地址；不会沿用已保存的凭据。'
+                                  : _kind == SourceKind.emby
+                                  ? '使用原账号登录；无密码账号可留空。'
+                                  : null
+                            : null,
+                        helperMaxLines: 2,
+                        prefixIcon: const Icon(Icons.lock_outline),
+                        suffixIcon: IconButton(
+                          tooltip: _obscurePassword ? '显示密码' : '隐藏密码',
+                          onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                   const SizedBox(height: 18),
                   if (_kind == SourceKind.plex)
                     const ListTile(
@@ -419,8 +471,14 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                       leading: Icon(Icons.shield_outlined),
                       subtitle: Text('此来源不支持更换服务器地址，请新增来源。'),
                     ),
-                  if (_editing && widget.plugins != null && widget.source != null)
-                    PluginSourceEditors(service: widget.plugins!, source: widget.source!, disabled: _saving),
+                  if (_editing &&
+                      widget.plugins != null &&
+                      widget.source != null)
+                    PluginSourceEditors(
+                      service: widget.plugins!,
+                      source: widget.source!,
+                      disabled: _saving,
+                    ),
                 ],
               ),
             ),
@@ -442,9 +500,9 @@ class _MusicSourceConnectionPageState extends State<MusicSourceConnectionPage> {
                   icon: Icon(_editing ? Icons.check : Icons.add_link),
                   label: Text(
                     _saving
-                        ? '正在验证…'
+                        ? (_keepLogin ? '正在保存…' : '正在验证…')
                         : _editing
-                        ? '验证并保存'
+                        ? (_keepLogin ? '保存' : '验证并保存')
                         : '连接并同步',
                   ),
                 ),

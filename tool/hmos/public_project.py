@@ -92,7 +92,7 @@ for p in native:
     plugin.setdefault('dependencies',{})['@ohos/flutter_ohos']=deps['@ohos/flutter_ohos']
     write(plugin_manifest,plugin)
     deps[plugin['name']]='file:'+str(source)
-    native_modules.append({'name':plugin['name'],'srcPath':os.path.relpath(source,project),
+    native_modules.append({'name':plugin['name'],'srcPath':'./'+os.path.relpath(source,project),
         'targets':[{'name':'default','applyToProducts':['default']}]})
 app=load5(profile)
 app['modules']=[m for m in app['modules'] if m['name']=='entry']+native_modules

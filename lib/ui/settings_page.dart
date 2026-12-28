@@ -22,6 +22,7 @@ import 'cache_storage.dart';
 import 'cache_tasks.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
 import 'design_system/miuix_adaptive.dart';
+import 'design_system/material_appearance_choice.dart';
 import 'design_system/iconography.dart';
 import 'design_system/ui_style_availability.dart';
 import 'desktop_settings_page.dart';
@@ -282,7 +283,7 @@ class _SettingsPageState extends State<SettingsPage> {
     ),
   ];
 
-  Widget _entry(_SettingEntry entry, String detail) => ListTile(
+  Widget _entry(_SettingEntry entry, [String? detail]) => ListTile(
     leading: SizedBox.square(
       dimension: SylphyMiuixStyle.enabled(context) ? 28 : 32,
       child: Center(
@@ -293,7 +294,7 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     ),
     title: Text(entry.title),
-    subtitle: Text(detail),
+    subtitle: detail == null ? null : Text(detail),
     trailing: const SettingsIcon(Icons.chevron_right),
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
     onTap: () => _open(entry.destination),
@@ -416,7 +417,6 @@ class _SettingsPageState extends State<SettingsPage> {
       key: const ValueKey('api-lrc-enabled'),
       secondary: const SettingsIcon(Icons.lyrics_outlined),
       title: const Text('补充在线歌词'),
-      subtitle: const Text('自动补充缺失的歌词'),
       value: app.apiSettings.lrcApiEnabled,
       onChanged: (value) => _act(() async {
         if (value &&
@@ -747,7 +747,7 @@ class _SettingsPageState extends State<SettingsPage> {
             title: group.title,
             children: [
               for (final entry in group.entries)
-                if (entry.available) _entry(entry, entry.summary),
+                if (entry.available) _entry(entry),
             ],
           )
       else
@@ -827,7 +827,6 @@ class _SettingsPageState extends State<SettingsPage> {
           (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows))
         SwitchListTile(
           title: const Text('同步完成通知'),
-          subtitle: const Text('同步完成时通知我'),
           value: app.autoSyncNotice,
           onChanged: (v) => _act(() => app.setAutoSyncNotice(v)),
         ),
@@ -835,7 +834,6 @@ class _SettingsPageState extends State<SettingsPage> {
     _group('收藏偏好', [
       SettingsSelect<bool>(
         title: '默认收藏位置',
-        description: '云端收藏保存到歌曲所属服务器',
         value: app.cloudFavoritesByDefault,
         labels: const {false: '本地', true: '云端'},
         onChanged: (value) => _act(() async {
@@ -892,7 +890,6 @@ class _SettingsPageState extends State<SettingsPage> {
       _group('与其他应用同时播放', [
         SwitchListTile(
           title: const Text('允许与其他应用同时播放'),
-          subtitle: const Text('按需启用'),
           value: app.playback.mixWithOthers,
           onChanged: (value) =>
               _act(() => app.playback.setMixWithOthers(value)),
@@ -926,7 +923,6 @@ class _SettingsPageState extends State<SettingsPage> {
       _group('EQ 均衡器', [
         SwitchListTile(
           title: const Text('启用 EQ'),
-          subtitle: const Text('默认关闭'),
           value: app.playback.eqEnabled,
           onChanged: (enabled) async {
             await _act(() => app.playback.setEqEnabled(enabled));
@@ -938,7 +934,6 @@ class _SettingsPageState extends State<SettingsPage> {
         if (app.playback.eqEnabled)
           ListTile(
             title: const Text('调整 EQ'),
-            subtitle: const Text('预设与 10 段均衡器'),
             trailing: const SylphyIcon(Icons.chevron_right),
             onTap: _openEqSettings,
           ),
@@ -964,9 +959,11 @@ class _SettingsPageState extends State<SettingsPage> {
       children: [
         SwitchListTile(
           key: const ValueKey('diagnostics-toggle'),
-          secondary: const SettingsIcon(Icons.bug_report_outlined),
+          secondary: const Tooltip(
+            message: '运行状态及原始崩溃信息仅保存在本机',
+            child: SettingsIcon(Icons.bug_report_outlined),
+          ),
           title: const Text('记录诊断日志'),
-          subtitle: const Text('记录运行状态及原始崩溃信息，仅保存在本地'),
           value: app.diagnostics.enabled,
           onChanged: (v) => _act(() => app.setDiagnosticLogging(v)),
         ),
@@ -974,7 +971,6 @@ class _SettingsPageState extends State<SettingsPage> {
           key: const ValueKey('diagnostics-export'),
           leading: const SettingsIcon(Icons.save_alt),
           title: const Text('导出诊断日志'),
-          subtitle: const Text('保存 ZIP 报告'),
           onTap: () => _act(_exportDiagnosticLogs),
         ),
         ListTile(

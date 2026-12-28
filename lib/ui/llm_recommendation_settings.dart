@@ -87,7 +87,6 @@ class _LlmRecommendationSettingsState extends State<LlmRecommendationSettings> {
               SwitchListTile(
                 key: const ValueKey('recommendation-llm-enabled'),
                 title: const Text('启用增强推荐'),
-                subtitle: Text(enabled ? '模型参与推荐；失败时回退基础推荐' : '开启后使用所配置的模型与笔友'),
                 value: enabled,
                 onChanged: _locked ? null : _toggle,
               ),
@@ -96,7 +95,7 @@ class _LlmRecommendationSettingsState extends State<LlmRecommendationSettings> {
                 leading: const SettingsIcon(Icons.hub_outlined),
                 title: const Text('模型连接'),
                 subtitle: const Text(
-                  '管理模型，选择轻重需求使用的主模型与备用模型',
+                  '主模型与备用模型',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -113,9 +112,6 @@ class _LlmRecommendationSettingsState extends State<LlmRecommendationSettings> {
               SettingsSelect<String>(
                 key: const ValueKey('recommendation-llm-mode'),
                 title: '参与方式',
-                description: app.apiSettings.llmMode == 'lead'
-                    ? '扩大候选范围，由模型选曲并写信'
-                    : '重排基础候选并撰写推荐词',
                 value: app.apiSettings.llmMode,
                 labels: const {'assist': '辅助选曲', 'lead': '主导选曲'},
                 onChanged: !enabled || _locked
@@ -149,9 +145,7 @@ class _LlmRecommendationSettingsState extends State<LlmRecommendationSettings> {
                 key: const ValueKey('recommendation-llm-user-prompt'),
                 leading: const SettingsIcon(Icons.badge_outlined),
                 title: const Text('音乐笔友与角色卡'),
-                subtitle: Text(
-                  '当前：${app.apiSettings.cards.activeName} · 管理角色与提示词',
-                ),
+                subtitle: Text('当前：${app.apiSettings.cards.activeName}'),
                 trailing: const SettingsIcon(Icons.chevron_right),
                 onTap: _locked
                     ? null

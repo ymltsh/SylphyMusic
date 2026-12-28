@@ -75,7 +75,6 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                     ),
                     SwitchListTile(
                       title: const Text('显示收藏快捷按钮'),
-                      subtitle: const Text('显示在宽屏歌曲信息旁'),
                       value: prefs.showExtraControls,
                       onChanged: _busy
                           ? null
@@ -85,7 +84,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                   _group('键盘快捷键', [
                     SwitchListTile(
                       title: const Text('启用应用内快捷键'),
-                      subtitle: const Text('连接键盘时可用；输入文字或弹窗内不触发'),
+                      subtitle: const Text('输入文字或弹窗内不触发'),
                       value: prefs.shortcutsEnabled,
                       onChanged: _busy
                           ? null

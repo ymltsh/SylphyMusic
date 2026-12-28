@@ -33,6 +33,8 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(360, 800),
     double scale = 1,
+    List<bool>? checks,
+    Brightness brightness = Brightness.light,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -40,14 +42,17 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(brightness: brightness, useMaterial3: true),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(scale)),
           child: child!,
         ),
         home: AboutPage(
-          onCheckForUpdates: ({bool beta = false}) async =>
-              UpdateCheck(AppVersion('1.0.0', 12), null),
+          onCheckForUpdates: ({bool beta = false}) async {
+            checks?.add(beta);
+            return UpdateCheck(AppVersion('1.0.0', 12), null);
+          },
         ),
       ),
     );
@@ -67,9 +72,9 @@ void main() {
   ) async {
     await showAbout(tester);
     final targets = {
-      '官方网站': 'https://sylphy.ymltsh.com',
-      'GitHub 源码仓库': 'https://github.com/ymltsh/SylphyMusic',
       '版本发布与下载': 'https://github.com/ymltsh/SylphyMusic/releases/latest',
+      'GitHub 源码仓库': 'https://github.com/ymltsh/SylphyMusic',
+      '官方网站': 'https://sylphy.ymltsh.com',
     };
     for (final entry in targets.entries) {
       await tester.scrollUntilVisible(find.text(entry.key), 200);
@@ -79,7 +84,7 @@ void main() {
       expect(launched.last, entry.value);
     }
     canOpen = false;
-    await tester.tap(find.text('版本发布与下载'));
+    await tester.tap(find.text('官方网站'));
     await tester.pumpAndSettle();
     expect(find.text('无法打开链接，请稍后重试'), findsOneWidget);
   });
@@ -100,9 +105,61 @@ void main() {
     expect(find.text('1.0.0+12'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('软件许可证'), 150);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('软件许可证'));
+    final licenseRow = find.widgetWithText(ListTile, '软件许可证');
+    expect(find.descendant(of: licenseRow, matching: find.text('AGPL / MITNC')),
+        findsOneWidget);
+    expect(find.descendant(of: licenseRow, matching: find.byTooltip('AGPL-3.0-only 或 MITNC-1.0')),
+        findsOneWidget);
+    await tester.tap(licenseRow);
     await tester.pumpAndSettle();
     expect(find.byType(LicensePage), findsOneWidget);
+  });
+
+  testWidgets('channel selection is manual and stays in sync with the dialog', (
+    tester,
+  ) async {
+    final checks = <bool>[];
+    await showAbout(tester, checks: checks);
+    expect(checks, isEmpty);
+    await tester.tap(find.text('更新渠道'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('测试版'));
+    await tester.pumpAndSettle();
+    expect(checks, isEmpty);
+    await tester.tap(find.text('检查更新'));
+    await tester.pumpAndSettle();
+    expect(checks, [true]);
+    await tester.tap(find.text('测试版更新'));
+    await tester.pumpAndSettle();
+    expect(checks, [true, false]);
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+    expect(find.text('正式版'), findsOneWidget);
+  });
+
+  testWidgets('dark narrow layout keeps badges and grouped actions reachable', (
+    tester,
+  ) async {
+    await showAbout(
+      tester,
+      size: const Size(320, 640),
+      scale: 1.7,
+      brightness: Brightness.dark,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('about-license-badge')),
+        matching: find.text('AGPL / MITNC'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('让音乐回归简单，让每首歌自由奔涌。'), findsOneWidget);
+    expect(find.text('汇集本地与云端音乐，也可以和喜欢的角色交换关于音乐的信。'), findsNothing);
+    expect(tester.takeException(), isNull);
+    for (final title in ['更新渠道', '版本发布与下载', 'QQ 交流群', '软件许可证']) {
+      await tester.scrollUntilVisible(find.text(title), 200);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('about logo uses the dedicated transparent artwork', (

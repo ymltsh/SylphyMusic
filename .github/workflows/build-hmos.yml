@@ -125,7 +125,8 @@ jobs:
           test -d "$cli/sdk/default/openharmony/native"
           test -d "$cli/sdk/default/hms"
           api="$(jq -r '.data.apiVersion' "$cli/sdk/default/sdk-pkg.json")"
-          test "$api" = "$HMOS_SDK_API"
+          [[ "$api" == "$HMOS_SDK_API" || "$api" == "26.0.0" ]]
+          jq -er '.data | select(.releaseType == "Release") | .version | tostring | select(test("^26\\.0\\.0(\\.[0-9]+)?$"))' "$cli/sdk/default/sdk-pkg.json" >/dev/null
           "$cli/bin/hvigorw" --version
           echo "DEVECO_SDK_HOME=$cli/sdk" >> "$GITHUB_ENV"
           echo "HOS_SDK_HOME=$cli/sdk" >> "$GITHUB_ENV"

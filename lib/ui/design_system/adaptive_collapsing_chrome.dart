@@ -157,7 +157,7 @@ class _HeaderControlTarget extends StatelessWidget {
 
   final IconData icon;
   final String tooltip;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -168,16 +168,24 @@ class _HeaderControlTarget extends StatelessWidget {
         : scheme.onSurface;
     final glyph = SizedBox.square(
       dimension: _headerActionSize,
-      child: Center(child: SylphyIcon(icon, color: foreground, size: 24)),
+      child: Center(
+        child: SylphyIcon(
+          icon,
+          color: onPressed == null ? foreground.withValues(alpha: .38) : foreground,
+          size: 24,
+        ),
+      ),
     );
     return Tooltip(
       message: tooltip,
       child: Semantics(
         label: tooltip,
         button: true,
+        enabled: onPressed != null,
         child: miuix
             ? MiuixPressable(
                 onPressed: onPressed,
+                enabled: onPressed != null,
                 shape: const StadiumBorder(),
                 feedbackType: MiuixPressFeedbackType.sink,
                 sinkAmount: .97,
@@ -210,7 +218,7 @@ class SylphyHeaderAction extends StatelessWidget {
   final MiuixBackdrop? backdrop;
   final IconData icon;
   final String tooltip;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final bool subtle;
   final bool reuseHeaderBackdrop;
 
@@ -398,6 +406,8 @@ class SylphyFoldedMoreMenu extends StatefulWidget {
     super.key,
     required this.items,
     this.tooltip = '更多操作',
+    this.icon = Icons.more_horiz_rounded,
+    this.enabled = true,
     this.backdrop,
     this.subtle = false,
     this.reuseHeaderBackdrop = false,
@@ -406,6 +416,8 @@ class SylphyFoldedMoreMenu extends StatefulWidget {
   final MiuixBackdrop? backdrop;
   final List<Widget> items;
   final String tooltip;
+  final IconData icon;
+  final bool enabled;
   final bool subtle;
   final bool reuseHeaderBackdrop;
 
@@ -423,7 +435,7 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
     ButtonStyle buttonStyle,
     double menuWidth,
   ) async {
-    if (_opening || !mounted || widget.items.isEmpty) return;
+    if (_opening || !mounted || !widget.enabled || widget.items.isEmpty) return;
     final anchor = _anchorKey.currentContext?.findRenderObject();
     final navigator = Navigator.of(context);
     final overlay = navigator.overlay?.context.findRenderObject();
@@ -522,12 +534,12 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
     if (glass) {
       return SylphyHeaderAction(
         key: _anchorKey,
-        icon: Icons.more_horiz_rounded,
+        icon: widget.icon,
         subtle: widget.subtle,
         reuseHeaderBackdrop: widget.reuseHeaderBackdrop,
         tooltip: widget.tooltip,
         backdrop: widget.backdrop,
-        onPressed: () => _openGlassMenu(
+        onPressed: !widget.enabled ? null : () => _openGlassMenu(
           SylphyIconScope.materialOf(context), surface, effectiveStyle, menuWidth,
         ),
       );
@@ -549,12 +561,12 @@ class _SylphyFoldedMoreMenuState extends State<SylphyFoldedMoreMenu> {
           builder: (context, controller, _) => KeyedSubtree(
             key: const ValueKey('sylphy-folded-more'),
             child: SylphyHeaderAction(
-              icon: Icons.more_horiz_rounded,
+              icon: widget.icon,
               subtle: widget.subtle,
               reuseHeaderBackdrop: widget.reuseHeaderBackdrop,
               tooltip: widget.tooltip,
               backdrop: widget.backdrop,
-              onPressed: () {
+              onPressed: !widget.enabled ? null : () {
                 if (controller.isOpen) {
                   controller.close();
                 } else {

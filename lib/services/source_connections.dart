@@ -29,6 +29,80 @@ class SourceConnections {
     webdavMaxDepth: source.webdavMaxDepth,
   );
 
+  /// Save local presentation settings without logging in, rotating credentials
+  /// or disrupting playback. A WebDAV scope change alone needs remote access.
+  Future<bool> saveWithCurrentLogin(
+    SourceProfile original, {
+    required String name,
+    required String url,
+    required String basePath,
+    required int maxDepth,
+    required Future<void> Function() beforeScopeChange,
+  }) async {
+    final current = await db.source(original.id);
+    if (_stopped ||
+        current == null ||
+        url != current.url ||
+        current.url != original.url ||
+        current.kind != original.kind ||
+        current.username != original.username ||
+        current.remoteUserId != original.remoteUserId ||
+        current.webdavBasePath != original.webdavBasePath ||
+        current.webdavMaxDepth != original.webdavMaxDepth) {
+      throw StateError('连接已更改，请重新打开编辑页；新地址不能沿用现有登录');
+    }
+    final scopeChanged =
+        current.kind == SourceKind.webdav &&
+        (basePath != current.webdavBasePath ||
+            maxDepth != current.webdavMaxDepth);
+    if (scopeChanged) {
+      final adapter = factory.create(
+        SourceProfile(
+          id: current.id,
+          name: current.name,
+          kind: current.kind,
+          url: current.url,
+          username: current.username,
+          webdavBasePath: basePath,
+          webdavMaxDepth: maxDepth,
+        ),
+      );
+      try {
+        await adapter.validateConnection();
+      } on HttpFailure catch (error) {
+        if (error.status == 401)
+          throw const HttpFailure(401, '登录已失效，请选择“重新登录”后再保存');
+        rethrow;
+      } finally {
+        adapter.close();
+      }
+      await beforeScopeChange();
+    }
+    if (_stopped) throw StateError('来源连接服务已关闭');
+    final affected = await db.db.update(
+      'sources',
+      {
+        'name': name.trim(),
+        if (scopeChanged) 'webdav_base_path': basePath,
+        if (scopeChanged) 'webdav_max_depth': maxDepth,
+      },
+      where:
+          'id=? AND kind=? AND url=? AND username=? AND remote_user_id=? '
+          'AND webdav_base_path=? AND webdav_max_depth=?',
+      whereArgs: [
+        current.id,
+        current.kind.name,
+        current.url,
+        current.username,
+        current.remoteUserId,
+        current.webdavBasePath,
+        current.webdavMaxDepth,
+      ],
+    );
+    if (affected != 1) throw StateError('来源已被更改或移除，请重新打开编辑页');
+    return scopeChanged;
+  }
+
   Future<void> toggle(String id) {
     if (_stopped) throw StateError('来源连接服务已关闭');
     final existing = _pending[id];

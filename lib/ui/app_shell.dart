@@ -1237,7 +1237,6 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     ),
                     leading: const SylphyIcon(Icons.insights_rounded, highlighted: true),
                     title: const Text('听歌报告'),
-                    subtitle: const Text('回顾你的听歌记录'),
                     trailing: const SylphyIcon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
@@ -1254,7 +1253,6 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     ),
                     leading: const SylphyIcon(Icons.storage_outlined, highlighted: true),
                     title: const Text('缓存与存储'),
-                    subtitle: const Text('查看空间占用，管理离线资源'),
                     trailing: const SylphyIcon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
@@ -1271,7 +1269,6 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     ),
                     leading: const SylphyIcon(Icons.block_outlined, highlighted: true),
                     title: const Text('歌曲黑名单'),
-                    subtitle: const Text('管理不希望在曲库中显示的歌曲'),
                     trailing: const SylphyIcon(Icons.chevron_right),
                     onTap: _showBlacklist,
                   ),
@@ -1871,7 +1868,9 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     }
   }
 
-  void _openSources() => _open('音乐源管理', _sources, showPlayer: false);
+  void _openSources() => Navigator.of(context).push<void>(
+    MaterialPageRoute(builder: (_) => _sources()),
+  );
 
   Widget _sources() => MusicSourcesPanel(
     app: app,
@@ -1958,22 +1957,21 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       name: draft.name,
       url: draft.url,
       password: draft.password,
+      keepLogin: draft.keepLogin,
       webdavBasePath: draft.webdavBasePath,
       webdavMaxDepth: draft.webdavMaxDepth,
     );
 
-    final draft = await Navigator.of(context).push<MusicSourceConnectionDraft>(
+    await Navigator.of(context).push<MusicSourceConnectionDraft>(
       MaterialPageRoute(
         builder: (_) => MusicSourceConnectionPage(
           source: source,
           plugins: app.plugins,
           browseWebDavDirectories: app.browseWebDavDirectories,
-          onSave: source.kind == SourceKind.emby ? save : null,
+          onSave: save,
         ),
       ),
     );
-    if (!mounted || draft == null) return;
-    await _act(() => save(draft));
   }
 
   Future<bool> _confirm(String message) async =>

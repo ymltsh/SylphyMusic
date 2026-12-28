@@ -61,33 +61,8 @@ extension _ThemeSettings on _SettingsPageState {
         icon: Icons.widgets_outlined,
         children: [
           for (final family in UiIconFamily.values)
-            _themeChoice(
-              key: ValueKey('icon-family-${family.name}'),
-              leading: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final glyph in const [
-                    Icons.home_outlined,
-                    Icons.library_music_outlined,
-                    Icons.favorite_outline,
-                  ]) ...[
-                    SylphyIcon(glyph, family: family, size: 20),
-                    const SizedBox(width: 4),
-                  ],
-                ],
-              ),
-              title: switch (family) {
-                UiIconFamily.material => 'Material',
-                UiIconFamily.cupertino => 'Cupertino',
-                UiIconFamily.pui => 'PUI',
-                UiIconFamily.miui => 'MIUI',
-              },
-              subtitle: switch (family) {
-                UiIconFamily.material => '经典 Material 图标',
-                UiIconFamily.cupertino => '类苹果风格图标',
-                UiIconFamily.pui => '双色实心图标',
-                UiIconFamily.miui => 'Miuix 矢量图标',
-              },
+            IconAppearanceChoice(
+              family: family,
               selected: appearance.iconFamily == family,
               onTap: () => _act(() => appearance.setIconFamily(family)),
             ),
@@ -98,6 +73,19 @@ extension _ThemeSettings on _SettingsPageState {
         icon: Icons.wallpaper_outlined,
         children: _backgroundControls(),
       ),
+      if (UiStyleAvailability.miuixAvailable)
+        SettingsGroup(
+          title: '材质',
+          icon: Icons.blur_on_rounded,
+          children: [
+            for (final material in UiSurfaceMaterial.values)
+              MaterialAppearanceChoice(
+                material: material,
+                selected: appearance.surfaceMaterial == material,
+                onTap: () => _act(() => appearance.setSurfaceMaterial(material)),
+              ),
+          ],
+        ),
       SettingsGroup(
         title: '导航与工具栏',
         icon: Icons.dock_outlined,
@@ -116,20 +104,6 @@ extension _ThemeSettings on _SettingsPageState {
                   _act(() => appearance.setMiuixDockWidth(width)),
             ),
           ],
-          if (UiStyleAvailability.miuixAvailable)
-            SettingsSelect<UiSurfaceMaterial>(
-              title: '材质',
-              description: '悬浮导航、迷你播放器、工具栏与更多菜单',
-              icon: Icons.blur_on_rounded,
-              value: appearance.surfaceMaterial,
-              labels: const {
-                UiSurfaceMaterial.standard: '标准',
-                UiSurfaceMaterial.liquidGlass: 'Liquid Glass',
-                UiSurfaceMaterial.hyperGlass: 'Hyper Glass',
-                UiSurfaceMaterial.softGlass: '柔光玻璃',
-              },
-              onChanged: (value) => _act(() => appearance.setSurfaceMaterial(value)),
-            ),
           SettingsSelect<OverflowIconDirection>(
             title: '更多按钮方向',
             icon: Icons.more_horiz_rounded,

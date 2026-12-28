@@ -44,3 +44,51 @@ Android 发布标签 `v1.1.8` 对应构建仓库提交 `87744be8b337c50ed5496124
 ## HMOS ARM64 实验分支
 
 仅 feature/hmos 的独立 staging 构建使用 [20260702 OHOS libmpv 源码构建](https://github.com/ErBWs/libmpv-ohos-build/tree/642acf26bccb7c9336ef31f5161faa6abde92467)。[原生库告知](../tool/hmos/mpv-ohos-20260702-NOTICE.md) 记录来源、实际 ZIP/ELF SHA256 与对应构建参数；构建时复制进既有许可资源目录。实际下载并验证了 AArch64 ELF、SONAME、mpv_create 和 libohaudio.so 等 OHOS 依赖，尚未验证真机播放。不得用 Android .so 替代；只在 OHOS 应用入口明确加载该库。尚未完成正式发布所需的全部传递依赖许可审计。
+
+## Android 切换瞬态异响：运行库更换与根因参考（2026-12-26）
+
+### 实际观察与历史边界
+
+维护者实听反馈：旧精简版 mpv / FFmpeg 在切换时存在极微小的啪声，De-click 尝试未能解决；替换为 mpv-android 2026-09-17 的完整原生套件后异响消失，后续撤除 De-click 仍未复现该异响。应将有效的变更记录为**原生运行库替换，而非 De-click 淡入淡出算法**。此处记录维护者反馈，不代表本次重新进行了录音、设备 A/B 或单变量实验。
+
+历史实现见 [Android De-click 与输出诊断](https://github.com/ymltsh/SylphyMusic/blob/20d69f390df9c3e77a3397e8bf151676e386ed88/docs/ANDROID_DECLICK.md)；现行 Android 音频 v2 已撤除该实验。更换套件时同时改变了 mpv 版本、FFmpeg 版本、构建选项和传递依赖，不能从这次整体替换直接证明单一根因，更不能证明视频解码器或渲染组件是消除异响的必要条件。
+
+### 源码对照：最值得优先调查的 AudioTrack 差异
+
+旧运行库记录为 mpv 0.35.1-dirty / FFmpeg 6.0；以下旧代码使用 [mpv v0.35.1 上游源码](https://github.com/mpv-player/mpv/blob/v0.35.1/audio/out/ao_audiotrack.c) 作为参照，不能代替旧二进制的完整对应源码及本地补丁。新运行库对应 [mpv 0b7ed670f 的 AudioTrack 源码](https://github.com/mpv-player/mpv/blob/0b7ed670f7c353dd3dd4f8ae0fc788a181a15aa6/audio/out/ao_audiotrack.c)。
+
+旧版输出线程：
+
+```c
+int samples = ao_read_data(ao, &p->chunk, read_samples, ts);
+int write_samples = read_samples;
+int ret = AudioTrack_write(ao, write_samples * ao->sstride);
+```
+
+新版输出线程：
+
+```c
+int samples = ao_read_data(ao, &p->chunk, read_samples, ts, NULL, false, false);
+int ret = AudioTrack_write(ao, samples * ao->sstride);
+```
+
+旧版不使用实际返回的样本数量，而按请求的长度写入 AudioTrack；欠载时可能继续向系统提交填充的静音。新版按实际有效样本数量写入，并在该读取路径禁用静音填充和阻塞读取。这样系统能够感知真实的缓冲欠载，改变切歌、Seek 和恢复期间的输出队列与时序行为。此差异与症状相关，是优先调查线索，但上游提交并未声明修复 SylphyMusic 所遇到的啪声。
+
+| 上游提交 | 相关变更 | 归因优先级（推断） |
+| --- | --- | --- |
+| [9faf993](https://github.com/mpv-player/mpv/commit/9faf9932a48d6ff52493eee9d58672d17269bbd0) | AudioTrack 使用 ao_read_data 返回的样本数；提交说明明确涉及真实欠载与静音填充的差异。 | 高 |
+| [0b43b74](https://github.com/mpv-player/mpv/commit/0b43b74c15a6bd99982c3f083faaeed01d3e9517) | AudioTrack 改用非阻塞读取。 | 高 |
+| [bfadd31](https://github.com/mpv-player/mpv/commit/bfadd31957646adbe128871d7aaa5173ed14459a) | ao_read_data 增加 EOF、静音填充与阻塞参数；AudioTrack 选择不填充、不阻塞。此提交主要是接口演进，不应与前两项视作三个独立已证实修复。 | 高（同一输出链路线索） |
+| [bc52159](https://github.com/mpv-player/mpv/commit/bc52159cb9af7f82fa94d2986e4d5712f1b8c08d) | AudioTrack 默认允许 Float PCM；实际输出还取决于协商及应用设置。 | 次要候选 |
+| [d9072fe](https://github.com/mpv-player/mpv/commit/d9072fef2ab40816f6439f0c94a8229be7016de1) | 避免不必要的重采样；作为背景线索，需确认是否已包含在旧实际构建中。 | 待核对 |
+
+音频链路为 FFmpeg 解码 → PCM 滤镜（历史 De-click）→ mpv AO 缓冲 → Android AudioTrack → 系统混音 / HAL / DAC。若瞬态产生于滤镜之后的输出重置、欠载、时序或设备重启，前级包络不能保证消除。反之，即使更换库后无异响，也不能仅由听感推断是 AudioTrack 对象重建、HAL 或某次特定补丁所致。应先确认当时实际 AO 为 AudioTrack 还是 OpenSL ES，并保留 FFmpeg、格式协商、重采样及其他构建差异作为备选原因。
+
+旧精简版 [FFmpeg 构建脚本](https://github.com/media-kit/libmpv-android-audio-build/blob/87744be8b337c50ed54961249b7a97c5e8cc37c9/buildscripts/scripts/ffmpeg.sh) 使用 --disable-filters 后显式启用 overlay / equalizer，未显式启用 afade、ashowinfo。它解释了历史滤镜能力限制，不是旧库异响根因的证明，也不能证明完整 FFmpeg 的所有功能均有必要。
+
+### 对后续原生依赖维护的参考
+
+- 当前完整套件是维护者确认听感正常的基线，不为缩小安装包直接退回旧 0.35.1 精简库，不重新引入 De-click 作为掩盖问题的方案。
+- 如未来确有包体优化需求，优先基于当前已固定的 mpv / FFmpeg 对应源码、补丁和工具链构建音频专用版本，尽量保持 AO、音频解码 / 滤镜 / 重采样、PCM 精度、输出时序及编译配置不变，仅逐步裁剪无关视频功能。不要直接删除现有动态链接库。
+- 根因验证可选路径：确认旧、新二进制的实际版本、AO 及配置；在相同设备、输出路径、音量、采样格式、媒体和操作下进行受控 A/B；必要时在可重现旧构建中单独移植相关 AO 改动，或对新构建做受控回退，比较切换瞬态、欠载及输出重配。单凭编译成功、软件 PCM 检查或 mpv 日志不足以证明真实输出无异响；实机录音 / 实听由维护者按需进行。
+- 以上为历史问题研究及未来参考，不是本轮实施任务，不新增测试或发布阻断条件。当前没有新编译、录音或实机验证，也没有确认具体致因提交。保持现有正式版音频链路不变。

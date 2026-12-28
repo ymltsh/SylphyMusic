@@ -6,6 +6,7 @@ input directory. The SDK and signing material are never copied into CI.
 from pathlib import Path
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -18,8 +19,10 @@ entry = project / "entry"
 engine = stage / "engine"
 repo = Path(__file__).resolve().parent
 info = json.loads((cli / "sdk/default/sdk-pkg.json").read_text())["data"]
-if str(info["apiVersion"]) != "26" or info["releaseType"] != "Release":
-    raise SystemExit("This build requires the official release API 26 SDK")
+if (str(info["apiVersion"]) not in {"26", "26.0.0"}
+        or info["releaseType"] != "Release"
+        or not re.fullmatch(r"26[.]0[.]0(?:[.][0-9]+)?", str(info["version"]))):
+    raise SystemExit("This build requires the official release HarmonyOS 26.0.0 SDK")
 for part in ("openharmony/native", "openharmony/previewer", "hms"):
     if not (cli / "sdk/default" / part).is_dir():
         raise SystemExit(f"Incomplete official SDK: missing {part}")

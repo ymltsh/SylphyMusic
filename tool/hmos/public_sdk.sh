@@ -23,6 +23,7 @@ fi
 for part in ets js native toolchains; do
   meta="$out/26.0.0/$part/oh-uni-package.json"; test -f "$meta"
   jq -er '.apiVersion | tostring | select(. == "26" or . == "26.0.0")' "$meta" >/dev/null
+  jq -er '.version | tostring | select(test("^26\\.0\\.0(\\.[0-9]+)?$"))' "$meta" >/dev/null
 done
 tools="$root/tools"; mkdir -p "$tools/node_modules/@ohos"
 install_hvigor() {

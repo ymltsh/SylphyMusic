@@ -678,6 +678,13 @@ class SylphyApp extends ChangeNotifier {
     String path,
     String? sourceId,
   ) async {
+    if (sourceId != null) {
+      final saved = await db.source(sourceId);
+      if (saved == null || saved.kind != SourceKind.webdav ||
+          saved.url != url || saved.username != username) {
+        throw StateError('现有登录只用于原 WebDAV 地址和账号');
+      }
+    }
     final profile = SourceProfile(
       id: sourceId ?? 'webdav-directory-preview',
       name: '',
@@ -908,6 +915,7 @@ class SylphyApp extends ChangeNotifier {
     required String name,
     required String url,
     required String password,
+    bool keepLogin = false,
     String? webdavBasePath,
     int? webdavMaxDepth,
   }) async {
@@ -923,6 +931,42 @@ class SylphyApp extends ChangeNotifier {
             source.kind == SourceKind.webdav) &&
         target != source.url) {
       throw StateError('此协议无法核对服务器稳定身份。更换地址请添加新来源，以隔离旧缓存和歌单');
+    }
+    if (keepLogin) {
+      if (password.isNotEmpty) {
+        throw ArgumentError('沿用现有登录时不能同时提交新凭据');
+      }
+      var changingScope = false;
+      try {
+        final changed = await connections.saveWithCurrentLogin(
+          source,
+          name: name,
+          url: target,
+          basePath: basePath,
+          maxDepth: maxDepth,
+          beforeScopeChange: () async {
+            await index.cancelAndWait(source.id);
+            await metadataEnricher.cancelAndWait(source.id);
+            if (playback.currentRef?.sourceId == source.id) {
+              await playback.pause();
+            }
+            playback.invalidateSource(source.id);
+            plugins.beginSourceChange(source.id);
+            changingScope = true;
+          },
+        );
+        if (changed) artwork.invalidate();
+        await reload(domains: {RefreshDomain.sources});
+        if (changed) {
+          final updated = await db.source(source.id);
+          if (updated != null && updated.enabled) {
+            await syncSourceForeground(updated);
+          }
+        }
+      } finally {
+        if (changingScope) plugins.endSourceChange(source.id);
+      }
+      return;
     }
     // Authenticate in a fresh namespace: old tokens never reach a new endpoint.
     final candidate = SourceProfile(
@@ -944,18 +988,10 @@ class SylphyApp extends ChangeNotifier {
           password.trim() != await vault.read(source.id, 'token')) {
         throw StateError('Plex 令牌可能对应其他账号；更换令牌请添加新来源');
       }
-      final secret =
-          (source.kind == SourceKind.webdav ||
-                  source.kind == SourceKind.plex) &&
-              password.isEmpty
-          ? (await vault.read(
-                  source.id,
-                  source.kind == SourceKind.plex ? 'token' : 'password',
-                ) ??
-                '')
-          : password;
+      // Explicit sign-in always uses exactly the submitted credential. In
+      // particular, an empty password is not consent to forward a saved one.
       try {
-        await adapter.login(secret);
+        await adapter.login(password);
       } on HttpFailure catch (error) {
         if (source.kind == SourceKind.emby && error.status == 401) {
           throw const HttpFailure(401, 'Emby 登录验证失败，请核对地址、端口和原账号密码');
