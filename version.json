@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.1.32",
-    "build": 152,
-    "name": "风灵音乐 v1.1.32",
+    "version": "1.1.33",
+    "build": 153,
+    "name": "风灵音乐 v1.1.33",
     "date": "2026-12-31",
-    "notes": "# 风灵音乐 1.1.32\n\n- 优化播放速度与应用内音量滑块：拖动时数值实时跟随，松手后应用设置，减少延迟、回弹和数值不同步。\n- 优化连续调整倍速及音量时的体验，避免旧设置覆盖最新选择。\n",
+    "notes": "# 风灵音乐 1.1.33\n\n- 优化顶部工具栏胶囊的玻璃效果，复用渐变模糊背景，减少滚动时的重复渲染。\n- 保留各玻璃材质的色泽、高光与描边，底部导航、迷你播放器和弹出菜单的玻璃效果保持不变。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.32%2B152/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.32%2B152/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.32%2B152/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.32%2B152/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.32%2B152/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.33%2B153/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.33%2B153/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.33%2B153/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.33%2B153/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.33%2B153/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.32%2B152"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.33%2B153"
   },
   "history": [
+    {
+      "version": "1.1.32",
+      "build": 152,
+      "name": "风灵音乐 v1.1.32",
+      "date": "2026-12-31",
+      "notes": "# 风灵音乐 1.1.32\n\n- 优化播放速度与应用内音量滑块：拖动时数值实时跟随，松手后应用设置，减少延迟、回弹和数值不同步。\n- 优化连续调整倍速及音量时的体验，避免旧设置覆盖最新选择。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.32%2B152/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.32%2B152/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.32%2B152/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.32%2B152/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.32%2B152/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.32%2B152"
+    },
     {
       "version": "1.1.31",
       "build": 151,
