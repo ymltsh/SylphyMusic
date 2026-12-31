@@ -228,7 +228,7 @@ class LetterImage {
           ..color = scheme.outlineVariant
           ..strokeWidth = 2,
       );
-      final data = await rootBundle.load('assets/icon.png');
+      final data = await rootBundle.load('assets/about.png');
       final codec = await ui.instantiateImageCodec(
         data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
         targetWidth: 128,

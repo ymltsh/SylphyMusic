@@ -317,7 +317,7 @@ class ListeningReportImage {
       }
       if (report.tracks.isEmpty) y += text('还没有留下听歌足迹', margin, y, 22) + 24;
       y += 14;
-      final logoData = await rootBundle.load('assets/icon.png');
+      final logoData = await rootBundle.load('assets/about.png');
       final codec = await ui.instantiateImageCodec(
         logoData.buffer.asUint8List(),
         targetWidth: 80,

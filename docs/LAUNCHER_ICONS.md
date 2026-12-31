@@ -13,7 +13,7 @@ assets/launcher_icons/
 
 文件名（不带 `.png`）是 App 中显示的图标名称；文件名前的数字只用于排序，例如 `2.高气压.png` 显示为「高气压」。内置默认图标使用 `assets/icon.png`（「风动晨雾」），不放入此目录；原默认图标「微风与低音」保留为可选图标，已有备用图标的文件名与别名 ID 不变。PNG 图标由生成脚本按原文件复制到 `res/mipmap-nodpi`，不进行修改或再压缩。
 
-关于页的 Logo 单独使用 `assets/about.png`（透明底），不再复用桌面默认图标。
+关于页、项目 README 与导出的品牌标识统一使用「风动晨雾」的透明底版本。保留原始 `assets/icon.svg`，去除白色背景矩形得到 `assets/about.svg`，导出 `assets/about.png`，同步 `.github/assets/logo.png`；Android 通知栏图标使用同一透明图形的白色单色轮廓。桌面图标保留 SVG 原有白底。
 
 ## 生成默认图标与平台图标
 
