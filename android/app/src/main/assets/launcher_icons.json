@@ -1,5 +1,10 @@
 [
   {
+    "id": "alt_6c833df5d51a",
+    "label": "微风与低音",
+    "preview": "assets/launcher_icons/1.微风与低音.png"
+  },
+  {
     "id": "alt_ba18c34f010d",
     "label": "高气压",
     "preview": "assets/launcher_icons/2.高气压.png"
@@ -33,5 +38,10 @@
     "id": "alt_675dec0e3a30",
     "label": "风精灵",
     "preview": "assets/launcher_icons/7.风精灵.png"
+  },
+  {
+    "id": "alt_ca9faec77347",
+    "label": "风精灵·风格二",
+    "preview": "assets/launcher_icons/8.风精灵·风格二.png"
   }
 ]

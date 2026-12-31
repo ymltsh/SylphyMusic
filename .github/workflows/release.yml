@@ -275,13 +275,13 @@ jobs:
             "$tool" -c 'Delete :com.apple.security.files.user-selected.read-write' "$file" 2>/dev/null || true
             "$tool" -c 'Add :com.apple.security.files.user-selected.read-write bool true' "$file"
           done
-          # Reuse the actual app logo without changing another platform's runner.
+          # Reuse the project default app icon without changing another platform's runner.
           defaults_icon=macos/Runner/Assets.xcassets/AppIcon.appiconset
-          if [[ -d "$defaults_icon" && -f .github/assets/logo.png ]]; then
+          if [[ -d "$defaults_icon" && -f assets/icon.png ]]; then
             for icon in "$defaults_icon"/app_icon_*.png; do
               size="${icon##*_}"
               size="${size%.png}"
-              sips -z "$size" "$size" .github/assets/logo.png --out "$icon" >/dev/null
+              sips -z "$size" "$size" assets/icon.png --out "$icon" >/dev/null
             done
           fi
       - run: flutter pub get --enforce-lockfile

@@ -11,19 +11,19 @@ assets/launcher_icons/
 └── 杨柳依依.png
 ```
 
-文件名（不带 `.png`）是 App 中显示的图标名称；文件名前的数字只用于排序，例如 `2.高气压.png` 显示为「高气压」。内置默认图标使用 `assets/icon.png`（当前为「微风与低音」），不放入此目录；默认选项之外保留 7 个备用图标：高气压、春风拂面、杨柳依依、吹响！上低音号、点阵白、点阵黑、风精灵。PNG 图标由生成脚本按原文件复制到 `res/mipmap-nodpi`，不进行修改或再压缩。
+文件名（不带 `.png`）是 App 中显示的图标名称；文件名前的数字只用于排序，例如 `2.高气压.png` 显示为「高气压」。内置默认图标使用 `assets/icon.png`（「风动晨雾」），不放入此目录；原默认图标「微风与低音」保留为可选图标，已有备用图标的文件名与别名 ID 不变。PNG 图标由生成脚本按原文件复制到 `res/mipmap-nodpi`，不进行修改或再压缩。
 
 关于页的 Logo 单独使用 `assets/about.png`（透明底），不再复用桌面默认图标。
 
 ## 生成默认图标与平台图标
 
-默认图标以 `assets/icon.png` 为准。修改后运行：
+「风动晨雾」的原始矢量素材保存在 `assets/icon.svg`，按 512×512 导出至 `assets/icon.png`（例如使用 Inkscape 导出，不需改变原图构图或配色）。平台构建使用已生成的 PNG，无需安装 SVG 渲染依赖。修改后运行：
 
 ```bash
 python tool/generate_icons.py
 ```
 
-脚本从 `assets/icon.png` 派生 Android `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png` 和 Windows `runner/resources/app_icon.ico`（16–256 px 多尺寸），只依赖 Python 标准库。
+脚本从 `assets/icon.png` 派生 Android `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png` 和 Windows `runner/resources/app_icon.ico`（16–256 px 多尺寸），只依赖 Python 标准库。Linux DEB 与实验性 macOS 构建同样使用 `assets/icon.png`。
 
 ## 更新图标清单并打包
 
@@ -60,4 +60,4 @@ flutter build apk --debug
 
 图标选择页应用用户提供的深浅色原型：「风的形状」标题、当前桌面图标卡、自适应两至四列选择网格、图标故事与可展开的灵感彩蛋。点击网格仅预览，固定底部「应用」按钮才调用原生切换；切换后重新读取系统选项确认状态，进行中禁止重复操作。去除设置页外层重复 Card，内容独立滚动，底部操作保持可见。
 
-当前 8 款图标来自工作目录 logo/，统一按最长边不超过 512 px 导入，点阵素材保留 384 px；about.png 不进入图标选择。新增「吹响！上低音号」，已有备用图标保留原文件名与别名 ID，兼容已安装用户的选择。
+「风精灵」的两个独立 Android 图标别名合并为同一个展示条目；在灵感彩蛋的角色按钮旁切换预览风格，再通过底部按钮应用。原有备用图标与「微风与低音」保留其原始 PNG；「风动晨雾」取自作者提供的 SVG。about.png 不进入图标选择。默认别名保持不变，原先使用默认图标的安装自动显示新的默认设计；已选择备用图标的安装仍使用原别名。

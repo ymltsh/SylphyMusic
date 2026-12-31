@@ -48,6 +48,18 @@
         </activity-alias>
         <!-- LAUNCHER_ICON_ALIASES_START -->
         <activity-alias
+            android:name=".LauncherIcon_alt_6c833df5d51a"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_alt_6c833df5d51a"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
             android:name=".LauncherIcon_alt_ba18c34f010d"
             android:targetActivity=".MainActivity"
             android:enabled="false"
@@ -125,6 +137,18 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_alt_675dec0e3a30"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherIcon_alt_ca9faec77347"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_alt_ca9faec77347"
             android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

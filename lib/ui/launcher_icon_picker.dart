@@ -29,11 +29,8 @@ class _IconCopy {
 
 class _LauncherIconPickerState extends State<LauncherIconPicker> {
   static const _copy = <String, _IconCopy>{
-    '微风与低音': _IconCopy(
-      '默认 · 自由之风',
-      '风起之时，故事与旋律一起出发。',
-      '《Genshin Impact》· 微风与少年',
-    ),
+    '风动晨雾': _IconCopy('默认 · 晨光', '晨雾中的风，轻轻唤醒旋律。'),
+    '微风与低音': _IconCopy('自由之风', '风起之时，故事与旋律一起出发。', '《Genshin Impact》· 微风与少年'),
     '高气压': _IconCopy('轻盈 · 音浪', '气压正在升高，下一阵音浪即将抵达。'),
     '春风拂面': _IconCopy('自然 · 春日', '春风有信，音符有期。'),
     '杨柳依依': _IconCopy('柔和 · 春意', '杨柳依依，旋律随风轻轻摇曳。'),
@@ -45,6 +42,7 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
 
   late Future<LauncherIconSelection> _selection = widget.service.load();
   String? _previewId;
+  String? _sylphyStyleId;
   String? _changingId;
   bool _showInspiration = false;
   bool _applyingCard = false;
@@ -109,14 +107,38 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
       .replaceAll('（默认）', '')
       .replaceAll('(默认)', '');
 
-  _IconCopy _description(String label) =>
-      _copy[_name(label)] ?? const _IconCopy('个性 · 自由', '为喜欢的音乐，选择喜欢的样子。');
+  bool _isSylphy(LauncherIconOption option) => switch (_name(option.label)) {
+    '风精灵' || '风精灵·风格二' => true,
+    _ => false,
+  };
 
-  void _preview(String id) {
+  String _groupName(LauncherIconOption option) =>
+      _isSylphy(option) ? '风精灵' : _name(option.label);
+
+  _IconCopy _description(LauncherIconOption option) =>
+      _copy[_groupName(option)] ??
+      const _IconCopy('个性 · 自由', '为喜欢的音乐，选择喜欢的样子。');
+
+  void _preview(LauncherIconOption option) {
     if (_changingId != null) return;
     setState(() {
-      _previewId = id;
+      _previewId = option.id;
+      if (_isSylphy(option)) _sylphyStyleId = option.id;
       _showInspiration = false;
+    });
+  }
+
+  void _switchSylphyStyle(
+    LauncherIconOption preview,
+    List<LauncherIconOption> styles,
+  ) {
+    if (_changingId != null || styles.length < 2) return;
+    final current = styles.indexWhere((style) => style.id == preview.id);
+    final next = styles[(current + 1) % styles.length];
+    setState(() {
+      _previewId = next.id;
+      _sylphyStyleId = next.id;
+      // Keep the inspiration panel open while comparing the two styles.
     });
   }
 
@@ -197,8 +219,31 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
         (option) => option.id == _previewId,
         orElse: () => active,
       );
-      final copy = _description(preview.label);
+      final copy = _description(preview);
       final isVenti = _name(preview.label) == '微风与低音';
+      final isSylphy = _isSylphy(preview);
+      final sylphyStyles = data.options
+          .where(_isSylphy)
+          .toList(growable: false);
+      final sylphyChoice = sylphyStyles.isEmpty
+          ? null
+          : sylphyStyles.firstWhere(
+              (option) => option.id == _sylphyStyleId,
+              orElse: () => _isSylphy(active) ? active : sylphyStyles.first,
+            );
+      // Both aliases remain real launcher choices, but occupy a single grid
+      // cell. The preview and current card still distinguish the exact style.
+      final options = [
+        for (final option in data.options)
+          if (!_isSylphy(option))
+            option
+          else if (option.id == sylphyStyles.first.id)
+            sylphyChoice!,
+      ];
+      final canSwitchStyle = isSylphy && sylphyStyles.length > 1;
+      final sylphyStyleIndex =
+          sylphyStyles.indexWhere((style) => style.id == preview.id) + 1;
+      final canApplyCard = (isVenti || isSylphy) && widget.apiSettings != null;
       final isActive = preview.id == active.id;
       final colors = Theme.of(context).colorScheme;
       final textTheme = Theme.of(context).textTheme;
@@ -291,7 +336,7 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
                 GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  itemCount: data.options.length,
+                  itemCount: options.length,
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: columns,
                     mainAxisExtent: 165,
@@ -299,10 +344,10 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
                     mainAxisSpacing: 10,
                   ),
                   itemBuilder: (context, index) {
-                    final option = data.options[index];
+                    final option = options[index];
                     final selected = preview.id == option.id;
                     final current = active.id == option.id;
-                    final info = _description(option.label);
+                    final info = _description(option);
                     return AnimatedContainer(
                       duration: MediaQuery.disableAnimationsOf(context)
                           ? Duration.zero
@@ -323,7 +368,7 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
                         color: Colors.transparent,
                         child: InkWell(
                           onTap: _changingId == null
-                              ? () => _preview(option.id)
+                              ? () => _preview(option)
                               : null,
                           borderRadius: BorderRadius.circular(18),
                           child: Stack(
@@ -336,7 +381,7 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
                                     Center(child: _iconImage(option, 72)),
                                     const SizedBox(height: 10),
                                     Text(
-                                      _name(option.label),
+                                      _groupName(option),
                                       textAlign: TextAlign.center,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -407,7 +452,7 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        _name(preview.label),
+                        _groupName(preview),
                         style: textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -445,8 +490,7 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
                               color: colors.onSurfaceVariant,
                             ),
                           ),
-                          if ((isVenti || _name(preview.label) == '风精灵') &&
-                              widget.apiSettings != null) ...[
+                          if (canApplyCard) ...[
                             const SizedBox(height: 10),
                             Text(
                               isVenti ? '温迪 · 音乐笔友' : '希露菲 · 音乐笔友',
@@ -461,19 +505,54 @@ class _LauncherIconPickerState extends State<LauncherIconPicker> {
                                 color: colors.onSurfaceVariant,
                               ),
                             ),
+                          ],
+                          if (canApplyCard || canSwitchStyle) ...[
                             const SizedBox(height: 8),
-                            OutlinedButton.icon(
-                              onPressed: _applyingCard
-                                  ? null
-                                  : () => _applyCharacter(isVenti),
-                              icon: const SettingsIcon(
-                                Icons.auto_fix_high_rounded,
-                                size: 16,
-                              ),
-                              label: Text(_applyingCard ? '正在应用…' : '应用为音乐笔友'),
-                              style: OutlinedButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                              ),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (canApplyCard)
+                                  OutlinedButton.icon(
+                                    onPressed: _applyingCard
+                                        ? null
+                                        : () => _applyCharacter(isVenti),
+                                    icon: const SettingsIcon(
+                                      Icons.auto_fix_high_rounded,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      _applyingCard ? '正在应用…' : '应用为音乐笔友',
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                  ),
+                                if (canSwitchStyle)
+                                  Tooltip(
+                                    message: '切换风精灵风格',
+                                    child: OutlinedButton.icon(
+                                      key: const ValueKey('sylphy-icon-style'),
+                                      onPressed: _changingId != null
+                                          ? null
+                                          : () => _switchSylphyStyle(
+                                              preview,
+                                              sylphyStyles,
+                                            ),
+                                      icon: const SettingsIcon(
+                                        Icons.swap_horiz_rounded,
+                                        size: 16,
+                                      ),
+                                      label: Text(
+                                        '风格 $sylphyStyleIndex/${sylphyStyles.length}',
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ],
                         ],
