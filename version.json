@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.1.33",
-    "build": 153,
-    "name": "风灵音乐 v1.1.33",
+    "version": "1.1.34",
+    "build": 154,
+    "name": "风灵音乐 v1.1.34",
     "date": "2026-12-31",
-    "notes": "# 风灵音乐 1.1.33\n\n- 优化顶部工具栏胶囊的玻璃效果，复用渐变模糊背景，减少滚动时的重复渲染。\n- 保留各玻璃材质的色泽、高光与描边，底部导航、迷你播放器和弹出菜单的玻璃效果保持不变。\n",
+    "notes": "图标更新\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.33%2B153/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.33%2B153/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.33%2B153/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.33%2B153/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.33%2B153/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.34%2B154/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.34%2B154/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.34%2B154/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.34%2B154/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.34%2B154/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.33%2B153"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.34%2B154"
   },
   "history": [
+    {
+      "version": "1.1.33",
+      "build": 153,
+      "name": "风灵音乐 v1.1.33",
+      "date": "2026-12-31",
+      "notes": "# 风灵音乐 1.1.33\n\n- 优化顶部工具栏胶囊的玻璃效果，复用渐变模糊背景，减少滚动时的重复渲染。\n- 保留各玻璃材质的色泽、高光与描边，底部导航、迷你播放器和弹出菜单的玻璃效果保持不变。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.33%2B153/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.33%2B153/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.33%2B153/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.33%2B153/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.33%2B153/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.33%2B153"
+    },
     {
       "version": "1.1.32",
       "build": 152,
