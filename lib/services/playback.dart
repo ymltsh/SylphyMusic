@@ -67,6 +67,8 @@ class PlaybackCoordinator extends ChangeNotifier {
   void notifyPositionChanged() => super.notifyListeners();
 
   void _disposeNotifiers() {
+    _playbackSettingsClosing = true;
+    _playbackSettingsDisposed = true;
     unawaited(_seekEvents.close());
     _viewState.dispose();
     super.dispose();
@@ -129,6 +131,35 @@ class PlaybackCoordinator extends ChangeNotifier {
   static const _fadeInDuration = Duration(milliseconds: 64);
   static const _fadeStep = Duration(milliseconds: 8);
   final Lock _volumeWriteLock = Lock();
+  // Save speed and volume in request order, skipping superseded queued writes.
+  // This is independent of native gain/fade writes, which use _volumeWriteLock.
+  final Lock _playbackSettingWrites = Lock();
+  final Map<String, int> _playbackSettingRevisions = {};
+  bool _playbackSettingsClosing = false;
+  bool _playbackSettingsDisposed = false;
+
+  @protected
+  Future<void> writePlaybackSetting(
+    String key,
+    Future<void> Function(bool Function() isLatest) write,
+  ) {
+    if (_playbackSettingsClosing) return Future<void>.value();
+    final revision = (_playbackSettingRevisions[key] ?? 0) + 1;
+    _playbackSettingRevisions[key] = revision;
+    bool isLatest() =>
+        !_playbackSettingsDisposed &&
+        _playbackSettingRevisions[key] == revision;
+    return _playbackSettingWrites.synchronized(() async {
+      if (isLatest()) await write(isLatest);
+    });
+  }
+
+  @protected
+  Future<void> drainPlaybackSettings() {
+    _playbackSettingsClosing = true;
+    return _playbackSettingWrites.synchronized(() async {});
+  }
+
   // All native transport operations share the same serialized gate.
   final NativeCommandGate _nativeCommands = NativeCommandGate();
   bool _nativeEngineBroken = false;
@@ -3008,20 +3039,27 @@ class PlaybackCoordinator extends ChangeNotifier {
         : PlaybackMode.listLoop,
   );
 
-  Future<void> setSpeed(double v) async {
-    speed = v.clamp(0.5, 2);
-    await player.setRate(speed);
-    await db.setSetting('speed', '$speed');
-    _publish(); // Keep the Android timeline rate in sync with libmpv.
-    notifyListeners();
+  Future<void> setSpeed(double v) {
+    final value = speed = v.clamp(0.5, 2);
+    return writePlaybackSetting('speed', (isLatest) async {
+      await player.setRate(value);
+      if (!isLatest()) return;
+      await db.setSetting('speed', '$value');
+      if (!isLatest()) return;
+      _publish(); // Keep the Android timeline rate in sync with libmpv.
+      notifyListeners();
+    });
   }
 
-  Future<void> setVolume(double v) async {
+  Future<void> setVolume(double v) {
     rememberAudibleVolume(v);
-    volume = v.clamp(0, 100);
-    await _applyPlayerVolume();
-    await db.setSetting('volume', '$volume');
-    notifyListeners();
+    final value = volume = v.clamp(0, 100);
+    return writePlaybackSetting('volume', (isLatest) async {
+      await _applyPlayerVolume();
+      if (!isLatest()) return;
+      await db.setSetting('volume', '$value');
+      if (isLatest()) notifyListeners();
+    });
   }
 
   Future<void> save() async {
@@ -3268,6 +3306,7 @@ class PlaybackCoordinator extends ChangeNotifier {
   }
 
   Future<void> shutdown() async {
+    await drainPlaybackSettings();
     ++_gainGeneration;
     _cancelFocusResume();
     _cancelResumeProgressTimer();

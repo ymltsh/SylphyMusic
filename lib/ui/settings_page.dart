@@ -855,26 +855,38 @@ class _SettingsPageState extends State<SettingsPage> {
     ).push<void>(MaterialPageRoute(builder: (_) => EqSettingsPage(app: app)));
   }
 
+  Future<void> Function(double) _playbackLevelChange(
+    Future<void> Function(double) change,
+  ) {
+    final player = app.playbackTarget;
+    final epoch = player.targetEpoch;
+    return (value) async {
+      if (player.targetEpoch == epoch) await _act(() => change(value));
+    };
+  }
+
   List<Widget> _playbackCards() => [
     if (app.playbackTarget.showPicker)
       ListTile(title: const Text('播放设备'), trailing: PlaybackTargetButton(app: app)),
     _group('音量与速度', [
       SettingsSlider(
+        key: ValueKey(('volume', app.playbackTarget.targetEpoch)),
         title: '应用内音量',
         formatValue: (value) => '${value.round()}%',
         min: 0,
         max: 100,
         value: app.playbackTarget.volume,
-        onChanged: (v) => _act(() => app.playbackTarget.setVolume(v)),
+        onChangeEnd: _playbackLevelChange(app.playbackTarget.setVolume),
       ),
       SettingsSlider(
+        key: ValueKey(('speed', app.playbackTarget.targetEpoch)),
         title: '播放速度',
         formatValue: (value) => '${value.toStringAsFixed(2)}×',
         min: .5,
         max: 2,
         divisions: 30,
         value: app.playbackTarget.speed,
-        onChanged: (v) => _act(() => app.playbackTarget.setSpeed(v)),
+        onChangeEnd: _playbackLevelChange(app.playbackTarget.setSpeed),
       ),
     ]),
     _group('声音处理', [

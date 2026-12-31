@@ -441,17 +441,19 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
       _command('audioDiagnostics', {'value': enabled});
 
   @override
-  Future<void> setSpeed(double v) async {
-    await _command('rate', {'value': v.clamp(0.5, 2)});
-    await db.setSetting('speed', '$speed');
-  }
+  Future<void> setSpeed(double v) =>
+      writePlaybackSetting('speed', (isLatest) async {
+        await _command('rate', {'value': v.clamp(0.5, 2)});
+        if (isLatest()) await db.setSetting('speed', '$speed');
+      });
 
   @override
-  Future<void> setVolume(double v) async {
-    rememberAudibleVolume(v);
-    await _command('volume', {'value': v.clamp(0, 100)});
-    await db.setSetting('volume', '$volume');
-  }
+  Future<void> setVolume(double v) =>
+      writePlaybackSetting('volume', (isLatest) async {
+        rememberAudibleVolume(v);
+        await _command('volume', {'value': v.clamp(0, 100)});
+        if (isLatest()) await db.setSetting('volume', '$volume');
+      });
 
   @override
   Future<void> setReplayGain(String mode) async {
@@ -683,6 +685,8 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
 
   @override
   Future<void> shutdown() async {
+    if (_closing) return;
+    await drainPlaybackSettings();
     if (_closing) return;
     _closing = true;
     ++_aheadEpoch;

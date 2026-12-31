@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
+import 'package:synchronized/synchronized.dart';
+
 import '../core/root_contract.dart';
 import '../core/models.dart';
 import '../data/app_db.dart';
@@ -139,6 +141,7 @@ class PluginPlaybackTarget extends ChangeNotifier {
   Timer? _expiry, _progressTimer;
   final _positionClock = Stopwatch();
   int _localCommands = 0;
+  final Lock _remoteLevelWrites = Lock();
   bool _switching = false, _disposed = false, _busy = false;
   int _generation = 0;
   String? _failure;
@@ -481,8 +484,25 @@ class PluginPlaybackTarget extends ChangeNotifier {
   Future<void> next() => _route('next', {}, local.next);
   Future<void> previous() => _route('previous', {}, local.previous);
   Future<void> seek(Duration target) => _route('seek', {'positionMs': target.inMilliseconds}, () => local.seek(target));
-  Future<void> setSpeed(double value) => _route('speed', {'value': value}, () => local.setSpeed(value));
-  Future<void> setVolume(double value) => _route('volume', {'value': value}, () => local.setVolume(value));
+  // Remote providers accept one command at a time. Preserve the release order
+  // without letting a queued adjustment cross to a different playback device.
+  Future<void> _routeLevel(
+    String action,
+    double value,
+    Future<void> Function() runLocal,
+  ) {
+    if (!remote) return _route(action, {'value': value}, runLocal);
+    final epoch = targetEpoch;
+    return _remoteLevelWrites.synchronized(() async {
+      if (epoch != targetEpoch || _disposed) return;
+      await _route(action, {'value': value}, runLocal);
+    });
+  }
+
+  Future<void> setSpeed(double value) =>
+      _routeLevel('speed', value, () => local.setSpeed(value));
+  Future<void> setVolume(double value) =>
+      _routeLevel('volume', value, () => local.setVolume(value));
   double _audibleVolume = 100;
   Future<void> toggleMute() {
     if (!remote) return _route('toggleMute', {}, local.toggleMute);

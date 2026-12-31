@@ -553,7 +553,7 @@ class _MiuixSettingsSegments extends StatelessWidget {
   }
 }
 
-class SettingsSlider extends StatelessWidget {
+class SettingsSlider extends StatefulWidget {
   const SettingsSlider({
     super.key,
     required this.title,
@@ -563,8 +563,9 @@ class SettingsSlider extends StatelessWidget {
     required this.max,
     this.divisions,
     this.icon,
-    required this.onChanged,
-  });
+    this.onChanged,
+    this.onChangeEnd,
+  }) : assert((onChanged == null) != (onChangeEnd == null));
 
   final String title;
   final String Function(double) formatValue;
@@ -573,49 +574,104 @@ class SettingsSlider extends StatelessWidget {
   final double max;
   final int? divisions;
   final IconData? icon;
-  final ValueChanged<double> onChanged;
+  final ValueChanged<double>? onChanged;
+  // Expensive settings use a local preview and commit only after adjustment.
+  final Future<void> Function(double)? onChangeEnd;
+
+  @override
+  State<SettingsSlider> createState() => _SettingsSliderState();
+}
+
+class _SettingsSliderState extends State<SettingsSlider> {
+  double? _preview;
+  int _adjustment = 0;
+  bool _dirty = false;
+
+  void _change(double value) {
+    if (widget.onChangeEnd == null) {
+      widget.onChanged!(value);
+      return;
+    }
+    setState(() {
+      _preview = value;
+      _dirty = true;
+      _adjustment++;
+    });
+  }
+
+  Future<void> _commit() async {
+    if (!mounted || !_dirty) return;
+    _dirty = false;
+    final adjustment = _adjustment;
+    final value = _preview!;
+    try {
+      await widget.onChangeEnd!(value);
+    } finally {
+      // A previous save must not clear the preview of a newer gesture.
+      if (mounted && adjustment == _adjustment) {
+        setState(() => _preview = null);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final value = (_preview ?? widget.value).clamp(widget.min, widget.max);
+    final deferred = widget.onChangeEnd != null;
+    final divisions = widget.divisions;
+    final label = widget.formatValue(value);
     if (SylphyMiuixStyle.enabled(context)) {
       final colors = MiuixTheme.of(context).colors;
-      return MiuixSliderPreference(
-        title: title,
-        startAction: icon == null ? null : SizedBox.square(
-              dimension: 32,
-              child: Center(child: SettingsIcon(icon!)),
-            ),
-        endActions: [
-          Text(formatValue(value), style: TextStyle(color: colors.primary)),
-        ],
-        min: min,
-        max: max,
-        steps: divisions == null || divisions! <= 1 ? 0 : divisions! - 1,
+      final preference = MiuixSliderPreference(
+        title: widget.title,
+        startAction: widget.icon == null
+            ? null
+            : SizedBox.square(
+                dimension: 32,
+                child: Center(child: SettingsIcon(widget.icon!)),
+              ),
+        endActions: [Text(label, style: TextStyle(color: colors.primary))],
+        min: widget.min,
+        max: widget.max,
+        steps: divisions == null || divisions <= 1 ? 0 : divisions - 1,
         value: value,
         sliderHeight: 28,
-        onValueChange: (next) => onChanged(
-          divisions == 1 ? (next < (min + max) / 2 ? min : max) : next,
+        onValueChange: (next) => _change(
+          divisions == 1
+              ? (next < (widget.min + widget.max) / 2 ? widget.min : widget.max)
+              : next,
         ),
+        onValueChangeFinished: deferred ? _commit : null,
+      );
+      if (!deferred) return preference;
+      // flutter_miuix 1.3.0 only calls onValueChangeFinished for drag end,
+      // not taps or cancellations. Commit after gesture callbacks on pointer
+      // release as well; _dirty prevents a duplicate write on drag end.
+      return Listener(
+        onPointerUp: (_) => Future<void>.microtask(_commit),
+        onPointerCancel: (_) => Future<void>.microtask(_commit),
+        child: preference,
       );
     }
     return ListTile(
-    leading: icon == null ? null : SettingsIcon(icon!),
-    title: Text(title),
-    subtitle: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(formatValue(value)),
-        Slider(
-          min: min,
-          max: max,
-          divisions: divisions,
-          value: value,
-          label: formatValue(value),
-          semanticFormatterCallback: formatValue,
-          onChanged: onChanged,
-        ),
-      ],
-    ),
+      leading: widget.icon == null ? null : SettingsIcon(widget.icon!),
+      title: Text(widget.title),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label),
+          Slider(
+            min: widget.min,
+            max: widget.max,
+            divisions: divisions,
+            value: value,
+            label: label,
+            semanticFormatterCallback: widget.formatValue,
+            onChanged: _change,
+            onChangeEnd: deferred ? (_) => _commit() : null,
+          ),
+        ],
+      ),
     );
   }
 }

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'design_system/material_popup_menu.dart';
 
@@ -115,7 +113,10 @@ class WideMiniPlayer extends StatelessWidget {
               height: 48,
               child: ListenableBuilder(
                 listenable: player,
-                builder: (_, _) => _InlineVolume(app: app),
+                builder: (_, _) => _InlineVolume(
+                  key: ValueKey(app.playbackTarget.targetEpoch),
+                  app: app,
+                ),
               ),
             ),
             actions: [
@@ -347,7 +348,10 @@ class WideMiniPlayer extends StatelessWidget {
         Widget volume() => SizedBox(
           width: wide ? 136 : 132,
           height: 36,
-          child: _InlineVolume(app: app),
+          child: _InlineVolume(
+            key: ValueKey(app.playbackTarget.targetEpoch),
+            app: app,
+          ),
         );
         Widget right() => Row(
           mainAxisAlignment: MainAxisAlignment.end,
@@ -520,7 +524,7 @@ class _InlineProgressState extends State<_InlineProgress> {
 }
 
 class _InlineVolume extends StatefulWidget {
-  const _InlineVolume({required this.app});
+  const _InlineVolume({super.key, required this.app});
   final SylphyApp app;
   @override
   State<_InlineVolume> createState() => _InlineVolumeState();
@@ -528,51 +532,46 @@ class _InlineVolume extends StatefulWidget {
 
 class _InlineVolumeState extends State<_InlineVolume> {
   double? _draft;
-  double? _pending;
+  int _adjustment = 0;
   bool _writing = false;
-  bool _dragging = false;
-  Timer? _delay;
-  int? _volumeEpoch;
-  Future<void> _write(double value) async {
-    if (_volumeEpoch != widget.app.playbackTarget.targetEpoch) return;
-    _pending = value;
-    if (_writing) return;
-    _writing = true;
+  bool _dirty = false;
+
+  Future<void> _write(double value, int targetEpoch) async {
+    if (!_dirty || widget.app.playbackTarget.targetEpoch != targetEpoch) return;
+    _dirty = false;
+    final adjustment = _adjustment;
+    setState(() => _writing = true);
     try {
-      while (_pending != null && _volumeEpoch == widget.app.playbackTarget.targetEpoch) {
-        final next = _pending!;
-        _pending = null;
-        await widget.app.playbackTarget.setVolume(next);
-      }
+      await widget.app.playbackTarget.setVolume(value);
     } catch (_) {
-      if (mounted)
+      if (mounted && adjustment == _adjustment) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('音量调整失败，请重试')));
+      }
     } finally {
-      _writing = false;
-      _pending = null;
-      if (mounted && !_dragging) setState(() => _draft = null);
+      if (mounted && adjustment == _adjustment) {
+        setState(() {
+          _draft = null;
+          _writing = false;
+        });
+      }
     }
   }
 
   @override
-  void dispose() {
-    _delay?.cancel();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final volume = (_draft ?? widget.app.playbackTarget.volume).clamp(0.0, 100.0);
+    final targetEpoch = widget.app.playbackTarget.targetEpoch;
+    final volume = (_draft ?? widget.app.playbackTarget.volume).clamp(
+      0.0,
+      100.0,
+    );
     return Row(
       children: [
         IconButton(
           tooltip: volume == 0 ? '取消静音 · M' : '静音 · M',
-          onPressed: _writing
+          onPressed: _writing || _dirty
               ? null
               : () async {
-                  _delay?.cancel();
-                  _pending = null;
                   try {
                     await widget.app.playbackTarget.toggleMute();
                   } catch (_) {
@@ -601,20 +600,12 @@ class _InlineVolumeState extends State<_InlineVolume> {
               value: volume,
               max: 100,
               label: '应用内音量 ${volume.round()}%',
-              onChangeStart: (_) { _dragging = true; _volumeEpoch = widget.app.playbackTarget.targetEpoch; },
-              onChanged: (v) {
-                setState(() => _draft = v);
-                _delay?.cancel();
-                _delay = Timer(
-                  const Duration(milliseconds: 60),
-                  () => _write(v),
-                );
-              },
-              onChangeEnd: (v) {
-                _dragging = false;
-                _delay?.cancel();
-                _write(v);
-              },
+              onChanged: (value) => setState(() {
+                _draft = value;
+                _dirty = true;
+                _adjustment++;
+              }),
+              onChangeEnd: (value) => _write(value, targetEpoch),
             ),
           ),
         ),
