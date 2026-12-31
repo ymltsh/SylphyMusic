@@ -69,6 +69,68 @@ AppBar sylphyGradientAppBar({
 
 Color _headerControlColor(Color surface) => surface.withValues(alpha: 1);
 
+/// Paint only the material's foreground treatment over the shared header.
+/// No per-control backdrop, refraction shader, blur or shadow is needed.
+ShapeDecoration _reusedHeaderDecoration(
+  ThemeData theme,
+  Color surface,
+  StadiumBorder standardShape,
+  UiSurfaceMaterial material,
+) {
+  final dark = theme.brightness == Brightness.dark;
+  final scheme = theme.colorScheme;
+  final stroke = MiuixGlassStrokes.small(dark);
+  final liquidTint = surface.withValues(alpha: dark ? .28 : .20);
+  return switch (material) {
+    UiSurfaceMaterial.standard => ShapeDecoration(shape: standardShape),
+    UiSurfaceMaterial.liquidGlass => ShapeDecoration(
+      shape: StadiumBorder(
+        side: BorderSide(
+          width: stroke.width,
+          color: Color.alphaBlend(
+            stroke.primary.color.withValues(alpha: .45),
+            scheme.outlineVariant.withValues(alpha: .40),
+          ),
+        ),
+      ),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Color.alphaBlend(
+            stroke.primary.color.withValues(alpha: dark ? .18 : .36),
+            liquidTint,
+          ),
+          liquidTint,
+          Color.alphaBlend(
+            stroke.secondary.color.withValues(alpha: .12),
+            liquidTint,
+          ),
+        ],
+        stops: const [0, .55, 1],
+      ),
+    ),
+    UiSurfaceMaterial.hyperGlass => ShapeDecoration(
+      color: surface.withValues(alpha: dark ? .54 : .48),
+      shape: StadiumBorder(
+        side: BorderSide(
+          width: stroke.width,
+          color: Color.alphaBlend(
+            stroke.secondary.color.withValues(alpha: .22),
+            scheme.outlineVariant.withValues(alpha: .45),
+          ),
+        ),
+      ),
+    ),
+    // The progressive header supplies the frost. Keep the original soft rim.
+    UiSurfaceMaterial.softGlass => ShapeDecoration(
+      shape: StadiumBorder(
+        side: BorderSide(color: scheme.onSurface.withValues(alpha: .09)),
+      ),
+    ),
+  };
+}
+
 // The two header surfaces use identical height, shape and hit-target
 // geometry, irrespective of the menu anchor or current material.
 const _headerActionSize = 44.0;
@@ -105,18 +167,19 @@ class _HeaderControlSurface extends StatelessWidget {
       ),
     );
     final material = SylphyIconScope.materialOf(context);
-    final reuseBackdrop = reuseHeaderBackdrop &&
-        material == UiSurfaceMaterial.standard &&
-        !highContrast;
-    final useGlass = !highContrast &&
+    final reuseBackdrop = reuseHeaderBackdrop && !highContrast;
+    final useGlass =
+        !highContrast &&
         material != UiSurfaceMaterial.standard &&
         (backdrop != null || miuix);
     final contents = reuseBackdrop
         ? DecoratedBox(
-            // The default header already paints the backdrop. A floating
-            // shadow darkens a transparent interior and gets clipped by the
-            // toolbar, so paint just the capsule outline here.
-            decoration: ShapeDecoration(shape: shape),
+            decoration: _reusedHeaderDecoration(
+              theme,
+              surface,
+              shape,
+              material,
+            ),
             child: child,
           )
         : useGlass

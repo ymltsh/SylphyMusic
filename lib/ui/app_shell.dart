@@ -542,6 +542,12 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     }
 
     final foldedHeader = !wide && _toolsCollapsed && (tab == 1 || tab == 2);
+    // Only compact app bars extend over scrolling content and paint the
+    // progressive header blur. Keep the existing standard outline on wide
+    // layouts, but do not change their independent glass rendering.
+    final reuseHeaderBackdrop =
+        !wide ||
+        SylphyIconScope.materialOf(context) == UiSurfaceMaterial.standard;
     return MiuixAmbientBackground(
       appearance: app.appearance,
       enabled: miuixPortrait,
@@ -574,7 +580,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                     onSearch: _openSearch,
                     onSettings: _openSettings,
                     backdrop: glassBackdrop,
-                    reuseHeaderBackdrop: true,
+                    reuseHeaderBackdrop: reuseHeaderBackdrop,
                   ),
                   SylphyFoldedHeaderSlot(
                     visible: foldedHeader,
@@ -585,14 +591,14 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                                 SylphyFoldedMoreMenu(
                                   tooltip: '音乐库更多操作',
                                   backdrop: glassBackdrop,
-                                  reuseHeaderBackdrop: true,
+                                  reuseHeaderBackdrop: reuseHeaderBackdrop,
                                   items: _libraryMenuItems(actions),
                                 ),
                           )
                         : SylphyFoldedMoreMenu(
                             tooltip: '歌单更多操作',
                             backdrop: glassBackdrop,
-                            reuseHeaderBackdrop: true,
+                            reuseHeaderBackdrop: reuseHeaderBackdrop,
                             items: _playlistMenuItems(),
                           ),
                   ),
