@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.1.34",
-    "build": 154,
-    "name": "风灵音乐 v1.1.34",
+    "version": "1.1.35",
+    "build": 155,
+    "name": "风灵音乐 v1.1.35",
     "date": "2026-12-31",
-    "notes": "图标更新\n",
+    "notes": "# 风灵音乐 1.1.35\n\n汇总 1.1.31 至 1.1.35 的近期更新。\n\n### 界面与个性化\n\n- 更新默认应用图标「风动晨雾」，同步更新关于页面及项目标识；风精灵新增第二种风格，可在图标详情中切换预览。\n- 全新关于页面，精简布局与许可证显示，更新品牌标语。\n- 精简主题设置与快速上手的图标、材质选择，新增分段选项滑动动画。\n- 优化顶部工具栏玻璃效果，复用渐变模糊背景，减少滚动时的重复渲染，保留各材质的视觉特色。\n- 精简音乐源管理、设置、推荐、缓存及设备迁移页面的布局和重复说明。\n\n### 播放与音乐源\n\n- 优化播放速度与应用内音量滑块，拖动时数值实时跟随，松手后应用，减少延迟、回弹和数值不同步。\n- 编辑已有音乐源时默认沿用登录，无需反复输入密码；更改服务器地址或主动重新登录时仍需验证账号。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.34%2B154/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.34%2B154/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.34%2B154/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.34%2B154/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.34%2B154/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.35%2B155/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.35%2B155/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.35%2B155/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.35%2B155/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.35%2B155/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.34%2B154"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.35%2B155"
   },
   "history": [
+    {
+      "version": "1.1.34",
+      "build": 154,
+      "name": "风灵音乐 v1.1.34",
+      "date": "2026-12-31",
+      "notes": "图标更新\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.34%2B154/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.34%2B154/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.34%2B154/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.34%2B154/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.34%2B154/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.34%2B154"
+    },
     {
       "version": "1.1.33",
       "build": 153,
