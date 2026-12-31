@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.1.31",
-    "build": 151,
-    "name": "风灵音乐 v1.1.31",
-    "date": "2026-12-27",
-    "notes": "# 风灵音乐 1.1.31\n\n- 重新设计关于页面，简化布局与许可证显示，更新品牌标语。\n- 精简快速上手与主题设置中的图标、材质选择，通过预览和勾选直观切换；分段选项新增滑动动画。\n- 优化音乐源管理页面，精简顶栏和来源卡片，添加相关操作集中到菜单。\n- 编辑已有音乐源时默认沿用登录，无需反复输入密码；修改服务器地址或主动重新登录时仍需验证账号。\n- 精简设置、推荐、缓存及设备迁移等页面的重复说明，保留关键状态和必要操作提示。\n",
+    "version": "1.1.32",
+    "build": 152,
+    "name": "风灵音乐 v1.1.32",
+    "date": "2026-12-31",
+    "notes": "# 风灵音乐 1.1.32\n\n- 优化播放速度与应用内音量滑块：拖动时数值实时跟随，松手后应用设置，减少延迟、回弹和数值不同步。\n- 优化连续调整倍速及音量时的体验，避免旧设置覆盖最新选择。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.31%2B151/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.31%2B151/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.31%2B151/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.31%2B151/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.31%2B151/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.32%2B152/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.32%2B152/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.32%2B152/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.32%2B152/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.32%2B152/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.31%2B151"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.32%2B152"
   },
   "history": [
+    {
+      "version": "1.1.31",
+      "build": 151,
+      "name": "风灵音乐 v1.1.31",
+      "date": "2026-12-27",
+      "notes": "# 风灵音乐 1.1.31\n\n- 重新设计关于页面，简化布局与许可证显示，更新品牌标语。\n- 精简快速上手与主题设置中的图标、材质选择，通过预览和勾选直观切换；分段选项新增滑动动画。\n- 优化音乐源管理页面，精简顶栏和来源卡片，添加相关操作集中到菜单。\n- 编辑已有音乐源时默认沿用登录，无需反复输入密码；修改服务器地址或主动重新登录时仍需验证账号。\n- 精简设置、推荐、缓存及设备迁移等页面的重复说明，保留关键状态和必要操作提示。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.31%2B151/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.31%2B151/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.31%2B151/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.31%2B151/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.31%2B151/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.31%2B151"
+    },
     {
       "version": "1.1.30",
       "build": 150,
