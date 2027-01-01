@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 import 'design_system/iconography.dart';
 
-/// Shared by the two root tabs before a music source has been configured.
+/// Home actions before a music source has been configured.
 class EmptyMusicLibrary extends StatelessWidget {
   const EmptyMusicLibrary({
     super.key,
-    this.footer,
+    required this.footer,
     required this.busy,
     required this.onConnect,
     required this.onFiles,
@@ -14,7 +14,7 @@ class EmptyMusicLibrary extends StatelessWidget {
     required this.bottomInset,
   });
 
-  final Widget? footer;
+  final Widget footer;
   final bool busy;
   final VoidCallback onConnect, onFiles, onFolder;
   final double bottomInset;
@@ -38,9 +38,7 @@ class EmptyMusicLibrary extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        ExcludeSemantics(
-                          child: _AlbumMark(home: footer != null),
-                        ),
+                        const ExcludeSemantics(child: _AlbumMark()),
                         const SizedBox(height: 24),
                         SizedBox(
                           width: double.infinity,
@@ -72,7 +70,7 @@ class EmptyMusicLibrary extends StatelessWidget {
                         ),
                         if (busy)
                           LinearProgressIndicator(color: colors.primary),
-                        if (footer != null) footer!,
+                        footer,
                       ],
                     ),
                   ),
@@ -87,28 +85,11 @@ class EmptyMusicLibrary extends StatelessWidget {
 }
 
 class _AlbumMark extends StatelessWidget {
-  const _AlbumMark({required this.home});
-  final bool home;
+  const _AlbumMark();
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    if (!home) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.primary.withValues(alpha: .12),
-          shape: BoxShape.circle,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(23),
-          child: SylphyIcon(
-            Icons.library_music_rounded,
-            size: 46,
-            color: colors.primary,
-          ),
-        ),
-      );
-    }
     return SizedBox(
       width: 156,
       height: 112,
