@@ -67,6 +67,7 @@ class LibraryBrowser extends StatefulWidget {
     required this.query,
     required this.onAction,
     this.onResultUsed,
+    this.onOpenSources,
     this.songActions,
     this.viewControls,
     this.compactToolbar = false,
@@ -87,6 +88,7 @@ class LibraryBrowser extends StatefulWidget {
   final CatalogQuery query;
   final Future<void> Function(String, Track) onAction;
   final VoidCallback? onResultUsed;
+  final VoidCallback? onOpenSources;
   final Widget? songActions;
   final Widget? viewControls;
   final bool compactToolbar;
@@ -966,7 +968,16 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
         return _withViewControls(
           result.total == 0
               ? widget.detailHeader == null
-                ? Center(child: Text(emptyMessage))
+                ? Center(
+                    child: widget.onOpenSources != null &&
+                            !widget.showSyncProgress &&
+                            !widget.query.blocked &&
+                            widget.query.search.isEmpty &&
+                            widget.query.groupKey == null &&
+                            widget.query.sourceId == null
+                        ? _EmptyLibraryPrompt(onPressed: widget.onOpenSources!)
+                        : Text(emptyMessage),
+                  )
                 : ListView(
                     padding: EdgeInsets.only(top: listBehindHeader ? _headerPadding : 0),
                     children: [
@@ -1274,6 +1285,35 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
           Expanded(child: content),
         ],
       ),
+    );
+  }
+}
+
+class _EmptyLibraryPrompt extends StatelessWidget {
+  const _EmptyLibraryPrompt({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        const Text('无音乐，'),
+        TextButton(
+          onPressed: onPressed,
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            foregroundColor: theme.colorScheme.primary,
+            textStyle: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          child: const Text('请添加源或同步'),
+        ),
+      ],
     );
   }
 }

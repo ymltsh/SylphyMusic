@@ -400,14 +400,14 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
   }
 
   bool get _showSourceActions =>
-      (tab == 0 || tab == 1) &&
+      tab == 0 &&
       app.sources.isEmpty &&
       app.playbackTarget.current == null;
 
   Widget _scrollAwarePage(double dockReserve, bool compactLayout) {
     if (_showSourceActions) {
       return EmptyMusicLibrary(
-        footer: tab == 0 ? HomePluginContent(app: app) : null,
+        footer: HomePluginContent(app: app),
         busy: app.busy,
         bottomInset: dockReserve,
         onConnect: () => _addSource(),
@@ -557,8 +557,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       });
     }
 
-    final foldedHeader =
-        !wide && !_showSourceActions && _toolsCollapsed && (tab == 1 || tab == 2);
+    final foldedHeader = !wide && _toolsCollapsed && (tab == 1 || tab == 2);
     // Only compact app bars extend over scrolling content and paint the
     // progressive header blur. Keep the existing standard outline on wide
     // layouts, but do not change their independent glass rendering.
@@ -1042,6 +1041,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
               descending: _libraryDescending,
             ),
             onAction: _trackAction,
+            onOpenSources: _openSources,
             batchSelection: _librarySelection,
             drawBehindHeader: drawBehindHeader,
             bottomOverlayPadding: dockReserve,
