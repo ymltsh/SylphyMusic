@@ -7,34 +7,14 @@ uniform vec2 u_size;
 uniform float u_top;
 uniform float u_height;
 uniform float u_max_sigma;
-uniform float u_pass;
+uniform float u_axis;
+uniform float u_wide;
 uniform sampler2D u_backdrop;
 out vec4 frag_color;
 
 vec4 samplePixel(vec2 p) {
     vec2 safe = clamp(p, vec2(0.5), max(u_size - vec2(0.5), vec2(0.5)));
     return texture(u_backdrop, safe / max(u_size, vec2(1.0)));
-}
-
-vec4 samplePair(vec2 p, vec2 offset) {
-    return samplePixel(p + offset) + samplePixel(p - offset);
-}
-
-// Four inner and eight outer samples plus the center. Weights sum to
-// one and the variance on each axis is 2 * .10 + 16 * .05 = 1.
-// Rotate the larger disk by 22.5 degrees to avoid repeating a square
-// sampling grid. Splitting the variance preserves the target blur width.
-vec4 diskBlur(vec2 p, vec4 center, float sigma) {
-    vec2 x = u_pass > 0.5
-        ? vec2(0.375, 0.0)
-        : vec2(0.85647, 0.35475);
-    x *= sigma;
-    vec2 y = vec2(-x.y, x.x);
-    return center * 0.20
-        + (samplePair(p, x) + samplePair(p, y)) * 0.10
-        + (samplePair(p, 2.0 * x) + samplePair(p, 2.0 * y)
-           + samplePair(p, 1.414214 * (x + y))
-           + samplePair(p, 1.414214 * (x - y))) * 0.05;
 }
 
 void main() {
@@ -45,9 +25,57 @@ void main() {
     float sigma = u_max_sigma * (1.0 - smoothstep(0.10, 1.0, y));
     vec4 center = samplePixel(p);
     vec4 result = center;
-    if (sigma > 0.3) {
-        result = mix(center, diskBlur(p, center, sigma),
-                     smoothstep(0.3, 0.8, sigma));
+    vec2 axis = mix(vec2(1.0, 0.0), vec2(0.0, 1.0), u_axis);
+    // Gaussian variances add. The first pair covers adjacent texels;
+    // its sigma is at least 0.60 times the spacing of the wide samples.
+    float narrow = min(sigma, max(2.0, 0.16 * sigma));
+    if (u_wide > 0.5) {
+        float wide = sqrt(max(0.0, sigma * sigma - narrow * narrow));
+        if (wide > 0.3) {
+            vec2 stepUV = axis * (wide / 3.75);
+            // Normalized Gaussian at 1/3.75 sigma intervals, through +/-3 sigma.
+            result = center * 0.106608452;
+            result += (samplePixel(p + 1.0 * stepUV) + samplePixel(p - 1.0 * stepUV)) * 0.102884524;
+            result += (samplePixel(p + 2.0 * stepUV) + samplePixel(p - 2.0 * stepUV)) * 0.092475206;
+            result += (samplePixel(p + 3.0 * stepUV) + samplePixel(p - 3.0 * stepUV)) * 0.077413624;
+            result += (samplePixel(p + 4.0 * stepUV) + samplePixel(p - 4.0 * stepUV)) * 0.060356817;
+            result += (samplePixel(p + 5.0 * stepUV) + samplePixel(p - 5.0 * stepUV)) * 0.043828045;
+            result += (samplePixel(p + 6.0 * stepUV) + samplePixel(p - 6.0 * stepUV)) * 0.029641126;
+            result += (samplePixel(p + 7.0 * stepUV) + samplePixel(p - 7.0 * stepUV)) * 0.018670422;
+            result += (samplePixel(p + 8.0 * stepUV) + samplePixel(p - 8.0 * stepUV)) * 0.010952933;
+            result += (samplePixel(p + 9.0 * stepUV) + samplePixel(p - 9.0 * stepUV)) * 0.005984440;
+            result += (samplePixel(p + 10.0 * stepUV) + samplePixel(p - 10.0 * stepUV)) * 0.003045324;
+            result += (samplePixel(p + 11.0 * stepUV) + samplePixel(p - 11.0 * stepUV)) * 0.001443312;
+        }
+    } else if (narrow > 0.3) {
+        // Bilinear taps combine consecutive Gaussian weights so no
+        // source pixel inside the narrow kernel is skipped.
+        float inv = 0.5 / (narrow * narrow);
+        float ratio = exp(-inv);
+        float ratio_step = ratio * ratio;
+        float weight = 1.0;
+        vec4 sum = center;
+        float total = 1.0;
+        for (int i = 0; i < 9; ++i) {
+            float first = float(i * 2 + 1);
+            if (first > ceil(3.0 * narrow)) {
+                break;
+            }
+            float w1 = weight * ratio;
+            ratio *= ratio_step;
+            float w2 = w1 * ratio;
+            ratio *= ratio_step;
+            weight = w2;
+            if (first + 1.0 > ceil(3.0 * narrow)) {
+                w2 = 0.0;
+            }
+            float pair_weight = w1 + w2;
+            float distance = first + w2 / max(pair_weight, 1e-8);
+            vec2 delta = axis * distance;
+            sum += (samplePixel(p + delta) + samplePixel(p - delta)) * pair_weight;
+            total += 2.0 * pair_weight;
+        }
+        result = mix(center, sum / total, smoothstep(0.3, 0.8, narrow));
     }
     frag_color = result;
 }
