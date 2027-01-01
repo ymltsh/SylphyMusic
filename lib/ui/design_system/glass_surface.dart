@@ -50,18 +50,15 @@ class _SylphyProgressiveHeaderBlurState
   @override
   void initState() {
     super.initState();
-    // On Android the two full-resolution shader passes can saturate the
-    // GPU during a fling. Use the engine's downsampled blur path instead.
-    if (defaultTargetPlatform != TargetPlatform.android &&
-        ui.ImageFilter.isShaderFilterSupported) {
-      _load();
-    }
+    if (ui.ImageFilter.isShaderFilterSupported) _load();
   }
 
   Future<void> _load() async {
     try {
       final program = await (_loading ??= ui.FragmentProgram.fromAsset(
-        'shaders/progressive_header_blur.frag',
+        defaultTargetPlatform == TargetPlatform.android
+            ? 'shaders/progressive_header_blur_android.frag'
+            : 'shaders/progressive_header_blur.frag',
       ));
       if (mounted) setState(() => _program = program);
     } catch (error) {
@@ -151,8 +148,8 @@ class _RenderProgressiveHeaderFilter extends RenderProxyBox {
       logical.bottom * _ratio,
     );
     if (rect != _lastRect || _filter == null) {
-      // Limit the kernel to 36 physical pixels of sigma (108px support).
-      // This bounds fragment work on high-DPR screens without sparse taps.
+      // Android uses two rotated disk kernels. Keep the same peak sigma
+      // and vertical falloff as the separable desktop filter.
       final sigma = (8.0 * _ratio).clamp(0.0, 36.0).toDouble();
       for (final (shader, axis) in [
         (_horizontal, 0.0),
@@ -165,8 +162,8 @@ class _RenderProgressiveHeaderFilter extends RenderProxyBox {
           ..setFloat(4, sigma)
           ..setFloat(5, axis);
       }
-      // For a Y-dependent radius, the vertical pass goes first so the
-      // following horizontal pass uses the same radius along each row.
+      // The inner pass is vertical on desktop and the narrower disk on
+      // Android. The outer pass sets the final radius at the output row.
       _filter = ui.ImageFilter.compose(
         inner: ui.ImageFilter.shader(
           _vertical,
