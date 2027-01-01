@@ -113,10 +113,12 @@ class _ProgressiveHeaderFilter extends SingleChildRenderObjectWidget {
 /// when the actual rectangle or device scale changes.
 class _RenderProgressiveHeaderFilter extends RenderProxyBox {
   _RenderProgressiveHeaderFilter(ui.FragmentProgram program, this._ratio)
-    : _horizontal = program.fragmentShader(),
-      _vertical = program.fragmentShader();
+    : _passes = List.generate(
+        defaultTargetPlatform == TargetPlatform.android ? 4 : 2,
+        (_) => program.fragmentShader(),
+      );
 
-  final ui.FragmentShader _horizontal, _vertical;
+  final List<ui.FragmentShader> _passes;
   double _ratio;
   Rect? _lastRect;
   ui.ImageFilter? _filter;
@@ -148,32 +150,26 @@ class _RenderProgressiveHeaderFilter extends RenderProxyBox {
       logical.bottom * _ratio,
     );
     if (rect != _lastRect || _filter == null) {
-      // Android uses two rotated disk kernels. Keep the same peak sigma
-      // and vertical falloff as the separable desktop filter.
       final sigma = (8.0 * _ratio).clamp(0.0, 36.0).toDouble();
-      for (final (shader, axis) in [
-        (_horizontal, 0.0),
-        (_vertical, 1.0),
-      ]) {
-        // Indices 0 and 1, and sampler 0, are set by Flutter.
-        shader
+      ui.ImageFilter? filter;
+      for (var i = 0; i < _passes.length; i++) {
+        // Each pair runs vertically then horizontally. Android smooths
+        // adjacent texels before the wider pair reads at larger intervals.
+        final shader = _passes[i]
           ..setFloat(2, rect.top)
           ..setFloat(3, rect.height)
           ..setFloat(4, sigma)
-          ..setFloat(5, axis);
+          ..setFloat(5, i.isEven ? 1.0 : 0.0);
+        if (_passes.length == 4) shader.setFloat(6, i < 2 ? 0.0 : 1.0);
+        final pass = ui.ImageFilter.shader(
+          shader,
+          filterQuality: ui.FilterQuality.low,
+        );
+        filter = filter == null
+            ? pass
+            : ui.ImageFilter.compose(inner: filter, outer: pass);
       }
-      // The inner pass is vertical on desktop and the narrower disk on
-      // Android. The outer pass sets the final radius at the output row.
-      _filter = ui.ImageFilter.compose(
-        inner: ui.ImageFilter.shader(
-          _vertical,
-          filterQuality: ui.FilterQuality.low,
-        ),
-        outer: ui.ImageFilter.shader(
-          _horizontal,
-          filterQuality: ui.FilterQuality.low,
-        ),
-      );
+      _filter = filter;
       _lastRect = rect;
     }
     final backdrop = (layer ??= BackdropFilterLayer()) as BackdropFilterLayer;
@@ -185,8 +181,9 @@ class _RenderProgressiveHeaderFilter extends RenderProxyBox {
   void dispose() {
     layer = null;
     _filter = null;
-    _horizontal.dispose();
-    _vertical.dispose();
+    for (final shader in _passes) {
+      shader.dispose();
+    }
     super.dispose();
   }
 }

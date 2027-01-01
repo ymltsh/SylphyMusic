@@ -27,14 +27,14 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - name: Build isolated empty library
+      - name: Build isolated Gaussian header sample
         env:
           SYLPHY_INTERNAL_DEBUG_SIGNING: '1'
         run: |
           bash tool/ci_retry_maven.sh flutter build apk --release --target-platform android-arm64
-          cp build/app/outputs/flutter-apk/app-release.apk empty.apk
+          cp build/app/outputs/flutter-apk/app-release.apk smooth.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: empty-library
-          path: empty.apk
+          name: smooth-library
+          path: smooth.apk
           retention-days: 1

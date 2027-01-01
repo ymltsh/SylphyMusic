@@ -57,7 +57,7 @@ class SylphyShell extends StatefulWidget {
 }
 
 class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
-  int tab = 0;
+  int tab = 1;
   final BatchSelection _librarySelection = BatchSelection();
   final _pageBodyKey = GlobalKey();
   final _mainContentKey = GlobalKey();
