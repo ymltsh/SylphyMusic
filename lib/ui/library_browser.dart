@@ -960,7 +960,9 @@ class _LibraryBrowserState extends State<LibraryBrowser> {
             ? '尚未屏蔽歌曲'
             : widget.query.search.isNotEmpty
             ? '没有找到匹配的音乐'
-            : '暂无音乐，可以在设置中添加音乐来源或导入本地音乐。';
+            : widget.showSyncProgress
+            ? '正在同步'
+            : '暂无音乐';
         return _withViewControls(
           result.total == 0
               ? widget.detailHeader == null

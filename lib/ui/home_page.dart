@@ -333,8 +333,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   if (mix.items.isEmpty) {
                     return Card.filled(
                       child: ListTile(
-                        title: const Text('开始聆听，发现曲库里的好音乐'),
-                        subtitle: const Text('添加来源或播放歌曲后，精选会更懂你'),
+                        title: const Text('浏览音乐库'),
+                        trailing: const SylphyIcon(Icons.chevron_right),
                         onTap: () => widget.onLibrary(0),
                       ),
                     );
@@ -399,24 +399,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     );
                   }
                   if (snapshot.data!.rows.isEmpty) {
-                    return Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: scheme.outlineVariant),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Column(
-                        children: [
-                          SylphyIcon(Icons.album_outlined, size: 36),
-                          SizedBox(height: 12),
-                          Text('你的下一张心爱专辑，就在这里'),
-                          SizedBox(height: 6),
-                          Text(
-                            '添加来源或导入本地音乐后，专辑会自动出现在这里。',
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
+                    return const Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Center(child: Text('暂无专辑')),
                     );
                   }
                   final rows = snapshot.data!.rows;
@@ -649,47 +634,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               SizedBox(height: desktop ? 16 : 24),
               albumSection,
             ],
-            ListenableBuilder(listenable:app.plugins,builder:(context,_) {
-              final actions=app.plugins.contributedActions('home.actions');
-              if(actions.isEmpty)return const SizedBox.shrink();
-              return Padding(padding:const EdgeInsets.only(top:16),child:Card.filled(child:Column(children:[
-                for(final action in actions) ListTile(
-                  title:Text(action.label),trailing:const Icon(Icons.chevron_right),
-                  onTap:() async {
-                    try {await app.plugins.runContribution('home.actions',action.token);}
-                    catch (_) {if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('操作失败，请重试。')));}
-                  },
-                ),
-              ])));
-            }),
-            PluginHomeCards(service:app.plugins),
-            PluginNavigationMenu(service:app.plugins,expanded:true),
+            HomePluginContent(app: app),
             // The desktop footer already shows the current track and its controls.
-            if (!desktop) ...[
+            if (!desktop && current != null) ...[
               const SizedBox(height: 24),
               Text('继续播放', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 12),
               Card.filled(
                 child: ListTile(
                   contentPadding: const EdgeInsets.all(12),
-                  leading: current == null
-                      ? const SylphyIcon(Icons.headphones_rounded, size: 40, highlighted: true)
-                      : CoverArt(app: app, track: current, size: 56),
+                  leading: CoverArt(app: app, track: current, size: 56),
                   title: Text(
-                    current?.title ?? '留一点时间，听喜欢的歌',
+                    current.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  subtitle: Text(current?.artist ?? '从音乐库中选择一首歌曲开始'),
+                  subtitle: Text(current.artist),
                   trailing: const SylphyIcon(Icons.chevron_right),
-                  onTap: current == null
-                      ? () => widget.onLibrary(0)
-                      : () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => NowPlayingPage(app: app),
-                          ),
-                        ),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => NowPlayingPage(app: app)),
+                  ),
                 ),
               ),
             ],
@@ -698,6 +663,54 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       },
     );
   }
+}
+
+class HomePluginContent extends StatelessWidget {
+  const HomePluginContent({super.key, required this.app});
+  final SylphyApp app;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ListenableBuilder(
+        listenable: app.plugins,
+        builder: (context, _) {
+          final actions = app.plugins.contributedActions('home.actions');
+          if (actions.isEmpty) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Card.filled(
+              child: Column(
+                children: [
+                  for (final action in actions)
+                    ListTile(
+                      title: Text(action.label),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () async {
+                        try {
+                          await app.plugins.runContribution(
+                            'home.actions',
+                            action.token,
+                          );
+                        } catch (_) {
+                          if (context.mounted)
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('操作失败，请重试。')),
+                            );
+                        }
+                      },
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+      PluginHomeCards(service: app.plugins),
+      PluginNavigationMenu(service: app.plugins, expanded: true),
+    ],
+  );
 }
 
 class ListeningHistoryPage extends StatefulWidget {
