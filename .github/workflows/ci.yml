@@ -27,19 +27,14 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - name: Build isolated arm64 samples
+      - name: Build isolated empty library
         env:
           SYLPHY_INTERNAL_DEBUG_SIGNING: '1'
         run: |
-          for variant in optimized baseline; do
-            if [ "$variant" = baseline ]; then
-              git checkout 1312d392c2691e414f1e5d3241ed0c0226ea33f8 -- lib/services/android_media3_playback.dart lib/ui/design_system/glass_surface.dart
-            fi
-            bash tool/ci_retry_maven.sh flutter build apk --release --target-platform android-arm64
-            cp build/app/outputs/flutter-apk/app-release.apk "$variant.apk"
-          done
+          bash tool/ci_retry_maven.sh flutter build apk --release --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-release.apk empty.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: scroll-samples
-          path: '*.apk'
+          name: empty-library
+          path: empty.apk
           retention-days: 1

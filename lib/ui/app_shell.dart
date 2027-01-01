@@ -57,7 +57,7 @@ class SylphyShell extends StatefulWidget {
 }
 
 class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
-  int tab = 1;
+  int tab = 0;
   final BatchSelection _librarySelection = BatchSelection();
   final _pageBodyKey = GlobalKey();
   final _mainContentKey = GlobalKey();
@@ -253,9 +253,9 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
 
   Future<void> _loadWelcome() async {
     final done = await app.db.setting('ui_onboarded') == 'true';
-    final firstRun = !done && app.sources.isEmpty;
+    final firstRun = false;
     // Existing users, including imported preferences, keep their own style.
-    if (firstRun && UiStyleAvailability.miuixAvailable &&
+    if (UiStyleAvailability.miuixAvailable &&
         await app.db.setting('ui_style') == null) {
       await app.appearance.setUiStyle(UiStyle.miuix);
     }

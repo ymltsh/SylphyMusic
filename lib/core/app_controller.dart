@@ -49,7 +49,6 @@ import '../plugins/plugin_music_events.dart';
 import '../plugins/plugin_library_sort.dart';
 import '../plugins/plugin_service.dart';
 import 'models.dart';
-import 'sample_adapter.dart';
 import 'recommendation_models.dart';
 import 'penpal_song_reference.dart';
 import 'appearance.dart';
@@ -428,21 +427,6 @@ class SylphyApp extends ChangeNotifier {
       unawaited(app._backgroundResumeTask!);
     }
     diagnostics.record('app', 'bootstrap_completed');
-    if (app.sources.isEmpty) {
-      const fixture = SourceProfile(id: 'sample', name: 'Sample', kind: SourceKind.local, url: 'file:///', username: '');
-      Stream<List<Track>> pages() async* {
-        for (var page = 0; page < 8; page++) {
-          yield List.generate(250, (i) => Track(
-            ref: TrackRef(fixture.id, '${page * 250 + i}'),
-            title: 'Track ${(page * 250 + i).toString().padLeft(5, '0')}',
-            artist: 'Sample Artist $i', album: 'Album $page'));
-        }
-      }
-      await app.appearance.setUiStyle(UiStyle.miuix);
-      await app.db.putSource(fixture);
-      await LibrarySync(app.db, PageFactory(PageAdapter(fixture, pages))).sync(fixture);
-      await app.reload();
-    }
     return app;
   }
 
