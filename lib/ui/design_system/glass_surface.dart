@@ -56,9 +56,7 @@ class _SylphyProgressiveHeaderBlurState
   Future<void> _load() async {
     try {
       final program = await (_loading ??= ui.FragmentProgram.fromAsset(
-        defaultTargetPlatform == TargetPlatform.android
-            ? 'shaders/progressive_header_blur_android.frag'
-            : 'shaders/progressive_header_blur.frag',
+        'shaders/progressive_header_blur.frag',
       ));
       if (mounted) setState(() => _program = program);
     } catch (error) {
@@ -113,12 +111,18 @@ class _ProgressiveHeaderFilter extends SingleChildRenderObjectWidget {
 /// when the actual rectangle or device scale changes.
 class _RenderProgressiveHeaderFilter extends RenderProxyBox {
   _RenderProgressiveHeaderFilter(ui.FragmentProgram program, this._ratio)
-    : _passes = List.generate(
-        defaultTargetPlatform == TargetPlatform.android ? 4 : 2,
-        (_) => program.fragmentShader(),
-      );
+    : _horizontal = program.fragmentShader(),
+      _vertical = program.fragmentShader();
 
-  final List<ui.FragmentShader> _passes;
+  final ui.FragmentShader _horizontal, _vertical;
+
+  static ui.ImageFilter _scale(double factor) => ui.ImageFilter.matrix(
+    Matrix4.diagonal3Values(factor, factor, 1).storage,
+    filterQuality: ui.FilterQuality.low,
+  );
+
+  static final _half = _scale(0.5);
+  static final _double = _scale(2);
   double _ratio;
   Rect? _lastRect;
   ui.ImageFilter? _filter;
@@ -150,26 +154,42 @@ class _RenderProgressiveHeaderFilter extends RenderProxyBox {
       logical.bottom * _ratio,
     );
     if (rect != _lastRect || _filter == null) {
-      final sigma = (8.0 * _ratio).clamp(0.0, 36.0).toDouble();
-      ui.ImageFilter? filter;
-      for (var i = 0; i < _passes.length; i++) {
-        // Each pair runs vertically then horizontally. Android smooths
-        // adjacent texels before the wider pair reads at larger intervals.
-        final shader = _passes[i]
-          ..setFloat(2, rect.top)
-          ..setFloat(3, rect.height)
+      // Root Android headers share the backdrop origin. Halve both axes
+      // before the two Gaussian passes, then restore the original bounds.
+      // The linear downsample averages each 2x2 block without sparse taps.
+      final downsample = defaultTargetPlatform == TargetPlatform.android &&
+          _ratio >= 2 && rect.top == 0 && rect.left == 0;
+      final scale = downsample ? 0.5 : 1.0;
+      final sigma = (8.0 * _ratio).clamp(0.0, 36.0).toDouble() * scale;
+      for (final (shader, axis) in [
+        (_horizontal, 0.0),
+        (_vertical, 1.0),
+      ]) {
+        // Indices 0 and 1, and sampler 0, are set by Flutter.
+        shader
+          ..setFloat(2, rect.top * scale)
+          ..setFloat(3, rect.height * scale)
           ..setFloat(4, sigma)
-          ..setFloat(5, i.isEven ? 1.0 : 0.0);
-        if (_passes.length == 4) shader.setFloat(6, i < 2 ? 0.0 : 1.0);
-        final pass = ui.ImageFilter.shader(
-          shader,
-          filterQuality: ui.FilterQuality.low,
-        );
-        filter = filter == null
-            ? pass
-            : ui.ImageFilter.compose(inner: filter, outer: pass);
+          ..setFloat(5, axis);
       }
-      _filter = filter;
+      // For a Y-dependent radius, the vertical pass goes first so the
+      // following horizontal pass uses the same radius along each row.
+      final blur = ui.ImageFilter.compose(
+        inner: ui.ImageFilter.shader(
+          _vertical,
+          filterQuality: ui.FilterQuality.low,
+        ),
+        outer: ui.ImageFilter.shader(
+          _horizontal,
+          filterQuality: ui.FilterQuality.low,
+        ),
+      );
+      _filter = downsample
+          ? ui.ImageFilter.compose(
+              inner: ui.ImageFilter.compose(inner: _half, outer: blur),
+              outer: _double,
+            )
+          : blur;
       _lastRect = rect;
     }
     final backdrop = (layer ??= BackdropFilterLayer()) as BackdropFilterLayer;
@@ -181,9 +201,8 @@ class _RenderProgressiveHeaderFilter extends RenderProxyBox {
   void dispose() {
     layer = null;
     _filter = null;
-    for (final shader in _passes) {
-      shader.dispose();
-    }
+    _horizontal.dispose();
+    _vertical.dispose();
     super.dispose();
   }
 }
