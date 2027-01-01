@@ -46,7 +46,6 @@ flutter:
   uses-material-design: true
   shaders:
     - shaders/progressive_header_blur.frag
-    - shaders/progressive_header_blur_android.frag
   assets:
     - LICENSE
     - LICENSES/AGPL-3.0-only.txt
