@@ -49,7 +49,7 @@ import '../plugins/plugin_music_events.dart';
 import '../plugins/plugin_library_sort.dart';
 import '../plugins/plugin_service.dart';
 import 'models.dart';
-import '../../test/support/page_adapter.dart';
+import 'sample_adapter.dart';
 import 'recommendation_models.dart';
 import 'penpal_song_reference.dart';
 import 'appearance.dart';
