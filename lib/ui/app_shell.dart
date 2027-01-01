@@ -26,6 +26,7 @@ import 'library_browser.dart';
 import 'track_actions.dart';
 import 'batch_selection.dart';
 import 'home_page.dart';
+import 'empty_music_library.dart';
 import 'search_page.dart';
 import 'app_identity.dart';
 import 'player_cover.dart';
@@ -398,7 +399,22 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
     });
   }
 
+  bool get _showSourceActions =>
+      (tab == 0 || tab == 1) &&
+      app.sources.isEmpty &&
+      app.playbackTarget.current == null;
+
   Widget _scrollAwarePage(double dockReserve, bool compactLayout) {
+    if (_showSourceActions) {
+      return EmptyMusicLibrary(
+        footer: tab == 0 ? HomePluginContent(app: app) : null,
+        busy: app.busy,
+        bottomInset: dockReserve,
+        onConnect: () => _addSource(),
+        onFiles: () => _act(app.importLocalFiles),
+        onFolder: () => _act(app.importLocalFolder),
+      );
+    }
     final pageTab = tab;
     final page = _page(
       dockReserve,
@@ -541,7 +557,8 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       });
     }
 
-    final foldedHeader = !wide && _toolsCollapsed && (tab == 1 || tab == 2);
+    final foldedHeader =
+        !wide && !_showSourceActions && _toolsCollapsed && (tab == 1 || tab == 2);
     // Only compact app bars extend over scrolling content and paint the
     // progressive header blur. Keep the existing standard outline on wide
     // layouts, but do not change their independent glass rendering.
@@ -648,7 +665,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
                 )
               : main,
         ),
-        floatingActionButton: playerCollapsed
+        floatingActionButton: playerCollapsed && !_showSourceActions
             ? _collapsedPlayerFab(backdrop: glassBackdrop)
             : null,
         bottomNavigationBar: wide
