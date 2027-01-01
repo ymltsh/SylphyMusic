@@ -42,6 +42,7 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
   int _acceptedRevision = -1;
   int _queueEpoch = 0;
   int _savedAt = 0;
+  Object? _savedQueueKey;
   int _transition = -1;
   bool _intent = false;
   bool _closing = false;
@@ -165,6 +166,7 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
 
   Future<void> _accept(String? json) => _updates.synchronized(() async {
     if (json == null || _closing) return;
+    final previousPosition = position;
     final previousView = _viewKey;
     final previousEq = eqGains;
     final data = jsonDecode(json) as Map<String, dynamic>;
@@ -178,7 +180,9 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
     _lastSequence = sequence;
     final old = current;
     final oldRef = currentRef;
-    if (data['items'] is List) {
+    // Native sends all three lists together only on a full snapshot.
+    final fullQueue = data['items'] is List;
+    if (fullQueue) {
       _entries = (data['items'] as List)
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -190,13 +194,19 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
         : (data['index'] as int).clamp(0, _entries.length - 1);
     position = Duration(milliseconds: (data['position'] as num).toInt());
     snapshot = QueueSnapshot(
-      tracks: _entries.map((e) => e['key'] as String).toList(),
+      tracks: fullQueue
+          ? _entries.map((e) => e['key'] as String).toList()
+          : snapshot.tracks,
       index: index,
       positionMs: position.inMilliseconds,
       repeat: data['repeat'] == 1 ? RepeatKind.one : RepeatKind.all,
       shuffle: data['shuffle'] == true,
-      order: List<int>.from(data['order'] as List? ?? snapshot.order),
-      history: List<int>.from(data['history'] as List? ?? snapshot.history),
+      order: fullQueue
+          ? List<int>.from(data['order'] as List? ?? snapshot.order)
+          : snapshot.order,
+      history: fullQueue
+          ? List<int>.from(data['history'] as List? ?? snapshot.history)
+          : snapshot.history,
     );
     _intent = data['playWhenReady'] == true;
     playing = data['playing'] == true;
@@ -253,7 +263,7 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
         previousView != _viewKey ||
         !listEquals(previousEq, eqGains)) {
       notifyListeners();
-    } else {
+    } else if (previousPosition != position) {
       notifyPositionChanged();
     }
     await _control.invokeMethod<void>('ackSnapshot', {
@@ -262,8 +272,21 @@ class AndroidMedia3Playback extends PlaybackCoordinator {
     });
     final now = DateTime.now().millisecondsSinceEpoch;
     if (!_initializing && (changed || now - _savedAt >= 5000)) {
-      _savedAt = now;
-      await db.saveQueue(snapshot);
+      // Revision covers tracks, order and history. Keep pending position
+      // updates until the next checkpoint even if playback has paused.
+      final key = (
+        _sessionId,
+        _acceptedRevision,
+        snapshot.index,
+        snapshot.positionMs,
+        snapshot.repeat,
+        snapshot.shuffle,
+      );
+      if (changed || key != _savedQueueKey) {
+        await db.saveQueue(snapshot);
+        _savedQueueKey = key;
+        _savedAt = now;
+      }
     }
   });
 

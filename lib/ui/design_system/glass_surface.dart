@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_miuix/miuix.dart';
@@ -49,7 +50,12 @@ class _SylphyProgressiveHeaderBlurState
   @override
   void initState() {
     super.initState();
-    if (ui.ImageFilter.isShaderFilterSupported) _load();
+    // On Android the two full-resolution shader passes can saturate the
+    // GPU during a fling. Use the engine's downsampled blur path instead.
+    if (defaultTargetPlatform != TargetPlatform.android &&
+        ui.ImageFilter.isShaderFilterSupported) {
+      _load();
+    }
   }
 
   Future<void> _load() async {
