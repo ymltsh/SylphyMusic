@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.1.37",
-    "build": 157,
-    "name": "风灵音乐 v1.1.37",
+    "version": "1.1.38",
+    "build": 158,
+    "name": "风灵音乐 v1.1.38",
     "date": "2027-01-02",
-    "notes": "# 风灵音乐 1.1.37\n\n在支持的 Android 设备上，可前往「设置 → 主题与背景 → 导航与工具栏 → 顶栏模糊」选择效果。\n\n- 原始画质（默认）：沿用 1.1.35 的全分辨率渐变模糊。\n- 性能优先：沿用 1.1.36 的优化方案，降低列表滑动时的 GPU 负载。\n\n切换后立即生效，重启后保留选择。\n",
+    "notes": "# 风灵音乐 1.1.38\n\n汇总 1.1.36 至 1.1.38 的更新。\n\n### Android 安装包\n\n- ARM64 安装包从约 66 MB 缩小到 32 MB，保留完整音频解码能力，播放逻辑不变。系统会在安装时解压原生库，安装后的存储占用可能增加。\n\n### 顶栏与性能\n\n- 支持的 Android 设备可在「设置 → 主题与背景 → 导航与工具栏 → 顶栏模糊」切换模式。默认「原始画质」保留全分辨率渐变模糊，「性能优先」降低列表滚动时的 GPU 负载。切换立即生效，重启后保留。\n- 修复滚动时屏幕顶端露出列表文字的问题。\n- 播放进度不变时减少界面刷新，避免重复复制和保存播放队列。\n\n### 首页与音乐库\n\n- 曲库为空时，首页交替展示翻唱片和写信动画，可直接连接服务器、导入文件或添加文件夹。\n- 点击音乐库中高亮的「请添加源或同步」，即可进入音乐源管理。\n- 精简首页提示，没有当前歌曲时隐藏「继续播放」卡片。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.37%2B157/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.37%2B157/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.37%2B157/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.37%2B157/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.37%2B157/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.38%2B158/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.38%2B158/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.38%2B158/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.38%2B158/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.38%2B158/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.37%2B157"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.38%2B158"
   },
   "history": [
+    {
+      "version": "1.1.37",
+      "build": 157,
+      "name": "风灵音乐 v1.1.37",
+      "date": "2027-01-02",
+      "notes": "# 风灵音乐 1.1.37\n\n在支持的 Android 设备上，可前往「设置 → 主题与背景 → 导航与工具栏 → 顶栏模糊」选择效果。\n\n- 原始画质（默认）：沿用 1.1.35 的全分辨率渐变模糊。\n- 性能优先：沿用 1.1.36 的优化方案，降低列表滑动时的 GPU 负载。\n\n切换后立即生效，重启后保留选择。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.37%2B157/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.37%2B157/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.37%2B157/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.37%2B157/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.37%2B157/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.37%2B157"
+    },
     {
       "version": "1.1.36",
       "build": 156,
