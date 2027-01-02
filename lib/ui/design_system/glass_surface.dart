@@ -116,13 +116,25 @@ class _RenderProgressiveHeaderFilter extends RenderProxyBox {
 
   final ui.FragmentShader _horizontal, _vertical;
 
-  static ui.ImageFilter _scale(double factor) => ui.ImageFilter.matrix(
-    Matrix4.diagonal3Values(factor, factor, 1).storage,
+  static final _half = ui.ImageFilter.matrix(
+    Matrix4.diagonal3Values(0.5, 0.5, 1).storage,
     filterQuality: ui.FilterQuality.low,
   );
 
-  static final _half = _scale(0.5);
-  static final _double = _scale(2);
+  // Impeller pads intermediate textures with one transparent texel.
+  // At half resolution that can expose two rows of sharp content at the
+  // top. Extend the blurred edge above the clip, keeping the bottom fixed.
+  ui.ImageFilter _restoreHeader(double physicalHeight) {
+    const guard = 2.0;
+    final scaleY = 2 * (1 + guard / physicalHeight);
+    final matrix = Matrix4.diagonal3Values(2, scaleY, 1)
+      ..setEntry(1, 3, -guard / _ratio);
+    return ui.ImageFilter.matrix(
+      matrix.storage,
+      filterQuality: ui.FilterQuality.low,
+    );
+  }
+
   double _ratio;
   Rect? _lastRect;
   ui.ImageFilter? _filter;
@@ -157,8 +169,12 @@ class _RenderProgressiveHeaderFilter extends RenderProxyBox {
       // Root Android headers share the backdrop origin. Halve both axes
       // before the two Gaussian passes, then restore the original bounds.
       // The linear downsample averages each 2x2 block without sparse taps.
-      final downsample = defaultTargetPlatform == TargetPlatform.android &&
-          _ratio >= 2 && rect.top == 0 && rect.left == 0;
+      final downsample =
+          defaultTargetPlatform == TargetPlatform.android &&
+          _ratio >= 2 &&
+          rect.height > 0 &&
+          rect.top == 0 &&
+          rect.left == 0;
       final scale = downsample ? 0.5 : 1.0;
       final sigma = (8.0 * _ratio).clamp(0.0, 36.0).toDouble() * scale;
       for (final (shader, axis) in [
@@ -187,7 +203,7 @@ class _RenderProgressiveHeaderFilter extends RenderProxyBox {
       _filter = downsample
           ? ui.ImageFilter.compose(
               inner: ui.ImageFilter.compose(inner: _half, outer: blur),
-              outer: _double,
+              outer: _restoreHeader(rect.height),
             )
           : blur;
       _lastRect = rect;
