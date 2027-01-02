@@ -1,20 +1,35 @@
 {
   "latest": {
-    "version": "1.1.36",
-    "build": 156,
-    "name": "风灵音乐 v1.1.36",
+    "version": "1.1.37",
+    "build": 157,
+    "name": "风灵音乐 v1.1.37",
     "date": "2027-01-02",
-    "notes": "# 风灵音乐 1.1.36\n\n### Android 性能与显示\n\n- 降低高像素密度设备上列表滚动时的 GPU 负载，保留顶栏渐变模糊，修复屏幕顶端露出列表文字的问题。\n- 播放进度不变时减少界面刷新，避免重复复制和保存播放队列。\n\n### 首页与音乐库\n\n- 曲库为空时，首页交替展示翻唱片和写信动画，可直接连接服务器、导入文件或添加文件夹。\n- 空音乐库中点击高亮的“请添加源或同步”，即可进入音乐源管理。\n- 精简首页提示，没有当前歌曲时隐藏“继续播放”卡片。\n",
+    "notes": "# 风灵音乐 1.1.37\n\n在支持的 Android 设备上，可前往「设置 → 主题与背景 → 导航与工具栏 → 顶栏模糊」选择效果。\n\n- 原始画质（默认）：沿用 1.1.35 的全分辨率渐变模糊。\n- 性能优先：沿用 1.1.36 的优化方案，降低列表滑动时的 GPU 负载。\n\n切换后立即生效，重启后保留选择。\n",
     "urls": {
-      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.36%2B156/sylphy-music-arm64-v8a.apk",
-      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.36%2B156/sylphy-music-armeabi-v7a.apk",
-      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.36%2B156/sylphy-music-x86_64.apk",
-      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.36%2B156/sylphy-music-setup.exe",
-      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.36%2B156/sylphy-music-windows.zip"
+      "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.37%2B157/sylphy-music-arm64-v8a.apk",
+      "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.37%2B157/sylphy-music-armeabi-v7a.apk",
+      "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.37%2B157/sylphy-music-x86_64.apk",
+      "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.37%2B157/sylphy-music-setup.exe",
+      "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.37%2B157/sylphy-music-windows.zip"
     },
-    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.36%2B156"
+    "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.37%2B157"
   },
   "history": [
+    {
+      "version": "1.1.36",
+      "build": 156,
+      "name": "风灵音乐 v1.1.36",
+      "date": "2027-01-02",
+      "notes": "# 风灵音乐 1.1.36\n\n### Android 性能与显示\n\n- 降低高像素密度设备上列表滚动时的 GPU 负载，保留顶栏渐变模糊，修复屏幕顶端露出列表文字的问题。\n- 播放进度不变时减少界面刷新，避免重复复制和保存播放队列。\n\n### 首页与音乐库\n\n- 曲库为空时，首页交替展示翻唱片和写信动画，可直接连接服务器、导入文件或添加文件夹。\n- 空音乐库中点击高亮的“请添加源或同步”，即可进入音乐源管理。\n- 精简首页提示，没有当前歌曲时隐藏“继续播放”卡片。\n",
+      "urls": {
+        "android_arm64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.36%2B156/sylphy-music-arm64-v8a.apk",
+        "android_armv7": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.36%2B156/sylphy-music-armeabi-v7a.apk",
+        "android_x64": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.36%2B156/sylphy-music-x86_64.apk",
+        "windows": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.36%2B156/sylphy-music-setup.exe",
+        "windows_portable": "https://github.com/ymltsh/SylphyMusic/releases/download/v1.1.36%2B156/sylphy-music-windows.zip"
+      },
+      "page": "https://github.com/ymltsh/SylphyMusic/releases/tag/v1.1.36%2B156"
+    },
     {
       "version": "1.1.35",
       "build": 155,
