@@ -40,6 +40,10 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
         }
     }
 
+    // Ship compressed JNI libraries in APKs. Android extracts them at install
+    // time; the pinned mpv/FFmpeg binaries and their codec set stay intact.
+    packaging.jniLibs.useLegacyPackaging = true
+
     signingConfigs {
         if (signingFile.exists()) {
             create("release") {
