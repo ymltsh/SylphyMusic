@@ -104,6 +104,15 @@ extension _ThemeSettings on _SettingsPageState {
                   _act(() => appearance.setMiuixDockWidth(width)),
             ),
           ],
+          if (HeaderBlurScope.supported(context))
+            SettingsSelect<bool>(
+              title: '顶栏模糊',
+              icon: Icons.blur_on_rounded,
+              value: appearance.downsampleHeaderBlur,
+              labels: const {false: '原始画质', true: '性能优先'},
+              onChanged: (enabled) =>
+                  _act(() => appearance.setDownsampleHeaderBlur(enabled)),
+            ),
           SettingsSelect<OverflowIconDirection>(
             title: '更多按钮方向',
             icon: Icons.more_horiz_rounded,

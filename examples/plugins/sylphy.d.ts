@@ -392,6 +392,7 @@ interface SylphyRootMethods {
   'Appearance.setSurfaceMaterial': {args: {material: 'standard'|'liquidGlass'|'hyperGlass'|'softGlass'}; result: null};
   'Appearance.setOverflowDirection': {args: {direction: 'horizontal'|'vertical'}; result: null};
   'Appearance.setMiuixDockWidth': {args: {width: 'short'|'long'}; result: null};
+  'Appearance.setDownsampleHeaderBlur': {args: {enabled: boolean}; result: null};
   'Appearance.setStatusBarMode': {args: {mode: 'visible'|'hidden'|'nowPlaying'|'landscape'}; result: null};
   'Appearance.setToolbarFoldMode': {args: {mode: 'always'|'automatic'|'never'}; result: null};
   'Appearance.setArtistLibraryLayout': {args: {layout: 'list'|'grid'|'compact'}; result: null};
@@ -456,6 +457,7 @@ interface SylphyRootStates {
   'Appearance.miuixLiquidGlass': boolean;
   'Appearance.overflowDirection': 'horizontal'|'vertical';
   'Appearance.miuixDockWidth': 'short'|'long';
+  'Appearance.downsampleHeaderBlur': boolean;
   'Appearance.statusBarMode': 'visible'|'hidden'|'nowPlaying'|'landscape';
   'Appearance.toolbarFoldMode': 'always'|'automatic'|'never';
   'Appearance.artistLibraryLayout': 'list'|'grid'|'compact';

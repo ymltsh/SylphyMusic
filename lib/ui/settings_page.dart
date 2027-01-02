@@ -21,6 +21,7 @@ import 'app_background.dart';
 import 'cache_storage.dart';
 import 'cache_tasks.dart';
 import 'design_system/adaptive_collapsing_chrome.dart';
+import 'design_system/glass_surface.dart';
 import 'design_system/miuix_adaptive.dart';
 import 'design_system/material_appearance_choice.dart';
 import 'design_system/iconography.dart';

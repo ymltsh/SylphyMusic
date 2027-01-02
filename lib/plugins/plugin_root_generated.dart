@@ -100,6 +100,14 @@ class RootAppearance extends Appearance {
         return null;
       },
     );
+    _root.methods['Appearance.setDownsampleHeaderBlur'] = RootMethod(
+      {'enabled': RootParameter(RootValue.boolean)},
+      'void',
+      (a) async {
+        await super.setDownsampleHeaderBlur((a['enabled'] as bool));
+        return null;
+      },
+    );
     _root.methods['Appearance.setStatusBarMode'] = RootMethod(
       {'mode': RootParameter(RootValue.enumeration(StatusBarMode.values))},
       'void',
@@ -377,6 +385,13 @@ class RootAppearance extends Appearance {
       writer: 'Appearance.setMiuixDockWidth',
     );
     _root.bind(
+      'Appearance.downsampleHeaderBlur',
+      this,
+      () => downsampleHeaderBlur,
+      RootValue.boolean,
+      writer: 'Appearance.setDownsampleHeaderBlur',
+    );
+    _root.bind(
       'Appearance.statusBarMode',
       this,
       () => statusBarMode,
@@ -546,6 +561,22 @@ class RootAppearance extends Appearance {
           {'width': RootValue.enumeration(MiuixDockWidth.values).encode(width)},
           () async {
             await super.setMiuixDockWidth(width);
+            return null;
+          },
+        )
+        .then<void>((_) {});
+  }
+
+  @override
+  Future<void> setDownsampleHeaderBlur(bool enabled) {
+    if (!_root.hooked('Appearance.setDownsampleHeaderBlur'))
+      return super.setDownsampleHeaderBlur(enabled);
+    return _root
+        .intercept(
+          'Appearance.setDownsampleHeaderBlur',
+          {'enabled': RootValue.boolean.encode(enabled)},
+          () async {
+            await super.setDownsampleHeaderBlur(enabled);
             return null;
           },
         )

@@ -31,6 +31,26 @@ class SylphyNeutralBlur extends StatelessWidget {
   );
 }
 
+class HeaderBlurScope extends InheritedWidget {
+  const HeaderBlurScope({
+    super.key,
+    required this.downsample,
+    required super.child,
+  });
+
+  final bool downsample;
+
+  static bool supported(BuildContext context) =>
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      ui.ImageFilter.isShaderFilterSupported &&
+      MediaQuery.devicePixelRatioOf(context) >= 2;
+
+  @override
+  bool updateShouldNotify(HeaderBlurScope oldWidget) =>
+      downsample != oldWidget.downsample;
+}
+
 /// Untinted live progressive blur. The renderer supplies the backdrop texture;
 /// no screenshots, overlapping strips, or theme-color masks are involved.
 class SylphyProgressiveHeaderBlur extends StatefulWidget {
@@ -68,6 +88,9 @@ class _SylphyProgressiveHeaderBlurState
   @override
   Widget build(BuildContext context) {
     final program = _program;
+    final scope = context.dependOnInheritedWidgetOfExactType<HeaderBlurScope>();
+    final downsample =
+        scope?.downsample == true && HeaderBlurScope.supported(context);
     return ClipRect(
       child: program == null
           ? BackdropFilter(
@@ -75,6 +98,7 @@ class _SylphyProgressiveHeaderBlurState
               child: const SizedBox.expand(),
             )
           : _ProgressiveHeaderFilter(
+              downsample: downsample,
               program: program,
               devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
               child: const SizedBox.expand(),
@@ -85,32 +109,38 @@ class _SylphyProgressiveHeaderBlurState
 
 class _ProgressiveHeaderFilter extends SingleChildRenderObjectWidget {
   const _ProgressiveHeaderFilter({
+    required this.downsample,
     required this.program,
     required this.devicePixelRatio,
     required super.child,
   });
 
+  final bool downsample;
   final ui.FragmentProgram program;
   final double devicePixelRatio;
 
   @override
   _RenderProgressiveHeaderFilter createRenderObject(BuildContext context) =>
-      _RenderProgressiveHeaderFilter(program, devicePixelRatio);
+      _RenderProgressiveHeaderFilter(program, devicePixelRatio, downsample);
 
   @override
   void updateRenderObject(
     BuildContext context,
     _RenderProgressiveHeaderFilter renderObject,
   ) {
-    renderObject.devicePixelRatio = devicePixelRatio;
+    renderObject.configure(devicePixelRatio, downsample);
   }
 }
 
 /// Resolve the header in physical backdrop coordinates at paint time, not
 /// from LayoutBuilder's logical height alone. A new filter is needed only
-/// when the actual rectangle or device scale changes.
+/// when the rectangle, device scale or sampling mode changes.
 class _RenderProgressiveHeaderFilter extends RenderProxyBox {
-  _RenderProgressiveHeaderFilter(ui.FragmentProgram program, this._ratio)
+  _RenderProgressiveHeaderFilter(
+    ui.FragmentProgram program,
+    this._ratio,
+    this._downsample,
+  )
     : _horizontal = program.fragmentShader(),
       _vertical = program.fragmentShader();
 
@@ -136,12 +166,14 @@ class _RenderProgressiveHeaderFilter extends RenderProxyBox {
   }
 
   double _ratio;
+  bool _downsample;
   Rect? _lastRect;
   ui.ImageFilter? _filter;
 
-  set devicePixelRatio(double value) {
-    if (value == _ratio) return;
-    _ratio = value;
+  void configure(double ratio, bool downsample) {
+    if (ratio == _ratio && downsample == _downsample) return;
+    _ratio = ratio;
+    _downsample = downsample;
     _lastRect = null;
     markNeedsPaint();
   }
@@ -170,11 +202,7 @@ class _RenderProgressiveHeaderFilter extends RenderProxyBox {
       // before the two Gaussian passes, then restore the original bounds.
       // The linear downsample averages each 2x2 block without sparse taps.
       final downsample =
-          defaultTargetPlatform == TargetPlatform.android &&
-          _ratio >= 2 &&
-          rect.height > 0 &&
-          rect.top == 0 &&
-          rect.left == 0;
+          _downsample && rect.height > 0 && rect.top == 0 && rect.left == 0;
       final scale = downsample ? 0.5 : 1.0;
       final sigma = (8.0 * _ratio).clamp(0.0, 36.0).toDouble() * scale;
       for (final (shader, axis) in [

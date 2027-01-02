@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'ui/design_system/glass_surface.dart';
 import 'ui/design_system/iconography.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -69,7 +70,10 @@ class _BootstrapState extends State<_Bootstrap> {
                 appearance: app.appearance,
                 child: AppSystemBars(
                   statusBarMode: app.appearance.statusBarMode,
-                  child: route,
+                  child: HeaderBlurScope(
+                    downsample: app.appearance.downsampleHeaderBlur,
+                    child: route,
+                  ),
                 ),
               ),
             );

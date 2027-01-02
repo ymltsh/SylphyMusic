@@ -157,6 +157,9 @@ class Appearance extends ChangeNotifier {
   OverflowIconDirection get overflowDirection => _overflowDirection;
   MiuixDockWidth _miuixDockWidth = MiuixDockWidth.short;
   MiuixDockWidth get miuixDockWidth => _miuixDockWidth;
+  static const _headerBlurKey = 'ui_downsample_header_blur';
+  bool _downsampleHeaderBlur = false;
+  bool get downsampleHeaderBlur => _downsampleHeaderBlur;
   static const _statusBarModeKey = 'ui_status_bar_mode';
   StatusBarMode _statusBarMode = StatusBarMode.visible;
   StatusBarMode get statusBarMode => _statusBarMode;
@@ -240,6 +243,14 @@ class Appearance extends ChangeNotifier {
         if (_miuixDockWidth == width) return false;
         await db.setSetting('ui_miuix_dock_width', width.name);
         _miuixDockWidth = width;
+        return true;
+      });
+
+  Future<void> setDownsampleHeaderBlur(bool enabled) =>
+      _updateUiStyle(() async {
+        if (_downsampleHeaderBlur == enabled) return false;
+        await db.setSetting(_headerBlurKey, '$enabled');
+        _downsampleHeaderBlur = enabled;
         return true;
       });
 
@@ -370,6 +381,7 @@ class Appearance extends ChangeNotifier {
       (width) => width.name == savedDockWidth,
       orElse: () => MiuixDockWidth.short,
     );
+    _downsampleHeaderBlur = await db.setting(_headerBlurKey) == 'true';
     final savedStatusBarMode = await db.setting(_statusBarModeKey);
     _statusBarMode = StatusBarMode.values.firstWhere(
       (mode) => mode.name == savedStatusBarMode,
