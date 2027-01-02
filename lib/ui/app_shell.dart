@@ -404,17 +404,17 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       app.sources.isEmpty &&
       app.playbackTarget.current == null;
 
+  Widget _emptyHome(double dockReserve) => EmptyMusicLibrary(
+    footer: HomePluginContent(app: app),
+    busy: app.busy,
+    bottomInset: dockReserve,
+    onConnect: () => _addSource(),
+    onFiles: () => _act(app.importLocalFiles),
+    onFolder: () => _act(app.importLocalFolder),
+  );
+
   Widget _scrollAwarePage(double dockReserve, bool compactLayout) {
-    if (_showSourceActions) {
-      return EmptyMusicLibrary(
-        footer: HomePluginContent(app: app),
-        busy: app.busy,
-        bottomInset: dockReserve,
-        onConnect: () => _addSource(),
-        onFiles: () => _act(app.importLocalFiles),
-        onFolder: () => _act(app.importLocalFolder),
-      );
-    }
+    if (_showSourceActions) return _emptyHome(dockReserve);
     final pageTab = tab;
     final page = _page(
       dockReserve,
@@ -1024,6 +1024,7 @@ class _SylphyShellState extends State<SylphyShell> with WidgetsBindingObserver {
       case 0:
         return HomePage(
           app: app,
+          emptyHome: _emptyHome(dockReserve),
           drawBehindHeader: drawBehindHeader,
           bottomOverlayPadding: dockReserve,
           onLibrary: _library,

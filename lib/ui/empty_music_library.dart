@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'design_system/iconography.dart';
+import 'recommendation_delivery.dart';
 
-/// Home actions before a music source has been configured.
+/// Home actions when there are no songs available.
 class EmptyMusicLibrary extends StatelessWidget {
   const EmptyMusicLibrary({
     super.key,
@@ -38,7 +39,7 @@ class EmptyMusicLibrary extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const ExcludeSemantics(child: _AlbumMark()),
+                        const ExcludeSemantics(child: emptyLibraryArtwork),
                         const SizedBox(height: 24),
                         SizedBox(
                           width: double.infinity,
@@ -79,69 +80,6 @@ class EmptyMusicLibrary extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _AlbumMark extends StatelessWidget {
-  const _AlbumMark();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: 156,
-      height: 112,
-      child: Stack(
-        alignment: Alignment.centerLeft,
-        children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: Container(
-              width: 96,
-              height: 96,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: SweepGradient(
-                  colors: [
-                    colors.onSurface,
-                    colors.outline,
-                    colors.onSurface,
-                    colors.outline,
-                    colors.onSurface,
-                  ],
-                ),
-              ),
-              alignment: Alignment.center,
-              child: CircleAvatar(
-                radius: 19,
-                backgroundColor: colors.primary,
-                child: CircleAvatar(radius: 5, backgroundColor: colors.surface),
-              ),
-            ),
-          ),
-          Transform.rotate(
-            angle: -.09,
-            child: Container(
-              width: 100,
-              height: 100,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [colors.primaryContainer, colors.primary],
-                ),
-              ),
-              child: SylphyIcon(
-                Icons.music_note_rounded,
-                size: 58,
-                color: colors.onPrimaryContainer,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

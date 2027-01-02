@@ -26,12 +26,14 @@ class HomePage extends StatefulWidget {
     super.key,
     required this.app,
     required this.onLibrary,
+    required this.emptyHome,
     required this.onSources,
     required this.onAction,
     this.bottomOverlayPadding = 0,
     this.drawBehindHeader = false,
   });
   final SylphyApp app;
+  final Widget emptyHome;
   final double bottomOverlayPadding;
   final bool drawBehindHeader;
   final void Function(int) onLibrary;
@@ -260,6 +262,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    // The album query falls back to all tracks, including unnamed albums.
+    // Reuse it when a configured source has not supplied any songs yet.
+    return FutureBuilder<CatalogPage>(
+      future: albums,
+      builder: (context, snapshot) {
+        if (snapshot.data?.total == 0 &&
+            widget.app.playbackTarget.current == null) {
+          return widget.emptyHome;
+        }
+        return _content(context);
+      },
+    );
+  }
+
+  Widget _content(BuildContext context) {
     final app = widget.app, scheme = Theme.of(context).colorScheme;
     final desktop = MediaQuery.sizeOf(context).width > 750;
     final current = app.playbackTarget.current;

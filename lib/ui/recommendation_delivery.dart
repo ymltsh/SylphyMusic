@@ -162,9 +162,12 @@ class _RecommendationDeliveryBuilderState
   }
 }
 
+/// Decorative loop for the empty home page, independent of recommendation work.
+const Widget emptyLibraryArtwork = _LetterJourney(compact: false);
+
 class _LetterJourney extends StatefulWidget {
-  const _LetterJourney({required this.stage, required this.compact});
-  final int stage;
+  const _LetterJourney({this.stage, required this.compact});
+  final int? stage;
   final bool compact;
 
   @override
@@ -267,7 +270,34 @@ class _LetterJourneyState extends State<_LetterJourney>
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final stage = widget.stage;
+    final stage =
+        widget.stage ??
+        (!_animate || (_seconds ~/ 3).isEven
+            ? DailyLetterStage.selecting.index
+            : DailyLetterStage.writing.index);
+    final artwork = TweenAnimationBuilder<double>(
+      tween: Tween(end: stage == 5 ? 1.0 : 0.0),
+      duration: Duration(milliseconds: _animate ? 480 : 0),
+      builder: (context, opening, _) => SizedBox(
+        height: widget.compact ? 100 : 152,
+        width: 240,
+        child: CustomPaint(
+          painter: _LetterPainter(
+            motion: _motion,
+            stage: stage,
+            opening: opening,
+            primary: colors.primary,
+            paper: colors.surface,
+            tint: colors.primaryContainer,
+            ink: colors.onPrimaryContainer,
+            moving: _animate && _foreground,
+          ),
+        ),
+      ),
+    );
+    if (widget.stage == null) {
+      return RepaintBoundary(child: artwork);
+    }
     final slow = _seconds >= 18 && stage < 3;
     return Semantics(
       liveRegion: true,
@@ -290,26 +320,7 @@ class _LetterJourneyState extends State<_LetterJourney>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TweenAnimationBuilder<double>(
-                tween: Tween(end: stage == 5 ? 1.0 : 0.0),
-                duration: Duration(milliseconds: _animate ? 480 : 0),
-                builder: (context, opening, _) => SizedBox(
-                  height: widget.compact ? 100 : 152,
-                  width: 240,
-                  child: CustomPaint(
-                    painter: _LetterPainter(
-                      motion: _motion,
-                      stage: stage,
-                      opening: opening,
-                      primary: colors.primary,
-                      paper: colors.surface,
-                      tint: colors.primaryContainer,
-                      ink: colors.onPrimaryContainer,
-                      moving: _animate && _foreground,
-                    ),
-                  ),
-                ),
-              ),
+              artwork,
               const SizedBox(height: 12),
               AnimatedSwitcher(
                 duration: Duration(milliseconds: _animate ? 250 : 0),
